@@ -1,0 +1,67 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { usePwaUserStore, hasAuthSession } from "@/store/pwa-user-store";
+import { tokenStore } from "@/lib/auth/token";
+import { homePathForUser } from "@/lib/nav/role-nav";
+
+export function AuthGate({
+  domain,
+  children,
+}: {
+  domain: string;
+  children: React.ReactNode;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const isAuthRoute = pathname.includes("/auth");
+  const [hydrated, setHydrated] = useState(false);
+  const isAuthenticated = usePwaUserStore((state) => state.isAuthenticated);
+
+  useEffect(() => {
+    const finish = () => setHydrated(true);
+    if (usePwaUserStore.persist.hasHydrated()) finish();
+    const unsub = usePwaUserStore.persist.onFinishHydration(finish);
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+
+    const sessionOk = hasAuthSession();
+    if (isAuthenticated && !tokenStore.get()) {
+      usePwaUserStore.getState().clearSession();
+    }
+
+    if (isAuthRoute && sessionOk) {
+      const user = usePwaUserStore.getState().user;
+      router.replace(user ? homePathForUser(domain, user) : `/${domain}/dashboard/siswa`);
+      return;
+    }
+
+    if (!isAuthRoute && !sessionOk) {
+      router.replace(`/${domain}/auth`);
+    }
+  }, [domain, hydrated, isAuthRoute, isAuthenticated, router]);
+
+  if (!hydrated) {
+    return (
+      <div className="flex flex-col min-h-screen items-center justify-center bg-slate-50">
+        <div className="w-8 h-8 border-4 border-sky-500 border-t-transparent rounded-full animate-spin" />
+        <p className="mt-2 text-xs font-medium text-slate-400">Memuat Portal SSB...</p>
+      </div>
+    );
+  }
+
+  if (!isAuthRoute && !hasAuthSession()) {
+    return (
+      <div className="flex flex-col min-h-screen items-center justify-center bg-slate-50">
+        <div className="w-8 h-8 border-4 border-sky-500 border-t-transparent rounded-full animate-spin" />
+        <p className="mt-2 text-xs font-medium text-slate-400">Mengalihkan ke login...</p>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}

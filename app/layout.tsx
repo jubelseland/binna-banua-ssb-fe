@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "sonner";
+import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
+import { PwaInstallSheet } from "@/components/pwa/pwa-install-sheet";
+import { QueryProvider } from "@/lib/query-provider";
 import "./globals.css";
 
 const jakartaSans = Plus_Jakarta_Sans({
@@ -20,7 +23,18 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: "SSB Binna Banua - Portal Pemain",
   description: "Aplikasi PWA Resmi Sekolah Sepak Bola Binna Banua",
-  manifest: "/manifest.json",
+  applicationName: "Binna Banua",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Binna Banua",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  icons: {
+    apple: "/apple-touch-icon.png",
+  },
 };
 
 export default function RootLayout({
@@ -36,8 +50,10 @@ export default function RootLayout({
       <body className="min-h-full font-sans bg-slate-100 text-slate-800 flex justify-center selection:bg-sky-200">
         {/* Container pembungkus maksimal seukuran layar mobile APK agar tetap rapi saat dibuka di desktop maupun hp */}
         <div className="w-full max-w-md min-h-screen bg-white shadow-xl flex flex-col relative overflow-x-hidden">
-          {children}
+          <QueryProvider>{children}</QueryProvider>
         </div>
+        <PwaInstallSheet />
+        <ServiceWorkerRegister />
         <Toaster position="top-center" richColors />
       </body>
     </html>

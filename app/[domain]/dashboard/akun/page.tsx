@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   User,
@@ -22,14 +21,19 @@ import {
   FileText,
   BadgeCheck,
 } from "lucide-react";
+import { useMe, useLogout } from "@/lib/auth/use-me";
+import { usePwaUserStore } from "@/store/pwa-user-store";
 
 export default function StudentAccountPage() {
-  const router = useRouter();
+  const logout = useLogout();
+  const { data: me } = useMe();
+  const storedUser = usePwaUserStore((state) => state.user);
+  const user = me ?? storedUser;
   const [activeTab, setActiveTab] = useState<"pribadi" | "orangTua">("pribadi");
 
   // Data Siswa yang direkreasikan persis dari rujukan foto Anda namun dengan visual super-rapi
   const studentData = {
-    fullName: "Imanda",
+    fullName: user?.name ?? "Pemain SSB",
     nickname: "Mei",
     ssbName: "SSB Binna Banua",
     griisId: "1706180000",
@@ -38,7 +42,7 @@ export default function StudentAccountPage() {
     age: "17 tahun",
     gender: "Perempuan",
     religion: "Islam",
-    email: "meimei@gmail.com",
+    email: user?.email ?? "meimei@gmail.com",
     nik: "321234567897",
     nisn: "321234567897",
     groupClass: "KU-17",
@@ -66,14 +70,12 @@ export default function StudentAccountPage() {
     });
   };
 
-  const handleLogout = () => {
-    toast.success("Berhasil Keluar (Logout)!", {
-      description: "Sesi Anda tersimpan aman. Dialihkan kembali ke halaman Login...",
-      duration: 1500,
+  const handleLogout = async () => {
+    toast.success("Berhasil Keluar", {
+      description: "Sesi dihapus. Dialihkan ke halaman login...",
+      duration: 1200,
     });
-    setTimeout(() => {
-      router.push("/binna-banua/auth");
-    }, 1200);
+    await logout();
   };
 
   return (
@@ -95,7 +97,7 @@ export default function StudentAccountPage() {
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-tr from-sky-100 to-white p-1 shadow-[0_8px_25px_rgba(0,0,0,0.15)] flex items-center justify-center relative">
               <div className="w-full h-full rounded-full bg-slate-100 flex items-center justify-center overflow-hidden">
                 <img
-                  src="/agim.png"
+                  src={user?.avatar ?? "/agim.png"}
                   alt="Foto Profil Siswa"
                   className="w-full h-full object-cover select-none"
                 />
@@ -123,7 +125,7 @@ export default function StudentAccountPage() {
             <span>🛡️ {studentData.ssbName}</span>
             <span>•</span>
             <span className="bg-sky-900/40 px-2 py-0.5 rounded text-[10px] text-yellow-300 border border-sky-400/30">
-              Kelas {studentData.groupClass}
+              {user?.role === "parent" ? "Orang Tua" : user?.role === "teacher" ? "Pelatih" : `Kelas ${studentData.groupClass}`}
             </span>
           </span>
 
@@ -136,8 +138,9 @@ export default function StudentAccountPage() {
                 : "text-sky-100 hover:text-white"
                 }`}
             >
-              Data Pribadi
+              {user?.role === "parent" ? "Data Saya" : "Data Pribadi"}
             </button>
+            {user?.role !== "teacher" && (
             <button
               onClick={() => setActiveTab("orangTua")}
               className={`flex-1 py-2 rounded-xl text-xs font-extrabold tracking-wide transition-all duration-200 cursor-pointer ${activeTab === "orangTua"
@@ -145,15 +148,16 @@ export default function StudentAccountPage() {
                 : "text-sky-100 hover:text-white"
                 }`}
             >
-              Data Orang Tua
+              {user?.role === "parent" ? "Data Anak" : "Data Orang Tua"}
             </button>
+            )}
           </div>
         </div>
       </div>
 
       {/* CONTENT BODY - CLEAN CARD-BASED MODULAR LAYOUT (NO MORE UGLY BORING TEXT COLUMNS) */}
       <div className="p-5 max-w-md mx-auto w-full space-y-5">
-        {activeTab === "pribadi" ? (
+        {(user?.role === "parent" ? activeTab === "orangTua" : activeTab === "pribadi") ? (
           <>
             {/* KARTU 1: DATA AKADEMI SEPAK BOLA */}
             <div className="bg-white rounded-[24px] border border-slate-100 p-5 shadow-[0_4px_18px_rgba(0,0,0,0.04)] hover:shadow-md transition-shadow">

@@ -1,31 +1,53 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { User, Lock, ArrowRight, X, Sparkles } from "lucide-react";
+import { EyeIcon } from "@/components/ui/eye";
+import { EyeOffIcon } from "@/components/ui/eye-off";
+import { useLogin } from "@/lib/auth/use-login";
+import { loginInputSchema } from "@/lib/auth/schemas";
 
 export default function AuthPage() {
-  const router = useRouter();
-  // State alur: "welcome" = layar pembuka dengan foto full, "form" = modal/sheet form login naik
+  const login = useLogin();
   const [view, setView] = useState<"welcome" | "form">("welcome");
-  const [isLoading, setIsLoading] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ username?: string; password?: string }>({});
 
   const handleLogin = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    setIsLoading(true);
 
-    toast.success("Login Berhasil!", {
-      description: "Selamat datang di Portal PWA!",
-      duration: 1500,
+    const parsed = loginInputSchema.safeParse({ username, password });
+    if (!parsed.success) {
+      const next: { username?: string; password?: string } = {};
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0]);
+        if (key === "username" || key === "password") next[key] = issue.message;
+      }
+      setFieldErrors(next);
+      return;
+    }
+
+    setFieldErrors({});
+    login.mutate(parsed.data, {
+      onSuccess: ({ user }) => {
+        toast.success("Login Berhasil!", {
+          description: `Selamat datang, ${user.name}.`,
+          duration: 1500,
+        });
+      },
+      onError: (error) => {
+        toast.error("Gagal masuk", {
+          description: error.message,
+          duration: 2200,
+        });
+      },
     });
-
-    setTimeout(() => {
-      router.push("/binna-banua/dashboard/siswa");
-    }, 350);
   };
+
+  const isLoading = login.isPending;
 
   return (
     <div className="relative min-h-screen w-full flex flex-col justify-between overflow-hidden bg-slate-950 font-sans select-none">
@@ -125,11 +147,20 @@ export default function AuthPage() {
                   <input
                     type="text"
                     value={username}
-                    onChange={(e) => setUsername(e.target.value)}
+                    onChange={(e) => {
+                      setUsername(e.target.value);
+                      if (fieldErrors.username) setFieldErrors((prev) => ({ ...prev, username: undefined }));
+                    }}
+                    autoComplete="username"
                     placeholder="Masukkan username Anda..."
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-11 pr-4 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
+                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-4 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
+                      fieldErrors.username ? "border-rose-400" : "border-slate-200"
+                    }`}
                   />
                 </div>
+                {fieldErrors.username && (
+                  <p className="mt-1.5 ml-1 text-[11px] font-medium text-rose-500">{fieldErrors.username}</p>
+                )}
               </div>
 
               {/* Input Password */}
@@ -151,13 +182,34 @@ export default function AuthPage() {
                     <Lock className="w-4 h-4" />
                   </div>
                   <input
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                    }}
+                    autoComplete="current-password"
                     placeholder="••••••••"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-11 pr-4 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
+                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-12 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
+                      fieldErrors.password ? "border-rose-400" : "border-slate-200"
+                    }`}
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((open) => !open)}
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                    aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                  >
+                    {showPassword ? (
+                      <EyeOffIcon size={18} className="flex items-center" />
+                    ) : (
+                      <EyeIcon size={18} className="flex items-center" />
+                    )}
+                  </button>
                 </div>
+                {fieldErrors.password && (
+                  <p className="mt-1.5 ml-1 text-[11px] font-medium text-rose-500">{fieldErrors.password}</p>
+                )}
               </div>
 
               {/* Tombol Submit Utama - Langsung Berfungsi */}
@@ -176,8 +228,10 @@ export default function AuthPage() {
             </form>
 
             <div className="mt-5 text-center">
-              <p className="text-[11px] text-slate-400">
-                Tekan masuk tanpa isi kolom untuk langsung mengakses tes dashboard.
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                Demo: <span className="font-semibold text-slate-500">pemain</span>,{" "}
+                <span className="font-semibold text-slate-500">orangtua</span>, atau{" "}
+                <span className="font-semibold text-slate-500">pelatih</span> / password
               </p>
             </div>
           </div>

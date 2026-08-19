@@ -1,8 +1,10 @@
 "use client";
 
 import React from "react";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { usePwaUserStore } from "@/store/pwa-user-store";
+import { pathForMenuLabel } from "@/lib/nav/role-nav";
 import {
   ClipboardCheck,
   CreditCard,
@@ -20,68 +22,15 @@ import {
 
 export default function StudentDashboardPage() {
   const router = useRouter();
+  const params = useParams<{ domain?: string }>();
+  const user = usePwaUserStore((state) => state.user);
+  const domain = params.domain ?? "binna-banua";
 
   const handleItemClick = (title: string) => {
-    // Jika tombol berkaitan dengan Raport atau Evaluasi, arahkan ke rute raport!
-    if (title.includes("Raport") || title.includes("Evaluasi") || title.includes("Nilai")) {
-      toast.success("Membuka Raport Evaluasi Pemain...", { duration: 1200 });
-      router.push("/binna-banua/raport");
-      return;
-    }
-
-    // Jika tombol berkaitan dengan Absensi atau Kehadiran, arahkan ke rute absensi!
-    if (title === "Absensi" || title.includes("Kehadiran")) {
-      toast.success("Membuka Rekap Absensi Latihan...", { duration: 1200 });
-      router.push("/binna-banua/absensi");
-      return;
-    }
-
-    // Jika tombol berkaitan dengan Izin atau Sakit, arahkan ke rute izin!
-    if (title.includes("Izin") || title.includes("Sakit") || title.includes("Ketidakhadiran")) {
-      toast.success("Membuka Portal Pengajuan Izin Latihan...", { duration: 1200 });
-      router.push("/binna-banua/izin");
-      return;
-    }
-
-    // Jika tombol yang di-klik berkaitan dengan SPP, Transaksi, atau Tagihan, arahkan ke rute pembayaran!
-    if (title.includes("SPP") || title.includes("Transaksi") || title.includes("Pembayaran")) {
-      toast.success("Membuka Portal Pembayaran...", { duration: 1200 });
-      router.push("/binna-banua/pembayaran");
-      return;
-    }
-
-    // Jika tombol berkaitan dengan Turnamen, Tournament, atau Prestasi, arahkan ke rute turnamen!
-    if (title.includes("Turnamen") || title.includes("Tournament") || title.includes("Prestasi")) {
-      toast.success("Membuka Daftar Turnamen & Prestasi...", { duration: 1200 });
-      router.push("/binna-banua/turnamen");
-      return;
-    }
-
-    // Jika tombol berkaitan dengan Jadwal atau Latihan, arahkan ke rute jadwal!
-    if (title.includes("Jadwal") || title.includes("Latihan") || title.includes("Materi")) {
-      toast.success("Membuka Jadwal & Materi Latihan...", { duration: 1200 });
-      router.push("/binna-banua/jadwal");
-      return;
-    }
-
-    // Jika tombol berkaitan dengan Kelas atau Kelompok, arahkan ke rute kelas!
-    if (title.includes("Kelas") || title.includes("Kelompok")) {
-      toast.success("Membuka Daftar Kelas & Pembimbing...", { duration: 1200 });
-      router.push("/binna-banua/kelas");
-      return;
-    }
-
-    // Jika tombol berkaitan dengan Profil SSB, arahkan ke rute profil-ssb!
-    if (title.includes("Profil") || title.includes("SSB")) {
-      toast.success("Membuka Profil Resmi SSB...", { duration: 1200 });
-      router.push("/binna-banua/profil-ssb");
-      return;
-    }
-
-    // Jika tombol berkaitan dengan Pelanggaran atau Sanksi, arahkan ke rute pelanggaran!
-    if (title.includes("Pelanggaran") || title.includes("Sanksi")) {
-      toast.success("Membuka Catatan Kedisiplinan & Sanksi...", { duration: 1200 });
-      router.push("/binna-banua/pelanggaran");
+    const path = pathForMenuLabel(domain, title);
+    if (path) {
+      toast.success(`Membuka ${title}...`, { duration: 1000 });
+      router.push(path);
       return;
     }
 
@@ -120,7 +69,7 @@ export default function StudentDashboardPage() {
           <div className="flex items-center space-x-2 sm:space-x-2.5 flex-shrink-0">
             <div className="flex flex-col items-end">
               <span className="font-bold text-xs sm:text-sm leading-tight text-white drop-shadow">
-                Imanda
+                {user?.name ?? "Pemain"}
               </span>
               <button
                 onClick={() => handleItemClick("Membership Premium")}
@@ -131,11 +80,11 @@ export default function StudentDashboardPage() {
             </div>
             {/* Avatar */}
             <div
-              onClick={() => router.push("/binna-banua/dashboard/akun")}
+              onClick={() => router.push(`/${domain}/dashboard/akun`)}
               className="w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-white shadow-md overflow-hidden bg-sky-200 flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform"
               title="Buka Akun Profil"
             >
-              <img src="/agim.png" alt="Avatar Profil" className="w-full h-full object-cover" />
+              <img src={user?.avatar ?? "/agim.png"} alt="Avatar Profil" className="w-full h-full object-cover" />
             </div>
           </div>
         </div>
