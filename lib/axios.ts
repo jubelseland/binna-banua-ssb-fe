@@ -1,52 +1,42 @@
 import axios from "axios";
-
-// Logic penentuan baseURL per subdomain ( Sesuai spesifikasi referensi one-school-pwa )
-const getBaseURL = () => {
-  if (typeof window === "undefined") {
-    return "https://api.footballschool.id/v1";
-  }
-  
-  const hostname = window.location.hostname;
-  const protocol = window.location.protocol;
-  
-  if (hostname.includes("localhost") || hostname.includes("127.0.0.1")) {
-    // Development fallback / local proxy simulasi
-    return "https://staging-api.footballschool.id/v1";
-  }
-  
-  if (hostname.includes(".") && !hostname.startsWith("www.")) {
-    // Production: hostname-nya langsung jadi base API
-    return `${protocol}//${hostname}/api/v1`;
-  }
-  
-  return "https://api.footballschool.id/v1";
-};
+import { getApiBaseUrl } from "@/lib/auth/config";
+import { tokenStore } from "@/lib/auth/token";
+import { usePwaUserStore } from "@/store/pwa-user-store";
 
 export const axiosInstance = axios.create({
-  baseURL: getBaseURL(),
+  baseURL: getApiBaseUrl(),
   timeout: 10000,
   headers: {
     "Content-Type": "application/json",
   },
 });
 
-// Interceptor otomatis menyisipkan token Bearer dari pwa-user-storage (localStorage)
 axiosInstance.interceptors.request.use((config) => {
-  if (typeof window !== "undefined") {
-    try {
-      const storage = localStorage.getItem("pwa-user-storage");
-      if (storage) {
-        const parsed = JSON.parse(storage);
-        const token = parsed?.state?.user?.token;
-        if (token && config.headers) {
-          config.headers.Authorization = `Bearer ${token}`;
-        }
-      }
-    } catch (error) {
-      console.error("Failed to parse pwa-user-storage for token interceptor", error);
-    }
+  config.baseURL = getApiBaseUrl();
+  const token = tokenStore.get();
+  if (token && config.headers) {
+    config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
+
+axiosInstance.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const url = String(error?.config?.url ?? "");
+    const isAuthEndpoint = url.includes("/auth/login") || url.includes("/auth/logout");
+
+    if (status === 401 && !isAuthEndpoint && typeof window !== "undefined") {
+      usePwaUserStore.getState().clearSession();
+      const domain = window.location.pathname.split("/").filter(Boolean)[0] ?? "binna-banua";
+      if (!window.location.pathname.includes("/auth")) {
+        window.location.replace(`/${domain}/auth`);
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
 
 export default axiosInstance;
