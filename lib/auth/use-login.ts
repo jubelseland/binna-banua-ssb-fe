@@ -21,7 +21,7 @@ export function useLogin() {
       setSession(user, token);
       queryClient.setQueryData(["auth", "me"], user);
       const domain = params.domain ?? user.schoolDomain ?? "binna-banua";
-      router.replace(homePathForUser(domain, user));
+      router.replace(homePathForUser(user));
     },
   });
 }

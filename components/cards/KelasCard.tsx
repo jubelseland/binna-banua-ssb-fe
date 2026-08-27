@@ -21,9 +21,11 @@ interface KelasCardProps {
   item: ClassGroup;
   isOpen: boolean;
   onToggle: (id: string) => void;
+  renderActions?: React.ReactNode;
+  userClassLabel?: string;
 }
 
-export function KelasCard({ item, isOpen, onToggle }: KelasCardProps) {
+export function KelasCard({ item, isOpen, onToggle, renderActions, userClassLabel = "Kelas Anak Anda" }: KelasCardProps) {
   return (
     <div
       className={`bg-white rounded-[20px] transition-all duration-200 overflow-hidden border ${
@@ -58,7 +60,7 @@ export function KelasCard({ item, isOpen, onToggle }: KelasCardProps) {
               {item.isUserClass && (
                 <span className="bg-amber-50 text-amber-700 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-amber-200 flex items-center gap-1 flex-shrink-0">
                   <Sparkles className="w-3 h-3 text-amber-500 fill-amber-500" />
-                  Kelas Anak Anda
+                  {userClassLabel}
                 </span>
               )}
             </div>
@@ -119,6 +121,12 @@ export function KelasCard({ item, isOpen, onToggle }: KelasCardProps) {
           <div className="border-t border-slate-100 pt-2 text-[11px] text-slate-400 text-center italic font-normal">
             Seluruh pelatih terlisensi resmi di bawah pengawasan Direktur Teknik SSB.
           </div>
+
+          {renderActions && (
+            <div className="pt-2 border-t border-slate-100 mt-2">
+              {renderActions}
+            </div>
+          )}
 
         </div>
       )}
