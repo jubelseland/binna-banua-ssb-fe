@@ -1,17 +1,15 @@
 "use client";
 
 import React from "react";
-import { useParams, usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { getDockTabs, isDockTabActive } from "@/lib/nav/role-nav";
 
 export function MobileDock() {
   const router = useRouter();
   const pathname = usePathname();
-  const params = useParams<{ domain?: string }>();
   const role = usePwaUserStore((state) => state.user?.role) ?? "student";
-  const domain = params.domain ?? "binna-banua";
-  const tabs = getDockTabs(domain, role);
+  const tabs = getDockTabs(role);
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 flex justify-center pointer-events-none">

@@ -7,10 +7,8 @@ import { tokenStore } from "@/lib/auth/token";
 import { homePathForUser } from "@/lib/nav/role-nav";
 
 export function AuthGate({
-  domain,
   children,
 }: {
-  domain: string;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -36,14 +34,14 @@ export function AuthGate({
 
     if (isAuthRoute && sessionOk) {
       const user = usePwaUserStore.getState().user;
-      router.replace(user ? homePathForUser(domain, user) : `/${domain}/dashboard/siswa`);
+      router.replace(user ? homePathForUser(user) : `/siswa/dashboard`);
       return;
     }
 
     if (!isAuthRoute && !sessionOk) {
-      router.replace(`/${domain}/auth`);
+      router.replace(`/auth`);
     }
-  }, [domain, hydrated, isAuthRoute, isAuthenticated, router]);
+  }, [hydrated, isAuthRoute, isAuthenticated, router]);
 
   if (!hydrated) {
     return (
