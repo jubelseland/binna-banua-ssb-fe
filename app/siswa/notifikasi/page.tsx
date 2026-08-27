@@ -103,7 +103,7 @@ export default function StudentNotificationsPage() {
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
-      
+
       {/* TOP STICKY HEADER - CLEAN & UNCLUTTERED */}
       <div className="bg-white px-5 pt-7 pb-4 sticky top-0 z-30 shadow-xs border-b border-slate-100 transition-all">
         <div className="flex items-center justify-between">
@@ -117,7 +117,7 @@ export default function StudentNotificationsPage() {
             </button>
             <div>
               <h1 className="text-lg font-bold text-slate-900">
-                Notifikasi & Pengumuman
+                Notifikasi & Pengumuman pada bapak bapak
               </h1>
             </div>
           </div>
@@ -135,7 +135,7 @@ export default function StudentNotificationsPage() {
 
       {/* WRAPPER KONTEN */}
       <div className="p-5 max-w-lg mx-auto w-full space-y-4">
-        
+
         {/* BANNER INFORMASI RINGKAS */}
         <div className="bg-white border border-slate-100 p-4 rounded-2xl flex items-center justify-between shadow-[0_2px_12px_rgba(0,0,0,0.02)]">
           <div className="flex items-center space-x-3">
@@ -181,11 +181,10 @@ export default function StudentNotificationsPage() {
               <div
                 key={item.id}
                 onClick={() => handleCardClick(item)}
-                className={`bg-white rounded-[22px] p-5 transition-all duration-200 cursor-pointer group border relative overflow-hidden ${
-                  item.isUnread
+                className={`bg-white rounded-[22px] p-5 transition-all duration-200 cursor-pointer group border relative overflow-hidden ${item.isUnread
                     ? "border-sky-300/80 shadow-sm bg-gradient-to-br from-white via-white to-sky-50/15"
                     : "border-slate-200/70 hover:border-slate-300 shadow-[0_2px_10px_rgba(0,0,0,0.02)]"
-                }`}
+                  }`}
               >
                 {/* PENANDA TITIK BELUM DIBACA */}
                 {item.isUnread && (
