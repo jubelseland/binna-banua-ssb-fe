@@ -209,7 +209,7 @@ export default function CoachIzinPage() {
 
               <div className="pl-2 pr-1 mb-4">
                 <p className="text-[12px] text-slate-600 leading-relaxed font-medium bg-slate-50 p-3 rounded-2xl border border-slate-100">
-                  "{req.reason}"
+                  &quot;{req.reason}&quot;
                 </p>
                 <div className="flex items-center text-[10px] font-semibold text-slate-400 mt-2.5 ml-1">
                   <CalendarDays className="w-3.5 h-3.5 mr-1.5 text-slate-300" /> {req.date}
@@ -238,7 +238,7 @@ export default function CoachIzinPage() {
           <div className="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center text-center">
             <Filter className="w-10 h-10 text-slate-300 mb-3" />
             <h4 className="text-[13px] font-bold text-slate-600">Tidak Ada Data</h4>
-            <p className="text-[11px] text-slate-400 mt-1">Belum ada pengajuan izin dengan status "{activeTab}"</p>
+          <p className="text-[11px] text-slate-400 mt-1">Belum ada pengajuan izin dengan status &quot;{activeTab}&quot;</p>
           </div>
         )}
       </div>
