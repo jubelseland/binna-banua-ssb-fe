@@ -14,8 +14,10 @@ import {
   BookOpen,
   TrendingUp,
   MapPin,
-  BarChart3
+  BarChart3,
+  Calendar
 } from "lucide-react";
+import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { toast } from "sonner";
@@ -24,6 +26,28 @@ export default function TeacherDashboardPage() {
   const router = useRouter();
   const user = usePwaUserStore((state) => state.user);
   const userName = user?.name || "Budi Wijaya";
+
+  // Ambil jadwal mulai dari hari ini ke depan
+  const today = new Date();
+  const todayDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  
+  const { data: rawSchedules = [], isLoading: isSchedulesLoading } = useCoachSchedules({
+    date_from: todayDate,
+    sort: "session_date" // Sort Ascending agar yang terdekat ada di index 0
+  });
+
+  // Cari tanggal terdekat (hari berjalan ATAU hari mendatang terdekat)
+  const closestDate = rawSchedules.length > 0 ? rawSchedules[0].session_date : null;
+  
+  // Filter jadwal agar hanya menampilkan jadwal di tanggal terdekat tersebut
+  const schedules = closestDate 
+    ? rawSchedules.filter(sch => sch.session_date === closestDate) 
+    : [];
+
+  // Teks judul untuk UI
+  const isToday = closestDate === todayDate;
+  const scheduleTitle = isToday ? "Itinerary Melatih Hari Ini" : closestDate ? `Itinerary Terdekat (${new Date(closestDate).toLocaleDateString('id-ID', {day: 'numeric', month: 'short'})})` : "Itinerary Melatih";
+
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
@@ -39,7 +63,7 @@ export default function TeacherDashboardPage() {
             <div className="relative w-14 h-14 rounded-full bg-white p-0.5 shadow-md">
               <div className="w-full h-full rounded-full overflow-hidden bg-slate-200">
                 <img 
-                  src={user?.avatar || "/agim.png"} 
+                  src={user?.avatar_url || "/agim.png"} 
                   alt="Avatar Pelatih" 
                   className="w-full h-full object-cover"
                 />
@@ -186,62 +210,62 @@ export default function TeacherDashboardPage() {
         {/* 5. JADWAL MELATIH */}
         <div>
           <div className="flex items-center justify-between px-1 mb-3">
-            <h2 className="text-sm font-bold text-slate-800">Itinerary Melatih</h2>
+            <h2 className="text-sm font-bold text-slate-800">{scheduleTitle}</h2>
             <button className="text-[11px] font-bold text-blue-600 hover:text-blue-800">Ubah Jadwal</button>
           </div>
           <div className="relative pl-5">
             {/* Garis vertikal timeline */}
             <div className="absolute left-[7px] top-2 bottom-4 w-0.5 bg-slate-200" />
             
-            {/* Item 1 */}
-            <div className="relative bg-white rounded-2xl p-4 border border-slate-100 shadow-sm mb-4">
-              <div className="absolute top-4 -left-[19px] w-4 h-4 bg-blue-50 rounded-full border-[3px] border-white flex items-center justify-center shadow-sm">
-                <div className="w-1.5 h-1.5 bg-blue-500 rounded-full" />
+            {isSchedulesLoading ? (
+              <div className="text-center py-4 text-xs font-medium text-slate-500 animate-pulse">Memuat jadwal...</div>
+            ) : schedules.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-10 px-4 text-center border border-dashed border-slate-300 rounded-2xl bg-slate-50/50 mt-2 mb-4">
+                <div className="w-12 h-12 bg-white shadow-sm text-slate-400 rounded-full flex items-center justify-center mb-3 border border-slate-100">
+                  <Calendar className="w-5 h-5 text-slate-400" />
+                </div>
+                <span className="text-[13px] font-bold text-slate-700">Waktu Kosong (Free Time)</span>
+                <span className="text-[11px] font-medium text-slate-500 mt-1 max-w-[220px]">
+                  Tidak ada agenda melatih untuk hari ini maupun waktu dekat. Waktunya istirahat!
+                </span>
               </div>
-              <div className="flex justify-between items-start">
-                <div>
-                  <span className="inline-flex items-center justify-center bg-blue-50 text-blue-700 text-[9px] font-bold px-2 py-0.5 rounded uppercase tracking-wider mb-1.5 border border-blue-100">KU-15</span>
-                  <h3 className="text-[13px] font-bold text-slate-800 leading-tight">Latihan Fisik & Stamina</h3>
-                </div>
-                <div className="bg-slate-50 border border-slate-100 px-2 py-1 rounded-lg text-center min-w-[50px]">
-                  <span className="block text-[11px] font-extrabold text-slate-700">15:00</span>
-                  <span className="block text-[9px] font-medium text-slate-400">16:30</span>
-                </div>
-              </div>
-              <div className="mt-3 flex items-center space-x-3 text-[10px] font-medium text-slate-500">
-                <div className="flex items-center">
-                  <MapPin className="w-3 h-3 mr-1 text-slate-400" /> Lapangan Utama
-                </div>
-                <div className="flex items-center">
-                  <Users className="w-3 h-3 mr-1 text-slate-400" /> 18 Pemain
-                </div>
-              </div>
-            </div>
-            
-            {/* Item 2 */}
-            <div className="relative bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <div className="absolute top-4 -left-[19px] w-4 h-4 bg-orange-50 rounded-full border-[3px] border-white flex items-center justify-center shadow-sm">
-                <div className="w-1.5 h-1.5 bg-orange-500 rounded-full" />
-              </div>
-              <div className="flex justify-between items-start">
-                <div>
-                  <span className="inline-flex items-center justify-center bg-orange-50 text-orange-700 text-[9px] font-bold px-2 py-0.5 rounded uppercase tracking-wider mb-1.5 border border-orange-100">KU-17</span>
-                  <h3 className="text-[13px] font-bold text-slate-800 leading-tight">Taktikal Menyerang</h3>
-                </div>
-                <div className="bg-slate-50 border border-slate-100 px-2 py-1 rounded-lg text-center min-w-[50px]">
-                  <span className="block text-[11px] font-extrabold text-slate-700">16:30</span>
-                  <span className="block text-[9px] font-medium text-slate-400">18:00</span>
-                </div>
-              </div>
-              <div className="mt-3 flex items-center space-x-3 text-[10px] font-medium text-slate-500">
-                <div className="flex items-center">
-                  <MapPin className="w-3 h-3 mr-1 text-slate-400" /> Lapangan B
-                </div>
-                <div className="flex items-center">
-                  <Users className="w-3 h-3 mr-1 text-slate-400" /> 22 Pemain
-                </div>
-              </div>
-            </div>
+            ) : (
+              schedules.map((schedule, idx) => {
+                const themes = [
+                  { wrapper: "bg-blue-50", dot: "bg-blue-500", text: "text-blue-700", border: "border-blue-100" },
+                  { wrapper: "bg-orange-50", dot: "bg-orange-500", text: "text-orange-700", border: "border-orange-100" },
+                  { wrapper: "bg-emerald-50", dot: "bg-emerald-500", text: "text-emerald-700", border: "border-emerald-100" },
+                ];
+                const theme = themes[idx % themes.length];
+                return (
+                  <div key={schedule.id} className="relative bg-white rounded-2xl p-4 border border-slate-100 shadow-sm mb-4">
+                    <div className={`absolute top-4 -left-[19px] w-4 h-4 ${theme.wrapper} rounded-full border-[3px] border-white flex items-center justify-center shadow-sm`}>
+                      <div className={`w-1.5 h-1.5 ${theme.dot} rounded-full`} />
+                    </div>
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <span className={`inline-flex items-center justify-center ${theme.wrapper} ${theme.text} text-[9px] font-bold px-2 py-0.5 rounded uppercase tracking-wider mb-1.5 border ${theme.border}`}>
+                          {schedule.batch?.name || "UMUM"}
+                        </span>
+                        <h3 className="text-[13px] font-bold text-slate-800 leading-tight">{schedule.notes || "Latihan Rutin"}</h3>
+                      </div>
+                      <div className="bg-slate-50 border border-slate-100 px-2 py-1 rounded-lg text-center min-w-[50px]">
+                        <span className="block text-[11px] font-extrabold text-slate-700">{schedule.start_time.substring(0, 5)}</span>
+                        <span className="block text-[9px] font-medium text-slate-400">{schedule.end_time.substring(0, 5)}</span>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex items-center space-x-3 text-[10px] font-medium text-slate-500">
+                      <div className="flex items-center">
+                        <MapPin className="w-3 h-3 mr-1 text-slate-400" /> {schedule.location || "Belum ditentukan"}
+                      </div>
+                      <div className="flex items-center">
+                        <Users className="w-3 h-3 mr-1 text-slate-400" /> 18 Pemain
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
 
@@ -268,7 +292,10 @@ export default function TeacherDashboardPage() {
         {/* 7. PENGUMUMAN TERBARU */}
         <div>
           <h2 className="text-sm font-bold text-slate-800 mb-3 px-1">Pengumuman Terbaru</h2>
-          <div className="bg-white rounded-[24px] p-4 shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-slate-100 flex items-start space-x-3.5 mb-6">
+          <div 
+            onClick={() => router.push('/pelatih/pengumuman/briefing-pelatih')}
+            className="bg-white rounded-[24px] p-4 shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-slate-100 flex items-start space-x-3.5 mb-6 cursor-pointer hover:border-blue-200 hover:shadow-md transition-all group"
+          >
             <div className="w-10 h-10 rounded-[14px] bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
               <Megaphone className="w-4 h-4" />
             </div>

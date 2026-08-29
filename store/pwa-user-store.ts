@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import { AuthUser } from "@/lib/auth/schemas";
+import { AuthUser } from "@/lib/api/auth/auth.schemas";
 import { tokenStore } from "@/lib/auth/token";
 
 interface PwaUserState {

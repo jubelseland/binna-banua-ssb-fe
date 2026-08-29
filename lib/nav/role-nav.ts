@@ -14,7 +14,7 @@ import {
   User,
   type LucideIcon,
 } from "lucide-react";
-import type { AuthUser, UserRole } from "@/lib/auth/schemas";
+import type { AuthUser, UserRole } from "@/lib/api/auth/auth.schemas";
 
 export function homePathForUser(user: Pick<AuthUser, "role">) {
   if (user.role === "parent") return `/orang-tua/dashboard`;

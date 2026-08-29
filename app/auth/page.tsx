@@ -6,16 +6,25 @@ import { User, Lock, ArrowRight, X, Sparkles } from "lucide-react";
 import { EyeIcon } from "@/components/ui/eye";
 import { EyeOffIcon } from "@/components/ui/eye-off";
 import { useLogin } from "@/lib/auth/use-login";
-import { loginInputSchema } from "@/lib/auth/schemas";
+import { loginInputSchema } from "@/lib/api/auth/auth.schemas";
+
+import { authService } from "@/lib/api/auth/auth.service";
 
 export default function AuthPage() {
   const login = useLogin();
-  const [view, setView] = useState<"welcome" | "form">("welcome");
+  const [view, setView] = useState<"welcome" | "form" | "forgot-password" | "reset-password">("welcome");
   const [roleMode, setRoleMode] = useState<"siswa" | "pelatih">("siswa");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ username?: string; password?: string }>({});
+
+  // Lupa Password State
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [resetToken, setResetToken] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [isResetting, setIsResetting] = useState(false);
 
   const handleLogin = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -49,6 +58,58 @@ export default function AuthPage() {
   };
 
   const isLoading = login.isPending;
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!forgotEmail) {
+      toast.error("Gagal", { description: "Email harus diisi" });
+      return;
+    }
+    try {
+      setIsResetting(true);
+      const res = await authService.forgotPassword(forgotEmail);
+      if (res.data?.token) {
+        setResetToken(res.data.token);
+        setView("reset-password");
+        toast.success("Berhasil", { description: "Token reset diterima (Staging Mode)" });
+      } else {
+        toast.error("Gagal", { description: "Token tidak ditemukan di respon" });
+      }
+    } catch (error: any) {
+      toast.error("Gagal mengirim email reset", { description: error.message });
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      toast.error("Gagal", { description: "Konfirmasi password tidak cocok" });
+      return;
+    }
+    if (newPassword.length < 6) {
+      toast.error("Gagal", { description: "Password minimal 6 karakter" });
+      return;
+    }
+    try {
+      setIsResetting(true);
+      await authService.resetPassword({
+        token: resetToken,
+        email: forgotEmail,
+        password: newPassword,
+        password_confirmation: confirmPassword,
+      });
+      toast.success("Berhasil", { description: "Password berhasil diubah. Silakan login." });
+      setView("form");
+      setPassword(newPassword);
+      setUsername(forgotEmail);
+    } catch (error: any) {
+      toast.error("Gagal reset password", { description: error.message });
+    } finally {
+      setIsResetting(false);
+    }
+  };
 
   return (
     <div className="relative min-h-screen w-full flex flex-col justify-between overflow-hidden bg-slate-950 font-sans select-none">
@@ -194,7 +255,7 @@ export default function AuthPage() {
                   </label>
                   <button
                     type="button"
-                    onClick={() => toast.info("Fitur pemulihan sandi dapat dikontak melalui pelatih.")}
+                    onClick={() => setView("forgot-password")}
                     className="text-[11px] text-sky-600 font-semibold hover:underline focus:outline-none"
                   >
                     Lupa Password?
@@ -257,6 +318,163 @@ export default function AuthPage() {
                 <span className="font-semibold text-slate-500">pelatih</span> / password
               </p>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW 3: FORGOT PASSWORD */}
+      {view === "forgot-password" && (
+        <div className="relative z-10 flex-1 flex flex-col justify-between pt-8 animate-in fade-in duration-300">
+          <div className="px-6 flex items-center justify-between text-white">
+            <button
+              onClick={() => setView("form")}
+              className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
+              aria-label="Kembali"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200">
+              Lupa Password
+            </span>
+            <div className="w-9" />
+          </div>
+
+          <div className="text-center px-6 my-auto py-4">
+            <h2 className="text-2xl font-black italic tracking-wider uppercase text-white drop-shadow-md">
+              PEMULIHAN AKUN
+            </h2>
+            <p className="text-xs text-slate-200 mt-1 font-light">
+              Masukkan email Anda untuk mereset sandi
+            </p>
+          </div>
+
+          <div className="bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4">
+            <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />
+
+            <form onSubmit={handleForgotPassword} className="space-y-4">
+              <div>
+                <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
+                  Email Akun Anda
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+                    <User className="w-4 h-4" />
+                  </div>
+                  <input
+                    type="email"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    placeholder="Contoh: user@example.com"
+                    required
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-11 pr-4 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3">
+                <button
+                  type="submit"
+                  disabled={isResetting}
+                  className="w-full bg-sky-600 hover:bg-sky-700 active:scale-[0.98] text-white font-bold py-3.5 rounded-xl shadow-md hover:shadow-lg flex items-center justify-center space-x-2 transition-all duration-150 cursor-pointer disabled:opacity-70"
+                >
+                  <span className="text-sm font-extrabold tracking-wide uppercase">
+                    {isResetting ? "Memproses..." : "Kirim Kode Reset"}
+                  </span>
+                  {!isResetting && <ArrowRight className="w-4 h-4 text-sky-100" />}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW 4: RESET PASSWORD (Setelah dapat token) */}
+      {view === "reset-password" && (
+        <div className="relative z-10 flex-1 flex flex-col justify-between pt-8 animate-in fade-in duration-300">
+          <div className="px-6 flex items-center justify-between text-white">
+            <button
+              onClick={() => setView("forgot-password")}
+              className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
+              aria-label="Kembali"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200">
+              Buat Sandi Baru
+            </span>
+            <div className="w-9" />
+          </div>
+
+          <div className="text-center px-6 my-auto py-4">
+            <h2 className="text-xl font-black tracking-wider text-white drop-shadow-md">
+              KODE DITERIMA
+            </h2>
+            <p className="text-xs text-slate-200 mt-1 font-light">
+              Masukkan password baru Anda di bawah ini
+            </p>
+          </div>
+
+          <div className="bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4">
+            <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />
+
+            <form onSubmit={handleResetPassword} className="space-y-4">
+              <div>
+                <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
+                  Password Baru
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Minimal 6 karakter"
+                    required
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-11 pr-12 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400"
+                  >
+                    {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
+                  Konfirmasi Password Baru
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Ulangi password baru"
+                    required
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-11 pr-12 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3">
+                <button
+                  type="submit"
+                  disabled={isResetting}
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold py-3.5 rounded-xl shadow-md flex items-center justify-center space-x-2 transition-all duration-150 disabled:opacity-70"
+                >
+                  <span className="text-sm font-extrabold tracking-wide uppercase">
+                    {isResetting ? "Menyimpan..." : "Simpan Password"}
+                  </span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

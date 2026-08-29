@@ -91,7 +91,7 @@ export default function StudentDashboardPage() {
               className="w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-white shadow-md overflow-hidden bg-sky-200 flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform"
               title="Buka Akun Profil"
             >
-              <img src={user?.avatar ?? "/agim.png"} alt="Avatar Profil" className="w-full h-full object-cover" />
+              <img src={user?.avatar_url ?? "/agim.png"} alt="Avatar Profil" className="w-full h-full object-cover" />
             </div>
           </div>
         </div>
@@ -207,7 +207,10 @@ export default function StudentDashboardPage() {
             <p className="text-xs text-blue-100 mb-4 opacity-90 leading-relaxed pr-8">
               Segera daftarkan diri pada seleksi internal akademi dan jadilah juara mewakili Binna Banua.
             </p>
-            <button className="bg-white text-blue-700 hover:bg-slate-50 transition-colors font-bold text-xs px-4 py-2 rounded-xl flex items-center gap-1 w-fit shadow-sm">
+            <button 
+              onClick={() => router.push('/siswa/pengumuman/turnamen-musim-panas')}
+              className="bg-white text-blue-700 hover:bg-slate-50 transition-colors font-bold text-xs px-4 py-2 rounded-xl flex items-center gap-1 w-fit shadow-sm cursor-pointer"
+            >
               Lihat Detail <ChevronRight className="w-4 h-4" />
             </button>
           </div>

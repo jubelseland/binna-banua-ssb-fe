@@ -2,8 +2,8 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
-import { loginRequest, homePathForUser } from "@/lib/auth/api";
-import { loginInputSchema, type LoginInput } from "@/lib/auth/schemas";
+import { loginRequest, homePathForUser } from "@/lib/api/auth/auth.handlers";
+import { loginInputSchema, type LoginInput } from "@/lib/api/auth/auth.schemas";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 
 export function useLogin() {
@@ -20,8 +20,8 @@ export function useLogin() {
     onSuccess: ({ user, token }) => {
       setSession(user, token);
       queryClient.setQueryData(["auth", "me"], user);
-      const domain = params.domain ?? user.schoolDomain ?? "binna-banua";
-      router.replace(homePathForUser(user));
+      const nextPath = homePathForUser(user);
+      router.push(nextPath);
     },
   });
 }

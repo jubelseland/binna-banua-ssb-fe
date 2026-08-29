@@ -1,6 +1,6 @@
-import { AuthUser } from "@/lib/auth/schemas";
+import { AuthUser } from "@/lib/api/auth/auth.schemas";
 
-export type { AuthUser, UserRole } from "@/lib/auth/schemas";
+export type { AuthUser, UserRole } from "@/lib/api/auth/auth.schemas";
 export type PwaUser = AuthUser;
 
 export interface SchoolConfig {

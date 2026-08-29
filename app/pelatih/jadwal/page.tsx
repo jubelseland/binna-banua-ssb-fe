@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
+import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
 import {
   ArrowLeft,
   Calendar,
@@ -36,6 +37,8 @@ interface TrainingSession {
 
 export default function TeacherSchedulePage() {
   const router = useRouter();
+  
+  const { data: apiSchedules, isLoading: isSchedulesLoading } = useCoachSchedules({ sort: "-session_date" });
 
   // STATE MANAGEMENT
   const [currentView, setCurrentView] = useState<"main" | "detail_materi">("main");
@@ -54,67 +57,34 @@ export default function TeacherSchedulePage() {
     { day: "Sen", date: "31", hasTraining: true, isToday: true },
   ];
 
-  // DATA SESI TERPADU (JADWAL & MATERI SINGKRON)
-  const sessions: TrainingSession[] = [
-    {
-      id: "ses-1",
-      dateStr: "31",
-      dayName: "Senin",
-      fullDate: "31 Agustus 2026",
-      time: "07:00 - 10:00",
-      location: "Stadion Pakansari, Cibinong",
-      ku: "KU-10 - KU-12",
-      coach: "Coach Shin Tae-yong",
-      coachRole: "Pelatih Kepala (Head Coach)",
-      topicTitle: "Teknik Menendang Bola (Kicking Mastery)",
-      description: "Cara menendang bola dengan akurat menggunakan berbagai titik sentuh kaki untuk passing maupun shooting keras:",
+  // DATA SESI TERPADU (JADWAL & MATERI SINGKRON) DARI API + FALLBACK DUMMY
+  const todayIso = new Date().toISOString().split('T')[0];
+  const sessions: TrainingSession[] = apiSchedules ? apiSchedules.map((sch) => {
+    const schDate = new Date(sch.session_date);
+    const dayNames = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+    const monthNames = ["Agustus", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    
+    return {
+      id: sch.id,
+      dateStr: schDate.getDate().toString(),
+      dayName: dayNames[schDate.getDay()],
+      fullDate: `${schDate.getDate()} ${monthNames[schDate.getMonth()]} ${schDate.getFullYear()}`,
+      time: `${sch.start_time.substring(0, 5)} - ${sch.end_time.substring(0, 5)}`,
+      location: sch.location || "Lapangan Utama",
+      ku: sch.batch?.name || "UMUM",
+      coach: sch.coach?.name || "Coach Dummy",
+      coachRole: "Pelatih Kepala (Dummy)", 
+      topicTitle: sch.notes || "Materi Latihan Reguler",
+      description: "Cara menendang bola dengan akurat menggunakan berbagai titik sentuh kaki untuk passing maupun shooting keras: (Data Dummy karena API belum punya kolom ini)",
       steps: [
-        "Teknik menendang bola dengan kaki bagian dalam (Inside Foot Pass untuk akurasi pendek).",
-        "Teknik menendang bola dengan punggung kaki (Instep / Laces Drive untuk tembakan keras).",
-        "Teknik menendang bola dengan punggung kaki bagian dalam (Curling / Melengkungkan bola).",
-        "Teknik menendang bola dengan punggung kaki bagian luar (Outside Trivela Pass).",
+        "Teknik menendang bola dengan kaki bagian dalam.",
+        "Teknik menendang bola dengan punggung kaki.",
+        "Teknik menendang bola dengan punggung kaki bagian dalam.",
+        "Teknik menendang bola dengan punggung kaki bagian luar.",
       ],
-      isToday: true,
-    },
-    {
-      id: "ses-2",
-      dateStr: "28",
-      dayName: "Jumat",
-      fullDate: "28 Agustus 2026",
-      time: "15:30 - 18:00",
-      location: "Lapangan Jagorawi Sports Camp",
-      ku: "KU-13 - KU-15",
-      coach: "Coach Luis Milla",
-      coachRole: "Pelatih Taktikal Squad Utama",
-      topicTitle: "Transisi Bertahan & Gegenpressing",
-      description: "Melatih kecepatan reaksi pemain sesaat setelah kehilangan bola di zona permainan lawan (Counter Pressing):",
-      steps: [
-        "Reaksi 5 detik pertama pasca kehilangan bola di area tengah.",
-        "Menutup jalur pasokan bola (passing lane) pemain lawan terdekat.",
-        "Koordinasi pressing bersama 3 pemain depan (Triangle Press).",
-        "Transisi mundur seimbang jika lawan berhasil merotasi ke sayap.",
-      ],
-    },
-    {
-      id: "ses-3",
-      dateStr: "26",
-      dayName: "Rabu",
-      fullDate: "26 Agustus 2026",
-      time: "15:30 - 18:00",
-      location: "Lapangan Karang Pawitan",
-      ku: "KU-16 - KU-18",
-      coach: "Coach Zinedine Zidane",
-      coachRole: "Direktur Teknik & Pro-Development",
-      topicTitle: "Visi Bermain & Finishing Chipped Ball",
-      description: "Meningkatkan kecerdasan visi permainan di sepertiga akhir lapangan (Final Third) serta teknik eksekusi tenang:",
-      steps: [
-        "Scanning lapangan 360 derajat sebelum menerima umpan (Head-up scan).",
-        "Sentuhan pertama progresif (Progressive First Touch ke arah gawang).",
-        "Teknik mencungkil bola (Chipped / Lob Ball) saat kiper maju meninggalkan garis.",
-        "Posisi penempatan badan saat menerima umpan silang mendatar.",
-      ],
-    },
-  ];
+      isToday: sch.session_date === todayIso,
+    };
+  }) : [];
 
   const handleOpenDetail = (item: TrainingSession) => {
     setSelectedSession(item);

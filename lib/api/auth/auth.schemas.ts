@@ -1,15 +1,25 @@
 import { z } from "zod";
 
-export const userRoleSchema = z.enum(["student", "teacher", "parent"]);
+export const userRoleSchema = z.enum(["student", "teacher", "parent", "pelatih", "siswa"]);
 
 export const authUserSchema = z.object({
-  id: z.coerce.string().min(1),
-  name: z.string().min(1),
-  email: z.string().min(1),
-  role: userRoleSchema,
-  avatar: z.string().nullable().optional(),
-  badge: z.string().nullable().optional(),
-  schoolDomain: z.string().optional(),
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  role: userRoleSchema.optional(), // Keep for backwards compatibility
+  roles: z.array(z.string()).optional(),
+  avatar_url: z.string().nullable().optional(),
+  phone: z.string().nullable().optional(),
+  profiles: z.object({
+    student: z.any().nullable().optional(),
+    employee: z.any().nullable().optional(),
+    coach: z.object({
+      id: z.string().optional(),
+      phone: z.string().nullable().optional(),
+      join_date: z.string().nullable().optional(),
+      specialization: z.string().nullable().optional(),
+    }).nullable().optional(),
+  }).optional(),
 });
 
 export const loginInputSchema = z.object({
@@ -19,7 +29,6 @@ export const loginInputSchema = z.object({
 
 export const loginResponseSchema = z.object({
   token: z.string().min(1),
-  token_type: z.string().optional(),
   user: authUserSchema,
 });
 

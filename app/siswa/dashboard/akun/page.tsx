@@ -33,25 +33,27 @@ export default function StudentAccountPage() {
   const user = me ?? storedUser;
   const [activeTab, setActiveTab] = useState<"pribadi" | "orangTua">("pribadi");
 
+  const studentProfile = user?.profiles?.student;
+
   // Data Siswa yang direkreasikan persis dari rujukan foto Anda namun dengan visual super-rapi
   const studentData = {
-    fullName: user?.name ?? "Pemain SSB",
-    nickname: "Mei",
+    fullName: user?.name ?? studentProfile?.name ?? "Pemain SSB",
+    nickname: "Mei", // Dummy
     ssbName: "SSB Binna Banua",
-    griisId: "1706180000",
-    birthPlace: "California",
-    birthDate: "08-Mar-2006",
-    age: "17 tahun",
-    gender: "Perempuan",
-    religion: "Islam",
+    griisId: "1706180000", // Dummy
+    birthPlace: "California", // Dummy
+    birthDate: studentProfile?.birthdate ? new Date(studentProfile.birthdate).toLocaleDateString('id-ID', {day: '2-digit', month: 'short', year: 'numeric'}) : "08-Mar-2006",
+    age: studentProfile?.birth_year ? `${new Date().getFullYear() - studentProfile.birth_year} tahun` : "17 tahun",
+    gender: studentProfile?.gender === 'P' ? "Perempuan" : studentProfile?.gender === 'L' ? "Laki-laki" : "Perempuan",
+    religion: "Islam", // Dummy
     email: user?.email ?? "meimei@gmail.com",
-    nik: "321234567897",
-    nisn: "321234567897",
-    groupClass: "KU-17",
-    position: "Pemain (Forward)",
-    entryDate: "12-Sep-2020",
-    phone: "08123456789",
-    address: "Perum Depok Alam Lestari C.4, Kota Depok, Jawa Barat",
+    nik: "321234567897", // Dummy
+    nisn: "321234567897", // Dummy
+    groupClass: "KU-17", // Dummy
+    position: "Pemain (Forward)", // Dummy
+    entryDate: studentProfile?.join_date ? new Date(studentProfile.join_date).toLocaleDateString('id-ID', {day: '2-digit', month: 'short', year: 'numeric'}) : "12-Sep-2020",
+    phone: user?.phone ?? "08123456789",
+    address: studentProfile?.address ?? "Perum Depok Alam Lestari C.4, Kota Depok, Jawa Barat",
   };
 
   // Data Orang Tua (Lengkap untuk Tab Kedua)
@@ -99,7 +101,7 @@ export default function StudentAccountPage() {
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-tr from-sky-100 to-white p-1 shadow-[0_8px_25px_rgba(0,0,0,0.15)] flex items-center justify-center relative">
               <div className="w-full h-full rounded-full bg-slate-100 flex items-center justify-center overflow-hidden">
                 <img
-                  src={user?.avatar ?? "/agim.png"}
+                  src={user?.avatar_url ?? "/agim.png"}
                   alt="Foto Profil Siswa"
                   className="w-full h-full object-cover select-none"
                 />
