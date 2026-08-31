@@ -20,10 +20,12 @@ import {
   ChevronRight,
   FileText,
   BadgeCheck,
+  Globe,
 } from "lucide-react";
 import { useMe, useLogout } from "@/lib/auth/use-me";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { MobileDock } from "@/components/layouts/mobile-dock";
+import { useTranslation } from "@/store/i18n-store";
 
 export default function TeacherAccountPage() {
   const logout = useLogout();
@@ -31,6 +33,7 @@ export default function TeacherAccountPage() {
   const storedUser = usePwaUserStore((state) => state.user);
   const user = me ?? storedUser;
   const [activeTab, setActiveTab] = useState<"pribadi" | "orangTua">("pribadi");
+  const { t, lang, toggleLanguage } = useTranslation();
 
   // Data Pelatih - Diambil langsung dari API (meRequest/store) 
   const coachData = {
@@ -127,10 +130,10 @@ export default function TeacherAccountPage() {
               </div>
               <div>
                 <h3 className="text-sm font-black text-slate-800 tracking-tight">
-                  Data Karir Kepelatihan
+                  {t("coach_profile_career")}
                 </h3>
                 <span className="text-[10px] font-semibold text-slate-400">
-                  Terakreditasi PSSI
+                  {t("coach_profile_accredited")}
                 </span>
               </div>
             </div>
@@ -139,14 +142,14 @@ export default function TeacherAccountPage() {
               className="text-xs font-bold text-sky-500 hover:text-sky-700 flex items-center space-x-1 py-1 px-2.5 rounded-lg hover:bg-sky-50 transition-colors"
             >
               <Pencil className="w-3.5 h-3.5 mr-1" />
-              <span>Ubah</span>
+              <span>{t("profile_edit")}</span>
             </button>
           </div>
 
           <div className="grid grid-cols-2 gap-4 text-xs">
             <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
               <span className="text-[11px] font-semibold text-slate-400 block mb-1">
-                ID GRIIS Pelatih
+                {t("coach_profile_griis")}
               </span>
               <span className="font-extrabold text-slate-800 text-sm tracking-tight font-mono">
                 {coachData.griisId}
@@ -154,7 +157,7 @@ export default function TeacherAccountPage() {
             </div>
             <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
               <span className="text-[11px] font-semibold text-slate-400 block mb-1">
-                Spesialisasi
+                {t("coach_profile_specialization")}
               </span>
               <span className="font-extrabold text-sky-600 text-sm tracking-tight">
                 {coachData.specialization}
@@ -162,7 +165,7 @@ export default function TeacherAccountPage() {
             </div>
             <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
               <span className="text-[11px] font-semibold text-slate-400 block mb-1">
-                Lisensi
+                {t("coach_profile_license")}
               </span>
               <span className="font-extrabold text-slate-800 text-xs">
                 Lisensi C AFC
@@ -170,7 +173,7 @@ export default function TeacherAccountPage() {
             </div>
             <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
               <span className="text-[11px] font-semibold text-slate-400 block mb-1">
-                Tanggal Masuk
+                {t("coach_profile_join_date")}
               </span>
               <span className="font-extrabold text-slate-800 text-xs font-mono">
                 {coachData.joinDate}
@@ -188,10 +191,10 @@ export default function TeacherAccountPage() {
               </div>
               <div>
                 <h3 className="text-sm font-black text-slate-800 tracking-tight">
-                  Biodata Pribadi
+                  {t("profile_personal_bio")}
                 </h3>
                 <span className="text-[10px] font-semibold text-slate-400">
-                  Informasi Kelahiran & Fisik
+                  {t("profile_birth_info")}
                 </span>
               </div>
             </div>
@@ -200,33 +203,33 @@ export default function TeacherAccountPage() {
               className="text-xs font-bold text-sky-500 hover:text-sky-700 flex items-center space-x-1 py-1 px-2.5 rounded-lg hover:bg-sky-50 transition-colors"
             >
               <Pencil className="w-3.5 h-3.5 mr-1" />
-              <span>Ubah</span>
+              <span>{t("profile_edit")}</span>
             </button>
           </div>
 
           <div className="grid grid-cols-2 gap-y-3.5 gap-x-4 text-xs">
             <div>
-              <span className="text-[11px] font-medium text-slate-400 block">Nama Panggilan</span>
+              <span className="text-[11px] font-medium text-slate-400 block">{t("profile_nickname")}</span>
               <span className="font-extrabold text-slate-800 text-sm">{coachData.nickname}</span>
             </div>
             <div>
-              <span className="text-[11px] font-medium text-slate-400 block">Jenis Kelamin</span>
+              <span className="text-[11px] font-medium text-slate-400 block">{t("profile_gender")}</span>
               <span className="font-bold text-slate-800">{coachData.gender}</span>
             </div>
             <div>
-              <span className="text-[11px] font-medium text-slate-400 block">Tempat Lahir</span>
+              <span className="text-[11px] font-medium text-slate-400 block">{t("profile_birthplace")}</span>
               <span className="font-bold text-slate-800">{coachData.birthPlace}</span>
             </div>
             <div>
-              <span className="text-[11px] font-medium text-slate-400 block">Tanggal Lahir</span>
+              <span className="text-[11px] font-medium text-slate-400 block">{t("profile_birthdate")}</span>
               <span className="font-bold text-slate-800 font-mono">{coachData.birthDate}</span>
             </div>
             <div>
-              <span className="text-[11px] font-medium text-slate-400 block">Usia</span>
+              <span className="text-[11px] font-medium text-slate-400 block">{t("profile_age")}</span>
               <span className="font-bold text-slate-800">{coachData.age}</span>
             </div>
             <div>
-              <span className="text-[11px] font-medium text-slate-400 block">Agama</span>
+              <span className="text-[11px] font-medium text-slate-400 block">{t("profile_religion")}</span>
               <span className="font-bold text-slate-800">{coachData.religion}</span>
             </div>
           </div>
@@ -241,10 +244,10 @@ export default function TeacherAccountPage() {
               </div>
               <div>
                 <h3 className="text-sm font-black text-slate-800 tracking-tight">
-                  Dokumen Resmi & Kontak
+                  {t("profile_official_doc")}
                 </h3>
                 <span className="text-[10px] font-semibold text-slate-400">
-                  NIK & Alamat Rumah
+                  {t("profile_doc_desc")}
                 </span>
               </div>
             </div>
@@ -252,7 +255,7 @@ export default function TeacherAccountPage() {
 
           <div className="space-y-3.5 text-xs">
             <div className="bg-slate-50/60 p-2.5 rounded-lg border border-slate-100">
-              <span className="text-[10px] font-semibold text-slate-400 block">NIK KTP</span>
+              <span className="text-[10px] font-semibold text-slate-400 block">{t("profile_nik")}</span>
               <span className="font-bold text-slate-800 font-mono text-xs">{coachData.nik}</span>
             </div>
 
@@ -261,7 +264,7 @@ export default function TeacherAccountPage() {
                 <Mail className="w-4 h-4" />
               </div>
               <div className="flex-1">
-                <span className="text-[11px] text-slate-400 font-medium block">Email Pribadi</span>
+                <span className="text-[11px] text-slate-400 font-medium block">Email</span>
                 <span className="font-bold text-slate-800 break-all">{coachData.email}</span>
               </div>
             </div>
@@ -271,7 +274,7 @@ export default function TeacherAccountPage() {
                 <Phone className="w-4 h-4" />
               </div>
               <div className="flex-1">
-                <span className="text-[11px] text-slate-400 font-medium block">Telepon (WhatsApp)</span>
+                <span className="text-[11px] text-slate-400 font-medium block">{t("profile_phone")}</span>
                 <span className="font-bold text-slate-800 font-mono">{coachData.phone}</span>
               </div>
             </div>
@@ -281,7 +284,7 @@ export default function TeacherAccountPage() {
                 <MapPin className="w-4 h-4" />
               </div>
               <div className="flex-1">
-                <span className="text-[11px] text-slate-400 font-medium block">Alamat Tempat Tinggal</span>
+                <span className="text-[11px] text-slate-400 font-medium block">{t("profile_address")}</span>
                 <span className="font-semibold text-slate-700 leading-relaxed text-xs block mt-0.5">
                   {coachData.address}
                 </span>
@@ -291,13 +294,35 @@ export default function TeacherAccountPage() {
         </div>
 
         {/* LOGOUT / KELUAR BUTTON MODULE */}
-        <div className="pt-4">
+        <div className="pt-4 space-y-3">
+          <button
+            onClick={toggleLanguage}
+            className="w-full py-3.5 px-5 bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 active:scale-[0.98] text-slate-700 font-bold rounded-2xl shadow-xs transition-all flex items-center justify-between cursor-pointer group"
+          >
+            <div className="flex items-center space-x-3">
+              <div className="bg-white p-1.5 rounded-lg shadow-sm">
+                <Globe className="w-5 h-5 text-slate-500 group-hover:text-blue-500 transition-colors" />
+              </div>
+              <div className="flex flex-col items-start">
+                <span className="text-sm font-extrabold text-slate-800 leading-none mb-1">
+                  {t("profile_app_lang")}
+                </span>
+                <span className="text-[11px] font-medium text-slate-500">
+                  {lang === 'id' ? 'Indonesia' : 'English'}
+                </span>
+              </div>
+            </div>
+            <span className="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-100">
+              {t("profile_switch_lang")}
+            </span>
+          </button>
+
           <button
             onClick={handleLogout}
             className="w-full py-3.5 px-5 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 active:scale-[0.98] text-rose-600 font-extrabold rounded-2xl shadow-xs transition-all flex items-center justify-center space-x-2 cursor-pointer group"
           >
             <LogOut className="w-5 h-5 text-rose-500 group-hover:-translate-x-0.5 transition-transform" />
-            <span>Keluar dari Akun (Logout)</span>
+            <span>{t("coach_profile_logout")}</span>
           </button>
         </div>
       </div>

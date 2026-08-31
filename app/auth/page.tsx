@@ -139,12 +139,12 @@ export default function AuthPage() {
 
           {/* Bottom Call to Action */}
           <div className="pb-6 text-center flex flex-col items-center space-y-6">
-            <div className="space-y-1.5 max-w-xs">
-              <h2 className="text-2xl font-bold tracking-tight text-white drop-shadow">
-                Wujudkan Mimpimu.
+            <div className="space-y-1.5 max-w-sm px-4">
+              <h2 className="text-xl font-bold tracking-tight text-white drop-shadow">
+                Make Your Dreams Come True.
               </h2>
               <p className="text-xs text-slate-200/90 font-light leading-relaxed drop-shadow">
-                Pantang menyerah di setiap latihan. Mari bergabung bersama Binna Banua untuk mewujudkan mimpi anda.
+                Never give up in every training. Let's join Binna Banua to make your dreams come true.
               </p>
             </div>
 
@@ -176,7 +176,7 @@ export default function AuthPage() {
               <X className="w-5 h-5" />
             </button>
             <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200">
-              Masuk Portal PWA
+
             </span>
             <div className="w-9" /> {/* Spacer untuk keseimbangan tengah */}
           </div>
@@ -187,7 +187,7 @@ export default function AuthPage() {
               BINNA BANUA
             </h2>
             <p className="text-xs text-slate-200 mt-1 font-light">
-              Masukkan identitas untuk melanjutkan aktivitas Anda
+              Enter your credentials to continue your activity
             </p>
           </div>
 
@@ -204,7 +204,7 @@ export default function AuthPage() {
                   className={`flex-1 text-xs font-bold py-2.5 rounded-lg transition-all ${roleMode === "siswa" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"
                     }`}
                 >
-                  Siswa / Wali
+                  Student / Parent
                 </button>
                 <button
                   type="button"
@@ -212,14 +212,14 @@ export default function AuthPage() {
                   className={`flex-1 text-xs font-bold py-2.5 rounded-lg transition-all ${roleMode === "pelatih" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"
                     }`}
                 >
-                  Pelatih / Guru
+                  Coach / Teacher
                 </button>
               </div>
 
               {/* Input Username / Email */}
               <div>
                 <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
-                  {roleMode === "siswa" ? "NISN Siswa" : "NIP atau Email"}
+                  {roleMode === "siswa" ? "Student NISN" : "NIP or Email"}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
@@ -233,7 +233,7 @@ export default function AuthPage() {
                       if (fieldErrors.username) setFieldErrors((prev) => ({ ...prev, username: undefined }));
                     }}
                     autoComplete="username"
-                    placeholder={roleMode === "siswa" ? "Contoh: 00548291..." : "Contoh: coach@binnabanua.com..."}
+                    placeholder={roleMode === "siswa" ? "e.g. 00548291..." : "e.g. coach@binnabanua.com..."}
                     className={`w-full bg-slate-50 border rounded-xl pl-11 pr-4 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${fieldErrors.username ? "border-rose-400" : "border-slate-200"
                       }`}
                   />
@@ -254,7 +254,7 @@ export default function AuthPage() {
                     onClick={() => setView("forgot-password")}
                     className="text-[11px] text-sky-600 font-semibold hover:underline focus:outline-none"
                   >
-                    Lupa Password?
+                    Forgot Password?
                   </button>
                 </div>
                 <div className="relative">
@@ -299,20 +299,20 @@ export default function AuthPage() {
                   className="w-full bg-sky-600 hover:bg-sky-700 active:scale-[0.98] text-white font-bold py-3.5 rounded-xl shadow-md hover:shadow-lg flex items-center justify-center space-x-2 transition-all duration-150 cursor-pointer disabled:opacity-70"
                 >
                   <span className="text-sm font-extrabold tracking-wide uppercase">
-                    {isLoading ? "Memuat Portal..." : "Masuk Sekarang"}
+                    {isLoading ? "Loading Portal..." : "Login Now"}
                   </span>
                   {!isLoading && <ArrowRight className="w-4 h-4 text-sky-100" />}
                 </button>
               </div>
             </form>
 
-            <div className="mt-5 text-center">
+            {/* <div className="mt-5 text-center">
               <p className="text-[11px] text-slate-400 leading-relaxed">
                 Demo: <span className="font-semibold text-slate-500">pemain</span>,{" "}
                 <span className="font-semibold text-slate-500">orangtua</span>, atau{" "}
                 <span className="font-semibold text-slate-500">pelatih</span> / password
               </p>
-            </div>
+            </div> */}
           </div>
         </div>
       )}
@@ -329,17 +329,17 @@ export default function AuthPage() {
               <X className="w-5 h-5" />
             </button>
             <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200">
-              Lupa Password
+              Forgot Password
             </span>
             <div className="w-9" />
           </div>
 
           <div className="text-center px-6 my-auto py-4">
             <h2 className="text-2xl font-black italic tracking-wider uppercase text-white drop-shadow-md">
-              PEMULIHAN AKUN
+              ACCOUNT RECOVERY
             </h2>
             <p className="text-xs text-slate-200 mt-1 font-light">
-              Masukkan email Anda untuk mereset sandi
+              Enter your email to reset your password
             </p>
           </div>
 
@@ -349,7 +349,7 @@ export default function AuthPage() {
             <form onSubmit={handleForgotPassword} className="space-y-4">
               <div>
                 <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
-                  Email Akun Anda
+                  Your Account Email
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
@@ -359,7 +359,7 @@ export default function AuthPage() {
                     type="email"
                     value={forgotEmail}
                     onChange={(e) => setForgotEmail(e.target.value)}
-                    placeholder="Contoh: user@example.com"
+                    placeholder="e.g. user@example.com"
                     required
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-11 pr-4 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
                   />
@@ -373,7 +373,7 @@ export default function AuthPage() {
                   className="w-full bg-sky-600 hover:bg-sky-700 active:scale-[0.98] text-white font-bold py-3.5 rounded-xl shadow-md hover:shadow-lg flex items-center justify-center space-x-2 transition-all duration-150 cursor-pointer disabled:opacity-70"
                 >
                   <span className="text-sm font-extrabold tracking-wide uppercase">
-                    {isResetting ? "Memproses..." : "Kirim Kode Reset"}
+                    {isResetting ? "Processing..." : "Send Reset Code"}
                   </span>
                   {!isResetting && <ArrowRight className="w-4 h-4 text-sky-100" />}
                 </button>
@@ -395,17 +395,17 @@ export default function AuthPage() {
               <X className="w-5 h-5" />
             </button>
             <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200">
-              Buat Sandi Baru
+              Create New Password
             </span>
             <div className="w-9" />
           </div>
 
           <div className="text-center px-6 my-auto py-4">
             <h2 className="text-xl font-black tracking-wider text-white drop-shadow-md">
-              KODE DITERIMA
+              CODE RECEIVED
             </h2>
             <p className="text-xs text-slate-200 mt-1 font-light">
-              Masukkan password baru Anda di bawah ini
+              Enter your new password below
             </p>
           </div>
 
@@ -415,7 +415,7 @@ export default function AuthPage() {
             <form onSubmit={handleResetPassword} className="space-y-4">
               <div>
                 <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
-                  Password Baru
+                  New Password
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
@@ -425,7 +425,7 @@ export default function AuthPage() {
                     type={showPassword ? "text" : "password"}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Minimal 6 karakter"
+                    placeholder="Minimum 6 characters"
                     required
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-11 pr-12 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
                   />
@@ -441,7 +441,7 @@ export default function AuthPage() {
 
               <div>
                 <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
-                  Konfirmasi Password Baru
+                  Confirm New Password
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
@@ -451,7 +451,7 @@ export default function AuthPage() {
                     type={showPassword ? "text" : "password"}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Ulangi password baru"
+                    placeholder="Repeat new password"
                     required
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-11 pr-12 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
                   />
@@ -465,7 +465,7 @@ export default function AuthPage() {
                   className="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold py-3.5 rounded-xl shadow-md flex items-center justify-center space-x-2 transition-all duration-150 disabled:opacity-70"
                 >
                   <span className="text-sm font-extrabold tracking-wide uppercase">
-                    {isResetting ? "Menyimpan..." : "Simpan Password"}
+                    {isResetting ? "Saving..." : "Save Password"}
                   </span>
                 </button>
               </div>

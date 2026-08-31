@@ -5,6 +5,7 @@ export const dictionaries = {
     dock_schedule: "Jadwal",
     dock_notification: "Notifikasi",
     dock_profile: "Profil",
+    dock_kelas: "Kelas",
 
     // Dashboard
     dash_greeting_morning: "Selamat Pagi",
@@ -73,6 +74,51 @@ export const dictionaries = {
     profile_position: "Posisi Bermain",
     profile_entry_date: "Tanggal Masuk",
     profile_years: "tahun",
+
+    // Coach Dashboard
+    coach_dash_morning: "Selamat pagi,",
+    coach_dash_spec: "Spesialisasi Latihan",
+    coach_dash_tactical: "Taktikal",
+    coach_dash_physical: "Fisik",
+    coach_dash_headcoach: "Pelatih Kepala",
+    coach_dash_quick: "Quick Actions",
+    coach_dash_attendance: "Absensi Pemain",
+    coach_dash_permit: "Izin Pemain",
+    coach_dash_formation: "Susun Formasi",
+    coach_dash_injury: "Laporan Cedera",
+    coach_dash_live: "Live Update",
+    coach_dash_stats: "Statistik Skuad",
+    coach_dash_total_active: "Total Skuad Aktif",
+    coach_dash_present: "Pemain Hadir",
+    coach_dash_target: "Target",
+    coach_dash_schedule_title: "Itinerary Melatih",
+    coach_dash_edit_schedule: "Ubah Jadwal",
+    coach_dash_free_time: "Waktu Kosong (Free Time)",
+    coach_dash_leave_history: "Riwayat Izin Terbaru",
+    coach_dash_announcement: "Pengumuman Terbaru",
+
+    // Coach Profile
+    coach_profile_career: "Data Karir Kepelatihan",
+    coach_profile_accredited: "Terakreditasi PSSI",
+    coach_profile_griis: "ID GRIIS Pelatih",
+    coach_profile_specialization: "Spesialisasi",
+    coach_profile_license: "Lisensi",
+    coach_profile_join_date: "Tanggal Masuk",
+    coach_profile_logout: "Keluar dari Akun (Logout)",
+
+    // Coach Injury Reports
+    coach_injury_title: "Laporan Cedera",
+    coach_injury_confirm: "Konfirmasi (Set Sakit)",
+    coach_injury_empty: "Tidak ada laporan cedera baru.",
+    coach_injury_success: "Laporan terkonfirmasi!",
+
+    // Coach Attendance
+    coach_attendance_title: "Absensi Guru",
+    coach_attendance_current_time: "Waktu Saat Ini",
+    coach_attendance_not_checked_in: "Belum Absen",
+    coach_attendance_selfie: "Selfie Kehadiran",
+    coach_attendance_summary: "Ringkasan Bulan Ini",
+    coach_attendance_location_verified: "Lokasi Terverifikasi",
   },
   en: {
     // Dock Navigation
@@ -80,6 +126,7 @@ export const dictionaries = {
     dock_schedule: "Schedule",
     dock_notification: "Alerts",
     dock_profile: "Profile",
+    dock_kelas: "Classes",
 
     // Dashboard
     dash_greeting_morning: "Good Morning",
@@ -148,6 +195,51 @@ export const dictionaries = {
     profile_position: "Playing Position",
     profile_entry_date: "Entry Date",
     profile_years: "years",
+
+    // Coach Dashboard
+    coach_dash_morning: "Good morning,",
+    coach_dash_spec: "Training Specialization",
+    coach_dash_tactical: "Tactical",
+    coach_dash_physical: "Physical",
+    coach_dash_headcoach: "Head Coach",
+    coach_dash_quick: "Quick Actions",
+    coach_dash_attendance: "Player Attendance",
+    coach_dash_permit: "Player Permits",
+    coach_dash_formation: "Formations",
+    coach_dash_injury: "Injury Reports",
+    coach_dash_live: "Live Update",
+    coach_dash_stats: "Squad Statistics",
+    coach_dash_total_active: "Total Active Squad",
+    coach_dash_present: "Players Present",
+    coach_dash_target: "Target",
+    coach_dash_schedule_title: "Training Itinerary",
+    coach_dash_edit_schedule: "Edit Schedule",
+    coach_dash_free_time: "Free Time",
+    coach_dash_leave_history: "Recent Permit History",
+    coach_dash_announcement: "Latest Announcements",
+
+    // Coach Profile
+    coach_profile_career: "Coaching Career Data",
+    coach_profile_accredited: "PSSI Accredited",
+    coach_profile_griis: "Coach GRIIS ID",
+    coach_profile_specialization: "Specialization",
+    coach_profile_license: "License",
+    coach_profile_join_date: "Join Date",
+    coach_profile_logout: "Logout",
+
+    // Coach Injury Reports
+    coach_injury_title: "Injury Reports",
+    coach_injury_confirm: "Confirm (Set to Sick)",
+    coach_injury_empty: "No new injury reports.",
+    coach_injury_success: "Report confirmed!",
+
+    // Coach Attendance
+    coach_attendance_title: "Teacher Attendance",
+    coach_attendance_current_time: "Current Time",
+    coach_attendance_not_checked_in: "Not Checked In",
+    coach_attendance_selfie: "Attendance Selfie",
+    coach_attendance_summary: "This Month's Summary",
+    coach_attendance_location_verified: "Location Verified",
   }
 };
 

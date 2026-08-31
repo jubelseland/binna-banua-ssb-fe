@@ -21,11 +21,13 @@ import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { toast } from "sonner";
+import { useTranslation } from "@/store/i18n-store";
 
 export default function TeacherDashboardPage() {
   const router = useRouter();
   const user = usePwaUserStore((state) => state.user);
   const userName = user?.name || "Budi Wijaya";
+  const { t } = useTranslation();
 
   // Ambil jadwal mulai dari hari ini ke depan
   const today = new Date();
@@ -46,7 +48,7 @@ export default function TeacherDashboardPage() {
 
   // Teks judul untuk UI
   const isToday = closestDate === todayDate;
-  const scheduleTitle = isToday ? "Itinerary Melatih Hari Ini" : closestDate ? `Itinerary Terdekat (${new Date(closestDate).toLocaleDateString('id-ID', {day: 'numeric', month: 'short'})})` : "Itinerary Melatih";
+  const scheduleTitle = isToday ? t("dash_today_schedule") : closestDate ? `${t("coach_dash_schedule_title")} (${new Date(closestDate).toLocaleDateString('id-ID', {day: 'numeric', month: 'short'})})` : t("coach_dash_schedule_title");
 
 
   return (
@@ -71,7 +73,7 @@ export default function TeacherDashboardPage() {
             </div>
             {/* Greeting */}
             <div>
-              <p className="text-blue-100 text-xs font-medium mb-0.5">Selamat pagi,</p>
+              <p className="text-blue-100 text-xs font-medium mb-0.5">{t("coach_dash_morning")}</p>
               <h1 className="text-white text-xl font-bold tracking-tight">{userName.startsWith('Coach') ? userName : `Coach ${userName.split(' ')[0]}`}</h1>
             </div>
           </div>
@@ -94,18 +96,18 @@ export default function TeacherDashboardPage() {
           <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/20 flex flex-col shadow-inner">
             <div className="flex items-center text-blue-100 text-xs font-medium space-x-2 mb-1.5">
               <BookOpen className="w-3.5 h-3.5" />
-              <span>Spesialisasi Latihan</span>
+              <span>{t("coach_dash_spec")}</span>
             </div>
             <div className="flex space-x-2 mb-3">
               <span className="bg-blue-500/40 px-3 py-1 rounded-full text-[11px] font-semibold text-white border border-blue-400/30">
-                Taktikal
+                {t("coach_dash_tactical")}
               </span>
               <span className="bg-blue-500/40 px-3 py-1 rounded-full text-[11px] font-semibold text-white border border-blue-400/30">
-                Fisik
+                {t("coach_dash_physical")}
               </span>
             </div>
             <div className="flex justify-between items-center pt-2 border-t border-white/10">
-              <span className="text-[10px] text-blue-200 uppercase font-bold tracking-wider">Pelatih Kepala</span>
+              <span className="text-[10px] text-blue-200 uppercase font-bold tracking-wider">{t("coach_dash_headcoach")}</span>
               <span className="text-white font-extrabold text-sm">KU-17 & KU-15</span>
             </div>
           </div>
@@ -117,31 +119,31 @@ export default function TeacherDashboardPage() {
         
         {/* 2. QUICK ACTIONS */}
         <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100">
-          <h2 className="text-[13px] font-bold text-slate-800 mb-4">Quick Actions</h2>
+          <h2 className="text-[13px] font-bold text-slate-800 mb-4">{t("coach_dash_quick")}</h2>
           <div className="grid grid-cols-4 gap-2">
             <button className="flex flex-col items-center group cursor-pointer" onClick={() => router.push("/pelatih/absensi")}>
               <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-600 mb-2 group-hover:bg-blue-100 transition-colors">
                 <ClipboardCheck className="w-5 h-5" />
               </div>
-              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight">Absensi<br/>Pemain</span>
+              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_attendance")}</span>
             </button>
             <button className="flex flex-col items-center group cursor-pointer" onClick={() => router.push("/pelatih/izin")}>
               <div className="w-12 h-12 rounded-2xl bg-orange-50 flex items-center justify-center text-orange-500 mb-2 group-hover:bg-orange-100 transition-colors">
                 <FileText className="w-5 h-5" />
               </div>
-              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight">Izin<br/>Pemain</span>
+              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_permit")}</span>
             </button>
             <button className="flex flex-col items-center group cursor-pointer" onClick={() => toast.info("Fitur Susun Formasi segera hadir!", { position: "top-center" })}>
               <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 mb-2 group-hover:bg-indigo-100 transition-colors">
                 <LineChart className="w-5 h-5" />
               </div>
-              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight">Susun<br/>Formasi</span>
+              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_formation")}</span>
             </button>
-            <button className="flex flex-col items-center group cursor-pointer" onClick={() => toast.info("Fitur Laporan Cedera segera hadir!", { position: "top-center" })}>
+            <button className="flex flex-col items-center group cursor-pointer" onClick={() => router.push("/pelatih/cidera")}>
               <div className="w-12 h-12 rounded-2xl bg-rose-50 flex items-center justify-center text-rose-500 mb-2 group-hover:bg-rose-100 transition-colors">
                 <AlertTriangle className="w-5 h-5" />
               </div>
-              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight">Laporan<br/>Cedera</span>
+              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_injury")}</span>
             </button>
           </div>
         </div>
@@ -151,7 +153,7 @@ export default function TeacherDashboardPage() {
           <img src="/poster1.jpg" alt="Banner Pelatih" className="w-full h-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent flex flex-col justify-end p-4">
             <span className="bg-red-500/90 text-white text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full w-max mb-1.5 backdrop-blur-sm border border-red-400">
-              Live Update
+              {t("coach_dash_live")}
             </span>
             <p className="text-white text-sm font-semibold leading-snug">Persiapan Piala Gubernur KU-17</p>
           </div>
@@ -159,7 +161,7 @@ export default function TeacherDashboardPage() {
 
         {/* 4. RINGKASAN HARI INI */}
         <div>
-          <h2 className="text-sm font-bold text-slate-800 mb-3 px-1">Statistik Skuad</h2>
+          <h2 className="text-sm font-bold text-slate-800 mb-3 px-1">{t("coach_dash_stats")}</h2>
           <div className="grid grid-cols-2 gap-3">
             {/* Total Skuad Card (Clean White) */}
             <div className="bg-white rounded-[24px] p-4 border border-slate-200 shadow-sm relative overflow-hidden group hover:border-blue-300 transition-colors">
@@ -174,7 +176,7 @@ export default function TeacherDashboardPage() {
               </div>
               <div className="mt-3">
                 <h3 className="text-3xl font-black text-slate-800 tracking-tight leading-none">32</h3>
-                <p className="text-[11px] font-semibold text-slate-500 mt-1">Total Skuad Aktif</p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1">{t("coach_dash_total_active")}</p>
               </div>
               <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-blue-500 to-transparent opacity-30" />
             </div>
@@ -188,13 +190,13 @@ export default function TeacherDashboardPage() {
                   <ClipboardCheck className="w-4 h-4 text-emerald-400" />
                 </div>
                 <span className="bg-emerald-500/20 text-emerald-400 text-[9px] font-bold px-2 py-1 rounded-md border border-emerald-500/30">
-                  Target: 80%
+                  {t("coach_dash_target")}: 80%
                 </span>
               </div>
               <div className="relative z-10 mt-3 flex items-end justify-between">
                 <div>
                   <h3 className="text-3xl font-black tracking-tight leading-none">27</h3>
-                  <p className="text-[11px] font-medium text-slate-400 mt-1">Pemain Hadir</p>
+                  <p className="text-[11px] font-medium text-slate-400 mt-1">{t("coach_dash_present")}</p>
                 </div>
                 <div className="text-right">
                   <span className="text-lg font-bold text-emerald-400">85%</span>
@@ -211,7 +213,7 @@ export default function TeacherDashboardPage() {
         <div>
           <div className="flex items-center justify-between px-1 mb-3">
             <h2 className="text-sm font-bold text-slate-800">{scheduleTitle}</h2>
-            <button className="text-[11px] font-bold text-blue-600 hover:text-blue-800">Ubah Jadwal</button>
+            <button className="text-[11px] font-bold text-blue-600 hover:text-blue-800">{t("coach_dash_edit_schedule")}</button>
           </div>
           <div className="relative pl-5">
             {/* Garis vertikal timeline */}
@@ -224,7 +226,7 @@ export default function TeacherDashboardPage() {
                 <div className="w-12 h-12 bg-white shadow-sm text-slate-400 rounded-full flex items-center justify-center mb-3 border border-slate-100">
                   <Calendar className="w-5 h-5 text-slate-400" />
                 </div>
-                <span className="text-[13px] font-bold text-slate-700">Waktu Kosong (Free Time)</span>
+                <span className="text-[13px] font-bold text-slate-700">{t("coach_dash_free_time")}</span>
                 <span className="text-[11px] font-medium text-slate-500 mt-1 max-w-[220px]">
                   Tidak ada agenda melatih untuk hari ini maupun waktu dekat. Waktunya istirahat!
                 </span>
@@ -272,8 +274,8 @@ export default function TeacherDashboardPage() {
         {/* 6. PERSETUJUAN IZIN */}
         <div>
           <div className="flex items-center justify-between px-1 mb-3">
-            <h2 className="text-sm font-bold text-slate-800">Riwayat Izin Terbaru</h2>
-            <button className="text-[11px] font-bold text-blue-600 hover:text-blue-800" onClick={() => router.push('/pelatih/izin')}>Lihat Semua</button>
+            <h2 className="text-sm font-bold text-slate-800">{t("coach_dash_leave_history")}</h2>
+            <button className="text-[11px] font-bold text-blue-600 hover:text-blue-800" onClick={() => router.push('/pelatih/izin')}>{t("dash_see_all")}</button>
           </div>
           <div className="space-y-3">
             <div className="bg-gradient-to-r from-emerald-50 to-white rounded-[24px] p-4 border border-emerald-100 shadow-sm relative cursor-pointer" onClick={() => router.push('/pelatih/izin')}>
@@ -291,7 +293,7 @@ export default function TeacherDashboardPage() {
 
         {/* 7. PENGUMUMAN TERBARU */}
         <div>
-          <h2 className="text-sm font-bold text-slate-800 mb-3 px-1">Pengumuman Terbaru</h2>
+          <h2 className="text-sm font-bold text-slate-800 mb-3 px-1">{t("coach_dash_announcement")}</h2>
           <div 
             onClick={() => router.push('/pelatih/pengumuman/briefing-pelatih')}
             className="bg-white rounded-[24px] p-4 shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-slate-100 flex items-start space-x-3.5 mb-6 cursor-pointer hover:border-blue-200 hover:shadow-md transition-all group"
