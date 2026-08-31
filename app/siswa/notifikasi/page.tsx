@@ -117,7 +117,7 @@ export default function StudentNotificationsPage() {
             </button>
             <div>
               <h1 className="text-lg font-bold text-slate-900">
-                Notifikasi & Pengumuman pada bapak bapak
+                Notifikasi
               </h1>
             </div>
           </div>
@@ -182,8 +182,8 @@ export default function StudentNotificationsPage() {
                 key={item.id}
                 onClick={() => handleCardClick(item)}
                 className={`bg-white rounded-[22px] p-5 transition-all duration-200 cursor-pointer group border relative overflow-hidden ${item.isUnread
-                    ? "border-sky-300/80 shadow-sm bg-gradient-to-br from-white via-white to-sky-50/15"
-                    : "border-slate-200/70 hover:border-slate-300 shadow-[0_2px_10px_rgba(0,0,0,0.02)]"
+                  ? "border-sky-300/80 shadow-sm bg-gradient-to-br from-white via-white to-sky-50/15"
+                  : "border-slate-200/70 hover:border-slate-300 shadow-[0_2px_10px_rgba(0,0,0,0.02)]"
                   }`}
               >
                 {/* PENANDA TITIK BELUM DIBACA */}

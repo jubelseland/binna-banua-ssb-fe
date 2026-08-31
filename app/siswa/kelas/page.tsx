@@ -13,14 +13,14 @@ export default function StudentClassesPage() {
   const router = useRouter();
 
   // Akordion aktif: secara default kita buka kelas anak Anda (ku-12) atau ku-7
-  const [openClassId, setOpenClassId] = useState<string | null>("ku-12");
+  const [openClassId, setOpenClassId] = useState<string | null>("a-2014");
 
   // DATA DUMMY RINGKAS (TEPAT 3 KELAS AGAR FOKUS & BERSIH)
   const classesData: ClassGroup[] = [
     {
-      id: "ku-7",
-      title: "Kelas KU-7",
-      ageRange: "Usia 6 - 7 Tahun (Foundation)",
+      id: "a-2018",
+      title: "Angkatan 2018",
+      ageRange: "Fase Foundation (Usia 8)",
       totalStudents: 22,
       schedule: "Senin & Rabu • 15:30 WIB",
       staffs: [
@@ -31,9 +31,9 @@ export default function StudentClassesPage() {
       ],
     },
     {
-      id: "ku-10",
-      title: "Kelas KU-10",
-      ageRange: "Usia 8 - 10 Tahun (Skill & Technique)",
+      id: "a-2016",
+      title: "Angkatan 2016",
+      ageRange: "Fase Skill & Technique (Usia 10)",
       totalStudents: 28,
       schedule: "Selasa & Jumat • 15:30 WIB",
       staffs: [
@@ -44,9 +44,9 @@ export default function StudentClassesPage() {
       ],
     },
     {
-      id: "ku-12",
-      title: "Kelas KU-12 & KU-13",
-      ageRange: "Usia 11 - 13 Tahun (Tactical & Squad)",
+      id: "a-2014",
+      title: "Angkatan 2014",
+      ageRange: "Fase Tactical & Squad (Usia 12)",
       totalStudents: 30,
       schedule: "Senin, Rabu & Jumat • 07:00 WIB",
       isUserClass: true, // Label khusus untuk kelas anak yang sedang aktif

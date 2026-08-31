@@ -115,9 +115,8 @@ export default function AuthPage() {
     <div className="relative min-h-screen w-full flex flex-col justify-between overflow-hidden bg-slate-950 font-sans select-none">
       {/* BACKGROUND IMAGE FROM PUBLIC FOLDER */}
       <div
-        className={`absolute inset-0 bg-[url('/img1.jpeg')] bg-cover bg-center transition-all duration-700 pointer-events-none ${
-          view === "form" ? "scale-105 blur-[6px] brightness-50" : "scale-100 brightness-90"
-        }`}
+        className={`absolute inset-0 bg-[url('/img1.jpeg')] bg-cover bg-center transition-all duration-700 pointer-events-none ${view === "form" ? "scale-105 blur-[6px] brightness-50" : "scale-100 brightness-90"
+          }`}
       />
       {/* Gradient overlays agar teks selalu terbaca kontras tajam */}
       <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/30 to-slate-900/50 pointer-events-none" />
@@ -145,7 +144,7 @@ export default function AuthPage() {
                 Wujudkan Mimpimu.
               </h2>
               <p className="text-xs text-slate-200/90 font-light leading-relaxed drop-shadow">
-                Pantang menyerah di setiap latihan. Pantau jadwal dan rapor pemain dalam satu genggaman.
+                Pantang menyerah di setiap latihan. Mari bergabung bersama Binna Banua untuk mewujudkan mimpi anda.
               </p>
             </div>
 
@@ -202,18 +201,16 @@ export default function AuthPage() {
                 <button
                   type="button"
                   onClick={() => setRoleMode("siswa")}
-                  className={`flex-1 text-xs font-bold py-2.5 rounded-lg transition-all ${
-                    roleMode === "siswa" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"
-                  }`}
+                  className={`flex-1 text-xs font-bold py-2.5 rounded-lg transition-all ${roleMode === "siswa" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                    }`}
                 >
                   Siswa / Wali
                 </button>
                 <button
                   type="button"
                   onClick={() => setRoleMode("pelatih")}
-                  className={`flex-1 text-xs font-bold py-2.5 rounded-lg transition-all ${
-                    roleMode === "pelatih" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"
-                  }`}
+                  className={`flex-1 text-xs font-bold py-2.5 rounded-lg transition-all ${roleMode === "pelatih" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                    }`}
                 >
                   Pelatih / Guru
                 </button>
@@ -237,9 +234,8 @@ export default function AuthPage() {
                     }}
                     autoComplete="username"
                     placeholder={roleMode === "siswa" ? "Contoh: 00548291..." : "Contoh: coach@binnabanua.com..."}
-                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-4 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
-                      fieldErrors.username ? "border-rose-400" : "border-slate-200"
-                    }`}
+                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-4 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${fieldErrors.username ? "border-rose-400" : "border-slate-200"
+                      }`}
                   />
                 </div>
                 {fieldErrors.username && (
@@ -274,9 +270,8 @@ export default function AuthPage() {
                     }}
                     autoComplete="current-password"
                     placeholder="••••••••"
-                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-12 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
-                      fieldErrors.password ? "border-rose-400" : "border-slate-200"
-                    }`}
+                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-12 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${fieldErrors.password ? "border-rose-400" : "border-slate-200"
+                      }`}
                   />
                   <button
                     type="button"

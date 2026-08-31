@@ -4,6 +4,7 @@ import React from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { usePwaUserStore } from "@/store/pwa-user-store";
+import { useTranslation } from "@/store/i18n-store";
 import { pathForMenuLabel } from "@/lib/nav/role-nav";
 import {
   ClipboardCheck,
@@ -11,8 +12,9 @@ import {
   Trophy,
   BarChart3,
   AlertTriangle,
-  Info,
+  ShoppingBag,
   Presentation,
+  LayoutGrid,
   CalendarDays,
   Award,
   Calendar,
@@ -32,6 +34,7 @@ import { MobileDock } from "@/components/layouts/mobile-dock";
 export default function StudentDashboardPage() {
   const router = useRouter();
   const user = usePwaUserStore((state) => state.user);
+  const { t } = useTranslation();
 
   const handleItemClick = (title: string) => {
     const path = pathForMenuLabel("student", title);
@@ -67,7 +70,7 @@ export default function StudentDashboardPage() {
                 SSB Binna Banua
               </span>
               <span className="text-[9px] sm:text-[10px] text-sky-100 font-medium opacity-90 truncate">
-                Academy Player Portal
+                Angkatan 2010 (U-16)
               </span>
             </div>
           </div>
@@ -119,7 +122,7 @@ export default function StudentDashboardPage() {
             </div>
             <div className="flex flex-col">
               <span className="text-[11px] font-medium text-slate-400 leading-tight">
-                Tingkat Kehadiran
+                {t("dash_attendance")}
               </span>
               <span className="text-base font-black text-slate-800 tracking-tight leading-tight">
                 95.0%
@@ -143,13 +146,13 @@ export default function StudentDashboardPage() {
             </div>
             <div className="flex flex-col">
               <span className="text-[11px] font-medium text-slate-400 leading-tight">
-                Tunggakan SPP
+                {t("dash_spp_arrears")}
               </span>
               <span className="text-base font-black text-slate-800 tracking-tight leading-tight">
                 Rp 350.000
               </span>
               <span className="text-[10px] text-amber-600 font-semibold mt-0.5">
-                • 2 Tagihan Aktif
+                • 2 {t("dash_active_bills")}
               </span>
             </div>
           </div>
@@ -159,18 +162,18 @@ export default function StudentDashboardPage() {
       {/* SECTION MENU TERPADU */}
       <div className="px-5 mb-8">
         <h3 className="text-base font-bold text-slate-800 mb-3.5">
-          Menu
+          {t("dash_menu_title")}
         </h3>
         <div className="grid grid-cols-4 gap-y-6 gap-x-2 text-center">
           {[
-            { label: "Absensi", icon: ClipboardCheck, color: "text-orange-500" },
-            { label: "Izin", icon: FileText, color: "text-blue-600" },
-            { label: "SPP", icon: CreditCard, color: "text-sky-500" },
-            { label: "Turnamen", icon: Trophy, color: "text-amber-500" },
-            { label: "Raport", icon: BarChart3, color: "text-emerald-500" },
-            { label: "Kelas", icon: Presentation, color: "text-orange-500" },
-            { label: "Profil SSB", icon: Info, color: "text-sky-600" },
-            { label: "Pelanggaran", icon: AlertTriangle, color: "text-red-500" },
+            { label: t("dash_menu_attendance"), icon: ClipboardCheck, color: "text-orange-500" },
+            { label: t("dash_menu_permit"), icon: FileText, color: "text-blue-600" },
+            { label: t("dash_menu_spp"), icon: CreditCard, color: "text-sky-500" },
+            { label: t("dash_menu_tournament"), icon: Trophy, color: "text-amber-500" },
+            { label: t("dash_menu_report"), icon: BarChart3, color: "text-emerald-500" },
+            { label: t("dash_menu_class"), icon: Presentation, color: "text-orange-500" },
+            { label: t("dash_menu_merchandise"), icon: ShoppingBag, color: "text-purple-500" },
+            { label: t("dash_menu_others"), icon: LayoutGrid, color: "text-slate-500" },
           ].map((item, idx) => {
             const Icon = item.icon;
             return (
@@ -223,13 +226,13 @@ export default function StudentDashboardPage() {
       <div className="px-5 mb-10">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-base font-bold text-slate-800">
-            Jadwal Hari Ini
+            {t("dash_today_schedule")}
           </h3>
           <button 
             onClick={() => router.push(`/siswa/jadwal`)}
             className="text-xs font-semibold text-sky-600 hover:text-sky-700 transition-colors cursor-pointer"
           >
-            Lihat Semua
+            {t("dash_see_all")}
           </button>
         </div>
 

@@ -4,12 +4,22 @@ import React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { getDockTabs, isDockTabActive } from "@/lib/nav/role-nav";
+import { useTranslation } from "@/store/i18n-store";
 
 export function MobileDock() {
   const router = useRouter();
   const pathname = usePathname();
   const role = usePwaUserStore((state) => state.user?.role) ?? "student";
   const tabs = getDockTabs(role);
+  const { t } = useTranslation();
+
+  const getLabel = (id: string, defaultLabel: string) => {
+    if (id === "beranda") return t("dock_home");
+    if (id === "jadwal") return t("dock_schedule");
+    if (id === "notifikasi") return t("dock_notification");
+    if (id === "akun") return t("dock_profile");
+    return defaultLabel;
+  };
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 flex justify-center pointer-events-none">
@@ -41,7 +51,7 @@ export function MobileDock() {
                   isActive ? "text-sky-500 font-semibold" : "text-slate-400"
                 }`}
               >
-                {tab.label}
+                {getLabel(tab.id, tab.label)}
               </span>
             </button>
           );
