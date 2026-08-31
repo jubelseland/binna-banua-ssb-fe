@@ -1,7 +1,7 @@
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { tokenStore } from "@/lib/auth/token";
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"; // Sesuaikan default jika perlu
+const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"; // Sesuaikan default jika perlu
 
 interface FetchOptions extends RequestInit {
   requireAuth?: boolean;
