@@ -29,7 +29,7 @@ export default function CameraScannerPage() {
         }
       } catch (err) {
         console.error("Gagal mengakses kamera:", err);
-        setCameraError("Akses kamera ditolak atau tidak tersedia.");
+        setCameraError(t("coach_attendance_cam_error"));
       }
     };
 
@@ -53,7 +53,7 @@ export default function CameraScannerPage() {
 
   const handleCapture = () => {
     if (!gpsVerified) {
-      toast.error("Tunggu lokasi terverifikasi terlebih dahulu!");
+      toast.error(t("coach_attendance_loc_wait"));
       return;
     }
 
@@ -61,8 +61,8 @@ export default function CameraScannerPage() {
 
     // Simulasi proses upload
     setTimeout(() => {
-      toast.success("Absensi Berhasil!", {
-        description: "Data kehadiran telah tersimpan di sistem.",
+      toast.success(t("coach_attendance_success_title"), {
+        description: t("coach_attendance_success_desc"),
         duration: 3000,
       });
       router.push("/pelatih/dashboard");
@@ -99,7 +99,7 @@ export default function CameraScannerPage() {
         {cameraError && (
           <div className="absolute z-10 bg-black/70 px-4 py-3 rounded-xl text-center">
             <p className="text-sm font-semibold text-rose-400">{cameraError}</p>
-            <p className="text-xs text-slate-300 mt-1">Pastikan memberikan izin kamera.</p>
+            <p className="text-xs text-slate-300 mt-1">{t("coach_attendance_cam_error_desc")}</p>
           </div>
         )}
 
@@ -113,7 +113,7 @@ export default function CameraScannerPage() {
           {!cameraError && (
             <div className="absolute inset-0 flex flex-col items-center justify-center opacity-40 mix-blend-overlay pointer-events-none">
               <ScanFace className="w-32 h-32 text-white mb-4" />
-              <span className="text-xs tracking-widest uppercase font-semibold drop-shadow-md">Posisikan wajah Anda</span>
+              <span className="text-xs tracking-widest uppercase font-semibold drop-shadow-md">{t("coach_attendance_cam_face")}</span>
             </div>
           )}
         </div>
@@ -131,7 +131,7 @@ export default function CameraScannerPage() {
           {isVerifyingGPS ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span className="text-xs font-semibold tracking-wide">Mencari Lokasi...</span>
+              <span className="text-xs font-semibold tracking-wide">{t("coach_attendance_loc_search")}</span>
             </>
           ) : (
             <>

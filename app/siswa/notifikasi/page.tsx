@@ -30,8 +30,11 @@ interface NotificationItem {
   isUnread: boolean;
 }
 
+import { useTranslation } from "@/store/i18n-store";
+
 export default function StudentNotificationsPage() {
   const router = useRouter();
+  const { t } = useTranslation();
 
   // STATE MANAGEMENT UNTUK 4 CONTOH NOTIFIKASI SPERTI YG DIMINTA
   const [notifications, setNotifications] = useState<NotificationItem[]>([
@@ -117,7 +120,7 @@ export default function StudentNotificationsPage() {
             </button>
             <div>
               <h1 className="text-lg font-bold text-slate-900">
-                Notifikasi
+                {t("student_notif_title")}
               </h1>
             </div>
           </div>
@@ -127,7 +130,7 @@ export default function StudentNotificationsPage() {
               onClick={handleMarkAllRead}
               className="text-[11px] font-semibold text-sky-600 bg-sky-50 hover:bg-sky-100/80 active:scale-95 px-3 py-1.5 rounded-xl border border-sky-100 transition-all cursor-pointer shadow-2xs"
             >
-              Tandai Dibaca
+              {t("student_notif_mark_read")}
             </button>
           )}
         </div>
@@ -143,15 +146,15 @@ export default function StudentNotificationsPage() {
               <Bell className="w-5 h-5 animate-pulse" />
             </div>
             <div>
-              <span className="text-xs font-bold text-slate-800 block">Pusat Informasi Siswa</span>
+              <span className="text-xs font-bold text-slate-800 block">{t("student_notif_banner_title")}</span>
               <span className="text-[11px] text-slate-500 font-normal block mt-0.5">
-                Panggilan turnamen, jadwal, & status keuangan anak
+                {t("student_notif_banner_desc")}
               </span>
             </div>
           </div>
 
           <div className="bg-slate-100 text-slate-700 font-semibold text-xs px-2.5 py-1 rounded-xl">
-            4 Info
+            4 {t("student_notif_count")}
           </div>
         </div>
 
@@ -226,10 +229,9 @@ export default function StudentNotificationsPage() {
           })}
         </div>
 
-        {/* CATATAN KEAMANAN INFORMASI */}
         <div className="pt-2 flex items-center justify-center space-x-1.5 text-[11px] text-slate-400">
           <ShieldCheck className="w-4 h-4 text-emerald-500" />
-          <span>Seluruh pemberitahuan diperbarui secara langsung oleh sistem sekolah.</span>
+          <span>{t("student_notif_secure_note")}</span>
         </div>
 
       </div>

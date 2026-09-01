@@ -12,6 +12,7 @@ import {
   CalendarDays,
   ShieldCheck,
 } from "lucide-react";
+import { useTranslation } from "@/store/i18n-store";
 
 interface NotificationItem {
   id: string;
@@ -26,13 +27,14 @@ interface NotificationItem {
 
 export default function CoachNotificationsPage() {
   const router = useRouter();
+  const { t } = useTranslation();
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([
     {
       id: "notif-1",
       title: "Sistem Raport Semester 1 Dibuka",
-      category: "⚽ Aktivitas Sistem",
-      time: "Baru saja",
+      category: "coach_notif_cat_system",
+      time: "coach_notif_time_just_now",
       content: "Harap segera menyelesaikan input nilai siswa KU-15 dan KU-17 sebelum 30 Agustus 2026.",
       icon: "barchart",
       accentColor: "sky",
@@ -41,8 +43,8 @@ export default function CoachNotificationsPage() {
     {
       id: "notif-2",
       title: "Andi Pratama Izin Sakit",
-      category: "⚠️ Pengajuan Izin",
-      time: "1 Jam lalu",
+      category: "coach_notif_cat_permit",
+      time: "coach_notif_time_1_hour",
       content: "Siswa melampirkan surat dokter. Mohon tinjau pengajuan izinnya di halaman Izin Pemain.",
       icon: "filetext",
       accentColor: "amber",
@@ -51,8 +53,8 @@ export default function CoachNotificationsPage() {
     {
       id: "notif-3",
       title: "Rapat Evaluasi Kurikulum",
-      category: "📅 Jadwal & Agenda",
-      time: "Kemarin",
+      category: "coach_notif_cat_agenda",
+      time: "coach_notif_time_yesterday",
       content: "Seluruh pelatih diwajibkan hadir pada hari Jumat, pukul 13:00 WIB di ruang rapat utama.",
       icon: "calendar",
       accentColor: "emerald",
@@ -62,7 +64,7 @@ export default function CoachNotificationsPage() {
 
   const handleMarkAllRead = () => {
     setNotifications((prev) => prev.map((item) => ({ ...item, isUnread: false })));
-    toast.success("Semua pemberitahuan ditandai sudah dibaca! ✔️");
+    toast.success(t("coach_notif_toast_read"));
   };
 
   const handleCardClick = (notif: NotificationItem) => {
@@ -89,7 +91,7 @@ export default function CoachNotificationsPage() {
             </button>
             <div>
               <h1 className="text-lg font-bold text-slate-900">
-                Pusat Notifikasi
+                {t("coach_notif_title")}
               </h1>
             </div>
           </div>
@@ -99,7 +101,7 @@ export default function CoachNotificationsPage() {
               onClick={handleMarkAllRead}
               className="text-[11px] font-semibold text-sky-600 bg-sky-50 hover:bg-sky-100/80 active:scale-95 px-3 py-1.5 rounded-xl border border-sky-100 transition-all cursor-pointer shadow-2xs"
             >
-              Tandai Dibaca
+              {t("coach_notif_mark_read")}
             </button>
           )}
         </div>
@@ -115,14 +117,14 @@ export default function CoachNotificationsPage() {
               <Bell className="w-5 h-5 animate-pulse" />
             </div>
             <div>
-              <span className="text-xs font-bold text-slate-800 block">Notifikasi Pelatih</span>
+              <span className="text-xs font-bold text-slate-800 block">{t("coach_notif_banner_title")}</span>
               <span className="text-[11px] text-slate-500 font-normal block mt-0.5">
-                Pemberitahuan, agenda, & sistem
+                {t("coach_notif_banner_desc")}
               </span>
             </div>
           </div>
           <div className="bg-slate-100 text-slate-700 font-semibold text-xs px-2.5 py-1 rounded-xl">
-            {notifications.length} Info
+            {notifications.length} {t("coach_notif_info_label")}
           </div>
         </div>
 
@@ -165,9 +167,9 @@ export default function CoachNotificationsPage() {
                 {/* HEADER KARTU: KATEGORI & WAKTU */}
                 <div className="flex items-center justify-between text-xs pr-4 mb-3">
                   <span className={`px-2.5 py-0.5 rounded-lg font-semibold text-[11px] border ${badgeStyle}`}>
-                    {item.category}
+                    {t(item.category)}
                   </span>
-                  <span className="text-[11px] text-slate-400 font-normal">{item.time}</span>
+                  <span className="text-[11px] text-slate-400 font-normal">{t(item.time)}</span>
                 </div>
 
                 {/* BODY KARTU: IKON & ISI TEKS */}
@@ -194,7 +196,7 @@ export default function CoachNotificationsPage() {
         {/* CATATAN KEAMANAN INFORMASI */}
         <div className="pt-2 flex items-center justify-center space-x-1.5 text-[11px] text-slate-400">
           <ShieldCheck className="w-4 h-4 text-emerald-500" />
-          <span>Halaman ini khusus untuk informasi pelatih.</span>
+          <span>{t("coach_notif_footer")}</span>
         </div>
 
       </div>

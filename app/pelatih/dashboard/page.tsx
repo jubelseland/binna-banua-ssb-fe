@@ -228,7 +228,7 @@ export default function TeacherDashboardPage() {
                 </div>
                 <span className="text-[13px] font-bold text-slate-700">{t("coach_dash_free_time")}</span>
                 <span className="text-[11px] font-medium text-slate-500 mt-1 max-w-[220px]">
-                  Tidak ada agenda melatih untuk hari ini maupun waktu dekat. Waktunya istirahat!
+                  {t("coach_dash_free_time_desc")}
                 </span>
               </div>
             ) : (
@@ -249,7 +249,7 @@ export default function TeacherDashboardPage() {
                         <span className={`inline-flex items-center justify-center ${theme.wrapper} ${theme.text} text-[9px] font-bold px-2 py-0.5 rounded uppercase tracking-wider mb-1.5 border ${theme.border}`}>
                           {schedule.batch?.name || "UMUM"}
                         </span>
-                        <h3 className="text-[13px] font-bold text-slate-800 leading-tight">{schedule.notes || "Latihan Rutin"}</h3>
+                        <h3 className="text-[13px] font-bold text-slate-800 leading-tight">{schedule.notes || t("coach_dash_routine")}</h3>
                       </div>
                       <div className="bg-slate-50 border border-slate-100 px-2 py-1 rounded-lg text-center min-w-[50px]">
                         <span className="block text-[11px] font-extrabold text-slate-700">{schedule.start_time.substring(0, 5)}</span>
@@ -258,10 +258,10 @@ export default function TeacherDashboardPage() {
                     </div>
                     <div className="mt-3 flex items-center space-x-3 text-[10px] font-medium text-slate-500">
                       <div className="flex items-center">
-                        <MapPin className="w-3 h-3 mr-1 text-slate-400" /> {schedule.location || "Belum ditentukan"}
+                        <MapPin className="w-3 h-3 mr-1 text-slate-400" /> {schedule.location || t("coach_dash_tbd")}
                       </div>
                       <div className="flex items-center">
-                        <Users className="w-3 h-3 mr-1 text-slate-400" /> 18 Pemain
+                        <Users className="w-3 h-3 mr-1 text-slate-400" /> 18 {t("coach_dash_players")}
                       </div>
                     </div>
                   </div>
@@ -280,7 +280,7 @@ export default function TeacherDashboardPage() {
           <div className="space-y-3">
             <div className="bg-gradient-to-r from-emerald-50 to-white rounded-[24px] p-4 border border-emerald-100 shadow-sm relative cursor-pointer" onClick={() => router.push('/pelatih/izin')}>
               <span className="absolute top-4 right-4 bg-emerald-500 text-white text-[9px] font-bold px-2 py-1 rounded-md uppercase tracking-wider shadow-sm">
-                Disetujui
+                {t("coach_dash_approved")}
               </span>
               <h3 className="text-[13px] font-bold text-slate-800 mb-1">Andi Pratama (KU-15)</h3>
               <p className="text-[11px] text-slate-600 mb-2.5 pr-16 leading-relaxed">Demam tinggi dan dianjurkan istirahat oleh dokter klinik.</p>
@@ -302,9 +302,9 @@ export default function TeacherDashboardPage() {
               <Megaphone className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-[12px] font-bold text-slate-800">Briefing Pelatih Mingguan</h3>
+              <h3 className="text-[12px] font-bold text-slate-800">{t("coach_dash_briefing_title")}</h3>
               <p className="text-[11px] text-slate-500 mt-1 leading-relaxed pr-2">
-                Dimohon seluruh pelatih kepala untuk hadir di ruang rapat utama hari Jumat pukul 13:00 untuk evaluasi program.
+                {t("coach_dash_briefing_desc")}
               </p>
               <p className="text-[9px] font-bold text-slate-400 mt-2.5 tracking-wide">29 APRIL 2026</p>
             </div>

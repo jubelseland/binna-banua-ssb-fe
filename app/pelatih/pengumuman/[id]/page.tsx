@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { toast } from "sonner";
+import { useTranslation } from "@/store/i18n-store";
 
 // Simulasi data fetch berdasarkan ID
 const getNotificationDetail = (id: string) => {
@@ -52,6 +53,7 @@ const getNotificationDetail = (id: string) => {
 
 export default function AnnouncementDetailPage() {
   const router = useRouter();
+  const { t } = useTranslation();
   const params = useParams();
   const id = params?.id as string;
   
@@ -69,7 +71,7 @@ export default function AnnouncementDetailPage() {
       <div className="flex items-center justify-center min-h-screen bg-slate-50">
         <div className="animate-pulse flex flex-col items-center">
           <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4" />
-          <p className="text-slate-500 font-medium">Memuat pengumuman...</p>
+          <p className="text-slate-500 font-medium">{t("announcement_loading")}</p>
         </div>
       </div>
     );
@@ -105,9 +107,9 @@ export default function AnnouncementDetailPage() {
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <h1 className="text-[15px] font-bold text-slate-800">Detail Pengumuman</h1>
+        <h1 className="text-[15px] font-bold text-slate-800">{t("announcement_detail")}</h1>
         <button
-          onClick={() => toast.success("Tautan pengumuman disalin!")}
+          onClick={() => toast.success(t("announcement_copied"))}
           className="w-10 h-10 rounded-full bg-slate-50 hover:bg-slate-100 active:scale-95 flex items-center justify-center text-slate-600 transition-all cursor-pointer border border-slate-100"
         >
           <Share2 className="w-4 h-4" />
@@ -129,26 +131,14 @@ export default function AnnouncementDetailPage() {
         </div>
 
         {/* META INFO CARD */}
-        <div className="bg-white rounded-2xl p-4 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-100 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-4 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-100 flex items-center justify-start">
           <div className="flex items-center space-x-3">
             <div className="w-9 h-9 rounded-full bg-slate-50 flex items-center justify-center text-slate-400">
               <Calendar className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Diterbitkan</p>
+              <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">{t("announcement_published")}</p>
               <p className="text-xs font-bold text-slate-700 mt-0.5">{data.date}</p>
-            </div>
-          </div>
-          
-          <div className="w-px h-8 bg-slate-100" />
-          
-          <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 rounded-full bg-slate-50 flex items-center justify-center text-slate-400">
-              <User className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Penulis</p>
-              <p className="text-xs font-bold text-slate-700 mt-0.5 line-clamp-1">{data.author}</p>
             </div>
           </div>
         </div>

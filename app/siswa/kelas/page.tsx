@@ -8,9 +8,11 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { KelasCard, ClassGroup } from "@/components/cards/KelasCard";
+import { useTranslation } from "@/store/i18n-store";
 
 export default function StudentClassesPage() {
   const router = useRouter();
+  const { t } = useTranslation();
 
   // Akordion aktif: secara default kita buka kelas anak Anda (ku-12) atau ku-7
   const [openClassId, setOpenClassId] = useState<string | null>("a-2014");
@@ -78,7 +80,7 @@ export default function StudentClassesPage() {
           </button>
           <div>
             <h1 className="text-lg font-bold text-slate-900">
-              Daftar Kelas & Pembimbing
+              {t("student_class_title")}
             </h1>
           </div>
         </div>
@@ -93,9 +95,9 @@ export default function StudentClassesPage() {
             ⚽
           </div>
           <div className="text-xs leading-relaxed text-slate-600">
-            <span className="font-bold block text-sm text-slate-800">Kurikulum Kelompok Umur</span>
+            <span className="font-bold block text-sm text-slate-800">{t("student_class_curriculum")}</span>
             <p className="mt-0.5 font-normal">
-              Tekan pada masing-masing kelas di bawah ini untuk melihat jajaran pelatih dan staf official yang bertugas.
+              {t("student_class_desc")}
             </p>
           </div>
         </div>

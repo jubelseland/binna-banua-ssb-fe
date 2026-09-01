@@ -11,9 +11,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { KelasCard, ClassGroup } from "@/components/cards/KelasCard";
+import { useTranslation } from "@/store/i18n-store";
 
 export default function TeacherClassesPage() {
   const router = useRouter();
+  const { t } = useTranslation();
 
   // Akordion aktif: secara default kita buka kelas pegangan coach ini (ku-12)
   const [openClassId, setOpenClassId] = useState<string | null>("ku-12");
@@ -73,28 +75,28 @@ export default function TeacherClassesPage() {
         className="bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl text-[11px] font-bold transition-colors flex items-center justify-center space-x-1.5 border border-slate-200"
       >
         <Users className="w-3.5 h-3.5" />
-        <span>Roster Pemain</span>
+        <span>{t("coach_class_roster")}</span>
       </button>
       <button 
         onClick={() => router.push(`/pelatih/absensi?kelas=${clsId}`)}
         className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 py-2.5 rounded-xl text-[11px] font-bold transition-colors flex items-center justify-center space-x-1.5 border border-emerald-200"
       >
         <ClipboardCheck className="w-3.5 h-3.5" />
-        <span>Absensi</span>
+        <span>{t("coach_class_attendance")}</span>
       </button>
       <button 
-        onClick={() => toast.info("Fitur Susun Formasi akan segera hadir!")}
+        onClick={() => toast.info(t("coach_class_formation_soon"))}
         className="bg-blue-50 hover:bg-blue-100 text-blue-700 py-2.5 rounded-xl text-[11px] font-bold transition-colors flex items-center justify-center space-x-1.5 border border-blue-200"
       >
         <LineChart className="w-3.5 h-3.5" />
-        <span>Formasi XI</span>
+        <span>{t("coach_class_formation")}</span>
       </button>
       <button 
-        onClick={() => toast.info("Fitur Laporan Cedera akan segera hadir!")}
+        onClick={() => toast.info(t("coach_class_injury_soon"))}
         className="bg-rose-50 hover:bg-rose-100 text-rose-700 py-2.5 rounded-xl text-[11px] font-bold transition-colors flex items-center justify-center space-x-1.5 border border-rose-200"
       >
         <ClipboardCheck className="w-3.5 h-3.5" />
-        <span>Lap. Cedera</span>
+        <span>{t("coach_class_injury_report")}</span>
       </button>
     </div>
   );
@@ -114,7 +116,7 @@ export default function TeacherClassesPage() {
           </button>
           <div>
             <h1 className="text-lg font-bold text-slate-900">
-              Manajemen Kelas
+              {t("coach_class_management")}
             </h1>
           </div>
         </div>
@@ -129,9 +131,9 @@ export default function TeacherClassesPage() {
             📊
           </div>
           <div className="text-xs leading-relaxed text-slate-600">
-            <span className="font-bold block text-sm text-slate-800">Daftar Kelas Aktif</span>
+            <span className="font-bold block text-sm text-slate-800">{t("coach_class_active_list")}</span>
             <p className="mt-0.5 font-medium">
-              Akses cepat untuk melihat susunan pemain (roster), melakukan absensi rutin, dan input evaluasi / nilai pemain di setiap kelas.
+              {t("coach_class_desc")}
             </p>
           </div>
         </div>
@@ -156,7 +158,7 @@ export default function TeacherClassesPage() {
                 isOpen={isOpen}
                 onToggle={handleToggle}
                 renderActions={renderCoachActions(cls.id)}
-                userClassLabel="Kelas Pegangan Anda"
+                userClassLabel={t("coach_class_your_class")}
               />
             );
           })}

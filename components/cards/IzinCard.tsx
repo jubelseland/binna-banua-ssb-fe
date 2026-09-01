@@ -1,5 +1,6 @@
 import React from "react";
 import { Clock, CheckCircle2, Image as ImageIcon } from "lucide-react";
+import { useTranslation } from "@/store/i18n-store";
 
 export interface IzinRecord {
   id: string;
@@ -19,6 +20,8 @@ interface IzinCardProps {
 }
 
 export function IzinCard({ data, onPreviewImage }: IzinCardProps) {
+  const { t } = useTranslation();
+
   return (
     <div className="bg-white rounded-2xl p-4 sm:p-4.5 shadow-2xs border border-slate-100/90 transition-all hover:shadow-sm">
       {/* Top Tag & Duration */}
@@ -31,11 +34,11 @@ export function IzinCard({ data, onPreviewImage }: IzinCardProps) {
                 : "bg-amber-50 text-amber-800 border border-amber-100"
             }`}
           >
-            {data.type}
+            {data.type === "SAKIT" ? t("leave_type_sick") : t("leave_type_permit")}
           </span>
           <span className="text-slate-300 font-bold">•</span>
           <span className="text-[11px] text-slate-600 font-semibold">
-            {data.duration} Hari
+            {data.duration} {t("leave_days")}
           </span>
         </div>
         <div className="text-slate-400">
@@ -66,7 +69,7 @@ export function IzinCard({ data, onPreviewImage }: IzinCardProps) {
           className="inline-flex items-center space-x-1.5 text-[11px] font-semibold text-sky-600 hover:text-sky-700 active:scale-95 transition-transform bg-sky-50/80 hover:bg-sky-100 px-2.5 py-1.5 rounded-lg border border-sky-100 cursor-pointer"
         >
           <ImageIcon className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-          <span>Lihat Bukti / Foto Surat</span>
+          <span>{t("leave_card_view_doc")}</span>
         </button>
       </div>
 
@@ -76,7 +79,7 @@ export function IzinCard({ data, onPreviewImage }: IzinCardProps) {
           <div className="w-full bg-amber-50 text-amber-900 border border-amber-200/60 px-3 py-1.5 rounded-lg flex items-center space-x-2 font-medium">
             <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0 animate-pulse" />
             <span>
-              Menunggu persetujuan <strong className="font-bold">Coach Budi</strong>
+              {t("leave_card_status_pending")} <strong className="font-bold">Coach Budi</strong>
             </span>
           </div>
         )}
@@ -84,7 +87,7 @@ export function IzinCard({ data, onPreviewImage }: IzinCardProps) {
           <div className="w-full bg-emerald-50 text-emerald-900 border border-emerald-200/60 px-3 py-1.5 rounded-lg flex items-center space-x-2 font-medium">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
             <span>
-              Disetujui <strong className="font-bold">{data.approver}</strong>
+              {t("leave_status_approved")} <strong className="font-bold">{data.approver}</strong>
             </span>
           </div>
         )}

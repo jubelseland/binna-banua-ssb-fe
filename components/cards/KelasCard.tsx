@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronDown, Calendar, Sparkles } from "lucide-react";
+import { useTranslation } from "@/store/i18n-store";
 
 export interface CoachStaff {
   role: string;
@@ -25,7 +26,11 @@ interface KelasCardProps {
   userClassLabel?: string;
 }
 
-export function KelasCard({ item, isOpen, onToggle, renderActions, userClassLabel = "Kelas Anak Anda" }: KelasCardProps) {
+export function KelasCard({ item, isOpen, onToggle, renderActions, userClassLabel }: KelasCardProps) {
+  const { t } = useTranslation();
+  
+  const finalUserClassLabel = userClassLabel || t("class_your_child");
+
   return (
     <div
       className={`bg-white rounded-[20px] transition-all duration-200 overflow-hidden border ${
@@ -60,7 +65,7 @@ export function KelasCard({ item, isOpen, onToggle, renderActions, userClassLabe
               {item.isUserClass && (
                 <span className="bg-amber-50 text-amber-700 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-amber-200 flex items-center gap-1 flex-shrink-0">
                   <Sparkles className="w-3 h-3 text-amber-500 fill-amber-500" />
-                  {userClassLabel}
+                  {finalUserClassLabel}
                 </span>
               )}
             </div>
@@ -87,15 +92,15 @@ export function KelasCard({ item, isOpen, onToggle, renderActions, userClassLabe
           <div className="flex items-center justify-between text-xs bg-slate-50 p-3 rounded-xl border border-slate-100 font-medium text-slate-600">
             <div className="flex items-center space-x-1.5">
               <Calendar className="w-3.5 h-3.5 text-sky-500 flex-shrink-0" />
-              <span>Rutin: <strong className="text-slate-800">{item.schedule}</strong></span>
+              <span>{t("class_routine")} <strong className="text-slate-800">{item.schedule}</strong></span>
             </div>
-            <span className="text-slate-500 font-normal">{item.totalStudents} Siswa Aktif</span>
+            <span className="text-slate-500 font-normal">{item.totalStudents} {t("class_active_students")}</span>
           </div>
 
           {/* DAFTAR PELATIH DAN OFFICIAL (2 KOLOM RESPONSIVE YANG SEJUK) */}
           <div className="space-y-2">
             <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block px-1">
-              Jajaran Pelatih & Official
+              {t("class_staff_list")}
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -119,7 +124,7 @@ export function KelasCard({ item, isOpen, onToggle, renderActions, userClassLabe
           </div>
 
           <div className="border-t border-slate-100 pt-2 text-[11px] text-slate-400 text-center italic font-normal">
-            Seluruh pelatih terlisensi resmi di bawah pengawasan Direktur Teknik SSB.
+            {t("class_licensed_note")}
           </div>
 
           {renderActions && (

@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   Edit3
 } from "lucide-react";
+import { useTranslation } from "@/store/i18n-store";
 
 interface TrainingSession {
   id: string;
@@ -37,6 +38,7 @@ interface TrainingSession {
 
 export default function TeacherSchedulePage() {
   const router = useRouter();
+  const { t } = useTranslation();
   
   const { data: apiSchedules, isLoading: isSchedulesLoading } = useCoachSchedules({ sort: "-session_date" });
 
@@ -116,7 +118,7 @@ export default function TeacherSchedulePage() {
             </button>
             <div>
               <h1 className="text-lg font-bold text-slate-900">
-                {currentView === "main" ? "Jadwal & Modul" : "Detail Modul"}
+                {currentView === "main" ? t("coach_schedule_title_main") : t("coach_schedule_title_detail")}
               </h1>
             </div>
           </div>
@@ -140,7 +142,7 @@ export default function TeacherSchedulePage() {
                     key={item.date}
                     onClick={() => {
                       setSelectedDate(item.date);
-                      toast.info(`Menampilkan jadwal tanggal ${item.date} Agustus 2026`, { duration: 1000 });
+                      toast.info(`${t("coach_schedule_toast_date")} ${item.date} Agustus 2026`, { duration: 1000 });
                     }}
                     className={`flex flex-col items-center justify-center py-2 px-2 rounded-xl transition-all cursor-pointer relative ${
                       isSelected
@@ -175,7 +177,7 @@ export default function TeacherSchedulePage() {
                     : "text-slate-500 hover:text-slate-700"
                 }`}
               >
-                Jadwal Melatih
+                {t("coach_schedule_tab_schedule")}
               </button>
               <button
                 onClick={() => setActiveTab("materi")}
@@ -185,7 +187,7 @@ export default function TeacherSchedulePage() {
                     : "text-slate-500 hover:text-slate-700"
                 }`}
               >
-                Materi & Silabus
+                {t("coach_schedule_tab_module")}
               </button>
             </div>
 
@@ -205,8 +207,8 @@ export default function TeacherSchedulePage() {
             {activeTab === "jadwal" ? (
               <>
                 <div className="flex items-center justify-between text-xs font-bold text-slate-400 px-1 uppercase tracking-wider mb-2">
-                  <span>Timeline Melatih Anda</span>
-                  <span>Agustus 2026</span>
+                  <span>{t("coach_schedule_timeline_title")}</span>
+                  <span>{t("coach_schedule_timeline_month")}</span>
                 </div>
 
                 <div className="relative pl-5 space-y-4">
@@ -264,7 +266,7 @@ export default function TeacherSchedulePage() {
                             onClick={() => handleOpenDetail(item)}
                             className="text-[10px] text-blue-600 font-bold bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded-xl transition-colors shadow-sm cursor-pointer"
                           >
-                            Modul
+                            {t("coach_schedule_btn_module")}
                           </button>
                         </div>
                       </div>
@@ -276,7 +278,7 @@ export default function TeacherSchedulePage() {
               /* TAB MATERI & SILABUS */
               <>
                 <div className="flex items-center justify-between text-xs font-bold text-slate-400 px-1 uppercase tracking-wider">
-                  <span>Silabus & Topik Latihan</span>
+                  <span>{t("coach_schedule_syllabus_title")}</span>
                 </div>
 
                 {sessions.map((mat) => (
@@ -307,7 +309,7 @@ export default function TeacherSchedulePage() {
                           
                           <div className="flex items-center space-x-1.5 mt-1.5 text-[11px] font-bold text-slate-500">
                             <Users className="w-3.5 h-3.5 text-blue-500 inline" />
-                            <span>Perkiraan: 24 Pemain</span>
+                            <span>{t("coach_schedule_estimated_players")}</span>
                           </div>
                         </div>
                       </div>
@@ -325,9 +327,9 @@ export default function TeacherSchedulePage() {
                   <div className="flex items-start space-x-3 relative z-10">
                     <Sparkles className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
                     <div className="text-xs leading-relaxed">
-                      <span className="font-bold block text-sm text-white">Panduan Silabus Musim Ini</span>
+                      <span className="font-bold block text-sm text-white">{t("coach_schedule_banner_title")}</span>
                       <p className="text-slate-300 font-medium mt-1">
-                        Kurikulum bulan Agustus berfokus pada transisi permainan dan penguasaan penguasaan bola (Possession).
+                        {t("coach_schedule_banner_desc")}
                       </p>
                     </div>
                   </div>
@@ -354,7 +356,7 @@ export default function TeacherSchedulePage() {
               </div>
 
               <div>
-                <span className="text-[10px] text-blue-400 font-bold uppercase tracking-wider block mb-1">Modul Latihan Anda:</span>
+                <span className="text-[10px] text-blue-400 font-bold uppercase tracking-wider block mb-1">{t("coach_schedule_detail_label")}</span>
                 <h3 className="text-xl font-black text-white leading-tight">
                   {selectedSession.topicTitle}
                 </h3>
@@ -365,7 +367,7 @@ export default function TeacherSchedulePage() {
             <div className="bg-white border border-slate-200 rounded-[24px] p-6 shadow-sm space-y-4">
               <div>
                 <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-2">
-                  Sasaran Latihan (Objektif)
+                  {t("coach_schedule_detail_objective")}
                 </span>
                 <p className="text-sm font-medium text-slate-700 leading-relaxed bg-slate-50 p-4 rounded-2xl border border-slate-100">
                   {selectedSession.description}
@@ -374,7 +376,7 @@ export default function TeacherSchedulePage() {
 
               <div className="space-y-3 pt-2">
                 <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Tahapan / Menu Drill
+                  {t("coach_schedule_detail_steps")}
                 </span>
                 {selectedSession.steps.map((step, idx) => (
                   <div
@@ -392,7 +394,7 @@ export default function TeacherSchedulePage() {
               <div className="border-t border-slate-100 pt-5 mt-5">
                 <button className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl transition-colors shadow-md flex items-center justify-center space-x-2">
                   <Edit3 className="w-4 h-4" />
-                  <span>Modifikasi Silabus Sesi Ini</span>
+                  <span>{t("coach_schedule_detail_modify_btn")}</span>
                 </button>
               </div>
             </div>

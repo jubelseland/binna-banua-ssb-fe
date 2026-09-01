@@ -6,6 +6,7 @@ import { ArrowLeft, ShoppingCart, Star, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useCartStore } from "@/store/cart-store";
+import { useTranslation } from "@/store/i18n-store";
 
 const PRODUCTS = [
   {
@@ -48,6 +49,7 @@ const PRODUCTS = [
 
 export default function MerchandisePage() {
   const router = useRouter();
+  const { t } = useTranslation();
   const { addItem, getTotalItems } = useCartStore();
 
   const totalItems = getTotalItems();
@@ -68,8 +70,8 @@ export default function MerchandisePage() {
       image: product.image
     });
     
-    toast.success("Berhasil ditambahkan", {
-      description: `${product.name} masuk ke keranjang Anda.`,
+    toast.success(t("student_merch_added"), {
+      description: `${product.name} ${t("student_merch_added_desc")}`,
       duration: 2000,
     });
   };
@@ -111,13 +113,13 @@ export default function MerchandisePage() {
           <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500 rounded-full blur-3xl opacity-30 -translate-y-10 translate-x-10"></div>
           <div className="relative z-10">
             <span className="text-[10px] font-bold tracking-widest text-blue-400 uppercase mb-2 block">
-              Koleksi Eksklusif
+              {t("student_merch_exclusive")}
             </span>
             <h2 className="text-2xl font-black leading-tight mb-2">
               World Cup 2026<br/>Premium Series
             </h2>
             <p className="text-xs text-slate-300 font-medium max-w-[200px]">
-              Dapatkan merchandise official dengan kualitas setara pemain profesional.
+              {t("student_merch_banner_desc")}
             </p>
           </div>
         </div>
@@ -136,7 +138,7 @@ export default function MerchandisePage() {
                 />
                 {/* BADGE EXCLUSIVE */}
                 <div className="absolute top-4 left-4 bg-black/80 backdrop-blur-md text-white text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-wider">
-                  Exclusive
+                  {t("student_merch_exclusive_badge")}
                 </div>
               </div>
 
@@ -159,7 +161,7 @@ export default function MerchandisePage() {
                 <div className="flex items-center justify-between mt-auto">
                   <div>
                     <span className="text-[10px] text-slate-400 font-medium uppercase tracking-wider block mb-0.5">
-                      Harga Spesial
+                      {t("student_merch_special_price")}
                     </span>
                     <span className="text-lg font-black text-slate-900">
                       {formatPrice(product.price)}

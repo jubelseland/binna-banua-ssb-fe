@@ -17,9 +17,11 @@ import {
   Check,
   X,
   Image as ImageIcon,
+import {
   Download,
 } from "lucide-react";
 import { IzinCard, IzinRecord } from "@/components/cards/IzinCard";
+import { useTranslation } from "@/store/i18n-store";
 
 interface LeaveRecord {
   id: string;
@@ -35,6 +37,7 @@ interface LeaveRecord {
 
 export default function StudentLeaveRequestPage() {
   const router = useRouter();
+  const { t } = useTranslation();
 
   // STATE: Navigasi Antar View (Daftar vs Form Pengajuan)
   const [currentView, setCurrentView] = useState<"list" | "form">("list");
@@ -112,15 +115,15 @@ export default function StudentLeaveRequestPage() {
     e.preventDefault();
 
     if (!reason.trim()) {
-      toast.error("Keterangan belum diisi!", {
-        description: "Mohon tuliskan alasan izin atau kondisi sakit Anda.",
+      toast.error(t("student_leave_toast_err_reason"), {
+        description: t("student_leave_toast_err_reason_desc"),
       });
       return;
     }
 
     if (!attachment) {
-      toast.error("Foto Bukti / Surat Dokter wajib diunggah!", {
-        description: "Sesuai regulasi SSB, setiap permohonan harus melampirkan foto bukti atau surat dokter.",
+      toast.error(t("student_leave_toast_err_doc"), {
+        description: t("student_leave_toast_err_doc_desc"),
       });
       return;
     }
@@ -156,8 +159,8 @@ export default function StudentLeaveRequestPage() {
     setAttachment(null);
     setCurrentView("list");
 
-    toast.success("Permohonan Berhasil Dikirim! 🚀", {
-      description: `Surat pengajuan ${formType} telah disebarkan otomatis ke Pelatih Pembimbing & Admin SSB Binna Banua.`,
+    toast.success(t("student_leave_toast_success"), {
+      description: `${t("student_leave_toast_success_desc1")} ${formType} ${t("student_leave_toast_success_desc2")}`,
       duration: 3500,
     });
   };
@@ -176,7 +179,7 @@ export default function StudentLeaveRequestPage() {
           </button>
           <div>
             <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-              {currentView === "list" ? "Izin & Ketidakhadiran" : "Form Pengajuan Izin"}
+              {currentView === "list" ? t("student_leave_title_list") : t("student_leave_title_form")}
             </h1>
           </div>
         </div>
@@ -194,7 +197,7 @@ export default function StudentLeaveRequestPage() {
                   {sakitCount}
                 </span>
                 <span className="text-[10px] font-bold tracking-wider text-slate-400 uppercase mt-0.5 block">
-                  SAKIT
+                  {t("leave_type_sick")}
                 </span>
               </div>
               <div className="w-8 h-8 rounded-xl bg-sky-50 flex items-center justify-center text-sky-500 shrink-0">
@@ -209,7 +212,7 @@ export default function StudentLeaveRequestPage() {
                   {izinCount}
                 </span>
                 <span className="text-[10px] font-bold tracking-wider text-slate-400 uppercase mt-0.5 block">
-                  IZIN
+                  {t("leave_type_permit")}
                 </span>
               </div>
               <div className="w-8 h-8 rounded-xl bg-amber-50 flex items-center justify-center text-amber-500 shrink-0">
@@ -224,7 +227,7 @@ export default function StudentLeaveRequestPage() {
                   {alphaCount}
                 </span>
                 <span className="text-[10px] font-bold tracking-wider text-slate-400 uppercase mt-0.5 block">
-                  ALPHA
+                  {t("leave_type_alpha")}
                 </span>
               </div>
               <div className="w-8 h-8 rounded-xl bg-rose-50 flex items-center justify-center text-rose-500 shrink-0">
@@ -240,10 +243,10 @@ export default function StudentLeaveRequestPage() {
           >
             <div>
               <h2 className="text-sm font-bold text-white group-hover:text-sky-300 transition-colors">
-                Ajukan Ketidakhadiran
+                {t("student_leave_apply_btn")}
               </h2>
               <p className="text-[11px] text-slate-300 mt-0.5 font-light">
-                Sakit, Izin, atau Dinas Luar (Wajib Foto Surat)
+                {t("student_leave_apply_desc")}
               </p>
             </div>
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-800 group-hover:bg-sky-600 flex items-center justify-center text-white transition-all duration-200 shadow-inner shrink-0 ml-2.5">
@@ -255,17 +258,17 @@ export default function StudentLeaveRequestPage() {
           <div>
             <div className="flex items-center justify-between mb-3 px-1">
               <h3 className="text-sm font-bold text-slate-800">
-                Riwayat Pengajuan
+                {t("student_leave_history_title")}
               </h3>
               <span className="text-[11px] text-slate-400 font-medium">
-                Total: {records.length} arsip
+                {t("student_leave_history_total")}: {records.length} {t("student_leave_history_archive")}
               </span>
             </div>
 
             {records.length === 0 ? (
               <div className="bg-white rounded-2xl p-7 text-center border border-slate-100 text-slate-400 shadow-2xs">
                 <AlertCircle className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                <p className="text-xs font-medium">Belum ada riwayat pengajuan ketidakhadiran.</p>
+                <p className="text-xs font-medium">{t("student_leave_history_empty")}</p>
               </div>
             ) : (
               <div className="space-y-3 sm:space-y-3.5">
@@ -292,10 +295,10 @@ export default function StudentLeaveRequestPage() {
             <Info className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" />
             <div className="space-y-0.5 text-xs leading-relaxed">
               <h4 className="font-bold text-sky-900 text-xs">
-                Sistem Broadcast Otomatis
+                {t("student_leave_form_broadcast_title")}
               </h4>
               <p className="text-slate-600 text-[11px]">
-                Surat/foto akan dikirim ke <strong className="text-slate-800 font-semibold">Coach Pembimbing & Admin SSB</strong> untuk verifikasi. Jika disetujui, absensi otomatis sah tanpa terhitung Alpha.
+                {t("student_leave_form_broadcast_desc1")} <strong className="text-slate-800 font-semibold">{t("student_leave_form_broadcast_desc2")}</strong> {t("student_leave_form_broadcast_desc3")}
               </p>
             </div>
           </div>
@@ -304,7 +307,7 @@ export default function StudentLeaveRequestPage() {
             {/* PILIHAN SAKIT / IZIN */}
             <div>
               <label className="text-xs font-bold text-slate-600 ml-1 mb-1.5 block">
-                Pilih Kategori
+                {t("student_leave_form_cat_label")}
               </label>
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -316,9 +319,9 @@ export default function StudentLeaveRequestPage() {
                       : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                   }`}
                 >
-                  <span className="text-sm">Sakit</span>
+                  <span className="text-sm">{t("leave_type_sick")}</span>
                   <span className={`text-[9px] uppercase font-semibold mt-0.5 ${formType === "SAKIT" ? "text-sky-300" : "text-slate-400"}`}>
-                    Surat Dokter / RS
+                    {t("student_leave_form_cat_sick_desc")}
                   </span>
                 </button>
 
@@ -331,9 +334,9 @@ export default function StudentLeaveRequestPage() {
                       : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                   }`}
                 >
-                  <span className="text-sm">Izin</span>
+                  <span className="text-sm">{t("leave_type_permit")}</span>
                   <span className={`text-[9px] uppercase font-semibold mt-0.5 ${formType === "IZIN" ? "text-amber-300" : "text-slate-400"}`}>
-                    Urusan Keluarga
+                    {t("student_leave_form_cat_permit_desc")}
                   </span>
                 </button>
               </div>
@@ -343,7 +346,7 @@ export default function StudentLeaveRequestPage() {
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="text-[11px] font-bold text-slate-600 ml-1 mb-1 block">
-                  Dari Tanggal
+                  {t("student_leave_form_date_from")}
                 </label>
                 <div className="relative">
                   <input
@@ -358,7 +361,7 @@ export default function StudentLeaveRequestPage() {
 
               <div>
                 <label className="text-[11px] font-bold text-slate-600 ml-1 mb-1 block">
-                  Sampai Tanggal
+                  {t("student_leave_form_date_to")}
                 </label>
                 <div className="relative">
                   <input
@@ -375,7 +378,7 @@ export default function StudentLeaveRequestPage() {
             {/* KETERANGAN / ALASAN */}
             <div>
               <label className="text-[11px] font-bold text-slate-600 ml-1 mb-1 block">
-                Keterangan / Alasan
+                {t("student_leave_form_reason")}
               </label>
               <textarea
                 rows={3}
@@ -383,8 +386,8 @@ export default function StudentLeaveRequestPage() {
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={
                   formType === "SAKIT"
-                    ? "Contoh: Dirawat karena demam tinggi atau pemulihan cedera ankle..."
-                    : "Contoh: Ada acara pernikahan keluarga kandung di luar kota..."
+                    ? t("student_leave_form_reason_ph_sick")
+                    : t("student_leave_form_reason_ph_permit")
                 }
                 className="w-full bg-white border border-slate-200 rounded-xl p-3 text-xs text-slate-800 placeholder-slate-400 font-normal focus:outline-none focus:border-sky-600 focus:ring-1 focus:ring-sky-500/20 shadow-2xs transition-all resize-none leading-relaxed"
                 required
@@ -394,7 +397,7 @@ export default function StudentLeaveRequestPage() {
             {/* UPLOAD BUKTI SURAT */}
             <div>
               <label className="text-[11px] font-bold text-slate-600 ml-1 mb-1 block">
-                Foto Bukti / Surat {formType === "SAKIT" ? "Dokter" : "Izin"} <span className="font-normal text-slate-400">(JPG, PNG, PDF)</span>
+                {t("student_leave_form_doc_label")} {formType === "SAKIT" ? t("student_leave_form_doc_doctor") : t("student_leave_form_doc_permit")} <span className="font-normal text-slate-400">{t("student_leave_form_doc_format")}</span>
               </label>
 
               <input
@@ -415,10 +418,10 @@ export default function StudentLeaveRequestPage() {
                       <CloudUpload className="w-5 h-5" />
                     </div>
                     <span className="text-xs font-bold text-sky-600 group-hover:text-sky-700 block">
-                      Tap untuk pilih foto bukti / surat
+                      {t("student_leave_form_doc_tap")}
                     </span>
                     <span className="text-[10px] text-slate-400 mt-0.5">
-                      Foto langsung atau ambil dari galeri HP
+                      {t("student_leave_form_doc_hint")}
                     </span>
                   </label>
 
@@ -429,7 +432,7 @@ export default function StudentLeaveRequestPage() {
                       onClick={handleUseSampleFile}
                       className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 underline decoration-slate-400 underline-offset-4 cursor-pointer"
                     >
-                      ⚡ Gunakan foto surat dokter sampel
+                      {t("student_leave_form_doc_sample")}
                     </button>
                   </div>
                 </div>
@@ -444,7 +447,7 @@ export default function StudentLeaveRequestPage() {
                         {attachment}
                       </span>
                       <span className="text-[10px] text-emerald-700 flex items-center font-medium mt-0.5">
-                        <Check className="w-3 h-3 mr-1" /> Siap dilampirkan
+                        <Check className="w-3 h-3 mr-1" /> {t("student_leave_form_doc_ready")}
                       </span>
                     </div>
                   </div>
@@ -453,7 +456,7 @@ export default function StudentLeaveRequestPage() {
                     onClick={() => setAttachment(null)}
                     className="text-[11px] font-semibold bg-white hover:bg-rose-50 text-rose-600 px-2.5 py-1 rounded-lg border border-rose-200 transition-colors shadow-2xs shrink-0 ml-2 cursor-pointer"
                   >
-                    Ganti
+                    {t("student_leave_form_doc_change")}
                   </button>
                 </div>
               )}
@@ -465,7 +468,7 @@ export default function StudentLeaveRequestPage() {
                 type="submit"
                 className="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold rounded-xl py-3 shadow-md transition-all flex items-center justify-center space-x-1.5 cursor-pointer text-xs"
               >
-                <span>Kirim Permohonan ke Pelatih</span>
+                <span>{t("student_leave_form_submit")}</span>
               </button>
             </div>
           </form>
@@ -514,9 +517,9 @@ export default function StudentLeaveRequestPage() {
             {/* Modal Footer Info */}
             <div className="p-4 space-y-3">
               <div className="flex items-center justify-between text-[11px] bg-slate-50 px-3 py-2 rounded-xl border border-slate-100">
-                <span className="text-slate-500 font-medium">Status Dokumen</span>
+                <span className="text-slate-500 font-medium">{t("student_leave_modal_status")}</span>
                 <span className="font-bold text-emerald-600 flex items-center">
-                  <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Sah & Tersimpan di Arsip SSB
+                  <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> {t("student_leave_modal_verified")}
                 </span>
               </div>
 
@@ -529,7 +532,7 @@ export default function StudentLeaveRequestPage() {
                 className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl py-2.5 text-xs shadow-sm transition-all flex items-center justify-center space-x-2 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5 text-sky-400" />
-                <span>Simpan / Unduh Bukti Gambar</span>
+                <span>{t("student_leave_modal_download")}</span>
               </button>
             </div>
           </div>

@@ -31,8 +31,11 @@ const DUMMY_TRAINING: Player[] = [
   { id: "t5", name: "Saddil Ramdani", position: "Sayap Kiri", number: 17 },
 ];
 
+import { useTranslation } from "@/store/i18n-store";
+
 export default function TeamRosterPage() {
   const router = useRouter();
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<"utama" | "training">("utama");
 
   const players = activeTab === "utama" ? DUMMY_ELITE : DUMMY_TRAINING;
@@ -48,7 +51,7 @@ export default function TeamRosterPage() {
           <ArrowLeft className="w-5 h-5" />
         </button>
         <h1 className="text-lg font-bold text-slate-900 leading-tight">
-          Susunan Skuad
+          {t("student_team_title")}
         </h1>
       </div>
 
@@ -65,7 +68,7 @@ export default function TeamRosterPage() {
             className={`flex-1 flex items-center justify-center gap-2 py-2.5 relative z-10 text-xs font-bold transition-colors duration-300 ${activeTab === 'utama' ? 'text-amber-600' : 'text-slate-500'}`}
           >
             <Trophy className="w-4 h-4" />
-            Tim Utama
+            {t("student_team_main")}
           </button>
 
           <button
@@ -73,7 +76,7 @@ export default function TeamRosterPage() {
             className={`flex-1 flex items-center justify-center gap-2 py-2.5 relative z-10 text-xs font-bold transition-colors duration-300 ${activeTab === 'training' ? 'text-emerald-600' : 'text-slate-500'}`}
           >
             <Target className="w-4 h-4" />
-            Tim Training
+            {t("student_team_training")}
           </button>
         </div>
 
@@ -84,12 +87,12 @@ export default function TeamRosterPage() {
           </div>
           <div>
             <h3 className="font-bold text-sm tracking-wide">
-              {activeTab === 'utama' ? 'Skuad Utama' : 'Skuad Training'}
+              {activeTab === 'utama' ? t("student_team_main_title") : t("student_team_training_title")}
             </h3>
             <p className="text-[11px] text-white/90 leading-snug mt-0.5 pr-2">
               {activeTab === 'utama'
-                ? "Dipersiapkan khusus untuk kompetisi dan turnamen resmi SSB."
-                : "Fokus pada penguatan fundamental teknik dan taktik bermain."}
+                ? t("student_team_main_desc")
+                : t("student_team_training_desc")}
             </p>
           </div>
         </div>
@@ -97,9 +100,9 @@ export default function TeamRosterPage() {
         {/* ROSTER LIST */}
         <div className="space-y-3">
           <div className="flex justify-between items-center px-1 mb-1">
-            <span className="text-xs font-bold text-slate-800">Daftar Pemain</span>
+            <span className="text-xs font-bold text-slate-800">{t("student_team_player_list")}</span>
             <span className="text-[11px] font-bold text-slate-400 bg-slate-200 px-2 py-0.5 rounded-md">
-              {players.length} Pemain
+              {players.length} {t("student_team_player_count")}
             </span>
           </div>
 

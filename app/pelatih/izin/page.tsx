@@ -13,6 +13,7 @@ import {
   User,
   Filter
 } from "lucide-react";
+import { useTranslation } from "@/store/i18n-store";
 
 type IzinStatus = "pending" | "disetujui" | "ditolak";
 
@@ -29,6 +30,7 @@ interface IzinRequest {
 
 export default function CoachIzinPage() {
   const router = useRouter();
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<"semua" | IzinStatus>("semua");
 
   // DUMMY DATA
@@ -99,8 +101,8 @@ export default function CoachIzinPage() {
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-xl font-bold text-white tracking-tight">Manajemen Izin</h1>
-            <p className="text-[11px] text-blue-200 font-medium">Evaluasi kehadiran dan absen pemain</p>
+            <h1 className="text-xl font-bold text-white tracking-tight">{t("coach_leave_management")}</h1>
+            <p className="text-[11px] text-blue-200 font-medium">{t("coach_leave_desc")}</p>
           </div>
         </div>
       </div>
@@ -110,15 +112,15 @@ export default function CoachIzinPage() {
         <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between">
           <div className="flex flex-col items-center flex-1 border-r border-slate-100">
             <span className="text-2xl font-black text-amber-500">{pendingCount}</span>
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">Antrean</span>
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">{t("coach_leave_queue")}</span>
           </div>
           <div className="flex flex-col items-center flex-1 border-r border-slate-100">
             <span className="text-2xl font-black text-emerald-500">{approvedCount}</span>
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">Disetujui</span>
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">{t("coach_leave_approved")}</span>
           </div>
           <div className="flex flex-col items-center flex-1">
             <span className="text-2xl font-black text-rose-500">{rejectedCount}</span>
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">Ditolak</span>
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">{t("coach_leave_rejected")}</span>
           </div>
         </div>
       </div>
@@ -136,7 +138,7 @@ export default function CoachIzinPage() {
                   : "text-slate-500 hover:text-slate-700"
               }`}
             >
-              {tab}
+              {t(`leave_tab_${tab === 'semua' ? 'all' : tab === 'disetujui' ? 'approved' : tab === 'ditolak' ? 'rejected' : tab}`)}
             </button>
           ))}
         </div>
@@ -195,15 +197,15 @@ export default function CoachIzinPage() {
                     </h3>
                     <div className="flex items-center space-x-2 mt-0.5 text-[11px] font-medium text-slate-500">
                       <span className={`px-2 py-0.5 rounded-md ${req.type === 'Sakit' ? 'bg-orange-50 text-orange-600 border border-orange-100' : 'bg-blue-50 text-blue-600 border border-blue-100'}`}>
-                        {req.type}
+                        {req.type === 'Sakit' ? t("leave_type_sick") : t("leave_type_permit")}
                       </span>
                       <span>•</span>
-                      <span>{req.duration}</span>
+                      <span>{req.duration.split(" ")[0]} {t("leave_days")}</span>
                     </div>
                   </div>
                 </div>
                 <span className={`${badgeBg} ${badgeText} text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg border border-white/50 shadow-sm`}>
-                  {req.status}
+                  {t(`leave_status_${req.status === 'disetujui' ? 'approved' : req.status === 'ditolak' ? 'rejected' : 'pending'}`)}
                 </span>
               </div>
 
@@ -218,14 +220,14 @@ export default function CoachIzinPage() {
 
               {isPending && (
                 <div className="pl-2 flex items-center space-x-2 pt-3 border-t border-slate-100">
-                  <button className="flex-1 bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-600 text-[12px] font-bold py-2.5 rounded-xl transition-colors flex items-center justify-center space-x-1.5">
+                  <button className="flex-1 bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-600 text-[12px] font-bold py-2.5 rounded-xl transition-colors flex items-center justify-center space-x-1.5 cursor-pointer">
                     <FileText className="w-4 h-4 text-slate-400" />
-                    <span>Lihat Surat</span>
+                    <span>{t("coach_leave_view_doc")}</span>
                   </button>
-                  <button className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-bold py-2.5 rounded-xl transition-colors shadow-sm shadow-blue-600/20">
-                    Setujui Izin
+                  <button className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-bold py-2.5 rounded-xl transition-colors shadow-sm shadow-blue-600/20 cursor-pointer">
+                    {t("coach_leave_approve")}
                   </button>
-                  <button className="w-11 h-11 bg-rose-50 hover:bg-rose-100 border border-rose-100 rounded-xl flex items-center justify-center text-rose-600 transition-colors shrink-0" title="Tolak">
+                  <button className="w-11 h-11 bg-rose-50 hover:bg-rose-100 border border-rose-100 rounded-xl flex items-center justify-center text-rose-600 transition-colors shrink-0 cursor-pointer" title={t("coach_leave_reject")}>
                     <XCircle className="w-5 h-5" />
                   </button>
                 </div>
@@ -237,8 +239,8 @@ export default function CoachIzinPage() {
         {filteredRequests.length === 0 && (
           <div className="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center text-center">
             <Filter className="w-10 h-10 text-slate-300 mb-3" />
-            <h4 className="text-[13px] font-bold text-slate-600">Tidak Ada Data</h4>
-          <p className="text-[11px] text-slate-400 mt-1">Belum ada pengajuan izin dengan status &quot;{activeTab}&quot;</p>
+            <h4 className="text-[13px] font-bold text-slate-600">{t("coach_leave_empty_title")}</h4>
+            <p className="text-[11px] text-slate-400 mt-1">{t("coach_leave_empty_desc")} &quot;{t(`leave_tab_${activeTab === 'semua' ? 'all' : activeTab === 'disetujui' ? 'approved' : activeTab === 'ditolak' ? 'rejected' : activeTab}`)}&quot;</p>
           </div>
         )}
       </div>

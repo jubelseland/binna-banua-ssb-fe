@@ -76,7 +76,7 @@ export default function CoachAttendanceDashboard() {
           <div className="absolute inset-0 bg-gradient-to-br from-sky-50 to-white opacity-50" />
           
           <div className="relative z-10 w-full flex justify-between items-center mb-6 px-2">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">Status Hari Ini</span>
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">{t("coach_attendance_status_today")}</span>
             <span className="bg-rose-50 text-rose-500 text-[10px] font-bold px-3 py-1 rounded-full border border-rose-100 flex items-center">
               <span className="w-1.5 h-1.5 bg-rose-500 rounded-full animate-pulse mr-1.5"></span>
               {t("coach_attendance_not_checked_in") || "Belum Absen"}
@@ -91,7 +91,7 @@ export default function CoachAttendanceDashboard() {
               {t("coach_attendance_selfie") || "Selfie Kehadiran"}
             </h2>
             <p className="text-xs text-slate-500 px-4 leading-relaxed">
-              Pastikan Anda berada di area stadion dan berikan akses lokasi untuk melakukan absensi.
+              {t("coach_attendance_location_note")}
             </p>
           </div>
 
@@ -100,7 +100,7 @@ export default function CoachAttendanceDashboard() {
             className="relative z-10 w-full py-4 rounded-2xl bg-gradient-to-r from-blue-600 to-sky-500 text-white font-bold shadow-[0_4px_15px_rgba(2,132,199,0.3)] hover:shadow-[0_6px_20px_rgba(2,132,199,0.4)] active:scale-[0.98] transition-all flex items-center justify-center space-x-2 cursor-pointer"
           >
             <Camera className="w-5 h-5" />
-            <span>Mulai Absensi</span>
+            <span>{t("coach_attendance_start")}</span>
           </button>
         </div>
 
@@ -136,15 +136,15 @@ export default function CoachAttendanceDashboard() {
           <div className="mt-5 flex justify-center space-x-4 text-[10px] font-semibold">
             <div className="flex items-center space-x-1.5 text-emerald-600">
               <div className="w-2 h-2 bg-emerald-400 rounded-sm"></div>
-              <span>Hadir (10)</span>
+              <span>{t("coach_attendance_present")} (10)</span>
             </div>
             <div className="flex items-center space-x-1.5 text-rose-500">
               <div className="w-2 h-2 bg-rose-400 rounded-sm"></div>
-              <span>Alpa (4)</span>
+              <span>{t("coach_attendance_absent")} (4)</span>
             </div>
             <div className="flex items-center space-x-1.5 text-slate-400">
               <div className="w-2 h-2 bg-slate-200 rounded-sm"></div>
-              <span>Libur</span>
+              <span>{t("coach_attendance_holiday")}</span>
             </div>
           </div>
         </div>

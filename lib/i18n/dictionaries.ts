@@ -1,247 +1,73 @@
+import { commonDict } from "./dictionaries/common";
+import { authDict } from "./dictionaries/auth";
+
+import { dashboardDict } from "./dictionaries/student/dashboard";
+import { profileDict } from "./dictionaries/student/profile";
+import { studentNotifikasiDict } from "./dictionaries/student/notifikasi";
+import { studentTimDict } from "./dictionaries/student/tim";
+import { studentMerchDict } from "./dictionaries/student/merchandise";
+import { studentKelasDict } from "./dictionaries/student/kelas";
+import { studentIzinDict } from "./dictionaries/student/izin";
+
+import { coachDashboardDict } from "./dictionaries/coach/dashboard";
+import { coachProfileDict } from "./dictionaries/coach/profile";
+import { coachCederaDict } from "./dictionaries/coach/cedera";
+import { coachAbsensiDict } from "./dictionaries/coach/absensi";
+import { coachKelasDict } from "./dictionaries/coach/kelas";
+import { coachIzinDict } from "./dictionaries/coach/izin";
+import { coachJadwalDict } from "./dictionaries/coach/jadwal";
+import { coachNotifikasiDict } from "./dictionaries/coach/notifikasi";
+
 export const dictionaries = {
   id: {
-    // Dock Navigation
-    dock_home: "Beranda",
-    dock_schedule: "Jadwal",
-    dock_notification: "Notifikasi",
-    dock_profile: "Profil",
-    dock_kelas: "Kelas",
-
-    // Dashboard
-    dash_greeting_morning: "Selamat Pagi",
-    dash_greeting_afternoon: "Selamat Siang",
-    dash_greeting_evening: "Selamat Malam",
-    dash_welcome_back: "Selamat datang kembali di akademi!",
-    dash_announcement: "Pengumuman",
-    dash_see_all: "Lihat Semua",
-    dash_next_schedule: "Jadwal Latihan Terdekat",
-    dash_all_features: "Semua Fitur",
-    dash_menu_tournament: "Turnamen",
-    dash_menu_report: "Raport",
-    dash_menu_class: "Kelas",
-    dash_menu_merchandise: "Merchandise",
-    dash_menu_others: "Lainnya",
-    dash_menu_attendance: "Absensi",
-    dash_menu_permit: "Izin",
-    dash_menu_spp: "SPP",
-    dash_attendance: "Tingkat Kehadiran",
-    dash_spp_arrears: "Tunggakan SPP",
-    dash_active_bills: "Tagihan Aktif",
-    dash_today_schedule: "Jadwal Hari Ini",
-    dash_menu_title: "Menu",
-
-    // Profile Page
-    profile_app_lang: "Bahasa Aplikasi",
-    profile_switch_lang: "Switch to English",
-    profile_logout: "Keluar dari Akun (Logout)",
-    profile_official_doc: "Dokumen Resmi & Kontak",
-    profile_doc_desc: "NIK, NISN, & Alamat Rumah",
-    profile_nik: "NIK KTP/KIA",
-    profile_nisn: "NISN Sekolah",
-    profile_email: "Email Siswa",
-    profile_phone: "Telepon Siswa (WhatsApp)",
-    profile_address: "Alamat Tempat Tinggal",
-    profile_parent_data: "Data Wali & Keuangan",
-    profile_parent_desc: "Nama Orang Tua & Status SPP",
-    profile_father: "Nama Ayah / Wali",
-    profile_mother: "Nama Ibu / Wali",
-    profile_father_job: "Pekerjaan Ayah",
-    profile_mother_job: "Pekerjaan Ibu",
-    profile_emergency_phone: "No. Telepon Darurat (Orang Tua)",
-    profile_parent_phone: "Telepon Orang Tua",
-    profile_parent_address: "Alamat Tinggal Orang Tua",
-    profile_parent_bio: "Data Orang Tua & Wali",
-    profile_parent_info: "Kontak Darurat & Wali Hukum",
-    profile_spp_status: "Status SPP",
-    profile_tab_personal: "Data Pribadi",
-    profile_tab_parents: "Data Orang Tua",
-    profile_personal_bio: "Biodata Pribadi",
-    profile_birth_info: "Informasi Kelahiran & Fisik",
-    profile_nickname: "Nama Panggilan",
-    profile_gender: "Jenis Kelamin",
-    profile_birthplace: "Tempat Lahir",
-    profile_birthdate: "Tanggal Lahir",
-    profile_age: "Usia",
-    profile_religion: "Agama",
-    profile_edit: "Ubah",
-    profile_stats: "Statistik & Performa",
-    profile_stats_desc: "Kelas, Posisi & Sejarah Masuk",
-    profile_weight: "Berat",
-    profile_height: "Tinggi",
-    profile_blood: "Golongan Darah",
-    profile_dominant_foot: "Kaki Dominan",
-    profile_class: "Kelas Akademi",
-    profile_position: "Posisi Bermain",
-    profile_entry_date: "Tanggal Masuk",
-    profile_years: "tahun",
-
-    // Coach Dashboard
-    coach_dash_morning: "Selamat pagi,",
-    coach_dash_spec: "Spesialisasi Latihan",
-    coach_dash_tactical: "Taktikal",
-    coach_dash_physical: "Fisik",
-    coach_dash_headcoach: "Pelatih Kepala",
-    coach_dash_quick: "Quick Actions",
-    coach_dash_attendance: "Absensi Pemain",
-    coach_dash_permit: "Izin Pemain",
-    coach_dash_formation: "Susun Formasi",
-    coach_dash_injury: "Laporan Cedera",
-    coach_dash_live: "Live Update",
-    coach_dash_stats: "Statistik Skuad",
-    coach_dash_total_active: "Total Skuad Aktif",
-    coach_dash_present: "Pemain Hadir",
-    coach_dash_target: "Target",
-    coach_dash_schedule_title: "Itinerary Melatih",
-    coach_dash_edit_schedule: "Ubah Jadwal",
-    coach_dash_free_time: "Waktu Kosong (Free Time)",
-    coach_dash_leave_history: "Riwayat Izin Terbaru",
-    coach_dash_announcement: "Pengumuman Terbaru",
-
-    // Coach Profile
-    coach_profile_career: "Data Karir Kepelatihan",
-    coach_profile_accredited: "Terakreditasi PSSI",
-    coach_profile_griis: "ID GRIIS Pelatih",
-    coach_profile_specialization: "Spesialisasi",
-    coach_profile_license: "Lisensi",
-    coach_profile_join_date: "Tanggal Masuk",
-    coach_profile_logout: "Keluar dari Akun (Logout)",
-
-    // Coach Injury Reports
-    coach_injury_title: "Laporan Cedera",
-    coach_injury_confirm: "Konfirmasi (Set Sakit)",
-    coach_injury_empty: "Tidak ada laporan cedera baru.",
-    coach_injury_success: "Laporan terkonfirmasi!",
-
-    // Coach Attendance
-    coach_attendance_title: "Absensi Guru",
-    coach_attendance_current_time: "Waktu Saat Ini",
-    coach_attendance_not_checked_in: "Belum Absen",
-    coach_attendance_selfie: "Selfie Kehadiran",
-    coach_attendance_summary: "Ringkasan Bulan Ini",
-    coach_attendance_location_verified: "Lokasi Terverifikasi",
+    ...commonDict.id,
+    ...authDict.id,
+    
+    ...dashboardDict.id,
+    ...profileDict.id,
+    ...studentNotifikasiDict.id,
+    ...studentTimDict.id,
+    ...studentMerchDict.id,
+    ...studentKelasDict.id,
+    ...studentIzinDict.id,
+    
+    ...coachDashboardDict.id,
+    ...coachProfileDict.id,
+    ...coachCederaDict.id,
+    ...coachAbsensiDict.id,
+    ...coachKelasDict.id,
+    ...coachIzinDict.id,
+    ...coachJadwalDict.id,
+    ...coachNotifikasiDict.id,
   },
   en: {
-    // Dock Navigation
-    dock_home: "Home",
-    dock_schedule: "Schedule",
-    dock_notification: "Alerts",
-    dock_profile: "Profile",
-    dock_kelas: "Classes",
-
-    // Dashboard
-    dash_greeting_morning: "Good Morning",
-    dash_greeting_afternoon: "Good Afternoon",
-    dash_greeting_evening: "Good Evening",
-    dash_welcome_back: "Welcome back to the academy!",
-    dash_announcement: "Announcements",
-    dash_see_all: "View All",
-    dash_next_schedule: "Next Training Session",
-    dash_all_features: "All Features",
-    dash_menu_tournament: "Tournaments",
-    dash_menu_report: "Reports",
-    dash_menu_class: "Classes",
-    dash_menu_merchandise: "Merch Store",
-    dash_menu_others: "More",
-    dash_menu_attendance: "Attendance",
-    dash_menu_permit: "Permits",
-    dash_menu_spp: "Tuition",
-    dash_attendance: "Attendance Rate",
-    dash_spp_arrears: "Tuition Arrears",
-    dash_active_bills: "Active Bills",
-    dash_today_schedule: "Today's Schedule",
-    dash_menu_title: "Menu",
-
-    // Profile Page
-    profile_app_lang: "App Language",
-    profile_switch_lang: "Ganti ke Indonesia",
-    profile_logout: "Sign Out",
-    profile_official_doc: "Official Docs & Contact",
-    profile_doc_desc: "National ID, Student ID, & Address",
-    profile_nik: "National ID (NIK)",
-    profile_nisn: "Student ID (NISN)",
-    profile_email: "Student Email",
-    profile_phone: "Student Phone (WhatsApp)",
-    profile_address: "Home Address",
-    profile_parent_data: "Guardian & Financials",
-    profile_parent_desc: "Parents Name & Tuition Status",
-    profile_father: "Father / Guardian Name",
-    profile_mother: "Mother / Guardian Name",
-    profile_father_job: "Father's Occupation",
-    profile_mother_job: "Mother's Occupation",
-    profile_emergency_phone: "Emergency Phone (Parents)",
-    profile_parent_phone: "Parents Phone",
-    profile_parent_address: "Parents Address",
-    profile_parent_bio: "Parents & Guardians",
-    profile_parent_info: "Emergency Contact & Legal Guardian",
-    profile_spp_status: "Tuition Status",
-    profile_tab_personal: "Personal Data",
-    profile_tab_parents: "Parents Data",
-    profile_personal_bio: "Personal Biodata",
-    profile_birth_info: "Birth & Physical Info",
-    profile_nickname: "Nickname",
-    profile_gender: "Gender",
-    profile_birthplace: "Birthplace",
-    profile_birthdate: "Birthdate",
-    profile_age: "Age",
-    profile_religion: "Religion",
-    profile_edit: "Edit",
-    profile_stats: "Stats & Performance",
-    profile_stats_desc: "Class, Position & Entry History",
-    profile_weight: "Weight",
-    profile_height: "Height",
-    profile_blood: "Blood Type",
-    profile_dominant_foot: "Dominant Foot",
-    profile_class: "Academy Class",
-    profile_position: "Playing Position",
-    profile_entry_date: "Entry Date",
-    profile_years: "years",
-
-    // Coach Dashboard
-    coach_dash_morning: "Good morning,",
-    coach_dash_spec: "Training Specialization",
-    coach_dash_tactical: "Tactical",
-    coach_dash_physical: "Physical",
-    coach_dash_headcoach: "Head Coach",
-    coach_dash_quick: "Quick Actions",
-    coach_dash_attendance: "Player Attendance",
-    coach_dash_permit: "Player Permits",
-    coach_dash_formation: "Formations",
-    coach_dash_injury: "Injury Reports",
-    coach_dash_live: "Live Update",
-    coach_dash_stats: "Squad Statistics",
-    coach_dash_total_active: "Total Active Squad",
-    coach_dash_present: "Players Present",
-    coach_dash_target: "Target",
-    coach_dash_schedule_title: "Training Itinerary",
-    coach_dash_edit_schedule: "Edit Schedule",
-    coach_dash_free_time: "Free Time",
-    coach_dash_leave_history: "Recent Permit History",
-    coach_dash_announcement: "Latest Announcements",
-
-    // Coach Profile
-    coach_profile_career: "Coaching Career Data",
-    coach_profile_accredited: "PSSI Accredited",
-    coach_profile_griis: "Coach GRIIS ID",
-    coach_profile_specialization: "Specialization",
-    coach_profile_license: "License",
-    coach_profile_join_date: "Join Date",
-    coach_profile_logout: "Logout",
-
-    // Coach Injury Reports
-    coach_injury_title: "Injury Reports",
-    coach_injury_confirm: "Confirm (Set to Sick)",
-    coach_injury_empty: "No new injury reports.",
-    coach_injury_success: "Report confirmed!",
-
-    // Coach Attendance
-    coach_attendance_title: "Teacher Attendance",
-    coach_attendance_current_time: "Current Time",
-    coach_attendance_not_checked_in: "Not Checked In",
-    coach_attendance_selfie: "Attendance Selfie",
-    coach_attendance_summary: "This Month's Summary",
-    coach_attendance_location_verified: "Location Verified",
+    ...commonDict.en,
+    ...authDict.en,
+    
+    ...dashboardDict.en,
+    ...profileDict.en,
+    ...studentNotifikasiDict.en,
+    ...studentTimDict.en,
+    ...studentMerchDict.en,
+    ...studentKelasDict.en,
+    ...studentIzinDict.en,
+    
+    ...coachDashboardDict.en,
+    ...coachProfileDict.en,
+    ...coachCederaDict.en,
+    ...coachAbsensiDict.en,
+    ...coachKelasDict.en,
+    ...coachIzinDict.en,
+    ...coachJadwalDict.en,
+    ...coachNotifikasiDict.en,
   }
 };
 
 export type LanguageCode = 'id' | 'en';
 export type DictionaryKey = keyof typeof dictionaries['id'];
+
+// force reload
+
+// force reload 2
+
+// force reload 3

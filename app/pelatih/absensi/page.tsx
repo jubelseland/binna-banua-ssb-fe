@@ -15,6 +15,7 @@ import {
   Save
 } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslation } from "@/store/i18n-store";
 
 // Definisi Status Absensi
 type AttendanceStatus = "Hadir" | "Sakit" | "Izin" | "Alpa" | null;
@@ -27,6 +28,7 @@ interface Student {
 
 export default function TeacherAttendancePage() {
   const router = useRouter();
+  const { t } = useTranslation();
   
   const [searchQuery, setSearchQuery] = useState("");
   // Menyimpan status tiap murid (id -> status)
@@ -68,12 +70,12 @@ export default function TeacherAttendancePage() {
   const handleSave = () => {
     const unrecordedCount = students.length - Object.keys(attendance).length;
     if (unrecordedCount > 0) {
-      toast.warning(`Ada ${unrecordedCount} siswa yang belum diabsen!`, {
-        description: "Pastikan semua siswa sudah diisi statusnya sebelum menyimpan."
+      toast.warning(`${t("coach_std_attendance_toast_unrecorded_1")} ${unrecordedCount} ${t("coach_std_attendance_toast_unrecorded_2")}`, {
+        description: t("coach_std_attendance_toast_unrecorded_desc")
       });
       return;
     }
-    toast.success("Absensi Berhasil Disimpan!", { duration: 2000 });
+    toast.success(t("coach_std_attendance_toast_success"), { duration: 2000 });
   };
 
   return (
@@ -94,8 +96,8 @@ export default function TeacherAttendancePage() {
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-xl font-bold text-white tracking-tight">Input Absensi</h1>
-            <p className="text-[11px] text-blue-200 font-medium mt-0.5">Catat kehadiran pemain dengan cepat</p>
+            <h1 className="text-xl font-bold text-white tracking-tight">{t("coach_std_attendance_title")}</h1>
+            <p className="text-[11px] text-blue-200 font-medium mt-0.5">{t("coach_std_attendance_desc")}</p>
           </div>
         </div>
 
@@ -108,7 +110,7 @@ export default function TeacherAttendancePage() {
                 <CalendarDays className="w-4 h-4 text-blue-100" />
               </div>
               <div className="flex flex-col">
-                <span className="text-[9px] text-blue-200 font-semibold uppercase tracking-wide">Tanggal</span>
+                <span className="text-[9px] text-blue-200 font-semibold uppercase tracking-wide">{t("coach_std_attendance_date_label")}</span>
                 <span className="text-sm font-bold text-white leading-tight">27 Agu 2026</span>
               </div>
             </div>
@@ -119,7 +121,7 @@ export default function TeacherAttendancePage() {
                 <Users className="w-4 h-4 text-blue-100" />
               </div>
               <div className="flex flex-col">
-                <span className="text-[9px] text-blue-200 font-semibold uppercase tracking-wide">Kelas</span>
+                <span className="text-[9px] text-blue-200 font-semibold uppercase tracking-wide">{t("coach_std_attendance_class_label")}</span>
                 <span className="text-sm font-bold text-white leading-tight">KU-12 (Pagi)</span>
               </div>
             </div>
@@ -132,7 +134,7 @@ export default function TeacherAttendancePage() {
         <div className="flex items-center space-x-3">
           <div className="flex-1 bg-white rounded-2xl p-3 shadow-sm border border-slate-200/60 flex items-center justify-between">
             <div className="flex flex-col">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hadir</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{t("coach_attendance_present")}</span>
               <span className="text-2xl font-black text-emerald-500 leading-none mt-1">{presentCount}</span>
             </div>
             <div className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
@@ -141,7 +143,7 @@ export default function TeacherAttendancePage() {
           </div>
           <div className="flex-1 bg-white rounded-2xl p-3 shadow-sm border border-slate-200/60 flex items-center justify-between">
             <div className="flex flex-col">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tidak Hadir</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{t("coach_std_attendance_absent_label")}</span>
               <span className="text-2xl font-black text-rose-500 leading-none mt-1">{absentCount}</span>
             </div>
             <div className="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center">
@@ -158,7 +160,7 @@ export default function TeacherAttendancePage() {
         </div>
         <input
           type="text"
-          placeholder="Cari nama pemain atau NISN..."
+          placeholder={t("coach_std_attendance_search_ph")}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="w-full pl-10 pr-4 py-3.5 bg-white border border-slate-200/80 rounded-2xl text-[13px] font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
@@ -196,7 +198,7 @@ export default function TeacherAttendancePage() {
                   }`}
                 >
                   <CheckCircle2 className={`w-4 h-4 mb-1 ${currentStatus === "Hadir" ? "text-emerald-100" : ""}`} />
-                  <span className="text-[9px] font-bold tracking-wide uppercase">Hadir</span>
+                  <span className="text-[9px] font-bold tracking-wide uppercase">{t("coach_attendance_present")}</span>
                 </button>
 
                 {/* Tombol Sakit */}
@@ -209,7 +211,7 @@ export default function TeacherAttendancePage() {
                   }`}
                 >
                   <AlertTriangle className={`w-4 h-4 mb-1 ${currentStatus === "Sakit" ? "text-amber-100" : ""}`} />
-                  <span className="text-[9px] font-bold tracking-wide uppercase">Sakit</span>
+                  <span className="text-[9px] font-bold tracking-wide uppercase">{t("leave_type_sick")}</span>
                 </button>
 
                 {/* Tombol Izin */}
@@ -222,7 +224,7 @@ export default function TeacherAttendancePage() {
                   }`}
                 >
                   <FileText className={`w-4 h-4 mb-1 ${currentStatus === "Izin" ? "text-blue-100" : ""}`} />
-                  <span className="text-[9px] font-bold tracking-wide uppercase">Izin</span>
+                  <span className="text-[9px] font-bold tracking-wide uppercase">{t("leave_type_permit")}</span>
                 </button>
 
                 {/* Tombol Alpa */}
@@ -235,7 +237,7 @@ export default function TeacherAttendancePage() {
                   }`}
                 >
                   <XCircle className={`w-4 h-4 mb-1 ${currentStatus === "Alpa" ? "text-rose-100" : ""}`} />
-                  <span className="text-[9px] font-bold tracking-wide uppercase">Alpa</span>
+                  <span className="text-[9px] font-bold tracking-wide uppercase">{t("leave_type_alpha")}</span>
                 </button>
 
               </div>
@@ -245,7 +247,7 @@ export default function TeacherAttendancePage() {
 
         {filteredStudents.length === 0 && (
           <div className="py-10 text-center text-slate-400 text-sm font-medium">
-            Tidak ada pemain yang cocok dengan pencarian.
+            {t("coach_std_attendance_empty")}
           </div>
         )}
       </div>
@@ -261,7 +263,7 @@ export default function TeacherAttendancePage() {
             className="w-full bg-[#0D47A1] hover:bg-blue-800 text-white font-bold py-3.5 rounded-2xl shadow-[0_8px_25px_rgba(13,71,161,0.3)] transition-all flex items-center justify-center space-x-2 border border-blue-500/50 active:scale-[0.98]"
           >
             <Save className="w-5 h-5" />
-            <span className="text-[14px]">Simpan Absensi</span>
+            <span className="text-[14px]">{t("coach_std_attendance_save_btn")}</span>
           </button>
         </div>
       </div>
