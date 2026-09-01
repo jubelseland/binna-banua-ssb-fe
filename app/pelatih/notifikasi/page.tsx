@@ -167,9 +167,9 @@ export default function CoachNotificationsPage() {
                 {/* HEADER KARTU: KATEGORI & WAKTU */}
                 <div className="flex items-center justify-between text-xs pr-4 mb-3">
                   <span className={`px-2.5 py-0.5 rounded-lg font-semibold text-[11px] border ${badgeStyle}`}>
-                    {t(item.category)}
+                    {t(item.category as any)}
                   </span>
-                  <span className="text-[11px] text-slate-400 font-normal">{t(item.time)}</span>
+                  <span className="text-[11px] text-slate-400 font-normal">{t(item.time as any)}</span>
                 </div>
 
                 {/* BODY KARTU: IKON & ISI TEKS */}

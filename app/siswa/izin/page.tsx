@@ -17,7 +17,6 @@ import {
   Check,
   X,
   Image as ImageIcon,
-import {
   Download,
 } from "lucide-react";
 import { IzinCard, IzinRecord } from "@/components/cards/IzinCard";
