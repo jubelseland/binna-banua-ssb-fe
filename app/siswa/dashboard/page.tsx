@@ -36,8 +36,8 @@ export default function StudentDashboardPage() {
   const user = usePwaUserStore((state) => state.user);
   const { t } = useTranslation();
 
-  const handleItemClick = (title: string) => {
-    const path = pathForMenuLabel("student", title);
+  const handleItemClick = (title: string, customPath?: string) => {
+    const path = customPath || pathForMenuLabel("student", title);
     if (path) {
       toast.success(`Membuka ${title}...`, { duration: 1000 });
       router.push(path);
@@ -51,7 +51,7 @@ export default function StudentDashboardPage() {
   };
 
   return (
-    <div className="flex flex-col w-full min-h-screen bg-white text-slate-800">
+    <div className="flex flex-col w-full min-h-screen bg-white text-slate-800 pb-28">
       {/* HEADER GRADIENT AREA */}
       <div className="relative bg-[#0D47A1] pt-10 px-5 pb-20 text-white overflow-hidden rounded-b-[28px] shadow-sm">
         {/* Dekorasi background halus */}
@@ -82,10 +82,10 @@ export default function StudentDashboardPage() {
                 {user?.name ?? "Pemain"}
               </span>
               <button
-                onClick={() => handleItemClick("Membership Premium")}
+                onClick={() => handleItemClick("Membership Premium", "/siswa/premium")}
                 className="mt-0.5 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center shadow-sm transition-all whitespace-nowrap"
               >
-                <span>Premium &gt;</span>
+                <span>Utama &gt;</span>
               </button>
             </div>
             {/* Avatar */}
@@ -114,7 +114,7 @@ export default function StudentDashboardPage() {
         <div className="w-full bg-white rounded-2xl p-4 shadow-[0_8px_30px_rgb(0,0,0,0.08)] border border-slate-100 flex items-center justify-between">
           {/* Tingkat Kehadiran */}
           <div
-            onClick={() => handleItemClick("Detail Kehadiran")}
+            onClick={() => handleItemClick(t("dash_attendance"), "/siswa/absensi")}
             className="flex items-center space-x-3 flex-1 pl-1 cursor-pointer group"
           >
             <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl shadow-sm border border-sky-100 group-hover:scale-105 transition-transform">
@@ -138,7 +138,7 @@ export default function StudentDashboardPage() {
 
           {/* Tunggakan SPP */}
           <div
-            onClick={() => handleItemClick("Status SPP & Pembayaran")}
+            onClick={() => handleItemClick(t("dash_spp_arrears"), "/siswa/pembayaran")}
             className="flex items-center space-x-3 flex-1 pr-1 cursor-pointer group"
           >
             <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl shadow-sm border border-sky-100 group-hover:scale-105 transition-transform">
@@ -166,20 +166,20 @@ export default function StudentDashboardPage() {
         </h3>
         <div className="grid grid-cols-4 gap-y-6 gap-x-2 text-center">
           {[
-            { label: t("dash_menu_attendance"), icon: ClipboardCheck, color: "text-orange-500" },
-            { label: t("dash_menu_permit"), icon: FileText, color: "text-blue-600" },
-            { label: t("dash_menu_spp"), icon: CreditCard, color: "text-sky-500" },
-            { label: t("dash_menu_tournament"), icon: Trophy, color: "text-amber-500" },
-            { label: t("dash_menu_report"), icon: BarChart3, color: "text-emerald-500" },
-            { label: t("dash_menu_class"), icon: Presentation, color: "text-orange-500" },
-            { label: t("dash_menu_merchandise"), icon: ShoppingBag, color: "text-purple-500" },
-            { label: t("dash_menu_others"), icon: LayoutGrid, color: "text-slate-500" },
+            { label: t("dash_menu_attendance"), icon: ClipboardCheck, color: "text-orange-500", path: "/siswa/absensi" },
+            { label: t("dash_menu_permit"), icon: FileText, color: "text-blue-600", path: "/siswa/izin" },
+            { label: t("dash_menu_spp"), icon: CreditCard, color: "text-sky-500", path: "/siswa/pembayaran" },
+            { label: t("dash_menu_tournament"), icon: Trophy, color: "text-amber-500", path: "/siswa/turnamen" },
+            { label: t("dash_menu_report"), icon: BarChart3, color: "text-emerald-500", path: "/siswa/raport" },
+            { label: t("dash_menu_class"), icon: Presentation, color: "text-orange-500", path: "/siswa/kelas" },
+            { label: t("dash_menu_merchandise"), icon: ShoppingBag, color: "text-purple-500", path: "/siswa/merchandise" },
+            { label: t("dash_menu_others"), icon: LayoutGrid, color: "text-slate-500", path: "/siswa/lainnya" },
           ].map((item, idx) => {
             const Icon = item.icon;
             return (
               <div
                 key={idx}
-                onClick={() => handleItemClick(item.label)}
+                onClick={() => handleItemClick(item.label, item.path)}
                 className="flex flex-col items-center group cursor-pointer"
               >
                 <div className="w-13 h-13 sm:w-14 sm:h-14 bg-sky-50/90 hover:bg-sky-100/80 active:scale-95 transition-all duration-150 rounded-[20px] flex items-center justify-center shadow-[0_2px_8px_rgba(2,132,199,0.06)] border border-sky-100 mb-1.5">
@@ -210,7 +210,7 @@ export default function StudentDashboardPage() {
             <p className="text-xs text-blue-100 mb-4 opacity-90 leading-relaxed pr-8">
               Segera daftarkan diri pada seleksi internal akademi dan jadilah juara mewakili Binna Banua.
             </p>
-            <button 
+            <button
               onClick={() => router.push('/siswa/pengumuman/turnamen-musim-panas')}
               className="bg-white text-blue-700 hover:bg-slate-50 transition-colors font-bold text-xs px-4 py-2 rounded-xl flex items-center gap-1 w-fit shadow-sm cursor-pointer"
             >
@@ -228,7 +228,7 @@ export default function StudentDashboardPage() {
           <h3 className="text-base font-bold text-slate-800">
             {t("dash_today_schedule")}
           </h3>
-          <button 
+          <button
             onClick={() => router.push(`/siswa/jadwal`)}
             className="text-xs font-semibold text-sky-600 hover:text-sky-700 transition-colors cursor-pointer"
           >
@@ -238,7 +238,7 @@ export default function StudentDashboardPage() {
 
         <div className="space-y-3">
           {/* Card Jadwal 1 */}
-          <div 
+          <div
             onClick={() => router.push(`/siswa/jadwal`)}
             className="bg-white border border-slate-100 p-4 rounded-2xl flex items-center gap-4 shadow-sm hover:border-sky-200 transition-colors cursor-pointer group"
           >
@@ -252,11 +252,11 @@ export default function StudentDashboardPage() {
               </span>
               <div className="flex flex-col gap-0.5">
                 <span className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> 
+                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                   Coach Indra Sjafri
                 </span>
                 <span className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                  <MapPin className="w-3 h-3 text-slate-300" /> 
+                  <MapPin className="w-3 h-3 text-slate-300" />
                   Lapangan Utama A
                 </span>
               </div>
@@ -264,7 +264,7 @@ export default function StudentDashboardPage() {
           </div>
 
           {/* Card Jadwal 2 */}
-          <div 
+          <div
             onClick={() => router.push(`/siswa/jadwal`)}
             className="bg-white border border-slate-100 p-4 rounded-2xl flex items-center gap-4 shadow-sm hover:border-sky-200 transition-colors cursor-pointer group"
           >
@@ -278,11 +278,11 @@ export default function StudentDashboardPage() {
               </span>
               <div className="flex flex-col gap-0.5">
                 <span className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> 
+                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                   Coach Shin Tae-yong
                 </span>
                 <span className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                  <MapPin className="w-3 h-3 text-slate-300" /> 
+                  <MapPin className="w-3 h-3 text-slate-300" />
                   Lapangan Indoor
                 </span>
               </div>

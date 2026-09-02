@@ -6,9 +6,11 @@ import { ArrowLeft, Trash2, ShoppingBag, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/cart-store";
 import { MobileDock } from "@/components/layouts/mobile-dock";
+import { useTranslation } from "@/store/i18n-store";
 
 export default function CartPage() {
   const router = useRouter();
+  const { t } = useTranslation();
   const { items, removeItem, clearCart, getTotalPrice } = useCartStore();
 
   const formatPrice = (price: number) => {
@@ -25,8 +27,8 @@ export default function CartPage() {
   const handleCheckout = () => {
     if (items.length === 0) return;
     
-    toast.success("Checkout Berhasil!", {
-      description: "Pesanan Anda sedang diproses oleh tim merchandise kami.",
+    toast.success(t("student_merch_cart_toast_success"), {
+      description: t("student_merch_cart_toast_desc"),
       duration: 4000,
     });
     
@@ -48,7 +50,7 @@ export default function CartPage() {
           <ArrowLeft className="w-5 h-5" />
         </button>
         <h1 className="text-lg font-bold text-slate-900 leading-tight">
-          Keranjang Belanja
+          {t("student_merch_cart_title")}
         </h1>
       </div>
 
@@ -60,15 +62,15 @@ export default function CartPage() {
             <div className="w-24 h-24 bg-slate-100 rounded-full flex items-center justify-center mb-6">
               <ShoppingBag className="w-10 h-10 text-slate-300" />
             </div>
-            <h2 className="text-xl font-bold text-slate-800 mb-2">Keranjang Kosong</h2>
+            <h2 className="text-xl font-bold text-slate-800 mb-2">{t("student_merch_cart_empty_title")}</h2>
             <p className="text-sm text-slate-500 max-w-[250px] mb-8 leading-relaxed">
-              Anda belum menambahkan merchandise apa pun ke dalam keranjang.
+              {t("student_merch_cart_empty_desc")}
             </p>
             <button 
               onClick={() => router.push("/siswa/merchandise")}
-              className="bg-blue-600 text-white font-bold px-8 py-3.5 rounded-xl hover:bg-blue-700 transition-colors active:scale-95"
+              className="bg-blue-600 text-white font-bold px-8 py-3.5 rounded-xl hover:bg-blue-700 transition-colors active:scale-95 cursor-pointer"
             >
-              Mulai Belanja
+              {t("student_merch_cart_start")}
             </button>
           </div>
         ) : (
@@ -84,7 +86,7 @@ export default function CartPage() {
                     {item.name}
                   </h3>
                   <div className="text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md inline-block mb-2">
-                    Qty: {item.quantity}
+                    {t("student_merch_cart_qty")}: {item.quantity}
                   </div>
                   <div className="font-black text-blue-600 text-sm">
                     {formatPrice(item.price * item.quantity)}
@@ -101,15 +103,15 @@ export default function CartPage() {
 
             {/* RINGKASAN PEMBAYARAN */}
             <div className="mt-8 bg-white rounded-[24px] p-5 border border-slate-100 shadow-sm space-y-3">
-              <h3 className="font-bold text-slate-800 mb-4">Ringkasan Pembayaran</h3>
+              <h3 className="font-bold text-slate-800 mb-4">{t("student_merch_cart_summary")}</h3>
               
               <div className="flex justify-between text-sm">
-                <span className="text-slate-500">Subtotal ({items.reduce((acc, curr) => acc + curr.quantity, 0)} item)</span>
+                <span className="text-slate-500">{t("student_merch_cart_subtotal")} ({items.reduce((acc, curr) => acc + curr.quantity, 0)} {t("student_merch_cart_item")})</span>
                 <span className="font-medium text-slate-700">{formatPrice(subtotal)}</span>
               </div>
               
               <div className="pt-3 border-t border-slate-100 flex justify-between items-center mt-2">
-                <span className="font-bold text-slate-800">Total Harga</span>
+                <span className="font-bold text-slate-800">{t("student_merch_cart_total")}</span>
                 <span className="text-lg font-black text-blue-600">{formatPrice(grandTotal)}</span>
               </div>
             </div>
@@ -123,10 +125,10 @@ export default function CartPage() {
         <div className="fixed bottom-[80px] left-1/2 -translate-x-1/2 w-full max-w-lg px-5 z-40">
           <button 
             onClick={handleCheckout}
-            className="w-full bg-slate-900 hover:bg-black text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 transition-all shadow-xl shadow-slate-900/20 active:scale-95"
+            className="w-full bg-slate-900 hover:bg-black text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 transition-all shadow-xl shadow-slate-900/20 active:scale-95 cursor-pointer"
           >
             <CreditCard className="w-5 h-5" />
-            Checkout Sekarang
+            {t("student_merch_cart_checkout")}
           </button>
         </div>
       )}

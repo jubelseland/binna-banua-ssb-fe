@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Lock,
 } from "lucide-react";
+import { useTranslation } from "@/store/i18n-store";
 
 import { SppCard, BillItem, HistoryBillItem } from "@/components/cards/SppCard";
 
@@ -30,6 +31,7 @@ interface PaymentMethod {
 
 export default function StudentPaymentPage() {
   const router = useRouter();
+  const { t } = useTranslation();
 
   // STATE MANAGEMENT UNTUK MULTI-VIEW & DATA
   const [currentView, setCurrentView] = useState<"list" | "checkout" | "instruction">("list");
@@ -45,35 +47,35 @@ export default function StudentPaymentPage() {
       name: "QRIS (Semua Dompet Digital)",
       type: "qris",
       logo: "qris",
-      description: "GoPay, OVO, Dana, ShopeePay & BCA QRIS",
+      description: "student_spp_method_desc_digital",
     },
     {
       id: "bca",
       name: "BCA Virtual Account",
       type: "bank",
       logo: "/bca.png",
-      description: "Dicek otomatis • Bebas biaya admin",
+      description: "student_spp_method_desc_auto",
     },
     {
       id: "bni",
       name: "BNI Virtual Account",
       type: "bank",
       logo: "/bni.png",
-      description: "Dicek otomatis • Bebas biaya admin",
+      description: "student_spp_method_desc_auto",
     },
     {
       id: "bri",
       name: "BRI Virtual Account / BRIVA",
       type: "bank",
       logo: "/bri.png",
-      description: "Dicek otomatis • Bebas biaya admin",
+      description: "student_spp_method_desc_auto",
     },
     {
       id: "btn",
       name: "BTN Virtual Account",
       type: "bank",
       logo: "/btn.png",
-      description: "Dicek otomatis • Bebas biaya admin",
+      description: "student_spp_method_desc_auto",
     },
   ];
 
@@ -131,8 +133,8 @@ export default function StudentPaymentPage() {
 
   const handleProceedPayment = () => {
     if (!selectedBill || !selectedMethod) return;
-    toast.success(`Metode ${selectedMethod.name} dipilih!`, {
-      description: "Menyiapkan nomor Virtual Account / Kode QRIS...",
+    toast.success(t("student_spp_toast_method_selected").replace("{method}", selectedMethod.name), {
+      description: t("student_spp_toast_prepare_payment"),
       duration: 1800,
     });
     setCurrentView("instruction");
@@ -154,8 +156,8 @@ export default function StudentPaymentPage() {
       ...prev,
     ]);
 
-    toast.success("Pembayaran Berhasil Dikonfirmasi! 🎉", {
-      description: `Tagihan ${selectedBill.title} kini telah lunas.`,
+    toast.success(t("student_spp_toast_success_title"), {
+      description: t("student_spp_toast_success_desc").replace("{title}", selectedBill.title),
       duration: 3500,
     });
 
@@ -167,7 +169,7 @@ export default function StudentPaymentPage() {
   const handleCopyVA = () => {
     navigator.clipboard.writeText("8002018492841029");
     setCopied(true);
-    toast.success("Nomor Virtual Account disalin!");
+    toast.success(t("student_spp_toast_copied"));
     setTimeout(() => setCopied(false), 3000);
   };
 
@@ -197,9 +199,9 @@ export default function StudentPaymentPage() {
           </button>
           <div>
             <h1 className="text-lg font-bold text-slate-900">
-              {currentView === "list" && "Pembayaran SPP"}
-              {currentView === "checkout" && "Pilih Pembayaran"}
-              {currentView === "instruction" && "Instruksi Pembayaran"}
+              {currentView === "list" && t("student_spp_title_list")}
+              {currentView === "checkout" && t("student_spp_title_checkout")}
+              {currentView === "instruction" && t("student_spp_title_instruction")}
             </h1>
           </div>
         </div>
@@ -215,7 +217,7 @@ export default function StudentPaymentPage() {
                   : "text-slate-500 hover:text-slate-700"
               }`}
             >
-              Tagihan ({pendingBills.length})
+              {t("student_spp_tab_pending")} ({pendingBills.length})
             </button>
             <button
               onClick={() => setActiveTab("riwayat")}
@@ -225,7 +227,7 @@ export default function StudentPaymentPage() {
                   : "text-slate-500 hover:text-slate-700"
               }`}
             >
-              Riwayat ({historyBills.length})
+              {t("student_spp_tab_history")} ({historyBills.length})
             </button>
           </div>
         )}
@@ -251,7 +253,7 @@ export default function StudentPaymentPage() {
                   <div className="relative z-10 flex flex-col items-start justify-between">
                     <div className="inline-flex items-center space-x-1.5 bg-white/20 px-3 py-1 rounded-full text-[11px] font-semibold tracking-wide uppercase mb-3 text-white border border-white/20">
                       <Sparkles className="w-3.5 h-3.5 text-yellow-200 animate-spin-slow" />
-                      <span>Total Yang Harus Dibayar</span>
+                      <span>{t("student_spp_total_to_pay")}</span>
                     </div>
 
                     <div className="text-2xl sm:text-3xl font-bold tracking-tight drop-shadow mb-4">
@@ -261,7 +263,7 @@ export default function StudentPaymentPage() {
                     <div className="flex items-center space-x-2 w-full">
                       <span className="bg-rose-950/40 text-rose-100 px-3 py-1.5 rounded-xl text-xs font-medium border border-rose-400/30 flex items-center space-x-1.5 shadow-xs">
                         <AlertCircle className="w-4 h-4 text-yellow-300 flex-shrink-0" />
-                        <span>{pendingBills.length} Tagihan aktif • Segera lunasi</span>
+                        <span>{pendingBills.length} {t("student_spp_active_bills")}</span>
                       </span>
                     </div>
                   </div>
@@ -270,14 +272,14 @@ export default function StudentPaymentPage() {
                 {/* BILLING LIST ITEMS */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between text-xs font-medium text-slate-400 px-1">
-                    <span>Daftar Rincian Tagihan</span>
-                    <span>Bulan Ini</span>
+                    <span>{t("student_spp_list_detail_title")}</span>
+                    <span>{t("student_spp_this_month")}</span>
                   </div>
 
                   {pendingBills.length === 0 ? (
                     <div className="bg-white rounded-2xl p-8 text-center border border-slate-100 shadow-xs">
-                      <p className="text-sm font-semibold text-slate-700">Tidak ada tagihan tertinggal</p>
-                      <p className="text-xs text-slate-400 mt-1">Semua kewajiban SPP anak Anda sudah berstatus Lunas! 👍</p>
+                      <p className="text-sm font-semibold text-slate-700">{t("student_spp_empty_title")}</p>
+                      <p className="text-xs text-slate-400 mt-1">{t("student_spp_empty_desc")}</p>
                     </div>
                   ) : (
                     pendingBills.map((bill) => (
@@ -290,8 +292,8 @@ export default function StudentPaymentPage() {
               /* TAB RIWAYAT LUNAS */
               <div className="space-y-3">
                 <div className="flex items-center justify-between text-xs font-medium text-slate-400 px-1">
-                  <span>Transaksi Lunas Terbaru</span>
-                  <span>Total: {historyBills.length} Transaksi</span>
+                  <span>{t("student_spp_history_title")}</span>
+                  <span>{t("student_spp_history_total").replace("{count}", historyBills.length.toString())}</span>
                 </div>
 
                 {historyBills.map((item) => (
@@ -313,19 +315,19 @@ export default function StudentPaymentPage() {
               <div className="flex justify-between items-start border-b border-slate-800 pb-3.5 mb-3.5">
                 <div>
                   <span className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider block">
-                    Rincian Pembayaran
+                    {t("student_spp_checkout_detail")}
                   </span>
                   <h3 className="text-sm font-bold text-white mt-1">
                     {selectedBill.title}
                   </h3>
                   <span className="text-xs text-rose-400 font-medium mt-0.5 block">
-                    Jatuh tempo pada {selectedBill.dueDate}
+                    {t("student_spp_checkout_due").replace("{date}", selectedBill.dueDate)}
                   </span>
                 </div>
               </div>
 
               <div className="flex justify-between items-center">
-                <span className="text-xs font-medium text-slate-300">Total Nominal</span>
+                <span className="text-xs font-medium text-slate-300">{t("student_spp_checkout_total")}</span>
                 <span className="text-xl sm:text-2xl font-bold text-sky-400">
                   {selectedBill.amount}
                 </span>
@@ -335,7 +337,7 @@ export default function StudentPaymentPage() {
             {/* DAFTAR PILIHAN METODE BAYAR */}
             <div className="space-y-3">
               <span className="text-xs font-medium text-slate-400 px-1 block">
-                Pilih Metode Pembayaran
+                {t("student_spp_choose_method")}
               </span>
 
               <div className="space-y-2.5">
@@ -371,7 +373,7 @@ export default function StudentPaymentPage() {
                             {method.name}
                           </span>
                           <span className="text-[11px] font-normal text-slate-400 mt-0.5">
-                            {method.description}
+                            {t(method.description as any)}
                           </span>
                         </div>
                       </div>
@@ -396,7 +398,7 @@ export default function StudentPaymentPage() {
                 onClick={handleProceedPayment}
                 className="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-sky-600 text-white font-semibold text-sm shadow-sm transition-all active:scale-98 cursor-pointer flex items-center justify-center space-x-2"
               >
-                <span>Lanjutkan Dengan {selectedMethod?.name.split(" ")[0]}</span>
+                <span>{t("student_spp_continue_with")} {selectedMethod?.name.split(" ")[0]}</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -412,7 +414,7 @@ export default function StudentPaymentPage() {
               
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200/60 text-amber-700 text-xs font-semibold">
                 <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                Menunggu Pembayaran
+                {t("student_spp_waiting_payment")}
               </div>
 
               <div className="flex flex-col items-center justify-center">
@@ -424,12 +426,12 @@ export default function StudentPaymentPage() {
                   )}
                 </div>
                 <h2 className="text-base font-bold text-slate-800">{selectedMethod.name}</h2>
-                <p className="text-xs text-slate-400 font-normal">Tagihan: {selectedBill.title}</p>
+                <p className="text-xs text-slate-400 font-normal">{t("student_spp_bill_label")} {selectedBill.title}</p>
               </div>
 
               <div className="border-t border-b border-slate-100 py-4 my-3">
                 <span className="text-xs font-medium text-slate-400 uppercase tracking-wider">
-                  Total Yang Harus Dibayar
+                  {t("student_spp_total_to_pay")}
                 </span>
                 <div className="text-2xl sm:text-3xl font-bold text-sky-600 mt-1">
                   {selectedBill.amount}
@@ -442,13 +444,13 @@ export default function StudentPaymentPage() {
                     <QrCode className="w-40 h-40 text-slate-900" />
                   </div>
                   <p className="text-[11px] text-slate-600 font-medium leading-normal">
-                    Scan menggunakan DANA, GoPay, OVO, ShopeePay atau m-Banking Anda
+                    {t("student_spp_qris_instruction")}
                   </p>
                 </div>
               ) : (
                 <div className="bg-slate-50 border border-slate-200/80 p-4 rounded-2xl max-w-sm mx-auto flex items-center justify-between">
                   <div className="text-left">
-                    <span className="text-[11px] font-semibold text-slate-400 block uppercase">Nomor Virtual Account</span>
+                    <span className="text-[11px] font-semibold text-slate-400 block uppercase">{t("student_spp_va_number")}</span>
                     <span className="text-base sm:text-lg font-bold text-slate-900 font-mono tracking-wider mt-0.5 block">
                       8002 0184 9284 1029
                     </span>
@@ -458,13 +460,13 @@ export default function StudentPaymentPage() {
                     className="bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs px-3 py-2 rounded-xl border border-slate-200 shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
                   >
                     {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
-                    <span>{copied ? "Disalin" : "Salin"}</span>
+                    <span>{copied ? t("student_spp_copied") : t("student_spp_copy")}</span>
                   </button>
                 </div>
               )}
 
               <div className="text-xs text-slate-400 font-normal pt-1">
-                ⚡ Setelah pembayaran selesai, sistem akan memvalidasi secara otomatis dalam &lt; 1 menit.
+                {t("student_spp_validation_notice")}
               </div>
 
               <div className="pt-2">
@@ -473,7 +475,7 @@ export default function StudentPaymentPage() {
                   className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition-all active:scale-98 cursor-pointer flex items-center justify-center space-x-2"
                 >
                   <ShieldCheck className="w-5 h-5" />
-                  <span>Saya Sudah Bayar</span>
+                  <span>{t("student_spp_paid_button")}</span>
                 </button>
               </div>
 
