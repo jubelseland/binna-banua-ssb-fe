@@ -1,186 +1,227 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ShoppingCart, Star, Plus } from "lucide-react";
+import { ArrowLeft, Heart, ShoppingCart, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useCartStore } from "@/store/cart-store";
+import { useWishlistStore } from "@/store/wishlist-store";
 import { useTranslation } from "@/store/i18n-store";
-
-const PRODUCTS = [
-  {
-    id: "p1",
-    name: "Jersey Eksklusif Norwegia",
-    desc: "Edisi Khusus Piala Dunia 2026. Material premium breathable untuk kenyamanan maksimal saat berlatih maupun bersantai.",
-    price: 399000,
-    image: "/j1.jpg",
-    rating: 5.0,
-    reviews: 142
-  },
-  {
-    id: "p2",
-    name: "Jersey Eksklusif Argentina",
-    desc: "Edisi Khusus Piala Dunia 2026. Kain berteknologi tinggi dengan detail bordir emas eksklusif yang mewah.",
-    price: 399000,
-    image: "/j2.jpg",
-    rating: 4.9,
-    reviews: 215
-  },
-  {
-    id: "p3",
-    name: "Jersey Eksklusif Prancis",
-    desc: "Edisi Khusus Piala Dunia 2026. Desain aerodinamis ala juara dunia dengan sentuhan warna biru klasik elegan.",
-    price: 399000,
-    image: "/j3.jpg",
-    rating: 4.8,
-    reviews: 98
-  },
-  {
-    id: "p4",
-    name: "Jersey Eksklusif Belgia",
-    desc: "Edisi Khusus Piala Dunia 2026. Kombinasi warna berani dengan siluet modern, sempurna untuk tampil beda di lapangan.",
-    price: 399000,
-    image: "/j4.jpg",
-    rating: 4.9,
-    reviews: 110
-  }
-];
+import { useDebounce } from "@/lib/hooks/use-debounce";
+import { MERCH_PRODUCTS, type MerchCategory } from "@/lib/data/merchandise";
+import { ProductCard } from "@/components/features/merchandise/product-card";
+import { CategoryPills } from "@/components/features/merchandise/category-pills";
+import { SearchBar } from "@/components/features/merchandise/search-bar";
+import { ScrambleText } from "@/components/ui/scramble-text";
+import { cn } from "@/lib/utils";
 
 export default function MerchandisePage() {
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const { addItem, getTotalItems } = useCartStore();
-
   const totalItems = getTotalItems();
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat("id-ID", {
-      style: "currency",
-      currency: "IDR",
-      maximumFractionDigits: 0,
-    }).format(price);
+  const [q, setQ] = useState("");
+  const debouncedQ = useDebounce(q, 550);
+  const [cat, setCat] = useState<MerchCategory>("all");
+  const wishlistIds = useWishlistStore((s) => s.ids);
+  const wishlistToggle = useWishlistStore((s) => s.toggle);
+  const wishlistCount = useWishlistStore((s) => s.count)();
+  const wishlistHas = useWishlistStore((s) => s.has);
+
+  const filtered = useMemo(() => {
+    let r = MERCH_PRODUCTS;
+    if (cat !== "all") r = r.filter((p) => p.category === cat);
+    if (debouncedQ.trim()) {
+      const s = debouncedQ.toLowerCase();
+      r = r.filter(
+        (p) =>
+          p.name.toLowerCase().includes(s) ||
+          p.shortName.toLowerCase().includes(s) ||
+          p.category.includes(s),
+      );
+    }
+    return r;
+  }, [cat, debouncedQ]);
+
+  const toggleFav = (id: string) => {
+    const wasFav = wishlistHas(id);
+    wishlistToggle(id);
+    toast.success(wasFav ? "Dihapus dari favorit" : "Ditambah ke favorit", {
+      description: MERCH_PRODUCTS.find((p) => p.id === id)?.shortName,
+      duration: 1500,
+    });
   };
 
-  const handleAddToCart = (product: typeof PRODUCTS[0]) => {
-    addItem({
-      id: product.id,
-      name: product.name,
-      price: product.price,
-      image: product.image
-    });
-    
-    toast.success(t("student_merch_added"), {
-      description: `${product.name} ${t("student_merch_added_desc")}`,
-      duration: 2000,
+  const handleAdd = (p: (typeof MERCH_PRODUCTS)[0]) => {
+    if (!p.inStock) {
+      toast.error("Stok habis", {
+        description: `${p.name} sedang tidak tersedia.`,
+      });
+      return;
+    }
+    addItem({ id: p.id, name: p.name, price: p.price, image: p.image });
+    toast.success("Masuk keranjang", {
+      description: `${p.shortName} ditambahkan.`,
     });
   };
+
+  const formatPrice = (n: number) =>
+    lang === "id"
+      ? new Intl.NumberFormat("id-ID", {
+          style: "currency",
+          currency: "IDR",
+          maximumFractionDigits: 0,
+        }).format(n)
+      : new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: "USD",
+          maximumFractionDigits: 0,
+        }).format(Math.round(n / 16000));
 
   return (
-    <div className="flex flex-col w-full min-h-screen bg-slate-50 text-slate-800 pb-24">
-      {/* HEADER PREMIUM */}
-      <div className="bg-white/80 backdrop-blur-md px-5 pt-7 pb-4 sticky top-0 z-30 shadow-xs border-b border-slate-100 flex items-center justify-between">
-        <div className="flex items-center space-x-3.5">
+    <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-28">
+      <div className="bg-white/80 backdrop-blur-xl px-4 py-3.5 sticky top-0 z-30 border-b border-slate-100/80 flex items-center justify-between">
+        <div className="flex items-center gap-3">
           <button
             onClick={() => router.back()}
-            className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all cursor-pointer flex-shrink-0"
+            className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 active:scale-[0.96] transition-colors"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-[18px] h-[18px] stroke-[2.2]" />
           </button>
-          <h1 className="text-lg font-black text-slate-900 leading-tight uppercase tracking-wide">
-            SSB <span className="text-blue-600">Store</span>
+          <h1 className="text-[17px] font-black tracking-[-0.02em] text-slate-900 uppercase leading-none">
+            SSB <span className="text-[#4f46e5]">STORE</span>
           </h1>
         </div>
-
-        {/* CART BUTTON */}
-        <button 
-          onClick={() => router.push("/siswa/keranjang")}
-          className="relative w-10 h-10 flex items-center justify-center text-slate-700 hover:bg-slate-100 rounded-full transition-colors active:scale-95 cursor-pointer"
-        >
-          <ShoppingCart className="w-5 h-5" />
-          {totalItems > 0 && (
-            <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center border-2 border-white">
-              {totalItems}
-            </span>
-          )}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => router.push("/siswa/merchandise/favorit")}
+            className="relative w-10 h-10 rounded-full bg-white border border-slate-200 text-slate-600 flex items-center justify-center shadow-sm active:scale-[0.96] transition hover:bg-slate-50"
+          >
+            <Heart className="w-[18px] h-[18px]" />
+            {wishlistCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#4f46e5] text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white leading-none">
+                {wishlistCount}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => router.push("/siswa/keranjang")}
+            className="relative w-10 h-10 rounded-full bg-[#0f172a] text-white flex items-center justify-center shadow-[0_2px_10px_rgba(15,23,42,0.12)] active:scale-[0.96] transition"
+          >
+            <ShoppingCart className="w-[18px] h-[18px]" />
+            {totalItems > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#4f46e5] text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white leading-none">
+                {totalItems}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
-      <div className="p-5 max-w-lg mx-auto w-full space-y-6">
-        
-        {/* BANNER PROMO */}
-        <div className="w-full bg-gradient-to-br from-slate-900 to-slate-800 rounded-3xl p-6 text-white shadow-lg relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500 rounded-full blur-3xl opacity-30 -translate-y-10 translate-x-10"></div>
-          <div className="relative z-10">
-            <span className="text-[10px] font-bold tracking-widest text-blue-400 uppercase mb-2 block">
-              {t("student_merch_exclusive")}
+      <div className="px-4 pt-4 pb-3 space-y-3.5 max-w-lg mx-auto w-full">
+        <div className="space-y-1 flex justify-between">
+          <h2 className="text-[24px] font-black leading-none tracking-tight text-slate-900">
+            <ScrambleText text={t("student_merch_header_title")} delay={0} duration={700} />
+            <ScrambleText
+              text={t("student_merch_header_subtitle")}
+              delay={180}
+              duration={800}
+              className="block text-slate-400 font-bold text-[18px] mt-0.5"
+              as="span"
+            />
+          </h2>
+          <p className="text-[11px] mt-7 font-medium tracking-wide text-slate-900 uppercase">
+            <ScrambleText text={t("student_merch_wear_passion")} delay={380} duration={900} />
+          </p>
+        </div>
+        <SearchBar
+          value={q}
+          onChange={setQ}
+          placeholder={t("student_merch_search_placeholder")}
+          onFilterClick={() => toast.info("Filter lanjutan segera hadir")}
+        />
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[13px] font-bold tracking-tight text-slate-800">
+              {t("student_merch_category")}
             </span>
-            <h2 className="text-2xl font-black leading-tight mb-2">
-              World Cup 2026<br/>Premium Series
-            </h2>
-            <p className="text-xs text-slate-300 font-medium max-w-[200px]">
-              {t("student_merch_banner_desc")}
-            </p>
+            <button
+              onClick={() => setCat("all")}
+              className="text-[12px] font-medium text-slate-400 hover:text-slate-600"
+            >
+              {t("student_merch_see_all")}
+            </button>
           </div>
+          <CategoryPills value={cat} onChange={setCat} />
         </div>
+      </div>
 
-        {/* LIST PRODUK */}
-        <div className="space-y-6">
-          {PRODUCTS.map((product) => (
-            <div key={product.id} className="bg-white rounded-[32px] overflow-hidden shadow-sm border border-slate-100">
-              
-              {/* IMAGE CONTAINER */}
-              <div className="w-full aspect-square bg-slate-100 relative group overflow-hidden">
-                <img 
-                  src={product.image} 
-                  alt={product.name}
-                  className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                />
-                {/* BADGE EXCLUSIVE */}
-                <div className="absolute top-4 left-4 bg-black/80 backdrop-blur-md text-white text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-wider">
-                  {t("student_merch_exclusive_badge")}
-                </div>
-              </div>
-
-              {/* CONTENT CARD */}
-              <div className="p-6">
-                <div className="flex justify-between items-start mb-2">
-                  <h3 className="font-bold text-lg text-slate-900 leading-tight pr-4">
-                    {product.name}
-                  </h3>
-                  <div className="flex items-center gap-1 bg-amber-50 px-2 py-1 rounded-lg">
-                    <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                    <span className="text-xs font-bold text-amber-700">{product.rating}</span>
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-500 leading-relaxed mb-5">
-                  {product.desc}
-                </p>
-
-                <div className="flex items-center justify-between mt-auto">
-                  <div>
-                    <span className="text-[10px] text-slate-400 font-medium uppercase tracking-wider block mb-0.5">
-                      {t("student_merch_special_price")}
-                    </span>
-                    <span className="text-lg font-black text-slate-900">
-                      {formatPrice(product.price)}
-                    </span>
-                  </div>
-
-                  <button 
-                    onClick={() => handleAddToCart(product)}
-                    className="w-12 h-12 bg-blue-600 hover:bg-blue-700 text-white rounded-full flex items-center justify-center shadow-lg shadow-blue-600/30 transition-all active:scale-90"
-                  >
-                    <Plus className="w-6 h-6" />
-                  </button>
-                </div>
-              </div>
-
+      <div className="px-3 max-w-lg mx-auto w-full">
+        {filtered.length === 0 ? (
+          <div className="bg-white rounded-[24px] p-8 text-center border border-slate-100 mx-1">
+            <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-3">
+              <Sparkles className="w-7 h-7 text-slate-400" />
             </div>
-          ))}
-        </div>
-
+            <p className="text-sm font-semibold text-slate-700">
+              {t("student_merch_no_product")}
+            </p>
+            <p className="text-xs text-slate-500 mt-1">
+              {t("student_merch_no_product_desc")}
+            </p>
+            <button
+              onClick={() => {
+                setQ("");
+                setCat("all");
+              }}
+              className="mt-4 px-5 py-2.5 rounded-full bg-slate-900 text-white text-sm font-semibold"
+            >
+              {t("student_merch_reset_filter")}
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-4 pb-6">
+              {filtered.map((p, index) => (
+                <div
+                  key={p.id}
+                  className={cn(index % 2 === 1 && "translate-y-3")}
+                >
+                  <ProductCard
+                    product={p}
+                    isFav={wishlistHas(p.id)}
+                    onToggleFav={() => toggleFav(p.id)}
+                    onAdd={() => handleAdd(p)}
+                    onClick={() => router.push(`/siswa/merchandise/${p.id}`)}
+                    variant="compact"
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="bg-white rounded-[24px] p-4 border border-slate-100 flex items-center justify-between mx-1 mt-2">
+              <div>
+                <p className="text-xs font-bold tracking-widest text-[#4f46e5] uppercase">
+                  {t("student_merch_exclusive_collection")}
+                </p>
+                <p className="text-sm font-bold text-slate-900 mt-1">
+                  {t("student_merch_world_cup")}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {t("student_merch_world_cup_desc")}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-slate-400">
+                  {t("student_merch_start_from")}
+                </p>
+                <p className="text-sm font-black text-slate-900">
+                  {formatPrice(285000)}
+                </p>
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       <MobileDock />
