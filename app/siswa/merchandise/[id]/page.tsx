@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Heart, Star, Minus, Plus } from "lucide-react";
+import { ArrowLeft, Heart, Star, Minus, Plus, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { MERCH_PRODUCTS, getProductById } from "@/lib/data/merchandise";
 import { useCartStore } from "@/store/cart-store";
@@ -19,6 +19,7 @@ export default function MerchandiseDetailPage() {
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState(0);
   const [qty, setQty] = useState(1);
+  const [expanded, setExpanded] = useState(false);
   const wishlistHas = useWishlistStore((s) => s.has);
   const wishlistToggle = useWishlistStore((s) => s.toggle);
   const isFav = product ? wishlistHas(product.id) : false;
@@ -217,11 +218,17 @@ export default function MerchandiseDetailPage() {
 
           <div className="mt-5">
             <h3 className="text-sm font-bold text-slate-900">Description</h3>
-            <p className="text-sm text-slate-500 leading-relaxed mt-1.5 line-clamp-3">
-              {product.description}
-            </p>
-            <button className="text-xs font-semibold text-[#4f46e5] mt-1">
-              Read more
+            <div className={cn("relative overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] mt-1.5", expanded ? "max-h-[260px]" : "max-h-[66px]")}>
+              <p className="text-sm text-slate-500 leading-relaxed">{product.description}</p>
+              <p className="text-sm text-slate-500 leading-relaxed mt-2">Bahan ringan, jahitan reinforced dan logo bordir premium memastikan daya tahan untuk latihan intensif maupun pemakaian harian.</p>
+              {!expanded && <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white via-white/80 to-transparent pointer-events-none" />}
+            </div>
+            <button
+              onClick={() => setExpanded((v) => !v)}
+              className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#4f46e5] hover:text-[#4338ca] active:scale-[0.98] transition"
+            >
+              {expanded ? "Show less" : "Read more"}
+              <ChevronDown className={cn("w-3.5 h-3.5 transition-transform duration-300", expanded && "rotate-180")} />
             </button>
           </div>
 
