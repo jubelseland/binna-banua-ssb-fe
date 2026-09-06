@@ -12,6 +12,7 @@ import { MERCH_PRODUCTS, type MerchCategory } from "@/lib/data/merchandise";
 import { ProductCard } from "@/components/features/merchandise/product-card";
 import { CategoryPills } from "@/components/features/merchandise/category-pills";
 import { SearchBar } from "@/components/features/merchandise/search-bar";
+import { ScrambleText } from "@/components/ui/scramble-text";
 import { cn } from "@/lib/utils";
 
 export default function MerchandisePage() {
@@ -21,7 +22,7 @@ export default function MerchandisePage() {
   const totalItems = getTotalItems();
 
   const [q, setQ] = useState("");
-  const debouncedQ = useDebounce(q, 350);
+  const debouncedQ = useDebounce(q, 550);
   const [cat, setCat] = useState<MerchCategory>("all");
   const [favs, setFavs] = useState<Set<string>>(new Set());
 
@@ -77,25 +78,25 @@ export default function MerchandisePage() {
 
   return (
     <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-28">
-      <div className="bg-white/90 backdrop-blur-md px-4 pt-6 pb-3 sticky top-0 z-30 border-b border-slate-100 flex items-center justify-between">
+      <div className="bg-white/80 backdrop-blur-xl px-4 py-3.5 sticky top-0 z-30 border-b border-slate-100/80 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <button
             onClick={() => router.back()}
-            className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 active:scale-95 transition"
+            className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 active:scale-[0.96] transition-colors"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-[18px] h-[18px] stroke-[2.2]" />
           </button>
-          <h1 className="text-[18px] font-black tracking-tight text-slate-900 uppercase">
+          <h1 className="text-[17px] font-black tracking-[-0.02em] text-slate-900 uppercase leading-none">
             SSB <span className="text-[#4f46e5]">STORE</span>
           </h1>
         </div>
         <button
           onClick={() => router.push("/siswa/keranjang")}
-          className="relative w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center active:scale-95 transition"
+          className="relative w-10 h-10 rounded-full bg-[#0f172a] text-white flex items-center justify-center shadow-[0_2px_10px_rgba(15,23,42,0.12)] active:scale-[0.96] transition"
         >
-          <ShoppingCart className="w-5 h-5" />
+          <ShoppingCart className="w-[18px] h-[18px]" />
           {totalItems > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 bg-red-500 text-white text-[11px] font-bold rounded-full flex items-center justify-center border-2 border-white">
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#4f46e5] text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white leading-none">
               {totalItems}
             </span>
           )}
@@ -103,15 +104,19 @@ export default function MerchandisePage() {
       </div>
 
       <div className="px-4 pt-4 pb-3 space-y-3.5 max-w-lg mx-auto w-full">
-        <div className="space-y-1">
+        <div className="space-y-1 flex justify-between">
           <h2 className="text-[24px] font-black leading-none tracking-tight text-slate-900">
-            {t("student_merch_header_title")}
-            <span className="block text-slate-400 font-bold text-[18px] mt-0.5">
-              {t("student_merch_header_subtitle")}
-            </span>
+            <ScrambleText text={t("student_merch_header_title")} delay={0} duration={700} />
+            <ScrambleText
+              text={t("student_merch_header_subtitle")}
+              delay={180}
+              duration={800}
+              className="block text-slate-400 font-bold text-[18px] mt-0.5"
+              as="span"
+            />
           </h2>
-          <p className="text-[11px] font-medium tracking-wide text-slate-400 uppercase">
-            {t("student_merch_wear_passion")}
+          <p className="text-[11px] mt-7 font-medium tracking-wide text-slate-900 uppercase">
+            <ScrambleText text={t("student_merch_wear_passion")} delay={380} duration={900} />
           </p>
         </div>
         <SearchBar

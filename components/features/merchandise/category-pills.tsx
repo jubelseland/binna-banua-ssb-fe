@@ -27,7 +27,7 @@ export function CategoryPills({
   onChange: (v: MerchCategory) => void;
 }) {
   return (
-    <div className="flex gap-2 overflow-x-auto scrollbar-none pb-1 -mx-1 px-1 snap-x">
+    <div className="flex gap-1.5 overflow-x-auto scrollbar-none pb-1 snap-x">
       {MERCH_CATEGORIES.map((c) => {
         const Icon = icons[c.id];
         const active = value === c.id;
@@ -36,19 +36,17 @@ export function CategoryPills({
             key={c.id}
             onClick={() => onChange(c.id)}
             className={cn(
-              "shrink-0 snap-start inline-flex items-center gap-2.5 rounded-full border text-sm font-medium transition-all active:scale-[0.98]",
-              "h-10 px-4",
+              "shrink-0 snap-start inline-flex items-center gap-1.5 rounded-full border text-[13px] font-semibold transition-all active:scale-[0.98]",
+              "h-8 pl-1 pr-3",
               active
-                ? "bg-[#4f46e5] text-white border-[#4f46e5] shadow-[0_4px_12px_rgba(79,70,229,0.25)]"
+                ? "bg-white text-[#4f46e5] border-transparent"
                 : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300",
             )}
           >
             <span
               className={cn(
                 "w-6 h-6 rounded-full flex items-center justify-center shrink-0",
-                active
-                  ? "bg-white/20 text-white"
-                  : "bg-slate-100 text-slate-500",
+                active ? "bg-[#4f46e5] text-white" : "bg-slate-100 text-slate-500",
               )}
             >
               <Icon className="w-3.5 h-3.5" />

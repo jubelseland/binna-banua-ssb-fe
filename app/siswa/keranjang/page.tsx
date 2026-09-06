@@ -115,8 +115,9 @@ export default function CartPage() {
               ))}
             </div>
 
-            <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm p-4 space-y-3">
-              <div className="flex items-center gap-2 bg-[#f8f7ff] rounded-full p-1.5 border border-slate-100">
+              <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm p-4 space-y-3">
+                {/*featured for voucher product*/}
+              {/*<div className="flex items-center gap-2 bg-[#f8f7ff] rounded-full p-1.5 border border-slate-100">
                 <div className="flex-1 flex items-center gap-2 px-3">
                   <Tag className="w-4 h-4 text-slate-400" />
                   <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Enter Discount Code" className="flex-1 bg-transparent text-sm placeholder:text-slate-400 focus:outline-none" />
@@ -124,7 +125,7 @@ export default function CartPage() {
                 <button onClick={applyCode} className="px-5 py-2 rounded-full bg-[#ede9fe] border border-[#ddd6fe] text-[#4f46e5] text-sm font-bold active:scale-95 transition">
                   Apply
                 </button>
-              </div>
+              </div>*/}
 
               {codeApplied && (
                 <p className="text-xs font-semibold text-emerald-600 px-1">✓ Kode {code.toUpperCase()} diterapkan</p>
