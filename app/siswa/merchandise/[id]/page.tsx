@@ -129,30 +129,58 @@ export default function MerchandiseDetailPage() {
             </span>
           </div>
 
-          <div className="flex items-center justify-between mt-3">
-            <p className="text-sm text-slate-500">
-              From:{" "}
-              <span className="font-semibold text-slate-900">
-                {fmt(product.originalPrice ?? product.price + 30000)}
-              </span>
-            </p>
-            <div className="flex items-center gap-2">
-              {product.colors.map((c, i) => (
-                <button
-                  key={c + i}
-                  onClick={() => setSelectedColor(i)}
-                  className={cn(
-                    "w-7 h-7 rounded-full border-2 transition",
-                    selectedColor === i
-                      ? "border-slate-900 scale-110"
-                      : "border-white shadow-sm",
+          {(() => {
+            const original = product.originalPrice;
+            const hasDiscount = !!original && original > product.price;
+            const percent = hasDiscount
+              ? Math.round(((original - product.price) / original) * 100)
+              : 0;
+            const saving = hasDiscount ? original - product.price : 0;
+            return (
+              <div className="mt-3 flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  {hasDiscount ? (
+                    <>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[18px] font-black text-slate-900 leading-none">
+                          {fmt(product.price)}
+                        </span>
+                        <span className="text-[13px] font-medium text-slate-400 line-through">
+                          {fmt(original!)}
+                        </span>
+                        <span className="inline-flex items-center rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">
+                          -{percent}%
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] font-semibold text-emerald-600">
+                        Hemat {fmt(saving)} • Diskon {percent}%
+                      </p>
+                    </>
+                  ) : (
+                    <span className="text-[18px] font-black text-slate-900 leading-none">
+                      {fmt(product.price)}
+                    </span>
                   )}
-                  style={{ background: c }}
-                  aria-label={`color ${i}`}
-                />
-              ))}
-            </div>
-          </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 pt-1">
+                  {product.colors.map((c, i) => (
+                    <button
+                      key={c + i}
+                      onClick={() => setSelectedColor(i)}
+                      className={cn(
+                        "w-7 h-7 rounded-full border-2 transition",
+                        selectedColor === i
+                          ? "border-slate-900 scale-110"
+                          : "border-white shadow-sm",
+                      )}
+                      style={{ background: c }}
+                      aria-label={`color ${i}`}
+                    />
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="mt-5">
             <h3 className="text-sm font-bold text-slate-900 mb-2.5">
