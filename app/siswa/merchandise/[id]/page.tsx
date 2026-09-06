@@ -6,6 +6,7 @@ import { ArrowLeft, Heart, Star, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { MERCH_PRODUCTS, getProductById } from "@/lib/data/merchandise";
 import { useCartStore } from "@/store/cart-store";
+import { useWishlistStore } from "@/store/wishlist-store";
 import { useTranslation } from "@/store/i18n-store";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +19,9 @@ export default function MerchandiseDetailPage() {
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState(0);
   const [qty, setQty] = useState(1);
-  const [isFav, setIsFav] = useState(false);
+  const wishlistHas = useWishlistStore((s) => s.has);
+  const wishlistToggle = useWishlistStore((s) => s.toggle);
+  const isFav = product ? wishlistHas(product.id) : false;
 
   React.useEffect(() => {
     if (product && !selectedSize)
@@ -89,7 +92,12 @@ export default function MerchandiseDetailPage() {
         </button>
         <h1 className="text-[16px] font-bold text-slate-900">Details</h1>
         <button
-          onClick={() => setIsFav(!isFav)}
+          onClick={() => {
+            if (product) {
+              wishlistToggle(product.id);
+              toast.success(wishlistHas(product.id) ? "Dihapus dari favorit" : "Ditambah ke favorit");
+            }
+          }}
           className={cn(
             "w-10 h-10 rounded-full flex items-center justify-center border shadow-sm active:scale-95 transition",
             isFav
