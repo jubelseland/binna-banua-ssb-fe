@@ -1,0 +1,199 @@
+"use client";
+
+import React, { useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { ArrowLeft, Heart, ShoppingCart, Star, Minus, Plus } from "lucide-react";
+import { toast } from "sonner";
+import { MERCH_PRODUCTS, getProductById } from "@/lib/data/merchandise";
+import { useCartStore } from "@/store/cart-store";
+import { useTranslation } from "@/store/i18n-store";
+import { cn } from "@/lib/utils";
+
+export default function MerchandiseDetailPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const product = getProductById(params.id);
+  const { addItem } = useCartStore();
+
+  const [selectedSize, setSelectedSize] = useState<string | null>(null);
+  const [selectedColor, setSelectedColor] = useState(0);
+  const [qty, setQty] = useState(1);
+  const [isFav, setIsFav] = useState(false);
+
+  React.useEffect(() => {
+    if (product && !selectedSize) setSelectedSize(product.sizes[1] ?? product.sizes[0] ?? null);
+  }, [product, selectedSize]);
+
+  if (!product) {
+    return (
+      <div className="min-h-screen bg-[#f8f7ff] flex flex-col items-center justify-center p-6 text-center">
+        <p className="text-sm font-bold text-slate-700">Produk tidak ditemukan</p>
+        <button onClick={() => router.push("/siswa/merchandise")} className="mt-3 px-5 py-2.5 rounded-full bg-slate-900 text-white text-sm font-semibold">
+          Kembali ke Store
+        </button>
+      </div>
+    );
+  }
+
+  const { lang } = useTranslation();
+  const price = product.price * qty;
+  const fmt = (n: number) =>
+    lang === "id"
+      ? new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n)
+      : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.round(n / 16000));
+
+  const handleAdd = () => {
+    if (!selectedSize) {
+      toast.error("Pilih ukuran dulu");
+      return;
+    }
+    for (let i = 0; i < qty; i++) addItem({ id: product.id, name: product.name, price: product.price, image: product.image });
+    toast.success("Masuk keranjang", { description: `${product.shortName} • ${selectedSize} • x${qty}` });
+  };
+
+  const handleBuy = () => {
+    handleAdd();
+    router.push("/siswa/keranjang");
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f8f7ff] pb-28">
+      <div className="sticky top-0 z-30 bg-[#f8f7ff]/90 backdrop-blur-md px-4 py-3 flex items-center justify-between">
+        <button onClick={() => router.back()} className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center active:scale-95 transition shadow-sm">
+          <ArrowLeft className="w-5 h-5 text-slate-700" />
+        </button>
+        <h1 className="text-[16px] font-bold text-slate-900">Details</h1>
+        <button
+          onClick={() => setIsFav(!isFav)}
+          className={cn("w-10 h-10 rounded-full flex items-center justify-center border shadow-sm active:scale-95 transition", isFav ? "bg-white border-red-200 text-red-500" : "bg-white border-slate-200 text-slate-400")}
+        >
+          <Heart className={cn("w-5 h-5", isFav && "fill-red-500")} />
+        </button>
+      </div>
+
+      <div className="px-4 max-w-lg mx-auto">
+        <div className="relative bg-[#eef0f6] rounded-[28px] overflow-hidden border border-white shadow-sm">
+          <div className="aspect-[1.05] relative">
+            <img src={product.image} alt={product.name} className="w-full h-full object-cover" />
+            <div className="absolute bottom-3 right-3 flex items-center gap-2">
+              <button
+                onClick={handleAdd}
+                className="flex items-center gap-2 bg-white rounded-full pl-1.5 pr-4 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.12)] border border-slate-100 active:scale-[0.98] transition"
+              >
+                <span className="w-8 h-8 rounded-full bg-[#4f46e5] flex items-center justify-center text-white">
+                  <ShoppingCart className="w-4 h-4" />
+                </span>
+                <span className="text-sm font-semibold text-slate-800">Shop</span>
+              </button>
+              <span className="bg-white/90 backdrop-blur rounded-full px-3 py-1.5 text-sm font-semibold text-slate-700 border border-slate-200 shadow-sm">{fmt(product.price)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-[28px] border border-slate-100 shadow-sm mt-4 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-[18px] font-black text-slate-900 leading-tight">{product.shortName}</h2>
+              <p className="text-sm text-slate-500">{product.name.replace(product.shortName, "").trim() || product.category}</p>
+            </div>
+            <span className="hidden sm:flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-100 px-2.5 py-1 rounded-full">
+              <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> {product.rating.toFixed(1)}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between mt-3">
+            <p className="text-sm text-slate-500">
+              From: <span className="font-semibold text-slate-900">{fmt(product.originalPrice ?? product.price + 30000)}</span>
+            </p>
+            <div className="flex items-center gap-2">
+              {product.colors.map((c, i) => (
+                <button
+                  key={c + i}
+                  onClick={() => setSelectedColor(i)}
+                  className={cn("w-7 h-7 rounded-full border-2 transition", selectedColor === i ? "border-slate-900 scale-110" : "border-white shadow-sm")}
+                  style={{ background: c }}
+                  aria-label={`color ${i}`}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-5">
+            <h3 className="text-sm font-bold text-slate-900 mb-2.5">Select Size</h3>
+            <div className="flex flex-wrap gap-2">
+              {product.sizes.map((s) => {
+                const active = selectedSize === s;
+                return (
+                  <button
+                    key={s}
+                    onClick={() => setSelectedSize(s)}
+                    className={cn(
+                      "min-w-9 h-9 px-3 rounded-full text-xs font-bold border transition active:scale-95",
+                      active ? "bg-[#ede9fe] border-[#4f46e5] text-[#4f46e5]" : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
+                    )}
+                  >
+                    {s}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="mt-5">
+            <h3 className="text-sm font-bold text-slate-900">Description</h3>
+            <p className="text-sm text-slate-500 leading-relaxed mt-1.5 line-clamp-3">{product.description}</p>
+            <button className="text-xs font-semibold text-[#4f46e5] mt-1">Read more</button>
+          </div>
+
+          <div className="mt-5 flex items-center gap-3">
+            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-full p-1">
+              <button onClick={() => setQty(Math.max(1, qty - 1))} className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center active:scale-95">
+                <Minus className="w-4 h-4" />
+              </button>
+              <span className="w-8 text-center text-sm font-bold">{qty}</span>
+              <button onClick={() => setQty(qty + 1)} className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center active:scale-95">
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+            <span className="text-sm font-black text-slate-900 ml-auto">{fmt(price)}</span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 mt-5">
+            <button
+              onClick={handleAdd}
+              className="h-[52px] rounded-full bg-[#ede9fe] border border-[#ddd6fe] text-[#4f46e5] font-bold text-sm active:scale-[0.98] transition"
+            >
+              Add to Cart
+            </button>
+            <button
+              onClick={handleBuy}
+              className="h-[52px] rounded-full bg-[#4f46e5] hover:bg-[#4338ca] text-white font-bold text-sm shadow-lg shadow-indigo-500/20 active:scale-[0.98] transition"
+            >
+              Buy Now
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-6">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-bold text-slate-900">You may also like</h3>
+            <button onClick={() => router.push("/siswa/merchandise")} className="text-xs font-semibold text-[#4f46e5]">See all</button>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {MERCH_PRODUCTS.filter((p) => p.id !== product.id).slice(0, 2).map((p) => (
+              <button key={p.id} onClick={() => router.push(`/siswa/merchandise/${p.id}`)} className="bg-white rounded-[20px] overflow-hidden border border-slate-100 text-left shadow-sm active:scale-[0.98] transition">
+                <div className="aspect-square bg-[#f8f7ff] overflow-hidden">
+                  <img src={p.image} alt={p.name} className="w-full h-full object-cover" />
+                </div>
+                <div className="p-3">
+                  <p className="text-xs font-bold text-slate-900 line-clamp-1">{p.shortName}</p>
+                  <p className="text-xs font-semibold text-slate-600">{fmt(p.price)}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

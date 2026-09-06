@@ -1,186 +1,214 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ShoppingCart, Star, Plus } from "lucide-react";
+import { ArrowLeft, ShoppingCart, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useCartStore } from "@/store/cart-store";
 import { useTranslation } from "@/store/i18n-store";
-
-const PRODUCTS = [
-  {
-    id: "p1",
-    name: "Jersey Eksklusif Norwegia",
-    desc: "Edisi Khusus Piala Dunia 2026. Material premium breathable untuk kenyamanan maksimal saat berlatih maupun bersantai.",
-    price: 399000,
-    image: "/j1.jpg",
-    rating: 5.0,
-    reviews: 142
-  },
-  {
-    id: "p2",
-    name: "Jersey Eksklusif Argentina",
-    desc: "Edisi Khusus Piala Dunia 2026. Kain berteknologi tinggi dengan detail bordir emas eksklusif yang mewah.",
-    price: 399000,
-    image: "/j2.jpg",
-    rating: 4.9,
-    reviews: 215
-  },
-  {
-    id: "p3",
-    name: "Jersey Eksklusif Prancis",
-    desc: "Edisi Khusus Piala Dunia 2026. Desain aerodinamis ala juara dunia dengan sentuhan warna biru klasik elegan.",
-    price: 399000,
-    image: "/j3.jpg",
-    rating: 4.8,
-    reviews: 98
-  },
-  {
-    id: "p4",
-    name: "Jersey Eksklusif Belgia",
-    desc: "Edisi Khusus Piala Dunia 2026. Kombinasi warna berani dengan siluet modern, sempurna untuk tampil beda di lapangan.",
-    price: 399000,
-    image: "/j4.jpg",
-    rating: 4.9,
-    reviews: 110
-  }
-];
+import { useDebounce } from "@/lib/hooks/use-debounce";
+import { MERCH_PRODUCTS, type MerchCategory } from "@/lib/data/merchandise";
+import { ProductCard } from "@/components/features/merchandise/product-card";
+import { CategoryPills } from "@/components/features/merchandise/category-pills";
+import { SearchBar } from "@/components/features/merchandise/search-bar";
 
 export default function MerchandisePage() {
   const router = useRouter();
-  const { t } = useTranslation();
+  const { lang } = useTranslation();
   const { addItem, getTotalItems } = useCartStore();
-
   const totalItems = getTotalItems();
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat("id-ID", {
-      style: "currency",
-      currency: "IDR",
-      maximumFractionDigits: 0,
-    }).format(price);
+  const [q, setQ] = useState("");
+  const debouncedQ = useDebounce(q, 350);
+  const [cat, setCat] = useState<MerchCategory>("all");
+  const [favs, setFavs] = useState<Set<string>>(new Set());
+
+  const filtered = useMemo(() => {
+    let r = MERCH_PRODUCTS;
+    if (cat !== "all") r = r.filter((p) => p.category === cat);
+    if (debouncedQ.trim()) {
+      const s = debouncedQ.toLowerCase();
+      r = r.filter((p) => p.name.toLowerCase().includes(s) || p.shortName.toLowerCase().includes(s) || p.category.includes(s));
+    }
+    return r;
+  }, [cat, debouncedQ]);
+
+  const featured = filtered[0];
+  const rest = filtered.slice(1);
+  const firstRow = rest.slice(0, 2);
+  const secondRow = rest.slice(2);
+
+  const toggleFav = (id: string) => {
+    setFavs((prev) => {
+      const n = new Set(prev);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
   };
 
-  const handleAddToCart = (product: typeof PRODUCTS[0]) => {
-    addItem({
-      id: product.id,
-      name: product.name,
-      price: product.price,
-      image: product.image
-    });
-    
-    toast.success(t("student_merch_added"), {
-      description: `${product.name} ${t("student_merch_added_desc")}`,
-      duration: 2000,
-    });
+  const handleAdd = (p: (typeof MERCH_PRODUCTS)[0]) => {
+    if (!p.inStock) {
+      toast.error("Stok habis", { description: `${p.name} sedang tidak tersedia.` });
+      return;
+    }
+    addItem({ id: p.id, name: p.name, price: p.price, image: p.image });
+    toast.success("Masuk keranjang", { description: `${p.shortName} ditambahkan.` });
   };
+
+  const formatPrice = (n: number) =>
+    lang === "id"
+      ? new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n)
+      : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.round(n / 16000));
 
   return (
-    <div className="flex flex-col w-full min-h-screen bg-slate-50 text-slate-800 pb-24">
-      {/* HEADER PREMIUM */}
-      <div className="bg-white/80 backdrop-blur-md px-5 pt-7 pb-4 sticky top-0 z-30 shadow-xs border-b border-slate-100 flex items-center justify-between">
-        <div className="flex items-center space-x-3.5">
+    <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-28">
+      <div className="bg-white/90 backdrop-blur-md px-4 pt-6 pb-3 sticky top-0 z-30 border-b border-slate-100 flex items-center justify-between">
+        <div className="flex items-center gap-3">
           <button
             onClick={() => router.back()}
-            className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all cursor-pointer flex-shrink-0"
+            className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 active:scale-95 transition"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-lg font-black text-slate-900 leading-tight uppercase tracking-wide">
-            SSB <span className="text-blue-600">Store</span>
+          <h1 className="text-[18px] font-black tracking-tight text-slate-900 uppercase">
+            SSB <span className="text-[#4f46e5]">STORE</span>
           </h1>
         </div>
-
-        {/* CART BUTTON */}
-        <button 
+        <button
           onClick={() => router.push("/siswa/keranjang")}
-          className="relative w-10 h-10 flex items-center justify-center text-slate-700 hover:bg-slate-100 rounded-full transition-colors active:scale-95 cursor-pointer"
+          className="relative w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center active:scale-95 transition"
         >
           <ShoppingCart className="w-5 h-5" />
           {totalItems > 0 && (
-            <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center border-2 border-white">
+            <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 bg-red-500 text-white text-[11px] font-bold rounded-full flex items-center justify-center border-2 border-white">
               {totalItems}
             </span>
           )}
         </button>
       </div>
 
-      <div className="p-5 max-w-lg mx-auto w-full space-y-6">
-        
-        {/* BANNER PROMO */}
-        <div className="w-full bg-gradient-to-br from-slate-900 to-slate-800 rounded-3xl p-6 text-white shadow-lg relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500 rounded-full blur-3xl opacity-30 -translate-y-10 translate-x-10"></div>
-          <div className="relative z-10">
-            <span className="text-[10px] font-bold tracking-widest text-blue-400 uppercase mb-2 block">
-              {t("student_merch_exclusive")}
-            </span>
-            <h2 className="text-2xl font-black leading-tight mb-2">
-              World Cup 2026<br/>Premium Series
-            </h2>
-            <p className="text-xs text-slate-300 font-medium max-w-[200px]">
-              {t("student_merch_banner_desc")}
-            </p>
+      <div className="px-4 pt-4 pb-2 space-y-4 max-w-lg mx-auto w-full">
+        <div>
+          <h2 className="text-[28px] font-black leading-none tracking-tight text-slate-900">
+            Discover
+            <span className="block text-slate-400 font-semibold text-[22px] mt-0.5">Your Best Kits</span>
+          </h2>
+        </div>
+
+        <SearchBar value={q} onChange={setQ} onFilterClick={() => toast.info("Filter lanjutan segera hadir")} />
+
+        <div>
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="text-sm font-bold text-slate-900">Category</span>
+            <button onClick={() => setCat("all")} className="text-xs font-medium text-slate-500 hover:text-slate-700">
+              See all
+            </button>
           </div>
+          <CategoryPills value={cat} onChange={setCat} />
         </div>
+      </div>
 
-        {/* LIST PRODUK */}
-        <div className="space-y-6">
-          {PRODUCTS.map((product) => (
-            <div key={product.id} className="bg-white rounded-[32px] overflow-hidden shadow-sm border border-slate-100">
-              
-              {/* IMAGE CONTAINER */}
-              <div className="w-full aspect-square bg-slate-100 relative group overflow-hidden">
-                <img 
-                  src={product.image} 
-                  alt={product.name}
-                  className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                />
-                {/* BADGE EXCLUSIVE */}
-                <div className="absolute top-4 left-4 bg-black/80 backdrop-blur-md text-white text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-wider">
-                  {t("student_merch_exclusive_badge")}
-                </div>
-              </div>
-
-              {/* CONTENT CARD */}
-              <div className="p-6">
-                <div className="flex justify-between items-start mb-2">
-                  <h3 className="font-bold text-lg text-slate-900 leading-tight pr-4">
-                    {product.name}
-                  </h3>
-                  <div className="flex items-center gap-1 bg-amber-50 px-2 py-1 rounded-lg">
-                    <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                    <span className="text-xs font-bold text-amber-700">{product.rating}</span>
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-500 leading-relaxed mb-5">
-                  {product.desc}
-                </p>
-
-                <div className="flex items-center justify-between mt-auto">
-                  <div>
-                    <span className="text-[10px] text-slate-400 font-medium uppercase tracking-wider block mb-0.5">
-                      {t("student_merch_special_price")}
-                    </span>
-                    <span className="text-lg font-black text-slate-900">
-                      {formatPrice(product.price)}
-                    </span>
-                  </div>
-
-                  <button 
-                    onClick={() => handleAddToCart(product)}
-                    className="w-12 h-12 bg-blue-600 hover:bg-blue-700 text-white rounded-full flex items-center justify-center shadow-lg shadow-blue-600/30 transition-all active:scale-90"
-                  >
-                    <Plus className="w-6 h-6" />
-                  </button>
-                </div>
-              </div>
-
+      <div className="px-4 max-w-lg mx-auto w-full space-y-6">
+        {filtered.length === 0 ? (
+          <div className="bg-white rounded-[24px] p-8 text-center border border-slate-100">
+            <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-3">
+              <Sparkles className="w-7 h-7 text-slate-400" />
             </div>
-          ))}
-        </div>
+            <p className="text-sm font-semibold text-slate-700">Tidak ada produk</p>
+            <p className="text-xs text-slate-500 mt-1">Coba kata kunci atau kategori lain</p>
+            <button
+              onClick={() => {
+                setQ("");
+                setCat("all");
+              }}
+              className="mt-4 px-5 py-2.5 rounded-full bg-slate-900 text-white text-sm font-semibold"
+            >
+              Reset filter
+            </button>
+          </div>
+        ) : (
+          <>
+            {featured && (
+              <ProductCard
+                product={featured}
+                isFav={favs.has(featured.id)}
+                onToggleFav={() => toggleFav(featured.id)}
+                onAdd={() => handleAdd(featured)}
+                onClick={() => router.push(`/siswa/merchandise/${featured.id}`)}
+                variant="featured"
+              />
+            )}
 
+            {firstRow.length > 0 && (
+              <div className="grid grid-cols-2 gap-4 pb-2">
+                {firstRow.map((p) => (
+                  <ProductCard
+                    key={p.id}
+                    product={p}
+                    isFav={favs.has(p.id)}
+                    onToggleFav={() => toggleFav(p.id)}
+                    onAdd={() => handleAdd(p)}
+                    onClick={() => router.push(`/siswa/merchandise/${p.id}`)}
+                    variant="compact"
+                  />
+                ))}
+              </div>
+            )}
+
+            {filtered.length > 3 && (
+              <div className="flex items-center justify-between">
+                <h3 className="text-[15px] font-bold text-slate-900">New arrivals</h3>
+                <button className="text-xs font-semibold text-[#4f46e5]">See all</button>
+              </div>
+            )}
+
+            {secondRow.length > 0 && (
+              <div className="grid grid-cols-2 gap-4 pb-6">
+                {secondRow.map((p) => (
+                  <ProductCard
+                    key={p.id}
+                    product={p}
+                    isFav={favs.has(p.id)}
+                    onToggleFav={() => toggleFav(p.id)}
+                    onAdd={() => handleAdd(p)}
+                    onClick={() => router.push(`/siswa/merchandise/${p.id}`)}
+                    variant="compact"
+                  />
+                ))}
+              </div>
+            )}
+
+            {filtered.length > 1 && filtered.length <= 3 && secondRow.length === 0 && firstRow.length === 0 && (
+              <div className="space-y-4">
+                {rest.map((p) => (
+                  <ProductCard
+                    key={p.id}
+                    product={p}
+                    isFav={favs.has(p.id)}
+                    onToggleFav={() => toggleFav(p.id)}
+                    onAdd={() => handleAdd(p)}
+                    onClick={() => router.push(`/siswa/merchandise/${p.id}`)}
+                    variant="default"
+                  />
+                ))}
+              </div>
+            )}
+
+            <div className="bg-white rounded-[24px] p-4 border border-slate-100 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold tracking-widest text-[#4f46e5] uppercase">Koleksi Eksklusif</p>
+                <p className="text-sm font-bold text-slate-900 mt-1">World Cup 2026 Premium</p>
+                <p className="text-xs text-slate-500">Kualitas setara pemain profesional</p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-slate-400">Mulai</p>
+                <p className="text-sm font-black text-slate-900">{formatPrice(285000)}</p>
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       <MobileDock />
