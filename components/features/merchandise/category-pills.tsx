@@ -3,7 +3,13 @@
 import { cn } from "@/lib/utils";
 import type { MerchCategory } from "@/lib/data/merchandise";
 import { MERCH_CATEGORIES } from "@/lib/data/merchandise";
-import { Sparkles, Shirt, Backpack, Footprints, LayoutGrid } from "lucide-react";
+import {
+  Sparkles,
+  Shirt,
+  Backpack,
+  Footprints,
+  LayoutGrid,
+} from "lucide-react";
 
 const icons: Record<MerchCategory, React.ElementType> = {
   all: LayoutGrid,
@@ -30,19 +36,22 @@ export function CategoryPills({
             key={c.id}
             onClick={() => onChange(c.id)}
             className={cn(
-              "shrink-0 snap-start inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold border transition-all active:scale-[0.98]",
+              "shrink-0 snap-start inline-flex items-center gap-2.5 rounded-full border text-sm font-medium transition-all active:scale-[0.98]",
+              "h-10 px-4",
               active
-                ? "bg-slate-900 text-white border-slate-900 shadow-md"
-                : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
+                ? "bg-[#4f46e5] text-white border-[#4f46e5] shadow-[0_4px_12px_rgba(79,70,229,0.25)]"
+                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300",
             )}
           >
             <span
               className={cn(
-                "w-7 h-7 rounded-full flex items-center justify-center",
-                active ? "bg-white text-slate-900" : "bg-slate-100 text-slate-600"
+                "w-6 h-6 rounded-full flex items-center justify-center shrink-0",
+                active
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-100 text-slate-500",
               )}
             >
-              <Icon className="w-4 h-4" />
+              <Icon className="w-3.5 h-3.5" />
             </span>
             {c.label}
           </button>

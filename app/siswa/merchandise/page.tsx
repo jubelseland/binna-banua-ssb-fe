@@ -102,16 +102,16 @@ export default function MerchandisePage() {
         </button>
       </div>
 
-      <div className="px-4 pt-5 pb-3 space-y-4 max-w-lg mx-auto w-full">
+      <div className="px-4 pt-4 pb-3 space-y-3.5 max-w-lg mx-auto w-full">
         <div className="space-y-1">
-          <h2 className="text-[26px] font-black leading-none tracking-tight text-slate-900">
+          <h2 className="text-[24px] font-black leading-none tracking-tight text-slate-900">
             {t("student_merch_header_title")}
-            <span className="block bg-gradient-to-r from-[#4f46e5] to-indigo-400 bg-clip-text text-transparent font-black text-[22px] mt-0.5">
+            <span className="block text-slate-400 font-bold text-[18px] mt-0.5">
               {t("student_merch_header_subtitle")}
             </span>
           </h2>
-          <p className="text-[12px] font-medium tracking-wide text-slate-400">
-            {t("student_merch_wear_passion")} • SSB Binna Banua
+          <p className="text-[11px] font-medium tracking-wide text-slate-400 uppercase">
+            {t("student_merch_wear_passion")}
           </p>
         </div>
         <SearchBar
@@ -121,13 +121,13 @@ export default function MerchandisePage() {
           onFilterClick={() => toast.info("Filter lanjutan segera hadir")}
         />
         <div>
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-sm font-bold text-slate-900">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[13px] font-bold tracking-tight text-slate-800">
               {t("student_merch_category")}
             </span>
             <button
               onClick={() => setCat("all")}
-              className="text-xs font-semibold text-[#4f46e5] hover:text-[#4338ca]"
+              className="text-[12px] font-medium text-slate-400 hover:text-slate-600"
             >
               {t("student_merch_see_all")}
             </button>
