@@ -6,10 +6,12 @@ export function SearchBar({
   value,
   onChange,
   onFilterClick,
+  placeholder,
 }: {
   value: string;
   onChange: (v: string) => void;
   onFilterClick?: () => void;
+  placeholder?: string;
 }) {
   return (
     <div className="relative flex items-center gap-2">
@@ -18,7 +20,7 @@ export function SearchBar({
         <input
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="Cari jersey, sepatu, aksesoris..."
+          placeholder={placeholder ?? "Cari jersey, sepatu, aksesoris..."}
           className="w-full h-[52px] rounded-full bg-white border border-slate-200 pl-11 pr-10 text-[14px] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 shadow-sm"
         />
         {value && (
