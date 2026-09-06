@@ -33,7 +33,7 @@ jobs:
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "$GHCR_TOKEN" | docker login ghcr.io \
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
             -u "${{ github.actor }}" \
             --password-stdin
 
@@ -100,7 +100,10 @@ jobs:
             -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=15 \
             "${VPS_USER}@${VPS_HOST}" \
-            "docker login ghcr.io \
-              -u '${{ github.actor }}' \
-              --password-stdin \
-            && /srv/platform/scripts/deploy/ssb-binna-banua-pwa-staging.sh '${GITHUB_SHA}'"
+            "DOCKER_CONFIG=\$(mktemp -d); \
+             export DOCKER_CONFIG; \
+             trap 'rm -rf \"\$DOCKER_CONFIG\"' EXIT; \
+             docker login ghcr.io \
+               -u '${{ github.actor }}' \
+               --password-stdin && \
+             /srv/platform/scripts/deploy/ssb-binna-banua-pwa-staging.sh '${GITHUB_SHA}'"
