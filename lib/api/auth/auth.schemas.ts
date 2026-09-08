@@ -8,17 +8,14 @@ export const authUserSchema = z.object({
   email: z.string(),
   role: userRoleSchema.optional(), // Keep for backwards compatibility
   roles: z.array(z.string()).optional(),
+  active_actor: z.string().optional(),
+  actor_contexts: z.array(z.string()).optional(),
   avatar_url: z.string().nullable().optional(),
   phone: z.string().nullable().optional(),
   profiles: z.object({
     student: z.any().nullable().optional(),
     employee: z.any().nullable().optional(),
-    coach: z.object({
-      id: z.string().optional(),
-      phone: z.string().nullable().optional(),
-      join_date: z.string().nullable().optional(),
-      specialization: z.string().nullable().optional(),
-    }).nullable().optional(),
+    coach: z.any().nullable().optional(),
   }).optional(),
 });
 

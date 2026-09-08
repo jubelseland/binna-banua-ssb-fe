@@ -55,6 +55,8 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
       ...data.user,
       role: mappedRole,
       roles: data.roles,
+      active_actor: data.active_actor,
+      actor_contexts: data.actor_contexts,
       profiles: data.profiles
     };
 
@@ -90,6 +92,8 @@ export async function meRequest(): Promise<AuthUser> {
       ...data.user,
       role: mappedRole,
       roles: data.roles,
+      active_actor: data.active_actor,
+      actor_contexts: data.actor_contexts,
       profiles: data.profiles
     };
 
