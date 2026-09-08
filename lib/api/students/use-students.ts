@@ -139,12 +139,13 @@ export function useUpdateStudentPhoto() {
 export function useScanAttendanceQr() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (qrToken: string) => {
-      return await studentsService.scanAttendanceQr(qrToken);
+    mutationFn: async (qrTokenOrPayload: string | Record<string, any>) => {
+      return await studentsService.scanAttendanceQr(qrTokenOrPayload);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["student", "sessions"] });
       queryClient.invalidateQueries({ queryKey: ["student", "me"] });
+      queryClient.invalidateQueries({ queryKey: ["student", "attendance"] });
     },
   });
 }

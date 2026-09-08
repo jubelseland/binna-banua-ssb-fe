@@ -139,6 +139,26 @@ export default function StudentAttendancePage() {
 
       {/* CONTENT WRAPPER */}
       <div className="p-5 max-w-md mx-auto w-full space-y-6">
+        {/* SCAN QR BANNER CARD */}
+        <div className="bg-gradient-to-r from-sky-600 to-blue-600 rounded-2xl p-4 text-white shadow-lg shadow-sky-600/20 flex items-center justify-between">
+          <div className="flex items-center space-x-3.5 min-w-0">
+            <div className="w-11 h-11 bg-white/20 backdrop-blur-md rounded-xl flex items-center justify-center text-white border border-white/20 shrink-0">
+              <QrCode className="w-6 h-6 text-white" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-bold text-sm tracking-tight text-white leading-snug">Presensi Scan QR</h3>
+              <p className="text-[11px] text-sky-100 leading-snug mt-0.5 truncate">Arahkan kamera ke QR pelatih</p>
+            </div>
+          </div>
+          <button
+            onClick={() => router.push("/siswa/scan-qr")}
+            className="px-3.5 py-2 bg-white text-sky-700 font-bold text-xs rounded-xl shadow-xs hover:bg-sky-50 active:scale-95 transition-all shrink-0 cursor-pointer ml-3 flex items-center space-x-1"
+          >
+            <span>Scan</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
         {/* RINGKASAN BULAN INI - 4 STATS CARDS WITH USER SPECIFIED COLORS */}
         <div>
           <h2 className="text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-3 px-1">

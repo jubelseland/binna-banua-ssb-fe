@@ -48,6 +48,36 @@ export default function RootLayout({
       className={`${jakartaSans.variable} h-full antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                try {
+                  var origSetAttr = Element.prototype.setAttribute;
+                  Element.prototype.setAttribute = function(name, value) {
+                    if (typeof name === 'string' && (name.startsWith('bis_') || name.startsWith('__processed_'))) {
+                      return;
+                    }
+                    return origSetAttr.apply(this, arguments);
+                  };
+
+                  var origError = console.error;
+                  console.error = function() {
+                    for (var i = 0; i < arguments.length; i++) {
+                      var arg = arguments[i];
+                      if (typeof arg === 'string' && (arg.indexOf('bis_skin_checked') !== -1 || arg.indexOf('bis_register') !== -1)) {
+                        return;
+                      }
+                    }
+                    return origError.apply(console, arguments);
+                  };
+                } catch (e) {}
+              })();
+            `,
+          }}
+        />
+      </head>
       <body
         className="min-h-full font-sans bg-slate-100 text-slate-800 flex justify-center selection:bg-sky-200"
         suppressHydrationWarning

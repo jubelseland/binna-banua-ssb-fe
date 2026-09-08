@@ -195,22 +195,51 @@ export const studentsService = {
   /**
    * Scan QR code absensi siswa (/pwa/student/attendance/scan).
    */
-  scanAttendanceQr: async (qrToken: string) => {
+  scanAttendanceQr: async (qrTokenOrPayload: string | Record<string, any>) => {
+    let payload: Record<string, any> = {};
+    if (typeof qrTokenOrPayload === "string") {
+      const clean = qrTokenOrPayload.trim();
+      payload = {
+        qr_token: clean,
+        token: clean,
+        code: clean,
+        qr_code: clean,
+      };
+    } else if (typeof qrTokenOrPayload === "object" && qrTokenOrPayload !== null) {
+      const token =
+        qrTokenOrPayload.qr_token ||
+        qrTokenOrPayload.token ||
+        qrTokenOrPayload.code ||
+        qrTokenOrPayload.qr_code ||
+        "";
+      payload = {
+        ...qrTokenOrPayload,
+        qr_token: token,
+        token: token,
+        code: token,
+        qr_code: token,
+      };
+    }
+
     try {
       return await fetchApi<any>("/pwa/student/attendance/scan", {
         method: "POST",
-        body: JSON.stringify({ qr_token: qrToken }),
+        body: JSON.stringify(payload),
         requireAuth: true,
       });
     } catch (err: any) {
+      // Jika error adalah 400, 422, atau 403, lempar langsung pesan valid dari API backend
+      if (err?.status === 400 || err?.status === 422 || err?.status === 403) {
+        throw err;
+      }
       try {
         return await fetchApi<any>("/api/v1/pwa/student/attendance/scan", {
           method: "POST",
-          body: JSON.stringify({ qr_token: qrToken }),
+          body: JSON.stringify(payload),
           requireAuth: true,
         });
-      } catch {
-        throw err;
+      } catch (fallbackErr: any) {
+        throw fallbackErr?.message ? fallbackErr : err;
       }
     }
   },

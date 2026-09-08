@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useScanAttendanceQr } from "@/lib/api/students/use-students";
 import { GlassBottomSheet } from "@/components/ui/glass-bottom-sheet";
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 
 function createScanAudio() {
   let ctx: AudioContext | null = null;
@@ -223,41 +224,52 @@ export default function StudentQrScannerPage() {
       }
     }
 
-    // Try to extract token if QR is a JSON, URL, or raw string
-    let token = rawCode.trim();
+    // Try to extract token or payload if QR is a JSON, URL, or raw string
+    let payload: any = rawCode.trim();
 
     // 1. If encoded as JSON string (e.g. {"qr_token": "..."})
     try {
-      if (token.startsWith("{") && token.endsWith("}")) {
-        const parsed = JSON.parse(token);
-        token = parsed.qr_token || parsed.token || parsed.code || token;
+      if (typeof payload === "string" && payload.startsWith("{") && payload.endsWith("}")) {
+        const parsed = JSON.parse(payload);
+        if (typeof parsed === "object" && parsed !== null) {
+          payload = parsed;
+        }
       }
     } catch {
       // ignore json parse error
     }
 
     // 2. If encoded as a URL (e.g. https://.../scan?qr_token=... or /scan/TOKEN)
-    try {
-      if (token.startsWith("http://") || token.startsWith("https://")) {
-        const url = new URL(token);
-        const queryToken =
-          url.searchParams.get("qr_token") ||
-          url.searchParams.get("token") ||
-          url.searchParams.get("code");
-        if (queryToken) {
-          token = queryToken;
-        } else {
-          const segments = url.pathname.split("/").filter(Boolean);
-          if (segments.length > 0) {
-            token = segments[segments.length - 1];
+    if (typeof payload === "string") {
+      try {
+        let url: URL | null = null;
+        if (payload.startsWith("http://") || payload.startsWith("https://")) {
+          url = new URL(payload);
+        } else if (payload.startsWith("/")) {
+          url = new URL(`https://ssb.local${payload}`);
+        }
+
+        if (url) {
+          const queryToken =
+            url.searchParams.get("qr_token") ||
+            url.searchParams.get("token") ||
+            url.searchParams.get("code") ||
+            url.searchParams.get("qr_code");
+          if (queryToken) {
+            payload = queryToken;
+          } else {
+            const segments = url.pathname.split("/").filter(Boolean);
+            if (segments.length > 0) {
+              payload = segments[segments.length - 1];
+            }
           }
         }
+      } catch {
+        // not a url, keep raw
       }
-    } catch {
-      // not a url, keep raw
     }
 
-    scanMutation.mutate(token, {
+    scanMutation.mutate(payload, {
       onSuccess: (res: any) => {
         processingRef.current = false;
         const message = res?.message || "Presensi kehadiran berhasil dicatat!";
@@ -335,53 +347,54 @@ export default function StudentQrScannerPage() {
   };
 
   const startHtml5Scanner = async () => {
-    const { Html5Qrcode, Html5QrcodeSupportedFormats } =
-      await import("html5-qrcode");
-
     await stopScanner();
 
     const html5QrCode = new Html5Qrcode(qrRegionId, {
       formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
       verbose: false,
       experimentalFeatures: {
-        useBarCodeDetectorIfSupported: true,
+        useBarCodeDetectorIfSupported: true, // Native BarcodeDetector di Chrome/Android sangat cepat, fallback ke ZXing jika tidak didukung
       },
     });
     scannerRef.current = html5QrCode;
 
     const scannerConfig = {
-      fps: 20,
-      qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
-        const maxFit = Math.min(viewfinderWidth, viewfinderHeight);
-        const edge = Math.min(getScanBoxSize(), maxFit);
-        return { width: edge, height: edge };
-      },
+      fps: 15, // 15 FPS untuk pemindaian responsif tanpa lag
     };
 
     const onDecoded = (decodedText: string) => {
+      console.log("[QR Scanner] Berhasil deteksi QR:", decodedText);
       handleProcessQrRef.current(decodedText);
     };
+
+    // Pastikan flag scanning sudah aktif sebelum frame pertama dibaca
+    isScanningRef.current = true;
+    processingRef.current = false;
 
     const startWith = (camera: string | MediaTrackConstraints) =>
       html5QrCode.start(camera, scannerConfig, onDecoded, () => {});
 
-    const cameras = await Html5Qrcode.getCameras().catch(() => []);
-    const preferred =
-      cameras.find((camera) =>
-        /back|rear|environment|belakang/i.test(camera.label),
-      ) ?? cameras[0];
-
     try {
-      if (preferred?.id) {
-        await startWith(preferred.id);
-      } else {
-        await startWith({ facingMode: { ideal: "environment" } });
-      }
+      // 1. Utamakan kamera belakang (environment)
+      await startWith({ facingMode: "environment" });
     } catch {
-      await startWith({ facingMode: "user" });
+      try {
+        const cameras = await Html5Qrcode.getCameras().catch(() => []);
+        const preferred =
+          cameras.find((camera) =>
+            /back|rear|environment|belakang/i.test(camera.label),
+          ) ?? cameras[cameras.length - 1] ?? cameras[0];
+
+        if (preferred?.id) {
+          await startWith(preferred.id);
+        } else {
+          await startWith({ facingMode: "user" });
+        }
+      } catch {
+        await startWith({ facingMode: "user" });
+      }
     }
 
-    isScanningRef.current = true;
     setCameraLive(true);
     setPermissionBlocked(false);
     setCameraError(null);
@@ -620,9 +633,9 @@ export default function StudentQrScannerPage() {
 
         {/* LOADING INDICATOR */}
         {(isInitializing || isCheckingPermission) && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/80 backdrop-blur-sm">
-            <Loader2 className="w-10 h-10 text-white animate-spin mb-3" />
-            <p className="text-sm font-medium text-white/70">
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/80 backdrop-blur-md">
+            <Loader2 className="w-10 h-10 text-sky-400 animate-spin mb-3" />
+            <p className="text-sm font-medium text-white/80">
               {isCheckingPermission ? "Menyiapkan kamera..." : "Membuka kamera..."}
             </p>
           </div>
@@ -922,22 +935,32 @@ export default function StudentQrScannerPage() {
           }
         }
 
-        #student-qr-reader,
-        #student-qr-reader > div {
+        #student-qr-reader {
           width: 100% !important;
           height: 100% !important;
-          min-height: 100% !important;
+          position: absolute !important;
+          inset: 0 !important;
           border: none !important;
-          position: relative !important;
+          overflow: hidden !important;
+          background: #000000 !important;
         }
 
         #student-qr-reader video {
-          width: 100% !important;
-          height: 100% !important;
-          object-fit: cover !important;
-          object-position: center !important;
+          position: absolute !important;
+          top: 50% !important;
+          left: 50% !important;
+          transform: translate(-50%, -50%) !important;
+          min-width: 100% !important;
+          min-height: 100% !important;
+          width: auto !important;
+          height: auto !important;
+          max-width: none !important;
+          max-height: none !important;
+          border-radius: 0 !important;
         }
 
+        #student-qr-reader canvas,
+        #student-qr-reader div,
         #qr-shaded-region {
           display: none !important;
         }
