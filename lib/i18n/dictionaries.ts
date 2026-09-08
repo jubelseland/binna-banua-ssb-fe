@@ -8,6 +8,7 @@ import { studentTimDict } from "./dictionaries/student/tim";
 import { studentMerchDict } from "./dictionaries/student/merchandise";
 import { studentKelasDict } from "./dictionaries/student/kelas";
 import { studentIzinDict } from "./dictionaries/student/izin";
+import { studentCideraDict } from "./dictionaries/student/cidera";
 import { studentSppDict } from "./dictionaries/student/pembayaran";
 import { studentRaportDict } from "./dictionaries/student/raport";
 
@@ -32,6 +33,7 @@ export const dictionaries = {
     ...studentMerchDict.id,
     ...studentKelasDict.id,
     ...studentIzinDict.id,
+    ...studentCideraDict.id,
     ...studentSppDict.id,
     ...studentRaportDict.id,
     
@@ -55,6 +57,7 @@ export const dictionaries = {
     ...studentMerchDict.en,
     ...studentKelasDict.en,
     ...studentIzinDict.en,
+    ...studentCideraDict.en,
     ...studentSppDict.en,
     ...studentRaportDict.en,
     

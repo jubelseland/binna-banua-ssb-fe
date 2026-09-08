@@ -1,29 +1,176 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
   Camera,
   CameraOff,
   Flashlight,
   RefreshCw,
-  CheckCircle2,
   AlertCircle,
   Keyboard,
-  X,
   Loader2,
-  Sparkles,
 } from "lucide-react";
 import { useScanAttendanceQr } from "@/lib/api/students/use-students";
+import { GlassBottomSheet } from "@/components/ui/glass-bottom-sheet";
+
+function createScanAudio() {
+  let ctx: AudioContext | null = null;
+  const nodes: Array<{ osc: OscillatorNode; gain: GainNode }> = [];
+
+  const getCtx = () => {
+    if (typeof window === "undefined") return null;
+    const AC =
+      window.AudioContext ||
+      (window as Window & { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AC) return null;
+    if (!ctx) ctx = new AC();
+    if (ctx.state === "suspended") void ctx.resume();
+    return ctx;
+  };
+
+  const stopAll = () => {
+    const audio = ctx;
+    nodes.splice(0).forEach(({ osc, gain }) => {
+      try {
+        gain.gain.cancelScheduledValues(audio?.currentTime ?? 0);
+        gain.gain.setValueAtTime(0, audio?.currentTime ?? 0);
+        osc.stop();
+      } catch {
+        // already stopped
+      }
+      try {
+        osc.disconnect();
+        gain.disconnect();
+      } catch {
+        // already disconnected
+      }
+    });
+  };
+
+  const tone = (
+    frequency: number,
+    duration: number,
+    type: OscillatorType,
+    gainValue: number,
+    delay = 0,
+  ) => {
+    const audio = getCtx();
+    if (!audio) return;
+    const start = audio.currentTime + delay;
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(gainValue, start + 0.01);
+    gain.gain.linearRampToValueAtTime(0, start + duration);
+    osc.connect(gain);
+    gain.connect(audio.destination);
+    osc.start(start);
+    osc.stop(start + duration + 0.03);
+    nodes.push({ osc, gain });
+    osc.onended = () => {
+      const index = nodes.findIndex((node) => node.osc === osc);
+      if (index >= 0) nodes.splice(index, 1);
+      try {
+        osc.disconnect();
+        gain.disconnect();
+      } catch {
+        // already disconnected
+      }
+    };
+  };
+
+  return {
+    unlock: getCtx,
+    stopAll,
+    tick: () => {
+      stopAll();
+      tone(1760, 0.06, "square", 0.06);
+    },
+    success: () => {
+      stopAll();
+      tone(880, 0.1, "sine", 0.14);
+      tone(1320, 0.16, "sine", 0.16, 0.09);
+    },
+    error: () => {
+      stopAll();
+      tone(220, 0.18, "sine", 0.08);
+    },
+  };
+}
+
+const scanAudio = createScanAudio();
+
+type CameraPermission = "granted" | "prompt" | "denied";
+
+async function queryCameraPermission(): Promise<CameraPermission> {
+  if (typeof navigator === "undefined") return "prompt";
+
+  try {
+    const status = await navigator.permissions.query({
+      name: "camera" as PermissionName,
+    });
+    if (status.state === "granted" || status.state === "denied") {
+      return status.state;
+    }
+    return "prompt";
+  } catch {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cameras = devices.filter((device) => device.kind === "videoinput");
+      if (cameras.length === 0) return "denied";
+      if (cameras.some((device) => Boolean(device.label))) return "granted";
+      return "prompt";
+    } catch {
+      return "prompt";
+    }
+  }
+}
+
+function isCameraPermissionDenied(err: unknown) {
+  const text = [
+    err instanceof Error ? err.name : "",
+    err instanceof Error ? err.message : "",
+    typeof err === "string" ? err : "",
+    String(err ?? ""),
+  ].join(" ");
+  return /notallowed|permission denied|permission-denied|not allowed|denied/i.test(
+    text,
+  );
+}
+
+function isIosDevice() {
+  if (typeof navigator === "undefined") return false;
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  );
+}
+
+function openAppCameraSettings() {
+  if (typeof window === "undefined") return;
+  if (isIosDevice()) {
+    window.location.href = "app-settings:";
+  }
+}
 
 export default function StudentQrScannerPage() {
   const router = useRouter();
   const scanMutation = useScanAttendanceQr();
 
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [isInitializing, setIsInitializing] = useState(true);
+  const [isInitializing, setIsInitializing] = useState(false);
+  const [isCheckingPermission, setIsCheckingPermission] = useState(true);
+  const [cameraLive, setCameraLive] = useState(false);
+  const [showPermissionSheet, setShowPermissionSheet] = useState(false);
+  const [permissionBlocked, setPermissionBlocked] = useState(false);
   const [scanResult, setScanResult] = useState<{
     success: boolean;
     message: string;
@@ -41,22 +188,37 @@ export default function StudentQrScannerPage() {
   // Html5Qrcode instance reference
   const scannerRef = useRef<any>(null);
   const isScanningRef = useRef(false);
+  const processingRef = useRef(false);
+  const startingRef = useRef(false);
   const qrRegionId = "student-qr-reader";
 
+  // Keep CSS overlay and html5-qrcode qrbox on the same pixel size
+  // across desktop (landscape) and mobile (portrait).
+  const getScanBoxSize = () => {
+    if (typeof window === "undefined") return 256;
+    const minViewport = Math.min(window.innerWidth, window.innerHeight);
+    return Math.round(Math.min(minViewport * 0.7, 288));
+  };
+
   const handleProcessQr = async (rawCode: string) => {
-    if (!rawCode || isScanningRef.current === false) return;
+    if (!rawCode || isScanningRef.current === false || processingRef.current) {
+      return;
+    }
+    processingRef.current = true;
     isScanningRef.current = false;
 
-    // Trigger haptic feedback if supported
+    scanAudio.unlock();
+    scanAudio.tick();
     if (typeof navigator !== "undefined" && navigator.vibrate) {
-      navigator.vibrate([100, 50, 100]);
+      navigator.vibrate(80);
     }
 
-    // Stop camera feed temporarily
     if (scannerRef.current) {
       try {
-        await scannerRef.current.pause(true);
-      } catch (e) {
+        if (scannerRef.current.isScanning) {
+          await scannerRef.current.pause(true);
+        }
+      } catch {
         // ignore pause error
       }
     }
@@ -97,36 +259,50 @@ export default function StudentQrScannerPage() {
 
     scanMutation.mutate(token, {
       onSuccess: (res: any) => {
+        processingRef.current = false;
         const message = res?.message || "Presensi kehadiran berhasil dicatat!";
+        scanAudio.success();
+        if (typeof navigator !== "undefined" && navigator.vibrate) {
+          navigator.vibrate([40, 40, 120]);
+        }
         setScanResult({
           success: true,
           message,
           data: res?.data,
         });
-        toast.success("Berhasil!", { description: message });
+        toast.success("Presensi tercatat", { description: message });
       },
       onError: (err: any) => {
+        processingRef.current = false;
+        scanAudio.error();
         const message =
-          err?.response?.data?.message ||
           err?.message ||
-          "QR code tidak valid atau sesi latihan belum dimulai.";
+          err?.response?.data?.message ||
+          "QR ini bukan kode presensi sesi latihan.";
         setScanResult({
           success: false,
           message,
         });
-        toast.error("Gagal Mencatat Presensi", { description: message });
+        toast.error("Presensi gagal", { description: message });
       },
     });
   };
 
+  const handleProcessQrRef = useRef(handleProcessQr);
+
+  useEffect(() => {
+    handleProcessQrRef.current = handleProcessQr;
+  });
+
   const restartScanner = async () => {
+    scanAudio.stopAll();
+    processingRef.current = false;
     setScanResult(null);
-    if (scannerRef.current) {
+    if (scannerRef.current && cameraLive) {
       try {
         await scannerRef.current.resume();
         isScanningRef.current = true;
       } catch {
-        // If resume fails, reinitialize
         initScanner();
       }
     } else {
@@ -134,83 +310,224 @@ export default function StudentQrScannerPage() {
     }
   };
 
-  const initScanner = async () => {
-    setIsInitializing(true);
-    setCameraError(null);
+  const stopScanner = async () => {
+    isScanningRef.current = false;
+    processingRef.current = false;
+    scanAudio.stopAll();
+    setCameraLive(false);
+    setHasTorch(false);
+    setIsTorchOn(false);
+
+    const scanner = scannerRef.current;
+    scannerRef.current = null;
+    if (!scanner) return;
 
     try {
-      const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import(
-        "html5-qrcode"
-      );
-
-      // Clean up previous instance if any
-      if (scannerRef.current) {
-        try {
-          if (scannerRef.current.isScanning) {
-            await scannerRef.current.stop();
-          }
-          await scannerRef.current.clear();
-        } catch {
-          // ignore cleanup errors
-        }
-      }
-
-      const html5QrCode = new Html5Qrcode(qrRegionId, {
-        formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
-        verbose: false,
-        experimentalFeatures: {
-          useBarCodeDetectorIfSupported: true,
-        },
-      });
-      scannerRef.current = html5QrCode;
-
-      await html5QrCode.start(
-        { facingMode: "environment" },
-        {
-          fps: 20,
-          qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
-            const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-            const edge = Math.floor(minEdge * 0.75);
-            return {
-              width: Math.max(edge, 220),
-              height: Math.max(edge, 220),
-            };
-          },
-          aspectRatio: 1.0,
-        },
-        (decodedText) => {
-          handleProcessQr(decodedText);
-        },
-        () => {
-          // ignore scan frame errors
-        }
-      );
-
-      isScanningRef.current = true;
-      setIsInitializing(false);
-
-      // Check torch capabilities
-      try {
-        const track = (html5QrCode as any).getRunningTrackCameraCapabilities?.();
-        if (track && track.torchFeature && track.torchFeature().isSupported()) {
-          setHasTorch(true);
-        }
-      } catch {
-        // torch check optional
-      }
-    } catch (err: any) {
-      console.error("Camera access error:", err);
-      setIsInitializing(false);
-      setCameraError(
-        "Tidak dapat mengakses kamera. Pastikan izin kamera telah diberikan di browser."
-      );
+      if (scanner.isScanning) await scanner.stop();
+    } catch {
+      // already stopped
+    }
+    try {
+      await scanner.clear();
+    } catch {
+      // ignore cleanup errors
     }
   };
 
+  const startHtml5Scanner = async () => {
+    const { Html5Qrcode, Html5QrcodeSupportedFormats } =
+      await import("html5-qrcode");
+
+    await stopScanner();
+
+    const html5QrCode = new Html5Qrcode(qrRegionId, {
+      formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+      verbose: false,
+      experimentalFeatures: {
+        useBarCodeDetectorIfSupported: true,
+      },
+    });
+    scannerRef.current = html5QrCode;
+
+    const scannerConfig = {
+      fps: 20,
+      qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+        const maxFit = Math.min(viewfinderWidth, viewfinderHeight);
+        const edge = Math.min(getScanBoxSize(), maxFit);
+        return { width: edge, height: edge };
+      },
+    };
+
+    const onDecoded = (decodedText: string) => {
+      handleProcessQrRef.current(decodedText);
+    };
+
+    const startWith = (camera: string | MediaTrackConstraints) =>
+      html5QrCode.start(camera, scannerConfig, onDecoded, () => {});
+
+    const cameras = await Html5Qrcode.getCameras().catch(() => []);
+    const preferred =
+      cameras.find((camera) =>
+        /back|rear|environment|belakang/i.test(camera.label),
+      ) ?? cameras[0];
+
+    try {
+      if (preferred?.id) {
+        await startWith(preferred.id);
+      } else {
+        await startWith({ facingMode: { ideal: "environment" } });
+      }
+    } catch {
+      await startWith({ facingMode: "user" });
+    }
+
+    isScanningRef.current = true;
+    setCameraLive(true);
+    setPermissionBlocked(false);
+    setCameraError(null);
+    setShowPermissionSheet(false);
+
+    try {
+      const track = (html5QrCode as any).getRunningTrackCameraCapabilities?.();
+      if (track && track.torchFeature && track.torchFeature().isSupported()) {
+        setHasTorch(true);
+      }
+    } catch {
+      // torch check optional
+    }
+  };
+
+  const failCameraAccess = async (err?: unknown) => {
+    await stopScanner();
+    const blocked = !err || isCameraPermissionDenied(err);
+    setPermissionBlocked(blocked);
+    setCameraError(
+      blocked
+        ? "Izin kamera masih mati. Ketuk Izinkan kamera supaya HP minta izin lagi."
+        : "Kamera tidak bisa dibuka di perangkat ini.",
+    );
+    setShowPermissionSheet(true);
+    setIsInitializing(false);
+  };
+
+  const initScanner = async () => {
+    if (startingRef.current) return;
+    startingRef.current = true;
+    setIsCheckingPermission(false);
+    setIsInitializing(true);
+    scanAudio.unlock();
+
+    try {
+      await startHtml5Scanner();
+      setIsInitializing(false);
+    } catch (err: unknown) {
+      await failCameraAccess(err);
+    } finally {
+      startingRef.current = false;
+    }
+  };
+
+  const requestCameraAccess = () => {
+    if (startingRef.current || isInitializing) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      void failCameraAccess();
+      return;
+    }
+
+    scanAudio.unlock();
+    setIsInitializing(true);
+    setCameraError(null);
+
+    // Must run in the same tick as the tap, or Chrome will not show the prompt.
+    // Same tap = system permission dialog. Keep constraints simple so iOS/Android
+    // show the native prompt instead of failing silently.
+    const permissionProbe = navigator.mediaDevices.getUserMedia({
+      video: true,
+      audio: false,
+    });
+
+    startingRef.current = true;
+
+    void permissionProbe
+      .then(async (stream) => {
+        stream.getTracks().forEach((track) => track.stop());
+        await startHtml5Scanner();
+        setIsInitializing(false);
+      })
+      .catch(async (err: unknown) => {
+        await failCameraAccess(err);
+      })
+      .finally(() => {
+        startingRef.current = false;
+      });
+  };
+
+  const openManualSheet = () => {
+    setShowPermissionSheet(false);
+    setShowManualModal(true);
+  };
+
   useEffect(() => {
-    initScanner();
+    const unlock = () => scanAudio.unlock();
+    window.addEventListener("pointerdown", unlock, { once: true });
+
+    let cancelled = false;
+    let permissionStatus: PermissionStatus | null = null;
+
+    const boot = async () => {
+      const status = await queryCameraPermission();
+      if (cancelled) return;
+      setIsCheckingPermission(false);
+
+      if (status === "granted") {
+        await initScanner();
+        return;
+      }
+
+      setPermissionBlocked(status === "denied");
+      setShowPermissionSheet(true);
+    };
+
+    boot();
+
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (startingRef.current) return;
+      void queryCameraPermission().then((status) => {
+        if (status === "granted") {
+          setPermissionBlocked(false);
+          void initScanner();
+        }
+      });
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    navigator.permissions
+      ?.query({ name: "camera" as PermissionName })
+      .then((result) => {
+        permissionStatus = result;
+        result.onchange = () => {
+          if (result.state === "granted") {
+            setPermissionBlocked(false);
+            setShowPermissionSheet(false);
+            initScanner();
+          }
+          if (result.state === "denied") {
+            stopScanner();
+            setPermissionBlocked(true);
+            setShowPermissionSheet(true);
+          }
+        };
+      })
+      .catch(() => {
+        // Safari / older browsers skip permission events
+      });
 
     return () => {
+      cancelled = true;
+      window.removeEventListener("pointerdown", unlock);
+      document.removeEventListener("visibilitychange", onVisible);
+      if (permissionStatus) permissionStatus.onchange = null;
       isScanningRef.current = false;
       if (scannerRef.current) {
         try {
@@ -226,6 +543,7 @@ export default function StudentQrScannerPage() {
         }
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const toggleTorch = async () => {
@@ -286,7 +604,7 @@ export default function StudentQrScannerPage() {
             </button>
           )}
           <button
-            onClick={() => setShowManualModal(true)}
+            onClick={openManualSheet}
             title="Input Manual"
             className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md hover:bg-black/60 active:scale-95 flex items-center justify-center text-white transition-all cursor-pointer border border-white/10"
           >
@@ -298,68 +616,60 @@ export default function StudentQrScannerPage() {
       {/* CAMERA VIEWFINDER CONTAINER */}
       <div className="absolute inset-0 z-0 bg-slate-950 flex items-center justify-center overflow-hidden">
         {/* DOM element where html5-qrcode mounts */}
-        <div
-          id={qrRegionId}
-          className="w-full h-full object-cover [&_video]:w-full [&_video]:h-full [&_video]:object-cover"
-        />
+        <div id={qrRegionId} className="w-full h-full" />
 
         {/* LOADING INDICATOR */}
-        {isInitializing && (
+        {(isInitializing || isCheckingPermission) && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/80 backdrop-blur-sm">
-            <Loader2 className="w-10 h-10 text-sky-400 animate-spin mb-3" />
-            <p className="text-sm font-medium text-slate-300">
-              Membuka kamera...
+            <Loader2 className="w-10 h-10 text-white animate-spin mb-3" />
+            <p className="text-sm font-medium text-white/70">
+              {isCheckingPermission ? "Menyiapkan kamera..." : "Membuka kamera..."}
             </p>
           </div>
         )}
 
-        {/* ERROR STATE */}
-        {cameraError && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950 p-6 text-center">
-            <div className="w-16 h-16 rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center mb-4">
-              <CameraOff className="w-8 h-8 text-rose-400" />
+        {!cameraLive && !isInitializing && !isCheckingPermission && !scanResult && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950 p-6 text-center">
+            <div className="w-16 h-16 rounded-full bg-white/8 border border-white/15 flex items-center justify-center mb-4">
+              <CameraOff className="w-8 h-8 text-white/80" />
             </div>
-            <h3 className="text-lg font-bold text-white mb-2">
-              Kamera Tidak Dapat Dibuka
+            <h3 className="text-lg font-semibold tracking-tight text-white mb-2">
+              Kamera mati
             </h3>
-            <p className="text-xs text-slate-400 max-w-xs mb-6 leading-relaxed">
-              {cameraError}
+            <p className="text-[13px] text-white/55 max-w-xs mb-6 leading-relaxed">
+              {cameraError ||
+                "Izinkan kamera untuk scan QR, atau masukkan kode presensi manual."}
             </p>
             <div className="flex flex-col w-full max-w-xs space-y-3">
               <button
-                onClick={initScanner}
-                className="w-full py-3 bg-sky-500 hover:bg-sky-600 rounded-xl text-white font-bold text-sm flex items-center justify-center space-x-2 transition-all cursor-pointer active:scale-95"
+                onClick={requestCameraAccess}
+                className="w-full py-3.5 bg-white text-black rounded-2xl font-semibold text-sm flex items-center justify-center space-x-2 active:scale-[0.98] transition-transform cursor-pointer"
               >
-                <RefreshCw className="w-4 h-4" />
-                <span>Coba Lagi</span>
+                <Camera className="w-4 h-4" />
+                <span>Izinkan kamera</span>
               </button>
               <button
-                onClick={() => setShowManualModal(true)}
-                className="w-full py-3 bg-white/10 hover:bg-white/15 rounded-xl text-white font-semibold text-sm flex items-center justify-center space-x-2 transition-all cursor-pointer"
+                onClick={openManualSheet}
+                className="w-full py-3 text-white/55 hover:text-white font-medium text-sm flex items-center justify-center space-x-2 cursor-pointer"
               >
                 <Keyboard className="w-4 h-4" />
-                <span>Input Kode Presensi Manual</span>
+                <span>Input kode manual</span>
               </button>
             </div>
           </div>
         )}
 
-        {/* TARGET VIEWFINDER RETICLE OVERLAY */}
-        {!cameraError && !isInitializing && !scanResult && (
+        {cameraLive && !isInitializing && !scanResult && (
           <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center">
-            {/* Viewfinder Target Frame */}
-            <div className="relative w-64 h-64 sm:w-72 sm:h-72 rounded-3xl border-2 border-white/20 shadow-[0_0_0_9999px_rgba(0,0,0,0.55)] overflow-hidden">
-              {/* Four Glowing Corners */}
-              <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-sky-400 rounded-tl-2xl" />
-              <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-sky-400 rounded-tr-2xl" />
-              <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-sky-400 rounded-bl-2xl" />
-              <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-sky-400 rounded-br-2xl" />
+            <div className="relative w-[min(70vmin,18rem)] h-[min(70vmin,18rem)] rounded-3xl border-2 border-white/20 shadow-[0_0_0_9999px_rgba(0,0,0,0.55)] overflow-hidden">
+              <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-white rounded-tl-2xl" />
+              <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-white rounded-tr-2xl" />
+              <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-white rounded-bl-2xl" />
+              <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-white rounded-br-2xl" />
 
-              {/* Animated Laser Scanning Beam */}
-              <div className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-sky-400 to-transparent shadow-[0_0_12px_#38bdf8] animate-[scan_2s_ease-in-out_infinite]" />
+              <div className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-white to-transparent animate-[scan_2s_ease-in-out_infinite]" />
             </div>
 
-            {/* Instruction text below the viewfinder */}
             <div className="mt-8 px-6 text-center max-w-xs">
               <p className="text-xs text-white/90 font-medium leading-relaxed drop-shadow-md bg-black/40 backdrop-blur-md px-4 py-2 rounded-full border border-white/10">
                 Arahkan kamera ke QR Code yang ditampilkan oleh pelatih
@@ -384,140 +694,216 @@ export default function StudentQrScannerPage() {
         </div>
       )}
 
-      {/* RESULT MODAL OVERLAY (SUCCESS / ERROR) */}
-      {scanResult && !scanMutation.isPending && (
-        <div className="absolute inset-0 z-40 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-6 text-center shadow-2xl space-y-4">
-            {scanResult.success ? (
-              <>
-                <div className="w-20 h-20 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto mb-2 animate-in zoom-in-50 duration-300">
-                  <CheckCircle2 className="w-10 h-10" />
-                </div>
-                <h3 className="text-xl font-bold text-white">
-                  Presensi Berhasil!
-                </h3>
-                <p className="text-xs text-slate-300 leading-relaxed px-2">
-                  {scanResult.message}
-                </p>
-
-                {scanResult.data?.session?.name && (
-                  <div className="bg-slate-800/80 rounded-2xl p-3 border border-slate-700/50 text-left">
-                    <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider block">
-                      Sesi Latihan
-                    </span>
-                    <span className="text-sm font-bold text-white block mt-0.5">
-                      {scanResult.data.session.name}
-                    </span>
+      {/* RESULT OVERLAY */}
+      <AnimatePresence>
+        {scanResult && !scanMutation.isPending && (
+          <motion.div
+            key="scan-result"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 z-40 flex items-end sm:items-center justify-center bg-black/78 backdrop-blur-sm p-4"
+          >
+            <motion.div
+              initial={{ y: 48, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 32, opacity: 0 }}
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+              className="w-full max-w-sm bg-black/80 border border-white/15 rounded-[28px] p-6 text-center shadow-[0_-18px_60px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.16)]"
+            >
+              {scanResult.success ? (
+                <>
+                  <div className="relative w-24 h-24 mx-auto mb-4">
+                    <motion.div
+                      initial={{ scale: 0.7, opacity: 0.7 }}
+                      animate={{ scale: 1.55, opacity: 0 }}
+                      transition={{ duration: 0.7, ease: "easeOut" }}
+                      className="absolute inset-0 rounded-full border border-white/50"
+                    />
+                    <motion.div
+                      initial={{ scale: 0.45, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ type: "spring", stiffness: 420, damping: 16 }}
+                      className="relative w-24 h-24 rounded-full bg-white text-black flex items-center justify-center"
+                    >
+                      <svg
+                        viewBox="0 0 80 80"
+                        className="w-12 h-12"
+                        fill="none"
+                        aria-hidden
+                      >
+                        <motion.path
+                          d="M22 42 L35 55 L58 27"
+                          stroke="currentColor"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          initial={{ pathLength: 0 }}
+                          animate={{ pathLength: 1 }}
+                          transition={{ delay: 0.16, duration: 0.38, ease: "easeOut" }}
+                        />
+                      </svg>
+                    </motion.div>
                   </div>
-                )}
+                  <h3 className="text-xl font-semibold tracking-tight text-white">
+                    Presensi tercatat
+                  </h3>
+                  <p className="mt-2 text-[13px] text-white/65 leading-relaxed px-2">
+                    {scanResult.message}
+                  </p>
 
-                <div className="pt-2 flex flex-col space-y-2">
-                  <button
-                    onClick={() => router.push("/siswa/jadwal")}
-                    className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 rounded-xl text-white font-bold text-sm shadow-[0_4px_15px_rgba(16,185,129,0.3)] active:scale-95 transition-all cursor-pointer"
-                  >
-                    Lihat Jadwal Saya
-                  </button>
-                  <button
-                    onClick={() => router.push("/siswa/dashboard")}
-                    className="w-full py-3 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-300 font-semibold text-xs active:scale-95 transition-all cursor-pointer"
-                  >
-                    Kembali ke Beranda
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="w-20 h-20 rounded-full bg-rose-500/20 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto mb-2">
-                  <AlertCircle className="w-10 h-10" />
-                </div>
-                <h3 className="text-xl font-bold text-white">
-                  Presensi Gagal
-                </h3>
-                <p className="text-xs text-rose-200/90 leading-relaxed px-2">
-                  {scanResult.message}
-                </p>
+                  {scanResult.data?.session?.name && (
+                    <div className="mt-4 bg-white/5 rounded-2xl p-3 border border-white/10 text-left">
+                      <span className="text-[10px] text-white/45 font-medium uppercase tracking-wider block">
+                        Sesi latihan
+                      </span>
+                      <span className="text-sm font-semibold text-white block mt-0.5">
+                        {scanResult.data.session.name}
+                      </span>
+                    </div>
+                  )}
 
-                <div className="pt-2 flex flex-col space-y-2">
-                  <button
-                    onClick={restartScanner}
-                    className="w-full py-3.5 bg-sky-500 hover:bg-sky-600 rounded-xl text-white font-bold text-sm shadow-[0_4px_15px_rgba(2,132,199,0.3)] active:scale-95 transition-all cursor-pointer flex items-center justify-center space-x-2"
-                  >
-                    <RefreshCw className="w-4 h-4" />
-                    <span>Pindai Ulang</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      setScanResult(null);
-                      setShowManualModal(true);
-                    }}
-                    className="w-full py-3 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-300 font-semibold text-xs active:scale-95 transition-all cursor-pointer"
-                  >
-                    Input Kode Manual
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
+                  <div className="pt-5 flex flex-col space-y-2">
+                    <button
+                      onClick={() => router.push("/siswa/jadwal")}
+                      className="w-full py-3.5 bg-white text-black rounded-2xl font-semibold text-sm active:scale-[0.98] transition-transform cursor-pointer"
+                    >
+                      Lihat jadwal
+                    </button>
+                    <button
+                      onClick={() => router.push("/siswa/dashboard")}
+                      className="w-full py-3 text-white/55 hover:text-white text-xs font-medium cursor-pointer"
+                    >
+                      Kembali ke beranda
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="w-20 h-20 rounded-full bg-white/8 border border-white/15 text-white flex items-center justify-center mx-auto mb-3">
+                    <AlertCircle className="w-10 h-10" />
+                  </div>
+                  <h3 className="text-xl font-semibold tracking-tight text-white">
+                    Presensi gagal
+                  </h3>
+                  <p className="mt-2 text-[13px] text-white/65 leading-relaxed px-2">
+                    {scanResult.message}
+                  </p>
+
+                  <div className="pt-5 flex flex-col space-y-2">
+                    <button
+                      onClick={restartScanner}
+                      className="w-full py-3.5 bg-white text-black rounded-2xl font-semibold text-sm active:scale-[0.98] transition-transform cursor-pointer flex items-center justify-center space-x-2"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      <span>Pindai ulang</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setScanResult(null);
+                        openManualSheet();
+                      }}
+                      className="w-full py-3 text-white/55 hover:text-white text-xs font-medium cursor-pointer"
+                    >
+                      Input kode manual
+                    </button>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <GlassBottomSheet
+        open={showPermissionSheet && !showManualModal}
+        onClose={() => setShowPermissionSheet(false)}
+        labelledBy="camera-permission-title"
+      >
+        <div className="pb-[env(safe-area-inset-bottom)]">
+          <h3
+            id="camera-permission-title"
+            className="text-[22px] font-semibold tracking-tight text-white pr-8"
+          >
+            {permissionBlocked ? "Izin kamera ditolak" : "Izinkan kamera"}
+          </h3>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-white/60">
+            {permissionBlocked
+              ? "Ketuk Izinkan kamera. HP akan langsung minta izin. Kalau tidak muncul, nyalakan kamera di Pengaturan HP untuk Binna Banua, lalu ketuk lagi."
+              : "Ketuk Izinkan kamera. HP akan langsung minta izin — pilih Izinkan, kamera nyala."}
+          </p>
+
+          <button
+            type="button"
+            onClick={requestCameraAccess}
+            disabled={isInitializing}
+            className="mt-5 w-full py-3.5 rounded-2xl bg-white text-black text-sm font-semibold tracking-wide disabled:opacity-40 active:scale-[0.98] transition-transform cursor-pointer"
+          >
+            {isInitializing ? "Meminta izin..." : "Izinkan kamera"}
+          </button>
+          {permissionBlocked && isIosDevice() && (
+            <button
+              type="button"
+              onClick={openAppCameraSettings}
+              className="mt-2 w-full py-3 text-[13px] font-medium text-white hover:text-white/80 cursor-pointer"
+            >
+              Buka pengaturan HP
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={openManualSheet}
+            className="mt-3 w-full py-2 text-[13px] font-medium text-white/55 hover:text-white cursor-pointer"
+          >
+            Pakai kode manual
+          </button>
         </div>
-      )}
+      </GlassBottomSheet>
 
-      {/* MANUAL TOKEN INPUT MODAL */}
-      {showManualModal && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-5 animate-in fade-in duration-150">
-          <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl">
-            <div className="flex justify-between items-center mb-4">
-              <h4 className="text-base font-bold text-white flex items-center space-x-2">
-                <Keyboard className="w-4 h-4 text-sky-400" />
-                <span>Input Kode Presensi</span>
-              </h4>
-              <button
-                onClick={() => setShowManualModal(false)}
-                className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <GlassBottomSheet
+        open={showManualModal}
+        onClose={() => setShowManualModal(false)}
+        labelledBy="manual-presensi-title"
+      >
+        <form
+          onSubmit={handleManualSubmit}
+          className="pb-[env(safe-area-inset-bottom)]"
+        >
+          <h3
+            id="manual-presensi-title"
+            className="text-[22px] font-semibold tracking-tight text-white pr-8"
+          >
+            Kode presensi
+          </h3>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-white/60">
+            Tanya kode sesi ke pelatih, lalu ketik di sini.
+          </p>
 
-            <p className="text-xs text-slate-400 mb-4 leading-relaxed">
-              Jika kamera Anda bermasalah, tanyakan kode token sesi latihan kepada pelatih dan masukkan di bawah:
-            </p>
+          <label htmlFor="manual-presensi-token" className="sr-only">
+            Kode token presensi
+          </label>
+          <input
+            id="manual-presensi-token"
+            type="text"
+            value={manualToken}
+            onChange={(e) => setManualToken(e.target.value)}
+            placeholder="SESI-2026-XYZ123"
+            autoFocus
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            className="mt-5 w-full px-4 py-3.5 rounded-2xl bg-black/35 text-white text-[15px] font-mono uppercase tracking-[0.18em] placeholder:text-white/25 placeholder:tracking-normal select-text border border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] outline-none focus:border-white/55 focus:bg-black/50"
+          />
 
-            <form onSubmit={handleManualSubmit} className="space-y-4">
-              <div>
-                <label className="text-[11px] font-semibold text-slate-300 uppercase tracking-wider block mb-1.5">
-                  Kode Token Presensi
-                </label>
-                <input
-                  type="text"
-                  value={manualToken}
-                  onChange={(e) => setManualToken(e.target.value)}
-                  placeholder="Contoh: SESI-2026-XYZ123"
-                  className="w-full px-4 py-3 bg-slate-800 border border-slate-700 rounded-xl text-white text-sm placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-mono uppercase"
-                  autoFocus
-                />
-              </div>
-
-              <div className="flex space-x-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowManualModal(false)}
-                  className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-300 text-xs font-semibold cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={scanMutation.isPending || !manualToken.trim()}
-                  className="flex-1 py-3 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 rounded-xl text-white text-xs font-bold shadow-[0_4px_15px_rgba(2,132,199,0.3)] cursor-pointer"
-                >
-                  {scanMutation.isPending ? "Memproses..." : "Kirim"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          <button
+            type="submit"
+            disabled={scanMutation.isPending || !manualToken.trim()}
+            className="mt-5 w-full py-3.5 rounded-2xl bg-white text-black text-sm font-semibold tracking-wide disabled:opacity-40 active:scale-[0.98] transition-transform cursor-pointer shadow-[0_8px_28px_rgba(255,255,255,0.12)]"
+          >
+            {scanMutation.isPending ? "Mengirim..." : "Kirim kode"}
+          </button>
+        </form>
+      </GlassBottomSheet>
 
       {/* SCAN LASER KEYFRAME INLINE STYLE */}
       <style jsx global>{`
@@ -534,6 +920,26 @@ export default function StudentQrScannerPage() {
             top: 0%;
             opacity: 0.8;
           }
+        }
+
+        #student-qr-reader,
+        #student-qr-reader > div {
+          width: 100% !important;
+          height: 100% !important;
+          min-height: 100% !important;
+          border: none !important;
+          position: relative !important;
+        }
+
+        #student-qr-reader video {
+          width: 100% !important;
+          height: 100% !important;
+          object-fit: cover !important;
+          object-position: center !important;
+        }
+
+        #qr-shaded-region {
+          display: none !important;
         }
       `}</style>
     </div>

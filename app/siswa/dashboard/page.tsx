@@ -27,7 +27,7 @@ import {
   Activity,
   ArrowUpRight,
   Users,
-  ShieldAlert
+  ShieldAlert,
 } from "lucide-react";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 
@@ -45,7 +45,8 @@ export default function StudentDashboardPage() {
     }
 
     toast.success(`Menu "${title}" Ditekan!`, {
-      description: "Untuk saat ini berfokus pada eksplorasi antarmuka Beranda, Pembayaran, Akun, dan Absensi.",
+      description:
+        "Untuk saat ini berfokus pada eksplorasi antarmuka Beranda, Pembayaran, Akun, dan Absensi.",
       duration: 2500,
     });
   };
@@ -63,7 +64,11 @@ export default function StudentDashboardPage() {
           {/* Logo & SSB Name */}
           <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
             <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-emerald-400 to-yellow-400 p-0.5 shadow-md flex items-center justify-center overflow-hidden flex-shrink-0">
-              <img src="/bb.png" alt="Logo SSB Binna Banua" className="w-full h-full object-cover rounded-full bg-white" />
+              <img
+                src="/bb.png"
+                alt="Logo SSB Binna Banua"
+                className="w-full h-full object-cover rounded-full bg-white"
+              />
             </div>
             <div className="flex flex-col min-w-0">
               <span className="font-bold text-xs sm:text-sm tracking-wide leading-tight drop-shadow truncate">
@@ -82,7 +87,9 @@ export default function StudentDashboardPage() {
                 {user?.name ?? "Pemain"}
               </span>
               <button
-                onClick={() => handleItemClick("Membership Premium", "/siswa/premium")}
+                onClick={() =>
+                  handleItemClick("Membership Premium", "/siswa/premium")
+                }
                 className="mt-0.5 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center shadow-sm transition-all whitespace-nowrap"
               >
                 <span>Utama &gt;</span>
@@ -94,7 +101,11 @@ export default function StudentDashboardPage() {
               className="w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-white shadow-md overflow-hidden bg-sky-200 flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform"
               title="Buka Akun Profil"
             >
-              <img src={user?.avatar_url ?? "/agim.png"} alt="Avatar Profil" className="w-full h-full object-cover" />
+              <img
+                src={user?.avatar_url ?? "/agim.png"}
+                alt="Avatar Profil"
+                className="w-full h-full object-cover"
+              />
             </div>
           </div>
         </div>
@@ -114,7 +125,9 @@ export default function StudentDashboardPage() {
         <div className="w-full bg-white rounded-2xl p-4 shadow-[0_8px_30px_rgb(0,0,0,0.08)] border border-slate-100 flex items-center justify-between">
           {/* Tingkat Kehadiran */}
           <div
-            onClick={() => handleItemClick(t("dash_attendance"), "/siswa/absensi")}
+            onClick={() =>
+              handleItemClick(t("dash_attendance"), "/siswa/absensi")
+            }
             className="flex items-center space-x-3 flex-1 pl-1 cursor-pointer group"
           >
             <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl shadow-sm border border-sky-100 group-hover:scale-105 transition-transform">
@@ -138,7 +151,9 @@ export default function StudentDashboardPage() {
 
           {/* Tunggakan SPP */}
           <div
-            onClick={() => handleItemClick(t("dash_spp_arrears"), "/siswa/pembayaran")}
+            onClick={() =>
+              handleItemClick(t("dash_spp_arrears"), "/siswa/pembayaran")
+            }
             className="flex items-center space-x-3 flex-1 pr-1 cursor-pointer group"
           >
             <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl shadow-sm border border-sky-100 group-hover:scale-105 transition-transform">
@@ -166,14 +181,54 @@ export default function StudentDashboardPage() {
         </h3>
         <div className="grid grid-cols-4 gap-y-6 gap-x-2 text-center">
           {[
-            { label: t("dash_menu_attendance"), icon: ClipboardCheck, color: "text-orange-500", path: "/siswa/absensi" },
-            { label: t("dash_menu_permit"), icon: FileText, color: "text-blue-600", path: "/siswa/izin" },
-            { label: t("dash_menu_spp"), icon: CreditCard, color: "text-sky-500", path: "/siswa/pembayaran" },
-            { label: t("dash_menu_tournament"), icon: Trophy, color: "text-amber-500", path: "/siswa/turnamen" },
-            { label: t("dash_menu_report"), icon: BarChart3, color: "text-emerald-500", path: "/siswa/raport" },
-            { label: t("dash_menu_class"), icon: Presentation, color: "text-orange-500", path: "/siswa/kelas" },
-            { label: t("dash_menu_merchandise"), icon: ShoppingBag, color: "text-purple-500", path: "/siswa/merchandise" },
-            { label: t("dash_menu_others"), icon: LayoutGrid, color: "text-slate-500", path: "/siswa/lainnya" },
+            {
+              label: t("dash_menu_attendance"),
+              icon: ClipboardCheck,
+              color: "text-orange-500",
+              path: "/siswa/absensi",
+            },
+            {
+              label: t("dash_menu_permit"),
+              icon: FileText,
+              color: "text-blue-600",
+              path: "/siswa/izin",
+            },
+            {
+              label: t("dash_menu_spp"),
+              icon: CreditCard,
+              color: "text-sky-500",
+              path: "/siswa/pembayaran",
+            },
+            {
+              label: t("dash_menu_tournament"),
+              icon: Trophy,
+              color: "text-amber-500",
+              path: "/siswa/turnamen",
+            },
+            {
+              label: t("dash_menu_report"),
+              icon: BarChart3,
+              color: "text-emerald-500",
+              path: "/siswa/raport",
+            },
+            {
+              label: t("dash_menu_class"),
+              icon: Presentation,
+              color: "text-orange-500",
+              path: "/siswa/kelas",
+            },
+            {
+              label: t("dash_menu_merchandise"),
+              icon: ShoppingBag,
+              color: "text-purple-500",
+              path: "/siswa/merchandise",
+            },
+            {
+              label: t("dash_menu_others"),
+              icon: LayoutGrid,
+              color: "text-slate-500",
+              path: "/siswa/lainnya",
+            },
           ].map((item, idx) => {
             const Icon = item.icon;
             return (
@@ -183,7 +238,9 @@ export default function StudentDashboardPage() {
                 className="flex flex-col items-center group cursor-pointer"
               >
                 <div className="w-13 h-13 sm:w-14 sm:h-14 bg-sky-50/90 hover:bg-sky-100/80 active:scale-95 transition-all duration-150 rounded-[20px] flex items-center justify-center shadow-[0_2px_8px_rgba(2,132,199,0.06)] border border-sky-100 mb-1.5">
-                  <Icon className={`w-6 h-6 ${item.color} transition-transform duration-200 group-hover:scale-110`} />
+                  <Icon
+                    className={`w-6 h-6 ${item.color} transition-transform duration-200 group-hover:scale-110`}
+                  />
                 </div>
                 <span className="text-[12px] font-semibold text-slate-700 leading-tight">
                   {item.label}
@@ -208,10 +265,13 @@ export default function StudentDashboardPage() {
               Pendaftaran Turnamen Musim Panas 2026 Dibuka!
             </h4>
             <p className="text-xs text-blue-100 mb-4 opacity-90 leading-relaxed pr-8">
-              Segera daftarkan diri pada seleksi internal akademi dan jadilah juara mewakili Binna Banua.
+              Segera daftarkan diri pada seleksi internal akademi dan jadilah
+              juara mewakili Binna Banua.
             </p>
             <button
-              onClick={() => router.push('/siswa/pengumuman/turnamen-musim-panas')}
+              onClick={() =>
+                router.push("/siswa/pengumuman/turnamen-musim-panas")
+              }
               className="bg-white text-blue-700 hover:bg-slate-50 transition-colors font-bold text-xs px-4 py-2 rounded-xl flex items-center gap-1 w-fit shadow-sm cursor-pointer"
             >
               Lihat Detail <ChevronRight className="w-4 h-4" />
@@ -244,7 +304,9 @@ export default function StudentDashboardPage() {
           >
             <div className="bg-sky-50 text-sky-700 w-14 flex flex-col items-center justify-center py-2.5 rounded-xl border border-sky-100 flex-shrink-0 group-hover:bg-sky-100 transition-colors">
               <span className="text-sm font-bold leading-none">15:30</span>
-              <span className="text-[9px] font-semibold uppercase tracking-wide mt-1">WIB</span>
+              <span className="text-[9px] font-semibold uppercase tracking-wide mt-1">
+                WIB
+              </span>
             </div>
             <div className="flex flex-col min-w-0">
               <span className="text-sm font-bold text-slate-800 truncate mb-1 group-hover:text-sky-700 transition-colors">
@@ -270,7 +332,9 @@ export default function StudentDashboardPage() {
           >
             <div className="bg-emerald-50 text-emerald-700 w-14 flex flex-col items-center justify-center py-2.5 rounded-xl border border-emerald-100 flex-shrink-0 group-hover:bg-emerald-100 transition-colors">
               <span className="text-sm font-bold leading-none">16:45</span>
-              <span className="text-[9px] font-semibold uppercase tracking-wide mt-1">WIB</span>
+              <span className="text-[9px] font-semibold uppercase tracking-wide mt-1">
+                WIB
+              </span>
             </div>
             <div className="flex flex-col min-w-0">
               <span className="text-sm font-bold text-slate-800 truncate mb-1 group-hover:text-sky-700 transition-colors">
