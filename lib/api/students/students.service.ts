@@ -3,12 +3,216 @@ import { type StudentProfileResponse } from "./students.schemas";
 
 export const studentsService = {
   /**
-   * Mengambil profil lengkap siswa yang sedang login.
+   * Mengambil profil lengkap siswa yang sedang login (/api/v1/pwa/student/me).
    */
   getStudentProfile: async () => {
-    return fetchApi<StudentProfileResponse>("/api/v1/student/me", {
-      method: "GET",
-      requireAuth: true,
-    });
+    try {
+      return await fetchApi<StudentProfileResponse>("/api/v1/pwa/student/me", {
+        method: "GET",
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<StudentProfileResponse>("/pwa/student/me", {
+          method: "GET",
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<StudentProfileResponse>("/api/v1/student/me", {
+            method: "GET",
+            requireAuth: true,
+          });
+        } catch {
+          throw err;
+        }
+      }
+    }
+  },
+
+  /**
+   * Memperbarui biodata profil siswa yang sedang login (/api/v1/pwa/student/me).
+   */
+  updateStudentProfile: async (data: Record<string, any>) => {
+    try {
+      return await fetchApi<StudentProfileResponse>("/api/v1/pwa/student/me", {
+        method: "PATCH",
+        body: JSON.stringify(data),
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<StudentProfileResponse>("/api/v1/pwa/student/me", {
+          method: "PUT",
+          body: JSON.stringify(data),
+          requireAuth: true,
+        });
+      } catch {
+        throw err;
+      }
+    }
+  },
+
+  /**
+   * Mengambil sesi latihan siswa (/pwa/student/sessions).
+   */
+  getStudentSessions: async (params?: Record<string, any>) => {
+    let query = "";
+    if (params && Object.keys(params).length > 0) {
+      const search = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null) search.append(k, String(v));
+      });
+      query = `?${search.toString()}`;
+    }
+
+    // Endpoint resmi backend: /api/v1/pwa/student/sessions
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/student/sessions${query}`, {
+        method: "GET",
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>(`/pwa/student/sessions${query}`, {
+          method: "GET",
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>(`/api/pwa/student/sessions${query}`, {
+            method: "GET",
+            requireAuth: true,
+          });
+        } catch {
+          throw err;
+        }
+      }
+    }
+  },
+
+  /**
+   * Mengambil detail sesi latihan siswa spesifik (/api/v1/pwa/student/sessions/:id).
+   */
+  getStudentSessionDetail: async (id: string | number) => {
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/student/sessions/${id}`, {
+        method: "GET",
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>(`/pwa/student/sessions/${id}`, {
+          method: "GET",
+          requireAuth: true,
+        });
+      } catch {
+        throw err;
+      }
+    }
+  },
+
+  /**
+   * Mengambil daftar data wali/orang tua siswa (/api/v1/pwa/student/guardians).
+   */
+  getStudentGuardians: async () => {
+    try {
+      return await fetchApi<any>("/api/v1/pwa/student/guardians", {
+        method: "GET",
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>("/pwa/student/guardians", {
+          method: "GET",
+          requireAuth: true,
+        });
+      } catch {
+        throw err;
+      }
+    }
+  },
+
+  /**
+   * Memperbarui data wali/orang tua siswa (/api/v1/pwa/student/guardians/:id).
+   */
+  updateStudentGuardian: async (
+    guardianId: string | number,
+    data: {
+      occupation?: string;
+      address?: string;
+      name?: string;
+      phone?: string;
+      email?: string;
+      relation?: string;
+    }
+  ) => {
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/student/guardians/${guardianId}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>(`/pwa/student/guardians/${guardianId}`, {
+          method: "PATCH",
+          body: JSON.stringify(data),
+          requireAuth: true,
+        });
+      } catch {
+        throw err;
+      }
+    }
+  },
+
+  /**
+   * Mengunggah foto profil siswa (/api/v1/pwa/student/me/photo).
+   */
+  updateStudentPhoto: async (file: File) => {
+    const formData = new FormData();
+    formData.append("photo", file);
+
+    try {
+      return await fetchApi<any>("/api/v1/pwa/student/me/photo", {
+        method: "POST",
+        body: formData,
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>("/pwa/student/me/photo", {
+          method: "POST",
+          body: formData,
+          requireAuth: true,
+        });
+      } catch {
+        throw err;
+      }
+    }
+  },
+
+  /**
+   * Scan QR code absensi siswa (/pwa/student/attendance/scan).
+   */
+  scanAttendanceQr: async (qrToken: string) => {
+    try {
+      return await fetchApi<any>("/pwa/student/attendance/scan", {
+        method: "POST",
+        body: JSON.stringify({ qr_token: qrToken }),
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>("/api/v1/pwa/student/attendance/scan", {
+          method: "POST",
+          body: JSON.stringify({ qr_token: qrToken }),
+          requireAuth: true,
+        });
+      } catch {
+        throw err;
+      }
+    }
   },
 };
+

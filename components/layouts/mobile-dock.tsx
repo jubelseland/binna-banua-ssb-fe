@@ -4,7 +4,7 @@ import React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { getDockTabs, isDockTabActive } from "@/lib/nav/role-nav";
-import { ScanFace } from "lucide-react";
+import { ScanFace, QrCode } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 
 export function MobileDock() {
@@ -30,6 +30,7 @@ export function MobileDock() {
           const Icon = tab.icon;
           const isActive = isDockTabActive(tab, pathname);
           const isTeacherCenter = role === "teacher" && index === 2;
+          const isStudentCenter = role === "student" && index === 2;
 
           return (
             <React.Fragment key={tab.id}>
@@ -40,6 +41,17 @@ export function MobileDock() {
                     className="w-14 h-14 bg-gradient-to-tr from-sky-600 to-blue-500 rounded-full flex items-center justify-center text-white shadow-[0_8px_20px_rgba(2,132,199,0.4)] border-4 border-white active:scale-95 transition-transform cursor-pointer"
                   >
                     <ScanFace className="w-6 h-6" />
+                  </button>
+                </div>
+              )}
+              {isStudentCenter && (
+                <div className="relative -top-6 px-1">
+                  <button
+                    onClick={() => router.push("/siswa/scan-qr")}
+                    className="w-14 h-14 bg-gradient-to-tr from-sky-600 to-blue-500 rounded-full flex items-center justify-center text-white shadow-[0_8px_20px_rgba(2,132,199,0.4)] border-4 border-white active:scale-95 transition-transform cursor-pointer"
+                    title="Scan QR Code"
+                  >
+                    <QrCode className="w-6 h-6" />
                   </button>
                 </div>
               )}

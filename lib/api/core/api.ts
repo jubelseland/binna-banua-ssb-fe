@@ -1,7 +1,6 @@
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { tokenStore } from "@/lib/auth/token";
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"; // Sesuaikan default jika perlu
+import { getApiBaseUrl } from "@/lib/auth/config";
 
 interface FetchOptions extends RequestInit {
   requireAuth?: boolean;
@@ -26,7 +25,8 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
     }
   }
 
-  const url = `${BASE_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
+  const baseUrl = getApiBaseUrl();
+  const url = `${baseUrl}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
 
   const response = await fetch(url, {
     ...customOptions,
