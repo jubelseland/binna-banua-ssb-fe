@@ -42,9 +42,19 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
   let errorMessage = "Terjadi kesalahan pada server.";
   try {
     const errorData = await response.json();
-    errorMessage = errorData.message || errorMessage;
+    
+    if (errorData.errors && typeof errorData.errors === 'object') {
+      const firstKey = Object.keys(errorData.errors)[0];
+      if (firstKey && Array.isArray(errorData.errors[firstKey]) && errorData.errors[firstKey].length > 0) {
+        errorMessage = errorData.errors[firstKey][0];
+      } else {
+        errorMessage = errorData.message || errorMessage;
+      }
+    } else {
+      errorMessage = errorData.message || errorMessage;
+    }
   } catch (e) {
-    errorMessage = response.statusText;
+    errorMessage = response.statusText || errorMessage;
   }
 
   // Handle Unauthorized (Token Expired)

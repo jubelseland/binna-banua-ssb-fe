@@ -33,7 +33,7 @@ jobs:
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "$GHCR_TOKEN" | docker login ghcr.io \
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
             -u "${{ github.actor }}" \
             --password-stdin
 
@@ -67,6 +67,9 @@ jobs:
       - build
     environment: staging
 
+    permissions:
+      packages: read
+
     steps:
       - name: Configure SSH
         env:
@@ -82,13 +85,14 @@ jobs:
           printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
-      - name: Deploy exact SHA
+      - name: Login GHCR on VPS and deploy exact SHA
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
           VPS_USER: ${{ secrets.VPS_USER }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ssh \
+          printf '%s' "$GHCR_TOKEN" | ssh \
             -p "$VPS_PORT" \
             -i ~/.ssh/id_ed25519 \
             -o IdentitiesOnly=yes \
@@ -96,4 +100,10 @@ jobs:
             -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=15 \
             "${VPS_USER}@${VPS_HOST}" \
-            "/srv/platform/scripts/deploy/ssb-binna-banua-pwa-staging.sh '${GITHUB_SHA}'"
+            "DOCKER_CONFIG=\$(mktemp -d); \
+             export DOCKER_CONFIG; \
+             trap 'rm -rf \"\$DOCKER_CONFIG\"' EXIT; \
+             docker login ghcr.io \
+               -u '${{ github.actor }}' \
+               --password-stdin && \
+             /srv/platform/scripts/deploy/ssb-binna-banua-pwa-staging.sh '${GITHUB_SHA}'"

@@ -2,10 +2,11 @@
 
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ShoppingCart, Sparkles } from "lucide-react";
+import { ArrowLeft, Heart, ShoppingCart, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useCartStore } from "@/store/cart-store";
+import { useWishlistStore } from "@/store/wishlist-store";
 import { useTranslation } from "@/store/i18n-store";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { MERCH_PRODUCTS, type MerchCategory } from "@/lib/data/merchandise";
@@ -24,7 +25,10 @@ export default function MerchandisePage() {
   const [q, setQ] = useState("");
   const debouncedQ = useDebounce(q, 550);
   const [cat, setCat] = useState<MerchCategory>("all");
-  const [favs, setFavs] = useState<Set<string>>(new Set());
+  const wishlistIds = useWishlistStore((s) => s.ids);
+  const wishlistToggle = useWishlistStore((s) => s.toggle);
+  const wishlistCount = useWishlistStore((s) => s.count)();
+  const wishlistHas = useWishlistStore((s) => s.has);
 
   const filtered = useMemo(() => {
     let r = MERCH_PRODUCTS;
@@ -42,11 +46,11 @@ export default function MerchandisePage() {
   }, [cat, debouncedQ]);
 
   const toggleFav = (id: string) => {
-    setFavs((prev) => {
-      const n = new Set(prev);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
+    const wasFav = wishlistHas(id);
+    wishlistToggle(id);
+    toast.success(wasFav ? "Dihapus dari favorit" : "Ditambah ke favorit", {
+      description: MERCH_PRODUCTS.find((p) => p.id === id)?.shortName,
+      duration: 1500,
     });
   };
 
@@ -90,17 +94,30 @@ export default function MerchandisePage() {
             SSB <span className="text-[#4f46e5]">STORE</span>
           </h1>
         </div>
-        <button
-          onClick={() => router.push("/siswa/keranjang")}
-          className="relative w-10 h-10 rounded-full bg-[#0f172a] text-white flex items-center justify-center shadow-[0_2px_10px_rgba(15,23,42,0.12)] active:scale-[0.96] transition"
-        >
-          <ShoppingCart className="w-[18px] h-[18px]" />
-          {totalItems > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#4f46e5] text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white leading-none">
-              {totalItems}
-            </span>
-          )}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => router.push("/siswa/merchandise/favorit")}
+            className="relative w-10 h-10 rounded-full bg-white border border-slate-200 text-slate-600 flex items-center justify-center shadow-sm active:scale-[0.96] transition hover:bg-slate-50"
+          >
+            <Heart className="w-[18px] h-[18px]" />
+            {wishlistCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#4f46e5] text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white leading-none">
+                {wishlistCount}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => router.push("/siswa/keranjang")}
+            className="relative w-10 h-10 rounded-full bg-[#0f172a] text-white flex items-center justify-center shadow-[0_2px_10px_rgba(15,23,42,0.12)] active:scale-[0.96] transition"
+          >
+            <ShoppingCart className="w-[18px] h-[18px]" />
+            {totalItems > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#4f46e5] text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white leading-none">
+                {totalItems}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
       <div className="px-4 pt-4 pb-3 space-y-3.5 max-w-lg mx-auto w-full">
@@ -173,7 +190,7 @@ export default function MerchandisePage() {
                 >
                   <ProductCard
                     product={p}
-                    isFav={favs.has(p.id)}
+                    isFav={wishlistHas(p.id)}
                     onToggleFav={() => toggleFav(p.id)}
                     onAdd={() => handleAdd(p)}
                     onClick={() => router.push(`/siswa/merchandise/${p.id}`)}

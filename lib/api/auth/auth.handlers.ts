@@ -133,8 +133,8 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
       email: rawUser?.email ?? data?.email ?? "",
       avatar_url: extractAvatarUrl(rawUser, data),
       role: mappedRole,
-      roles: roles.length > 0 ? roles : mappedRole ? [mappedRole] : [],
-      profiles: data?.profiles ?? rawUser?.profiles ?? {},
+      roles: data.roles,
+      profiles: data.profiles
     };
 
     return loginResponseSchema.parse({
@@ -175,8 +175,8 @@ export async function meRequest(): Promise<AuthUser> {
       email: rawUser?.email ?? data?.email ?? "",
       avatar_url: extractAvatarUrl(rawUser, data),
       role: mappedRole,
-      roles: roles.length > 0 ? roles : mappedRole ? [mappedRole] : [],
-      profiles: data?.profiles ?? rawUser?.profiles ?? {},
+      roles: data.roles,
+      profiles: data.profiles
     };
 
     return authUserSchema.parse(userPayload);

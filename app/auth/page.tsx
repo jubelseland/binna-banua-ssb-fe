@@ -212,7 +212,7 @@ export default function AuthPage() {
                   className={`flex-1 text-xs font-bold py-2.5 rounded-lg transition-all ${roleMode === "pelatih" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"
                     }`}
                 >
-                  Coach / Teacher
+                  Coach / Official
                 </button>
               </div>
 
