@@ -46,10 +46,17 @@ export default function RootLayout({
     <html
       lang="id"
       className={`${jakartaSans.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
-      <body className="min-h-full font-sans bg-slate-100 text-slate-800 flex justify-center selection:bg-sky-200">
+      <body
+        className="min-h-full font-sans bg-slate-100 text-slate-800 flex justify-center selection:bg-sky-200"
+        suppressHydrationWarning
+      >
         {/* Container pembungkus maksimal seukuran layar mobile APK agar tetap rapi saat dibuka di desktop maupun hp */}
-        <div className="w-full max-w-md min-h-screen bg-white shadow-xl flex flex-col relative overflow-x-hidden">
+        <div
+          className="w-full max-w-md min-h-screen bg-white shadow-xl flex flex-col relative overflow-x-hidden"
+          suppressHydrationWarning
+        >
           <QueryProvider>{children}</QueryProvider>
         </div>
         <PwaInstallSheet />

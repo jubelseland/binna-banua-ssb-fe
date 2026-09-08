@@ -1,6 +1,15 @@
 import { studentTeamSchema, type StudentTeam, type TeamPlayer } from "./teams.schemas";
 
-const ROSTER: Omit<TeamPlayer, "is_me">[] = [
+type RosterItem = {
+  id: string;
+  name: string;
+  position?: string | null;
+  number?: number | string | null;
+  is_captain?: boolean;
+  photo_url?: string | null;
+};
+
+const ROSTER: RosterItem[] = [
   { id: "e1", name: "Andik Vermansyah", position: "Striker", number: 10, is_captain: true },
   { id: "e2", name: "Bima Sakti", position: "Gelandang", number: 8 },
   { id: "e3", name: "Kurniawan D.Y.", position: "Striker", number: 9 },
@@ -24,15 +33,21 @@ export function getMockStudentTeam(currentUser?: {
   const alreadyInRoster = ROSTER.some(
     (player) =>
       player.id === currentId ||
-      normalize(player.name) === normalize(currentName)
+      normalize(String(player.name)) === normalize(currentName)
   );
 
   const players: TeamPlayer[] = alreadyInRoster
     ? ROSTER.map((player) => ({
-        ...player,
+        id: String(player.id),
+        student_id: String(player.id),
+        name: String(player.name),
+        position: player.position,
+        number: player.number,
+        is_captain: Boolean(player.is_captain),
+        photo_url: player.photo_url,
         is_me:
           player.id === currentId ||
-          normalize(player.name) === normalize(currentName),
+          normalize(String(player.name)) === normalize(currentName),
       }))
     : [
         {
@@ -41,15 +56,25 @@ export function getMockStudentTeam(currentUser?: {
           name: currentName,
           position: "Striker",
           number: 17,
+          is_captain: false,
           is_me: true,
         },
-        ...ROSTER,
+        ...ROSTER.map((player) => ({
+          id: String(player.id),
+          student_id: String(player.id),
+          name: String(player.name),
+          position: player.position,
+          number: player.number,
+          is_captain: Boolean(player.is_captain),
+          photo_url: player.photo_url,
+          is_me: false,
+        })),
       ];
 
   return studentTeamSchema.parse({
-    id: "team-ku15",
-    name: "Binna Banua KU-15",
-    age_class: "KU-15",
+    id: "team-u15",
+    name: "Binna Banua U-15",
+    age_class: "U-15",
     description: "Skuad resmi kamu untuk latihan harian dan kompetisi SSB.",
     coach: {
       id: "coach-budi",

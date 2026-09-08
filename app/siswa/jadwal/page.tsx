@@ -196,23 +196,24 @@ function resolveSessionStatus(sch: any): "scheduled" | "opened" | "completed" | 
 // =========================================================
 
 function StatusLegend() {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center justify-center flex-wrap gap-x-3.5 gap-y-1 text-[11px] font-medium text-slate-500 pt-2.5 mt-1 border-t border-slate-200/50">
       <div className="flex items-center space-x-1.5">
         <span className="w-2 h-2 rounded-full bg-sky-500" />
-        <span>Materi Latihan</span>
+        <span>{t("student_schedule_status_material")}</span>
       </div>
       <div className="flex items-center space-x-1.5">
         <span className="w-2 h-2 rounded-full bg-amber-500" />
-        <span>Sesi Dibuka</span>
+        <span>{t("student_schedule_status_opened")}</span>
       </div>
       <div className="flex items-center space-x-1.5">
         <span className="w-2 h-2 rounded-full bg-emerald-500" />
-        <span>Sesi Selesai</span>
+        <span>{t("student_schedule_status_completed")}</span>
       </div>
       <div className="flex items-center space-x-1.5">
         <span className="w-2 h-2 rounded-full bg-rose-500" />
-        <span>Dibatalkan</span>
+        <span>{t("student_schedule_status_cancelled")}</span>
       </div>
     </div>
   );
