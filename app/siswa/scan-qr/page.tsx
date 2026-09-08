@@ -778,7 +778,20 @@ export default function StudentQrScannerPage() {
 
                   <div className="pt-5 flex flex-col space-y-2">
                     <button
-                      onClick={() => router.push("/siswa/jadwal")}
+                      onClick={() => {
+                        const rawDate =
+                          scanResult?.data?.session?.session_date ||
+                          scanResult?.data?.session?.date ||
+                          scanResult?.data?.attendance?.session_date ||
+                          scanResult?.data?.attendance?.date ||
+                          scanResult?.data?.session_date ||
+                          scanResult?.data?.date;
+                        if (rawDate && typeof rawDate === "string" && /^\d{4}-\d{2}-\d{2}/.test(rawDate)) {
+                          router.push(`/siswa/jadwal?date=${rawDate.substring(0, 10)}`);
+                        } else {
+                          router.push("/siswa/jadwal");
+                        }
+                      }}
                       className="w-full py-3.5 bg-white text-black rounded-2xl font-semibold text-sm active:scale-[0.98] transition-transform cursor-pointer"
                     >
                       Lihat jadwal

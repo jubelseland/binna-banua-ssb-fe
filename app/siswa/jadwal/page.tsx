@@ -746,6 +746,24 @@ export default function StudentSchedulePage() {
 
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
+  // Auto-focus tanggal dari query parameter (?date=YYYY-MM-DD)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const dateParam = params.get("date");
+    if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
+      const parts = dateParam.split("-").map(Number);
+      const parsedDate = new Date(parts[0], parts[1] - 1, parts[2]);
+      if (!isNaN(parsedDate.getTime())) {
+        setSelectedDay(dateParam);
+        setCurrentWeekMonday(getMondayOfWeek(parsedDate));
+        const mDate = new Date(parsedDate);
+        mDate.setDate(1);
+        setCurrentMonthDate(mDate);
+      }
+    }
+  }, []);
+
   // PROFIL SISWA AKTIF UNTUK RESOLVE KELAS SISWA
   const { data: studentProfile } = useStudentProfile();
 
