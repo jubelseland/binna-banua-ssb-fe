@@ -3,6 +3,31 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { useState } from "react";
 
+// Menangani & menepis uncaught error dari ekstensi browser pihak ketiga (misal Web Vitals extension)
+if (typeof window !== "undefined") {
+  window.addEventListener("error", (event) => {
+    const msg = event.message || "";
+    if (
+      msg.includes("reading 'startTime'") ||
+      msg.includes("reportAllChanges")
+    ) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  });
+
+  window.addEventListener("unhandledrejection", (event) => {
+    const reason = event.reason;
+    const msg = typeof reason === "string" ? reason : reason?.message || "";
+    if (
+      msg.includes("reading 'startTime'") ||
+      msg.includes("reportAllChanges")
+    ) {
+      event.preventDefault();
+    }
+  });
+}
+
 export const QueryProvider = ({ children }: { children: React.ReactNode }) => {
   const [queryClient] = useState(
     () =>

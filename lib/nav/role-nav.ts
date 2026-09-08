@@ -14,16 +14,16 @@ import {
   User,
   type LucideIcon,
 } from "lucide-react";
-import type { AuthUser, UserRole } from "@/lib/auth/schemas";
+import type { AuthUser, UserRole } from "@/lib/api/auth/auth.schemas";
 
-export function homePathForUser(domain: string, user: Pick<AuthUser, "role">) {
-  if (user.role === "parent") return `/${domain}/dashboard/orang-tua`;
-  if (user.role === "teacher") return `/${domain}/dashboard/pelatih`;
-  return `/${domain}/dashboard/siswa`;
+export function homePathForUser(user: Pick<AuthUser, "role">) {
+  if (user.role === "parent") return `/orang-tua/dashboard`;
+  if (user.role === "teacher") return `/pelatih/dashboard`;
+  return `/siswa/dashboard`;
 }
 
 export function isRoleHomePath(pathname: string) {
-  return /\/dashboard\/(siswa|orang-tua|pelatih)\/?$/.test(pathname);
+  return /\/(siswa|orang-tua|pelatih)\/dashboard\/?$/.test(pathname);
 }
 
 export interface DockTab {
@@ -34,32 +34,33 @@ export interface DockTab {
   hasBadge?: boolean;
 }
 
-export function getDockTabs(domain: string, role: UserRole): DockTab[] {
-  const home = homePathForUser(domain, { role });
+export function getDockTabs(role: UserRole): DockTab[] {
+  const home = homePathForUser({ role });
+  const roleBase = role === "parent" ? "orang-tua" : role === "teacher" ? "pelatih" : "siswa";
 
   if (role === "parent") {
     return [
       { id: "beranda", label: "Beranda", icon: Home, path: home },
-      { id: "spp", label: "SPP", icon: CreditCard, path: `/${domain}/pembayaran` },
-      { id: "jadwal", label: "Jadwal", icon: Calendar, path: `/${domain}/jadwal` },
-      { id: "akun", label: "Akun", icon: User, path: `/${domain}/dashboard/akun` },
+      { id: "spp", label: "SPP", icon: CreditCard, path: `/${roleBase}/pembayaran` },
+      { id: "jadwal", label: "Jadwal", icon: Calendar, path: `/${roleBase}/jadwal` },
+      { id: "akun", label: "Akun", icon: User, path: `/${roleBase}/dashboard/akun` },
     ];
   }
 
   if (role === "teacher") {
     return [
       { id: "beranda", label: "Beranda", icon: Home, path: home },
-      { id: "kelas", label: "Kelas", icon: Presentation, path: `/${domain}/kelas` },
-      { id: "jadwal", label: "Jadwal", icon: Calendar, path: `/${domain}/jadwal` },
-      { id: "akun", label: "Akun", icon: User, path: `/${domain}/dashboard/akun` },
+      { id: "kelas", label: "Kelas", icon: Presentation, path: `/${roleBase}/kelas` },
+      { id: "jadwal", label: "Jadwal", icon: Calendar, path: `/${roleBase}/jadwal` },
+      { id: "akun", label: "Akun", icon: User, path: `/${roleBase}/dashboard/akun` },
     ];
   }
 
   return [
     { id: "beranda", label: "Beranda", icon: Home, path: home },
-    { id: "jadwal", label: "Jadwal", icon: Calendar, path: `/${domain}/jadwal` },
-    { id: "notif", label: "Notif", icon: Bell, path: `/${domain}/notifikasi`, hasBadge: true },
-    { id: "akun", label: "Akun", icon: User, path: `/${domain}/dashboard/akun` },
+    { id: "jadwal", label: "Jadwal", icon: Calendar, path: `/${roleBase}/jadwal` },
+    { id: "notif", label: "Notif", icon: Bell, path: `/${roleBase}/notifikasi`, hasBadge: true },
+    { id: "akun", label: "Akun", icon: User, path: `/${roleBase}/dashboard/akun` },
   ];
 }
 
@@ -71,9 +72,7 @@ export function isDockTabActive(tab: DockTab, pathname: string) {
   if (tab.id === "kelas") return pathname.includes("/kelas");
   if (tab.id === "beranda") {
     return (
-      pathname.includes("/dashboard/siswa") ||
-      pathname.includes("/dashboard/orang-tua") ||
-      pathname.includes("/dashboard/pelatih")
+      pathname.includes("/dashboard")
     ) && !pathname.includes("/akun");
   }
   return false;
@@ -93,7 +92,7 @@ export function getHomeMenu(role: UserRole): RoleMenuItem[] {
       { label: "Raport", icon: BarChart3, color: "text-emerald-500" },
       { label: "Jadwal", icon: CalendarDays, color: "text-blue-600" },
       { label: "Turnamen", icon: Trophy, color: "text-amber-500" },
-      { label: "Pelanggaran", icon: AlertTriangle, color: "text-red-500" },
+      { label: "Cidera", icon: AlertTriangle, color: "text-red-500" },
       { label: "Kelas", icon: Presentation, color: "text-orange-500" },
       { label: "Profil SSB", icon: Info, color: "text-sky-600" },
     ];
@@ -105,7 +104,7 @@ export function getHomeMenu(role: UserRole): RoleMenuItem[] {
       { label: "Jadwal", icon: CalendarDays, color: "text-blue-600" },
       { label: "Kelas", icon: Presentation, color: "text-orange-500" },
       { label: "Raport", icon: BarChart3, color: "text-emerald-500" },
-      { label: "Pelanggaran", icon: AlertTriangle, color: "text-red-500" },
+      { label: "Cidera", icon: AlertTriangle, color: "text-red-500" },
       { label: "Turnamen", icon: Trophy, color: "text-amber-500" },
       { label: "Izin", icon: FileText, color: "text-blue-600" },
       { label: "Profil SSB", icon: Info, color: "text-sky-600" },
@@ -120,37 +119,41 @@ export function getHomeMenu(role: UserRole): RoleMenuItem[] {
     { label: "Raport", icon: BarChart3, color: "text-emerald-500" },
     { label: "Kelas", icon: Presentation, color: "text-orange-500" },
     { label: "Profil SSB", icon: Info, color: "text-sky-600" },
-    { label: "Pelanggaran", icon: AlertTriangle, color: "text-red-500" },
+    { label: "Cidera", icon: AlertTriangle, color: "text-red-500" },
   ];
 }
 
-export function pathForMenuLabel(domain: string, label: string) {
+export function pathForMenuLabel(role: UserRole, label: string) {
+  const roleBase = role === "parent" ? "orang-tua" : role === "teacher" ? "pelatih" : "siswa";
   if (label.includes("Raport") || label.includes("Evaluasi") || label.includes("Nilai")) {
-    return `/${domain}/raport`;
+    return `/${roleBase}/raport`;
   }
   if (label === "Absensi" || label.includes("Kehadiran")) {
-    return `/${domain}/absensi`;
+    return `/${roleBase}/absensi`;
   }
   if (label.includes("Izin") || label.includes("Sakit") || label.includes("Ketidakhadiran")) {
-    return `/${domain}/izin`;
+    return `/${roleBase}/izin`;
   }
   if (label.includes("SPP") || label.includes("Transaksi") || label.includes("Pembayaran")) {
-    return `/${domain}/pembayaran`;
+    return `/${roleBase}/pembayaran`;
   }
   if (label.includes("Turnamen") || label.includes("Tournament") || label.includes("Prestasi")) {
-    return `/${domain}/turnamen`;
+    return `/${roleBase}/turnamen`;
   }
   if (label.includes("Jadwal") || label.includes("Latihan") || label.includes("Materi")) {
-    return `/${domain}/jadwal`;
+    return `/${roleBase}/jadwal`;
   }
   if (label.includes("Kelas") || label.includes("Kelompok")) {
-    return `/${domain}/kelas`;
+    return `/${roleBase}/kelas`;
   }
   if (label.includes("Profil") || label.includes("SSB")) {
-    return `/${domain}/profil-ssb`;
+    return `/${roleBase}/profil-ssb`;
   }
-  if (label.includes("Pelanggaran") || label.includes("Sanksi")) {
-    return `/${domain}/pelanggaran`;
+  if (label.includes("Lainnya") || label.includes("Sanksi")) {
+    return `/${roleBase}/lainnya`;
+  }
+  if (label.includes("Merchandise")) {
+    return `/${roleBase}/merchandise`;
   }
   return null;
 }

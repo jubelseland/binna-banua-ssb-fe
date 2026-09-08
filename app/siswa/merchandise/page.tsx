@@ -1,0 +1,230 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Heart, ShoppingCart, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { MobileDock } from "@/components/layouts/mobile-dock";
+import { useCartStore } from "@/store/cart-store";
+import { useWishlistStore } from "@/store/wishlist-store";
+import { useTranslation } from "@/store/i18n-store";
+import { useDebounce } from "@/lib/hooks/use-debounce";
+import { MERCH_PRODUCTS, type MerchCategory } from "@/lib/data/merchandise";
+import { ProductCard } from "@/components/features/merchandise/product-card";
+import { CategoryPills } from "@/components/features/merchandise/category-pills";
+import { SearchBar } from "@/components/features/merchandise/search-bar";
+import { ScrambleText } from "@/components/ui/scramble-text";
+import { cn } from "@/lib/utils";
+
+export default function MerchandisePage() {
+  const router = useRouter();
+  const { t, lang } = useTranslation();
+  const { addItem, getTotalItems } = useCartStore();
+  const totalItems = getTotalItems();
+
+  const [q, setQ] = useState("");
+  const debouncedQ = useDebounce(q, 550);
+  const [cat, setCat] = useState<MerchCategory>("all");
+  const wishlistIds = useWishlistStore((s) => s.ids);
+  const wishlistToggle = useWishlistStore((s) => s.toggle);
+  const wishlistCount = useWishlistStore((s) => s.count)();
+  const wishlistHas = useWishlistStore((s) => s.has);
+
+  const filtered = useMemo(() => {
+    let r = MERCH_PRODUCTS;
+    if (cat !== "all") r = r.filter((p) => p.category === cat);
+    if (debouncedQ.trim()) {
+      const s = debouncedQ.toLowerCase();
+      r = r.filter(
+        (p) =>
+          p.name.toLowerCase().includes(s) ||
+          p.shortName.toLowerCase().includes(s) ||
+          p.category.includes(s),
+      );
+    }
+    return r;
+  }, [cat, debouncedQ]);
+
+  const toggleFav = (id: string) => {
+    const wasFav = wishlistHas(id);
+    wishlistToggle(id);
+    toast.success(wasFav ? "Dihapus dari favorit" : "Ditambah ke favorit", {
+      description: MERCH_PRODUCTS.find((p) => p.id === id)?.shortName,
+      duration: 1500,
+    });
+  };
+
+  const handleAdd = (p: (typeof MERCH_PRODUCTS)[0]) => {
+    if (!p.inStock) {
+      toast.error("Stok habis", {
+        description: `${p.name} sedang tidak tersedia.`,
+      });
+      return;
+    }
+    addItem({ id: p.id, name: p.name, price: p.price, image: p.image });
+    toast.success("Masuk keranjang", {
+      description: `${p.shortName} ditambahkan.`,
+    });
+  };
+
+  const formatPrice = (n: number) =>
+    lang === "id"
+      ? new Intl.NumberFormat("id-ID", {
+          style: "currency",
+          currency: "IDR",
+          maximumFractionDigits: 0,
+        }).format(n)
+      : new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: "USD",
+          maximumFractionDigits: 0,
+        }).format(Math.round(n / 16000));
+
+  return (
+    <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-28">
+      <div className="bg-white/80 backdrop-blur-xl px-4 py-3.5 sticky top-0 z-30 border-b border-slate-100/80 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => router.back()}
+            className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 active:scale-[0.96] transition-colors"
+          >
+            <ArrowLeft className="w-[18px] h-[18px] stroke-[2.2]" />
+          </button>
+          <h1 className="text-[17px] font-black tracking-[-0.02em] text-slate-900 uppercase leading-none">
+            SSB <span className="text-[#4f46e5]">STORE</span>
+          </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => router.push("/siswa/merchandise/favorit")}
+            className="relative w-10 h-10 rounded-full bg-white border border-slate-200 text-slate-600 flex items-center justify-center shadow-sm active:scale-[0.96] transition hover:bg-slate-50"
+          >
+            <Heart className="w-[18px] h-[18px]" />
+            {wishlistCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#4f46e5] text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white leading-none">
+                {wishlistCount}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => router.push("/siswa/keranjang")}
+            className="relative w-10 h-10 rounded-full bg-[#0f172a] text-white flex items-center justify-center shadow-[0_2px_10px_rgba(15,23,42,0.12)] active:scale-[0.96] transition"
+          >
+            <ShoppingCart className="w-[18px] h-[18px]" />
+            {totalItems > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#4f46e5] text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white leading-none">
+                {totalItems}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+
+      <div className="px-4 pt-4 pb-3 space-y-3.5 max-w-lg mx-auto w-full">
+        <div className="space-y-1 flex justify-between">
+          <h2 className="text-[24px] font-black leading-none tracking-tight text-slate-900">
+            <ScrambleText text={t("student_merch_header_title")} delay={0} duration={700} />
+            <ScrambleText
+              text={t("student_merch_header_subtitle")}
+              delay={180}
+              duration={800}
+              className="block text-slate-400 font-bold text-[18px] mt-0.5"
+              as="span"
+            />
+          </h2>
+          <p className="text-[11px] mt-7 font-medium tracking-wide text-slate-900 uppercase">
+            <ScrambleText text={t("student_merch_wear_passion")} delay={380} duration={900} />
+          </p>
+        </div>
+        <SearchBar
+          value={q}
+          onChange={setQ}
+          placeholder={t("student_merch_search_placeholder")}
+          onFilterClick={() => toast.info("Filter lanjutan segera hadir")}
+        />
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[13px] font-bold tracking-tight text-slate-800">
+              {t("student_merch_category")}
+            </span>
+            <button
+              onClick={() => setCat("all")}
+              className="text-[12px] font-medium text-slate-400 hover:text-slate-600"
+            >
+              {t("student_merch_see_all")}
+            </button>
+          </div>
+          <CategoryPills value={cat} onChange={setCat} />
+        </div>
+      </div>
+
+      <div className="px-3 max-w-lg mx-auto w-full">
+        {filtered.length === 0 ? (
+          <div className="bg-white rounded-[24px] p-8 text-center border border-slate-100 mx-1">
+            <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-3">
+              <Sparkles className="w-7 h-7 text-slate-400" />
+            </div>
+            <p className="text-sm font-semibold text-slate-700">
+              {t("student_merch_no_product")}
+            </p>
+            <p className="text-xs text-slate-500 mt-1">
+              {t("student_merch_no_product_desc")}
+            </p>
+            <button
+              onClick={() => {
+                setQ("");
+                setCat("all");
+              }}
+              className="mt-4 px-5 py-2.5 rounded-full bg-slate-900 text-white text-sm font-semibold"
+            >
+              {t("student_merch_reset_filter")}
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-4 pb-6">
+              {filtered.map((p, index) => (
+                <div
+                  key={p.id}
+                  className={cn(index % 2 === 1 && "translate-y-3")}
+                >
+                  <ProductCard
+                    product={p}
+                    isFav={wishlistHas(p.id)}
+                    onToggleFav={() => toggleFav(p.id)}
+                    onAdd={() => handleAdd(p)}
+                    onClick={() => router.push(`/siswa/merchandise/${p.id}`)}
+                    variant="compact"
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="bg-white rounded-[24px] p-4 border border-slate-100 flex items-center justify-between mx-1 mt-2">
+              <div>
+                <p className="text-xs font-bold tracking-widest text-[#4f46e5] uppercase">
+                  {t("student_merch_exclusive_collection")}
+                </p>
+                <p className="text-sm font-bold text-slate-900 mt-1">
+                  {t("student_merch_world_cup")}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {t("student_merch_world_cup_desc")}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-slate-400">
+                  {t("student_merch_start_from")}
+                </p>
+                <p className="text-sm font-black text-slate-900">
+                  {formatPrice(285000)}
+                </p>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      <MobileDock />
+    </div>
+  );
+}

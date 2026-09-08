@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
-import { logoutRequest, meRequest } from "@/lib/auth/api";
+import { logoutRequest, meRequest } from "@/lib/api/auth/auth.handlers";
 import { removeFCMTokenOnLogout } from "@/lib/push-notifications";
 import { tokenStore } from "@/lib/auth/token";
 import { usePwaUserStore } from "@/store/pwa-user-store";
@@ -37,7 +37,6 @@ export function useLogout() {
     removeFCMTokenOnLogout();
     clearSession();
     queryClient.removeQueries({ queryKey: ["auth"] });
-    const domain = params.domain ?? user?.schoolDomain ?? "binna-banua";
-    router.replace(`/${domain}/auth`);
+    router.replace("/auth");
   };
 }
