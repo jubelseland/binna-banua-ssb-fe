@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { fetchApi } from "../core/api";
 import { LoginInput } from "./auth.schemas";
 
@@ -8,8 +9,8 @@ export const authService = {
   login: async (credentials: LoginInput) => {
     // Sesuai dengan format request di bruno: "login" (username/email) dan "password"
     const body = {
-      login: credentials.username, 
-      password: credentials.password
+      login: credentials.username,
+      password: credentials.password,
     };
 
     return fetchApi<any>("/api/v1/auth/login", {
@@ -43,7 +44,12 @@ export const authService = {
   /**
    * Submit reset password
    */
-  resetPassword: async (payload: { token: string; email: string; password: string; password_confirmation: string }) => {
+  resetPassword: async (payload: {
+    token: string;
+    email: string;
+    password: string;
+    password_confirmation: string;
+  }) => {
     return fetchApi<any>("/api/v1/auth/reset-password", {
       method: "POST",
       body: JSON.stringify(payload),
