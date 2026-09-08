@@ -108,8 +108,11 @@ export default function TeacherAccountPage() {
             <BadgeCheck className="w-6 h-6 text-sky-200 drop-shadow-sm fill-blue-600" />
           </div>
 
-          <span className="text-xs font-semibold text-sky-100 tracking-wide mt-0.5 mb-2 flex items-center space-x-1">
-            <span>🛡️ {coachData.ssbName}</span>
+          <span className="text-xs font-semibold text-sky-100 tracking-wide mt-0.5 mb-2 flex items-center space-x-1.5">
+            <span className="inline-flex items-center space-x-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-sky-200" />
+              <span>{coachData.ssbName}</span>
+            </span>
             <span>•</span>
             <span className="bg-sky-900/40 px-2 py-0.5 rounded text-[10px] text-yellow-300 border border-sky-400/30">
               Pelatih
@@ -125,8 +128,8 @@ export default function TeacherAccountPage() {
         <div className="bg-white rounded-[24px] border border-slate-100 p-5 shadow-[0_4px_18px_rgba(0,0,0,0.04)] hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
             <div className="flex items-center space-x-2.5">
-              <div className="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold text-base border border-sky-100 shadow-xs">
-                ⚽
+              <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100/80 shadow-xs flex-shrink-0">
+                <Briefcase className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-sm font-black text-slate-800 tracking-tight">
@@ -186,8 +189,8 @@ export default function TeacherAccountPage() {
         <div className="bg-white rounded-[24px] border border-slate-100 p-5 shadow-[0_4px_18px_rgba(0,0,0,0.04)] hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
             <div className="flex items-center space-x-2.5">
-              <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-base border border-purple-100">
-                👤
+              <div className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100/80 shadow-xs flex-shrink-0">
+                <User className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-sm font-black text-slate-800 tracking-tight">
@@ -239,8 +242,8 @@ export default function TeacherAccountPage() {
         <div className="bg-white rounded-[24px] border border-slate-100 p-5 shadow-[0_4px_18px_rgba(0,0,0,0.04)] hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
             <div className="flex items-center space-x-2.5">
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-base border border-emerald-100">
-                🪪
+              <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100/80 shadow-xs flex-shrink-0">
+                <FileText className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-sm font-black text-slate-800 tracking-tight">

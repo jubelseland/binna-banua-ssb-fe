@@ -7,7 +7,6 @@ import {
   ClipboardCheck, 
   FileText, 
   AlertTriangle, 
-  LineChart, 
   Users,
   CalendarDays,
   Megaphone,
@@ -133,11 +132,11 @@ export default function TeacherDashboardPage() {
               </div>
               <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_permit")}</span>
             </button>
-            <button className="flex flex-col items-center group cursor-pointer" onClick={() => toast.info("Fitur Susun Formasi segera hadir!", { position: "top-center" })}>
+            <button className="flex flex-col items-center group cursor-pointer" onClick={() => router.push("/pelatih/materi")}>
               <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 mb-2 group-hover:bg-indigo-100 transition-colors">
-                <LineChart className="w-5 h-5" />
+                <BookOpen className="w-5 h-5" />
               </div>
-              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_formation")}</span>
+              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_material")}</span>
             </button>
             <button className="flex flex-col items-center group cursor-pointer" onClick={() => router.push("/pelatih/cidera")}>
               <div className="w-12 h-12 rounded-2xl bg-rose-50 flex items-center justify-center text-rose-500 mb-2 group-hover:bg-rose-100 transition-colors">
