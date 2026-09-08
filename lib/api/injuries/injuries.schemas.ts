@@ -1,0 +1,94 @@
+import { z } from "zod";
+
+export const injuryCategoryIdSchema = z.enum([
+  "lutut",
+  "engkel",
+  "paha",
+  "kepala",
+  "bahu",
+  "lainnya",
+]);
+
+export const injurySeveritySchema = z.enum(["ringan", "sedang", "berat"]);
+
+export const injuryStatusSchema = z.enum([
+  "pending",
+  "reviewed",
+  "recovering",
+  "recovered",
+]);
+
+export const injuryReferralSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  type: z.enum(["RS Olahraga", "Fisioterapi", "Klinik Umum"]),
+  distance: z.string().optional(),
+  address: z.string().optional(),
+  phone: z.string().optional(),
+  specialty: z.string().optional(),
+});
+
+export const injuryRecommendationSchema = z.object({
+  note: z.string(),
+  coach_name: z.string(),
+  created_at: z.string(),
+  referrals: z.array(injuryReferralSchema).optional().default([]),
+});
+
+export const injuryReportSchema = z.object({
+  id: z.string(),
+  student_id: z.string(),
+  student_name: z.string(),
+  student_class: z.string(),
+  student_avatar: z.string().nullable().optional(),
+  category_id: injuryCategoryIdSchema,
+  occurred_on: z.string(),
+  severity: injurySeveritySchema,
+  description: z.string(),
+  can_train: z.boolean(),
+  status: injuryStatusSchema,
+  recommendation: injuryRecommendationSchema.nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+}).passthrough();
+
+export const injuryListResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string().optional(),
+  data: z.array(injuryReportSchema),
+});
+
+export const injuryMutationResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string().optional(),
+  data: injuryReportSchema,
+});
+
+export const createInjuryPayloadSchema = z.object({
+  student_id: z.string(),
+  student_name: z.string(),
+  student_class: z.string().optional(),
+  student_avatar: z.string().nullable().optional(),
+  category_id: injuryCategoryIdSchema,
+  occurred_on: z.string().min(1),
+  severity: injurySeveritySchema,
+  description: z.string().trim().min(1),
+  can_train: z.boolean(),
+});
+
+export const recommendInjuryPayloadSchema = z.object({
+  note: z.string().trim().min(1),
+  coach_name: z.string().optional(),
+  referrals: z.array(injuryReferralSchema).optional(),
+});
+
+export type InjuryCategoryId = z.infer<typeof injuryCategoryIdSchema>;
+export type InjurySeverity = z.infer<typeof injurySeveritySchema>;
+export type InjuryStatus = z.infer<typeof injuryStatusSchema>;
+export type InjuryReferral = z.infer<typeof injuryReferralSchema>;
+export type InjuryRecommendation = z.infer<typeof injuryRecommendationSchema>;
+export type InjuryReport = z.infer<typeof injuryReportSchema>;
+export type InjuryListResponse = z.infer<typeof injuryListResponseSchema>;
+export type InjuryMutationResponse = z.infer<typeof injuryMutationResponseSchema>;
+export type CreateInjuryPayload = z.infer<typeof createInjuryPayloadSchema>;
+export type RecommendInjuryPayload = z.infer<typeof recommendInjuryPayloadSchema>;
