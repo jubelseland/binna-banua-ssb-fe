@@ -12,13 +12,21 @@ import {
   ChevronLeft,
   ChevronRight,
   Check,
+  CheckCircle2,
   CalendarDays,
   Trophy,
   MapPin,
   Clock,
   User,
+  Users,
   BookOpen,
+  X,
 } from "lucide-react";
+import { useTranslation } from "@/store/i18n-store";
+import type { DictionaryKey } from "@/lib/i18n/dictionaries";
+import { useSessionMaterial } from "@/lib/api/materials/use-materials";
+import type { TrainingMaterial } from "@/lib/api/materials/materials.schemas";
+import { looksLikeHtml, stripHtml } from "@/lib/api/materials/materials.catalog";
 
 // =========================================================
 // TYPES & CONSTANTS
@@ -131,7 +139,13 @@ function resolveSessionMateri(sch: any): string {
     sch.description;
 
   if (typeof raw === "string" && raw.trim() && !isUuid(raw)) {
-    return raw.trim();
+    const trimmed = raw.trim();
+    if (/<\/?[a-z][\s\S]*>/i.test(trimmed)) {
+      const plain = trimmed.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+      if (plain && !isUuid(plain)) return plain;
+    } else {
+      return trimmed;
+    }
   }
   if (Array.isArray(raw) && raw.length > 0) {
     const first = raw[0];
@@ -341,7 +355,25 @@ function MonthCalendarView({
   );
 }
 
-function SessionCardItem({ item, isSelected }: { item: TrainingSession; isSelected: boolean }) {
+function sessionStatusLabel(status: TrainingSession["status"], t: (key: DictionaryKey) => string) {
+  if (status === "cancelled") return t("student_schedule_status_cancelled");
+  if (status === "opened") return t("student_schedule_status_opened");
+  if (status === "completed") return t("student_schedule_status_completed");
+  return t("student_schedule_status_material");
+}
+
+function SessionCardItem({
+  item,
+  isSelected,
+  onOpenMateri,
+}: {
+  item: TrainingSession;
+  isSelected: boolean;
+  onOpenMateri: (item: TrainingSession) => void;
+}) {
+  const { t } = useTranslation();
+  const hasMateri = Boolean(item.materi && item.materi !== "-");
+
   return (
     <div
       className={`bg-white border p-5 rounded-3xl transition-all ${
@@ -370,26 +402,22 @@ function SessionCardItem({ item, isSelected }: { item: TrainingSession; isSelect
           </span>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap justify-end">
-          {item.status === "cancelled" ? (
-            <span className="bg-rose-50 text-rose-700 font-semibold text-[10px] px-2 py-0.5 rounded-full border border-rose-200">
-              Sesi Dibatalkan
-            </span>
-          ) : item.status === "opened" ? (
-            <span className="bg-amber-50 text-amber-700 font-semibold text-[10px] px-2 py-0.5 rounded-full border border-amber-200">
-              Sesi Dibuka
-            </span>
-          ) : item.status === "completed" ? (
-            <span className="bg-emerald-50 text-emerald-700 font-semibold text-[10px] px-2 py-0.5 rounded-full border border-emerald-200">
-              Sesi Selesai
-            </span>
-          ) : (
-            <span className="bg-sky-50 text-sky-700 font-semibold text-[10px] px-2 py-0.5 rounded-full border border-sky-200">
-              Materi Latihan
-            </span>
-          )}
+          <span
+            className={`font-semibold text-[10px] px-2 py-0.5 rounded-full border ${
+              item.status === "cancelled"
+                ? "bg-rose-50 text-rose-700 border-rose-200"
+                : item.status === "opened"
+                ? "bg-amber-50 text-amber-700 border-amber-200"
+                : item.status === "completed"
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                : "bg-sky-50 text-sky-700 border-sky-200"
+            }`}
+          >
+            {sessionStatusLabel(item.status, t)}
+          </span>
           {item.isToday && (
             <span className="bg-slate-100 text-slate-700 font-semibold text-[10px] px-2 py-0.5 rounded-full border border-slate-200">
-              Hari Ini
+              {t("student_schedule_today")}
             </span>
           )}
         </div>
@@ -409,23 +437,273 @@ function SessionCardItem({ item, isSelected }: { item: TrainingSession; isSelect
         <div className="flex items-center text-slate-700 font-semibold pt-1">
           <User className="w-4 h-4 text-amber-500 mr-2 flex-shrink-0" />
           <span>
-            Pelatih Pembina: <strong className="text-slate-900">{item.coach}</strong>
+            {t("student_schedule_coach_label")}: <strong className="text-slate-900">{item.coach}</strong>
           </span>
         </div>
 
-        <div className="flex items-center text-slate-700 font-semibold pt-1">
-          <BookOpen className="w-4 h-4 text-sky-500 mr-2 flex-shrink-0" />
-          <span>
-            Materi: <strong className="text-slate-900">{item.materi}</strong>
-          </span>
-        </div>
+        {hasMateri ? (
+          <button
+            type="button"
+            onClick={() => onOpenMateri(item)}
+            className="flex items-center w-full text-left text-slate-700 font-semibold pt-1 rounded-xl hover:bg-sky-50/80 active:scale-[0.99] transition-all cursor-pointer -mx-1 px-1 py-1"
+            aria-label={t("student_schedule_materi_open")}
+          >
+            <BookOpen className="w-4 h-4 text-sky-500 mr-2 flex-shrink-0" />
+            <span className="flex-1 min-w-0">
+              {t("student_schedule_materi_label")}:{" "}
+              <strong className="text-sky-700 underline decoration-sky-300 underline-offset-2">
+                {item.materi}
+              </strong>
+            </span>
+            <ChevronRight className="w-4 h-4 text-sky-500 flex-shrink-0 ml-1" />
+          </button>
+        ) : (
+          <div className="flex items-center text-slate-700 font-semibold pt-1">
+            <BookOpen className="w-4 h-4 text-sky-500 mr-2 flex-shrink-0" />
+            <span>
+              {t("student_schedule_materi_label")}: <strong className="text-slate-900">{item.materi}</strong>
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="pt-3 mt-3 border-t border-slate-50 flex items-center">
-        <span className="bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1 rounded-xl">
-          👥 {item.ku}
+        <span className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1 rounded-xl">
+          <Users className="w-3.5 h-3.5 text-slate-500" />
+          {item.ku}
         </span>
       </div>
+    </div>
+  );
+}
+
+const MATERI_HTML_TAGS = new Set([
+  "P",
+  "BR",
+  "STRONG",
+  "B",
+  "EM",
+  "I",
+  "U",
+  "S",
+  "UL",
+  "OL",
+  "LI",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "BLOCKQUOTE",
+  "A",
+  "SPAN",
+  "DIV",
+  "FIGURE",
+  "FIGCAPTION",
+  "IMG",
+  "TABLE",
+  "THEAD",
+  "TBODY",
+  "TR",
+  "TH",
+  "TD",
+  "HR",
+  "SUB",
+  "SUP",
+]);
+
+function sanitizeMateriHtml(dirty: string): string {
+  if (typeof window === "undefined") return stripHtml(dirty);
+  const doc = new DOMParser().parseFromString(dirty, "text/html");
+
+  const walk = (node: Node) => {
+    for (const child of Array.from(node.childNodes)) {
+      if (child.nodeType !== Node.ELEMENT_NODE) continue;
+      const el = child as HTMLElement;
+      if (!MATERI_HTML_TAGS.has(el.tagName)) {
+        const text = doc.createTextNode(el.textContent || "");
+        node.replaceChild(text, el);
+        continue;
+      }
+
+      for (const attr of Array.from(el.attributes)) {
+        const name = attr.name.toLowerCase();
+        if (name.startsWith("on") || name === "style" || name === "class") {
+          el.removeAttribute(attr.name);
+          continue;
+        }
+        if (el.tagName === "A" && name === "href") {
+          const href = attr.value.trim();
+          if (!/^(https?:|mailto:|#|\/)/i.test(href)) {
+            el.removeAttribute("href");
+          } else {
+            el.setAttribute("target", "_blank");
+            el.setAttribute("rel", "noopener noreferrer");
+          }
+          continue;
+        }
+        if (el.tagName === "IMG" && (name === "src" || name === "alt")) {
+          if (name === "src" && !/^(https?:|\/)/i.test(attr.value.trim())) {
+            el.removeAttribute("src");
+          }
+          continue;
+        }
+        if (!["href", "src", "alt", "target", "rel"].includes(name)) {
+          el.removeAttribute(attr.name);
+        }
+      }
+      walk(el);
+    }
+  };
+
+  walk(doc.body);
+  return doc.body.innerHTML;
+}
+
+function MateriRichText({ content }: { content: string }) {
+  const html = looksLikeHtml(content) ? sanitizeMateriHtml(content) : "";
+
+  if (!looksLikeHtml(content)) {
+    return (
+      <p className="text-sm font-medium text-slate-700 leading-relaxed whitespace-pre-wrap break-words">
+        {content}
+      </p>
+    );
+  }
+
+  return (
+    <div
+      className="materi-richtext text-sm text-slate-700 leading-relaxed break-words"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+}
+
+function MateriDetailView({
+  session,
+  material,
+  isLoading,
+}: {
+  session: TrainingSession;
+  material: TrainingMaterial | null | undefined;
+  isLoading: boolean;
+}) {
+  const { t } = useTranslation();
+  const title = material?.title || session.materi;
+  const body = [material?.objective, material?.description, material?.notes].find((value) => {
+    if (!value?.trim()) return false;
+    if (looksLikeHtml(value)) return true;
+    return value.trim() !== title.trim();
+  });
+  const steps = material?.steps ?? [];
+  const equipment = material?.equipment ?? [];
+  const hasBody = Boolean(body?.trim() || steps.length > 0 || equipment.length > 0);
+
+  return (
+    <div className="p-5 max-w-lg mx-auto w-full space-y-4 animate-in slide-in-from-right-4 fade-in duration-200">
+      <div className="bg-white border border-slate-100 p-5 rounded-3xl shadow-[0_2px_12px_rgba(0,0,0,0.02)] space-y-3">
+        <div className="inline-flex items-center gap-1.5 bg-sky-50 text-sky-700 text-[10px] font-bold px-2.5 py-1 rounded-full border border-sky-100 uppercase tracking-wider">
+          <BookOpen className="w-3.5 h-3.5" />
+          {t("student_schedule_detail_label")}
+        </div>
+        <h2 className="text-lg font-bold text-slate-900 leading-tight">{title}</h2>
+        <div className="space-y-2 text-xs text-slate-600 font-medium pt-1">
+          <div className="flex items-center">
+            <Calendar className="w-4 h-4 text-sky-500 mr-2 flex-shrink-0" />
+            <span>
+              {session.dayName}, {session.fullDate}
+            </span>
+          </div>
+          <div className="flex items-center">
+            <Clock className="w-4 h-4 text-sky-500 mr-2 flex-shrink-0" />
+            <span>{session.time}</span>
+          </div>
+          <div className="flex items-center">
+            <MapPin className="w-4 h-4 text-rose-500 mr-2 flex-shrink-0" />
+            <span>{session.location}</span>
+          </div>
+          <div className="flex items-center">
+            <User className="w-4 h-4 text-amber-500 mr-2 flex-shrink-0" />
+            <span>
+              {t("student_schedule_coach_label")}: <strong className="text-slate-900">{session.coach}</strong>
+            </span>
+          </div>
+        </div>
+        <div className="pt-1">
+          <span className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1 rounded-xl">
+            <Users className="w-3.5 h-3.5 text-slate-500" />
+            {session.ku}
+          </span>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="bg-white border border-slate-100 rounded-3xl p-5 space-y-3">
+          <p className="sr-only">{t("student_schedule_detail_loading")}</p>
+          <div className="h-4 w-28 bg-slate-200/80 rounded-md animate-pulse" />
+          <div className="h-20 bg-slate-100 rounded-2xl animate-pulse" />
+          <div className="h-12 bg-slate-100 rounded-2xl animate-pulse" />
+          <div className="h-12 bg-slate-100 rounded-2xl animate-pulse" />
+        </div>
+      ) : !hasBody ? (
+        <div className="bg-white border border-slate-200/80 rounded-3xl p-8 text-center space-y-2 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center mx-auto border border-sky-100">
+            <BookOpen className="w-6 h-6" />
+          </div>
+          <p className="text-xs text-slate-500">{t("student_schedule_detail_empty")}</p>
+        </div>
+      ) : (
+        <div className="bg-white border border-slate-100 rounded-3xl p-5 shadow-[0_2px_12px_rgba(0,0,0,0.02)] space-y-4">
+          {body?.trim() && (
+            <div>
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-2">
+                {t("student_schedule_detail_objective")}
+              </span>
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 min-h-0">
+                <MateriRichText content={body} />
+              </div>
+            </div>
+          )}
+
+          {steps.length > 0 && (
+            <div className="space-y-3">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                {t("student_schedule_detail_steps")}
+              </span>
+              {steps.map((step, idx) => (
+                <div
+                  key={`${idx}-${step.slice(0, 24)}`}
+                  className="flex items-start space-x-3 bg-white border border-slate-200 p-3.5 rounded-2xl text-xs sm:text-sm text-slate-700 font-medium leading-relaxed"
+                >
+                  <div className="w-5 h-5 rounded-full bg-emerald-50 flex items-center justify-center shrink-0 border border-emerald-100 mt-0.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <MateriRichText content={step} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {equipment.length > 0 && (
+            <div>
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-2">
+                {t("student_schedule_detail_equipment")}
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {equipment.map((item) => (
+                  <span
+                    key={item}
+                    className="bg-slate-100 text-slate-700 text-[11px] font-semibold px-2.5 py-1 rounded-xl"
+                  >
+                    {item}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -435,10 +713,17 @@ function SessionCardItem({ item, isSelected }: { item: TrainingSession; isSelect
 // =========================================================
 export default function StudentSchedulePage() {
   const router = useRouter();
+  const { t } = useTranslation();
 
   const [filterScope, setFilterScope] = useState<FilterScope>("weekly");
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const [selectedMateriSession, setSelectedMateriSession] = useState<TrainingSession | null>(null);
+
+  const { data: materialDetail, isLoading: isMaterialLoading } = useSessionMaterial(
+    selectedMateriSession?.id,
+    { title: selectedMateriSession?.materi }
+  );
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -628,6 +913,8 @@ export default function StudentSchedulePage() {
 
       if (!kuName || isUuid(kuName)) {
         kuName = "-";
+      } else {
+        kuName = kuName.replace(/\p{Extended_Pictographic}/gu, "").replace(/\s+/g, " ").trim() || "-";
       }
 
       const coach = resolveSessionCoach(sch);
@@ -797,20 +1084,27 @@ export default function StudentSchedulePage() {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center space-x-2.5 sm:space-x-3.5 min-w-0 flex-1">
             <button
-              onClick={() => router.push("/siswa/dashboard")}
+              onClick={() => {
+                if (selectedMateriSession) {
+                  setSelectedMateriSession(null);
+                  return;
+                }
+                router.push("/siswa/dashboard");
+              }}
               className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all shadow-xs cursor-pointer flex-shrink-0"
-              aria-label="Kembali ke Dashboard"
+              aria-label="Kembali"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
             <div className="min-w-0">
               <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-tight whitespace-nowrap">
-                Jadwal Latihan
+                {selectedMateriSession ? t("student_schedule_detail_title") : t("student_schedule_title")}
               </h1>
             </div>
           </div>
 
           {/* DROPDOWN FILTERING */}
+          {!selectedMateriSession && (
           <div className="relative flex-shrink-0" ref={dropdownRef}>
             <button
               onClick={() => setIsDropdownOpen((prev) => !prev)}
@@ -897,9 +1191,11 @@ export default function StudentSchedulePage() {
               </div>
             )}
           </div>
+          )}
         </div>
 
         {/* KALENDER INTERAKTIF */}
+        {!selectedMateriSession && (
         <div className="mt-4 animate-in fade-in duration-200">
           {filterScope === "weekly" && (
             <div className="bg-slate-50/80 border border-slate-100 rounded-3xl p-4 shadow-xs">
@@ -1042,9 +1338,16 @@ export default function StudentSchedulePage() {
             />
           )}
         </div>
+        )}
       </div>
 
-      {/* DAFTAR JADWAL SESI */}
+      {selectedMateriSession ? (
+        <MateriDetailView
+          session={selectedMateriSession}
+          material={materialDetail}
+          isLoading={isMaterialLoading}
+        />
+      ) : (
       <div className="p-5 max-w-lg mx-auto w-full space-y-5">
         <div className="space-y-4 animate-in fade-in duration-200">
           {filteredSessions.length === 0 ? (
@@ -1089,7 +1392,7 @@ export default function StudentSchedulePage() {
                     title="Reset filter dan tampilkan semua jadwal"
                   >
                     <span>Filter: {selectedDay}</span>
-                    <span className="text-sky-500 hover:text-sky-800 font-bold ml-1 text-xs">✕</span>
+                    <X className="w-3 h-3 text-sky-500 ml-1" />
                   </button>
                 ) : (
                   <span className="text-[11px] text-slate-400 font-medium flex-shrink-0">
@@ -1103,12 +1406,17 @@ export default function StudentSchedulePage() {
                   key={item.id}
                   item={item}
                   isSelected={item.sessionDate === selectedDay}
+                  onOpenMateri={(item) => {
+                    setSelectedMateriSession(item);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
                 />
               ))}
             </>
           )}
         </div>
       </div>
+      )}
 
       <MobileDock />
     </div>
