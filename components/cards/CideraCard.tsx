@@ -1,5 +1,5 @@
 import React from "react";
-import { Building2, MapPin, Phone, Stethoscope, ChevronRight } from "lucide-react";
+import { Building2, MapPin, Phone, Stethoscope } from "lucide-react";
 
 export interface HospitalRecord {
   id: string;
@@ -45,21 +45,27 @@ export function HospitalCard({ hospital, onContact }: HospitalCardProps) {
           </div>
         </div>
         <div className="flex flex-col items-end">
-          <span className="text-[11px] font-bold text-slate-500 bg-slate-50 px-2 py-1 rounded-lg">
-            {hospital.distance}
-          </span>
+          {hospital.distance ? (
+            <span className="text-[11px] font-bold text-slate-500 bg-slate-50 px-2 py-1 rounded-lg">
+              {hospital.distance}
+            </span>
+          ) : null}
         </div>
       </div>
 
       <div className="space-y-1.5 mb-4">
-        <div className="flex items-start gap-2 text-slate-500">
-          <Stethoscope className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-slate-400" />
-          <span className="text-xs leading-snug font-medium">{hospital.specialty}</span>
-        </div>
-        <div className="flex items-start gap-2 text-slate-500">
-          <MapPin className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-slate-400" />
-          <span className="text-xs leading-snug">{hospital.address}</span>
-        </div>
+        {hospital.specialty ? (
+          <div className="flex items-start gap-2 text-slate-500">
+            <Stethoscope className="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-400" />
+            <span className="text-xs leading-snug font-medium">{hospital.specialty}</span>
+          </div>
+        ) : null}
+        {hospital.address && hospital.address !== "-" ? (
+          <div className="flex items-start gap-2 text-slate-500">
+            <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-400" />
+            <span className="text-xs leading-snug">{hospital.address}</span>
+          </div>
+        ) : null}
       </div>
 
       <button

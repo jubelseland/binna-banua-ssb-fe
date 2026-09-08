@@ -7,7 +7,6 @@ import { MobileDock } from "@/components/layouts/mobile-dock";
 import {
   ArrowLeft,
   AlertCircle,
-  CheckCircle2,
   CreditCard,
   QrCode,
   Sparkles,
@@ -15,118 +14,41 @@ import {
   Copy,
   Check,
   ShieldCheck,
-  Lock,
+  Zap,
 } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
-
-import { SppCard, BillItem, HistoryBillItem } from "@/components/cards/SppCard";
-
-interface PaymentMethod {
-  id: string;
-  name: string;
-  type: "bank" | "qris";
-  logo: string;
-  description: string;
-}
+import { SppCard } from "@/components/cards/SppCard";
+import {
+  formatIdr,
+  formatPaymentDate,
+  formatVaNumber,
+  getMethodDescriptionKey,
+  getPaymentVaNumber,
+  sumPendingAmount,
+} from "@/lib/api/payments/payments.catalog";
+import type { PaymentBill, PaymentMethod } from "@/lib/api/payments/payments.schemas";
+import { useConfirmPayment, useStudentPayments } from "@/lib/api/payments/use-payments";
 
 export default function StudentPaymentPage() {
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
+  const { data, isLoading } = useStudentPayments();
+  const confirmPayment = useConfirmPayment();
 
-  // STATE MANAGEMENT UNTUK MULTI-VIEW & DATA
+  const pendingBills = data?.pending ?? [];
+  const historyBills = data?.history ?? [];
+  const paymentMethods = data?.methods ?? [];
+  const totalDue = sumPendingAmount(pendingBills);
+
   const [currentView, setCurrentView] = useState<"list" | "checkout" | "instruction">("list");
   const [activeTab, setActiveTab] = useState<"tagihan" | "riwayat">("tagihan");
-  const [selectedBill, setSelectedBill] = useState<BillItem | null>(null);
+  const [selectedBill, setSelectedBill] = useState<PaymentBill | null>(null);
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null);
   const [copied, setCopied] = useState(false);
 
-  // Daftar Metode Pembayaran (Menggunakan foto dummy di public + QRIS)
-  const paymentMethods: PaymentMethod[] = [
-    {
-      id: "qris",
-      name: "QRIS (Semua Dompet Digital)",
-      type: "qris",
-      logo: "qris",
-      description: "student_spp_method_desc_digital",
-    },
-    {
-      id: "bca",
-      name: "BCA Virtual Account",
-      type: "bank",
-      logo: "/bca.png",
-      description: "student_spp_method_desc_auto",
-    },
-    {
-      id: "bni",
-      name: "BNI Virtual Account",
-      type: "bank",
-      logo: "/bni.png",
-      description: "student_spp_method_desc_auto",
-    },
-    {
-      id: "bri",
-      name: "BRI Virtual Account / BRIVA",
-      type: "bank",
-      logo: "/bri.png",
-      description: "student_spp_method_desc_auto",
-    },
-    {
-      id: "btn",
-      name: "BTN Virtual Account",
-      type: "bank",
-      logo: "/btn.png",
-      description: "student_spp_method_desc_auto",
-    },
-  ];
-
-  // Data Dummy untuk presentasi
-  const [pendingBills, setPendingBills] = useState<BillItem[]>([
-    {
-      id: "spp-08",
-      title: "SPP Bulan Agustus 2026 - Kelas U-17",
-      dueDate: "10 Agustus 2026",
-      amount: "Rp 200.000",
-      type: "Rutinitas Bulanan",
-      isUrgent: true,
-    },
-    {
-      id: "turnamen-gub",
-      title: "Registrasi Piala Gubernur U-17",
-      dueDate: "15 Agustus 2026",
-      amount: "Rp 150.000",
-      type: "Event SSB",
-      isUrgent: false,
-    },
-  ]);
-
-  const [historyBills, setHistoryBills] = useState([
-    {
-      id: "spp-07",
-      title: "SPP Bulan Juli 2026 - Kelas U-12",
-      paidDate: "02 Juli 2026",
-      amount: "Rp 200.000",
-      method: "QRIS BCA",
-    },
-    {
-      id: "jersey-kit",
-      title: "Kit Jersey Resmi SSB (Home & Away)",
-      paidDate: "18 Juni 2026",
-      amount: "Rp 350.000",
-      method: "Transfer Bank Mandiri",
-    },
-    {
-      id: "spp-06",
-      title: "SPP Bulan Juni 2026 - Kelas U-12",
-      paidDate: "03 Juni 2026",
-      amount: "Rp 200.000",
-      method: "QRIS GoPay",
-    },
-  ]);
-
-  // AKSI DAN ALUR NAVIGASI VIEW
-  const handleStartPay = (bill: BillItem) => {
+  const handleStartPay = (bill: PaymentBill) => {
     setSelectedBill(bill);
-    setSelectedMethod(paymentMethods[0]); // Secara default terpilih QRIS
+    setSelectedMethod(paymentMethods[0] ?? null);
     setCurrentView("checkout");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -141,20 +63,18 @@ export default function StudentPaymentPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleFinishPayment = () => {
+  const handleFinishPayment = async () => {
     if (!selectedBill || !selectedMethod) return;
 
-    setPendingBills((prev) => prev.filter((item) => item.id !== selectedBill.id));
-    setHistoryBills((prev) => [
-      {
-        id: selectedBill.id,
-        title: selectedBill.title,
-        paidDate: "Hari Ini",
-        amount: selectedBill.amount,
-        method: selectedMethod.name,
-      },
-      ...prev,
-    ]);
+    try {
+      await confirmPayment.mutateAsync({
+        billId: selectedBill.id,
+        payload: { method_id: selectedMethod.id },
+      });
+    } catch {
+      toast.error(t("student_spp_toast_confirm_error"));
+      return;
+    }
 
     toast.success(t("student_spp_toast_success_title"), {
       description: t("student_spp_toast_success_desc").replace("{title}", selectedBill.title),
@@ -163,11 +83,15 @@ export default function StudentPaymentPage() {
 
     setActiveTab("riwayat");
     setCurrentView("list");
+    setSelectedBill(null);
+    setSelectedMethod(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleCopyVA = () => {
-    navigator.clipboard.writeText("8002018492841029");
+    const va = getPaymentVaNumber(selectedMethod);
+    if (!va) return;
+    navigator.clipboard.writeText(va);
     setCopied(true);
     toast.success(t("student_spp_toast_copied"));
     setTimeout(() => setCopied(false), 3000);
@@ -185,9 +109,10 @@ export default function StudentPaymentPage() {
     router.push("/siswa/dashboard");
   };
 
+  const vaNumber = getPaymentVaNumber(selectedMethod);
+
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
-      {/* HEADER DINAMIS SESUAI KONDISI VIEW */}
       <div className="bg-white px-5 pt-7 pb-4 sticky top-0 z-30 shadow-xs border-b border-slate-100 transition-all">
         <div className={`flex items-center space-x-3.5 ${currentView === "list" ? "mb-4" : ""}`}>
           <button
@@ -206,7 +131,6 @@ export default function StudentPaymentPage() {
           </div>
         </div>
 
-        {/* INTERACTIVE TABS */}
         {currentView === "list" && (
           <div className="bg-slate-100 p-1.5 rounded-2xl flex items-center justify-between animate-in fade-in duration-200">
             <button
@@ -233,17 +157,25 @@ export default function StudentPaymentPage() {
         )}
       </div>
 
-      {/* CONTENT WRAPPER */}
       <div className="p-5 max-w-lg mx-auto w-full space-y-5">
-        
-        {/* ========================================================= */}
-        {/* VIEW 1: DAFTAR TAGIHAN & RIWAYAT */}
-        {/* ========================================================= */}
         {currentView === "list" && (
           <div className="space-y-5 animate-in slide-in-from-left-4 fade-in duration-200">
-            {activeTab === "tagihan" ? (
+            {isLoading ? (
+              <div className="space-y-5">
+                <p className="sr-only">{t("student_spp_loading")}</p>
+                <div className="h-40 rounded-[24px] bg-slate-200/70 animate-pulse" />
+                <div className="space-y-3">
+                  <div className="h-4 w-40 bg-slate-200/80 rounded-md animate-pulse" />
+                  {Array.from({ length: 2 }).map((_, index) => (
+                    <div
+                      key={index}
+                      className="h-24 bg-white rounded-2xl border border-slate-100 animate-pulse"
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : activeTab === "tagihan" ? (
               <>
-                {/* SUMMARY HERO CARD */}
                 <div className="relative w-full rounded-[24px] bg-gradient-to-r from-rose-600 via-red-600 to-amber-600 p-6 text-white shadow-sm overflow-hidden transition-all duration-200">
                   <div className="absolute right-[-20px] bottom-[-20px] opacity-15 pointer-events-none transform -rotate-12">
                     <CreditCard className="w-48 h-48 text-white" />
@@ -257,19 +189,20 @@ export default function StudentPaymentPage() {
                     </div>
 
                     <div className="text-2xl sm:text-3xl font-bold tracking-tight drop-shadow mb-4">
-                      {pendingBills.length > 0 ? "Rp 350.000" : "Rp 0"}
+                      {formatIdr(totalDue)}
                     </div>
 
                     <div className="flex items-center space-x-2 w-full">
                       <span className="bg-rose-950/40 text-rose-100 px-3 py-1.5 rounded-xl text-xs font-medium border border-rose-400/30 flex items-center space-x-1.5 shadow-xs">
                         <AlertCircle className="w-4 h-4 text-yellow-300 flex-shrink-0" />
-                        <span>{pendingBills.length} {t("student_spp_active_bills")}</span>
+                        <span>
+                          {pendingBills.length} {t("student_spp_active_bills")}
+                        </span>
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {/* BILLING LIST ITEMS */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between text-xs font-medium text-slate-400 px-1">
                     <span>{t("student_spp_list_detail_title")}</span>
@@ -289,39 +222,45 @@ export default function StudentPaymentPage() {
                 </div>
               </>
             ) : (
-              /* TAB RIWAYAT LUNAS */
               <div className="space-y-3">
                 <div className="flex items-center justify-between text-xs font-medium text-slate-400 px-1">
                   <span>{t("student_spp_history_title")}</span>
-                  <span>{t("student_spp_history_total").replace("{count}", historyBills.length.toString())}</span>
+                  <span>
+                    {t("student_spp_history_total").replace("{count}", historyBills.length.toString())}
+                  </span>
                 </div>
 
-                {historyBills.map((item) => (
-                  <SppCard key={item.id} variant="history" historyBill={item as HistoryBillItem} />
-                ))}
+                {historyBills.length === 0 ? (
+                  <div className="bg-white rounded-2xl p-8 text-center border border-slate-100 shadow-xs">
+                    <p className="text-sm font-semibold text-slate-700">{t("student_spp_history_empty_title")}</p>
+                    <p className="text-xs text-slate-400 mt-1">{t("student_spp_history_empty_desc")}</p>
+                  </div>
+                ) : (
+                  historyBills.map((item) => (
+                    <SppCard key={item.id} variant="history" historyBill={item} />
+                  ))
+                )}
               </div>
             )}
           </div>
         )}
 
-        {/* ========================================================= */}
-        {/* VIEW 2: CHECKOUT & PILIH METODE */}
-        {/* ========================================================= */}
         {currentView === "checkout" && selectedBill && (
           <div className="space-y-5 animate-in slide-in-from-right-4 fade-in duration-200">
             <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-sm relative overflow-hidden">
               <div className="absolute right-0 top-0 w-32 h-32 bg-sky-500/10 rounded-full blur-xl pointer-events-none" />
-              
+
               <div className="flex justify-between items-start border-b border-slate-800 pb-3.5 mb-3.5">
                 <div>
                   <span className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider block">
                     {t("student_spp_checkout_detail")}
                   </span>
-                  <h3 className="text-sm font-bold text-white mt-1">
-                    {selectedBill.title}
-                  </h3>
+                  <h3 className="text-sm font-bold text-white mt-1">{selectedBill.title}</h3>
                   <span className="text-xs text-rose-400 font-medium mt-0.5 block">
-                    {t("student_spp_checkout_due").replace("{date}", selectedBill.dueDate)}
+                    {t("student_spp_checkout_due").replace(
+                      "{date}",
+                      formatPaymentDate(selectedBill.due_date, lang)
+                    )}
                   </span>
                 </div>
               </div>
@@ -329,12 +268,11 @@ export default function StudentPaymentPage() {
               <div className="flex justify-between items-center">
                 <span className="text-xs font-medium text-slate-300">{t("student_spp_checkout_total")}</span>
                 <span className="text-xl sm:text-2xl font-bold text-sky-400">
-                  {selectedBill.amount}
+                  {formatIdr(selectedBill.amount)}
                 </span>
               </div>
             </div>
 
-            {/* DAFTAR PILIHAN METODE BAYAR */}
             <div className="space-y-3">
               <span className="text-xs font-medium text-slate-400 px-1 block">
                 {t("student_spp_choose_method")}
@@ -369,11 +307,9 @@ export default function StudentPaymentPage() {
                         </div>
 
                         <div className="flex flex-col">
-                          <span className="text-sm font-bold text-slate-800">
-                            {method.name}
-                          </span>
+                          <span className="text-sm font-bold text-slate-800">{method.name}</span>
                           <span className="text-[11px] font-normal text-slate-400 mt-0.5">
-                            {t(method.description as any)}
+                            {t(getMethodDescriptionKey(method))}
                           </span>
                         </div>
                       </div>
@@ -398,20 +334,18 @@ export default function StudentPaymentPage() {
                 onClick={handleProceedPayment}
                 className="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-sky-600 text-white font-semibold text-sm shadow-sm transition-all active:scale-98 cursor-pointer flex items-center justify-center space-x-2"
               >
-                <span>{t("student_spp_continue_with")} {selectedMethod?.name.split(" ")[0]}</span>
+                <span>
+                  {t("student_spp_continue_with")} {selectedMethod?.name.split(" ")[0]}
+                </span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           </div>
         )}
 
-        {/* ========================================================= */}
-        {/* VIEW 3: INSTRUKSI PEMBAYARAN */}
-        {/* ========================================================= */}
         {currentView === "instruction" && selectedBill && selectedMethod && (
           <div className="space-y-5 animate-in scale-in-95 fade-in duration-200">
             <div className="bg-white border border-slate-100 rounded-[24px] p-6 text-center shadow-sm space-y-5 relative overflow-hidden">
-              
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200/60 text-amber-700 text-xs font-semibold">
                 <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
                 {t("student_spp_waiting_payment")}
@@ -422,11 +356,17 @@ export default function StudentPaymentPage() {
                   {selectedMethod.type === "qris" ? (
                     <QrCode className="w-8 h-8 text-slate-800" />
                   ) : (
-                    <img src={selectedMethod.logo} alt={selectedMethod.name} className="max-h-8 object-contain" />
+                    <img
+                      src={selectedMethod.logo}
+                      alt={selectedMethod.name}
+                      className="max-h-8 object-contain"
+                    />
                   )}
                 </div>
                 <h2 className="text-base font-bold text-slate-800">{selectedMethod.name}</h2>
-                <p className="text-xs text-slate-400 font-normal">{t("student_spp_bill_label")} {selectedBill.title}</p>
+                <p className="text-xs text-slate-400 font-normal">
+                  {t("student_spp_bill_label")} {selectedBill.title}
+                </p>
               </div>
 
               <div className="border-t border-b border-slate-100 py-4 my-3">
@@ -434,7 +374,7 @@ export default function StudentPaymentPage() {
                   {t("student_spp_total_to_pay")}
                 </span>
                 <div className="text-2xl sm:text-3xl font-bold text-sky-600 mt-1">
-                  {selectedBill.amount}
+                  {formatIdr(selectedBill.amount)}
                 </div>
               </div>
 
@@ -450,9 +390,11 @@ export default function StudentPaymentPage() {
               ) : (
                 <div className="bg-slate-50 border border-slate-200/80 p-4 rounded-2xl max-w-sm mx-auto flex items-center justify-between">
                   <div className="text-left">
-                    <span className="text-[11px] font-semibold text-slate-400 block uppercase">{t("student_spp_va_number")}</span>
+                    <span className="text-[11px] font-semibold text-slate-400 block uppercase">
+                      {t("student_spp_va_number")}
+                    </span>
                     <span className="text-base sm:text-lg font-bold text-slate-900 font-mono tracking-wider mt-0.5 block">
-                      8002 0184 9284 1029
+                      {formatVaNumber(vaNumber)}
                     </span>
                   </div>
                   <button
@@ -465,24 +407,24 @@ export default function StudentPaymentPage() {
                 </div>
               )}
 
-              <div className="text-xs text-slate-400 font-normal pt-1">
-                {t("student_spp_validation_notice")}
+              <div className="text-xs text-slate-400 font-normal pt-1 flex items-start justify-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-amber-500 mt-0.5 flex-shrink-0" aria-hidden />
+                <span>{t("student_spp_validation_notice")}</span>
               </div>
 
               <div className="pt-2">
                 <button
                   onClick={handleFinishPayment}
-                  className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition-all active:scale-98 cursor-pointer flex items-center justify-center space-x-2"
+                  disabled={confirmPayment.isPending}
+                  className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition-all active:scale-98 cursor-pointer flex items-center justify-center space-x-2 disabled:opacity-70"
                 >
                   <ShieldCheck className="w-5 h-5" />
                   <span>{t("student_spp_paid_button")}</span>
                 </button>
               </div>
-
             </div>
           </div>
         )}
-
       </div>
 
       <MobileDock />
