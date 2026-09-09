@@ -146,7 +146,60 @@ export function useScanAttendanceQr() {
       queryClient.invalidateQueries({ queryKey: ["student", "sessions"] });
       queryClient.invalidateQueries({ queryKey: ["student", "me"] });
       queryClient.invalidateQueries({ queryKey: ["student", "attendance"] });
+      queryClient.invalidateQueries({ queryKey: ["student", "attendance-summary"] });
     },
   });
 }
+
+export function useStudentAttendance(params?: Record<string, any>) {
+  return useQuery({
+    queryKey: ["student", "attendance", params],
+    queryFn: async () => {
+      try {
+        const response = await studentsService.getStudentAttendance(params);
+        if (typeof window !== "undefined") {
+          console.log("[DEBUG Student Attendance API Response]:", response);
+        }
+        return response ?? null;
+      } catch (error) {
+        if (isAxiosError(error)) {
+          console.warn("Gagal mengambil data absensi siswa:", error.response?.data?.message || error.message);
+          return null;
+        }
+        console.warn("Gagal mengambil data absensi siswa:", error);
+        return null;
+      }
+    },
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    retry: 1,
+  });
+}
+
+export function useStudentAttendanceSummary(params?: Record<string, any>) {
+  return useQuery({
+    queryKey: ["student", "attendance-summary", params],
+    queryFn: async () => {
+      try {
+        const response = await studentsService.getStudentAttendanceSummary(params);
+        if (typeof window !== "undefined") {
+          console.log("[DEBUG Student Attendance Summary API Response]:", response);
+        }
+        return response ?? null;
+      } catch (error) {
+        if (isAxiosError(error)) {
+          console.warn("Gagal mengambil ringkasan absensi siswa:", error.response?.data?.message || error.message);
+          return null;
+        }
+        console.warn("Gagal mengambil ringkasan absensi siswa:", error);
+        return null;
+      }
+    },
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    retry: 1,
+  });
+}
+
+
 

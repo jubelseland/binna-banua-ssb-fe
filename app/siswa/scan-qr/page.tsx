@@ -201,10 +201,13 @@ export default function StudentQrScannerPage() {
     return Math.round(Math.min(minViewport * 0.7, 288));
   };
 
-  const handleProcessQr = async (rawCode: string) => {
-    if (!rawCode || isScanningRef.current === false || processingRef.current) {
+  const handleProcessQr = async (rawCode: string, isManual = false) => {
+    if (!rawCode) return;
+    if (!isManual && (!isScanningRef.current || processingRef.current)) {
       return;
     }
+    if (scanMutation.isPending) return;
+
     processingRef.current = true;
     isScanningRef.current = false;
 
@@ -214,62 +217,54 @@ export default function StudentQrScannerPage() {
       navigator.vibrate(80);
     }
 
-    if (scannerRef.current) {
+    // Try to extract clean token string
+    let token = rawCode.trim();
+
+    // 1. If encoded as JSON string (e.g. {"qr_token": "..."} or {"session_id": "..."})
+    if (token.startsWith("{") && token.endsWith("}")) {
       try {
-        if (scannerRef.current.isScanning) {
-          await scannerRef.current.pause(true);
+        const parsed = JSON.parse(token);
+        if (typeof parsed === "object" && parsed !== null) {
+          token =
+            parsed.qr_token ||
+            parsed.session_id ||
+            parsed.code ||
+            parsed.token ||
+            parsed.attendance_qr_code ||
+            token;
         }
       } catch {
-        // ignore pause error
+        // ignore json parse error
       }
-    }
-
-    // Try to extract token or payload if QR is a JSON, URL, or raw string
-    let payload: any = rawCode.trim();
-
-    // 1. If encoded as JSON string (e.g. {"qr_token": "..."})
-    try {
-      if (typeof payload === "string" && payload.startsWith("{") && payload.endsWith("}")) {
-        const parsed = JSON.parse(payload);
-        if (typeof parsed === "object" && parsed !== null) {
-          payload = parsed;
-        }
-      }
-    } catch {
-      // ignore json parse error
     }
 
     // 2. If encoded as a URL (e.g. https://.../scan?qr_token=... or /scan/TOKEN)
-    if (typeof payload === "string") {
+    if (token.startsWith("http://") || token.startsWith("https://") || token.startsWith("/")) {
       try {
-        let url: URL | null = null;
-        if (payload.startsWith("http://") || payload.startsWith("https://")) {
-          url = new URL(payload);
-        } else if (payload.startsWith("/")) {
-          url = new URL(`https://ssb.local${payload}`);
-        }
-
-        if (url) {
-          const queryToken =
-            url.searchParams.get("qr_token") ||
-            url.searchParams.get("token") ||
-            url.searchParams.get("code") ||
-            url.searchParams.get("qr_code");
-          if (queryToken) {
-            payload = queryToken;
-          } else {
-            const segments = url.pathname.split("/").filter(Boolean);
-            if (segments.length > 0) {
-              payload = segments[segments.length - 1];
-            }
+        const url = token.startsWith("/")
+          ? new URL(`https://ssb.local${token}`)
+          : new URL(token);
+        const queryToken =
+          url.searchParams.get("qr_token") ||
+          url.searchParams.get("token") ||
+          url.searchParams.get("code") ||
+          url.searchParams.get("qr_code");
+        if (queryToken) {
+          token = queryToken;
+        } else {
+          const segments = url.pathname.split("/").filter(Boolean);
+          if (segments.length > 0) {
+            token = segments[segments.length - 1];
           }
         }
       } catch {
-        // not a url, keep raw
+        // keep token as is
       }
     }
 
-    scanMutation.mutate(payload, {
+    token = String(token).trim();
+
+    scanMutation.mutate(token, {
       onSuccess: (res: any) => {
         processingRef.current = false;
         const message = res?.message || "Presensi kehadiran berhasil dicatat!";
@@ -287,10 +282,18 @@ export default function StudentQrScannerPage() {
       onError: (err: any) => {
         processingRef.current = false;
         scanAudio.error();
-        const message =
-          err?.message ||
-          err?.response?.data?.message ||
-          "QR ini bukan kode presensi sesi latihan.";
+        console.warn("[Detail Error Scan dari Backend Laravel]:", err?.data || err?.message || err);
+        
+        let message = err?.message || "QR atau kode presensi tidak valid.";
+        if (err?.data?.errors && typeof err.data.errors === "object") {
+          const firstKey = Object.keys(err.data.errors)[0];
+          if (firstKey && Array.isArray(err.data.errors[firstKey]) && err.data.errors[firstKey][0]) {
+            message = err.data.errors[firstKey][0];
+          }
+        } else if (err?.data?.message) {
+          message = err.data.message;
+        }
+
         setScanResult({
           success: false,
           message,
@@ -309,15 +312,9 @@ export default function StudentQrScannerPage() {
   const restartScanner = async () => {
     scanAudio.stopAll();
     processingRef.current = false;
+    isScanningRef.current = true;
     setScanResult(null);
-    if (scannerRef.current && cameraLive) {
-      try {
-        await scannerRef.current.resume();
-        isScanningRef.current = true;
-      } catch {
-        initScanner();
-      }
-    } else {
+    if (!cameraLive) {
       initScanner();
     }
   };
@@ -477,6 +474,7 @@ export default function StudentQrScannerPage() {
 
   const openManualSheet = () => {
     setShowPermissionSheet(false);
+    processingRef.current = false;
     setShowManualModal(true);
   };
 
@@ -574,13 +572,13 @@ export default function StudentQrScannerPage() {
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!manualToken.trim()) {
+    const token = manualToken.trim();
+    if (!token) {
       toast.error("Masukkan kode token presensi");
       return;
     }
     setShowManualModal(false);
-    isScanningRef.current = true;
-    handleProcessQr(manualToken.trim());
+    handleProcessQr(token, true);
   };
 
   return (
