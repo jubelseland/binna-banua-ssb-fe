@@ -18,7 +18,9 @@ import type { AuthUser, UserRole } from "@/lib/api/auth/auth.schemas";
 
 export function homePathForUser(user: Pick<AuthUser, "role">) {
   if (user.role === "parent") return `/orang-tua/dashboard`;
-  if (user.role === "teacher") return `/pelatih/dashboard`;
+  if (user.role === "teacher" || user.role === "pelatih" || user.role === "admin" || user.role === "employee") {
+    return `/pelatih/dashboard`;
+  }
   return `/siswa/dashboard`;
 }
 
@@ -36,7 +38,7 @@ export interface DockTab {
 
 export function getDockTabs(role: UserRole): DockTab[] {
   const home = homePathForUser({ role });
-  const roleBase = role === "parent" ? "orang-tua" : role === "teacher" ? "pelatih" : "siswa";
+  const roleBase = role === "parent" ? "orang-tua" : (role === "teacher" || role === "pelatih" || role === "admin" || role === "employee") ? "pelatih" : "siswa";
 
   if (role === "parent") {
     return [
@@ -47,7 +49,7 @@ export function getDockTabs(role: UserRole): DockTab[] {
     ];
   }
 
-  if (role === "teacher") {
+  if (role === "teacher" || role === "pelatih" || role === "admin" || role === "employee") {
     return [
       { id: "beranda", label: "Beranda", icon: Home, path: home },
       { id: "kelas", label: "Kelas", icon: Presentation, path: `/${roleBase}/kelas` },
@@ -106,7 +108,7 @@ export function getHomeMenu(role: UserRole): RoleMenuItem[] {
     ];
   }
 
-  if (role === "teacher") {
+  if (role === "teacher" || role === "pelatih" || role === "admin" || role === "employee") {
     return [
       { label: "Absensi", icon: ClipboardCheck, color: "text-orange-500" },
       { label: "Jadwal", icon: CalendarDays, color: "text-blue-600" },
@@ -132,7 +134,7 @@ export function getHomeMenu(role: UserRole): RoleMenuItem[] {
 }
 
 export function pathForMenuLabel(role: UserRole, label: string) {
-  const roleBase = role === "parent" ? "orang-tua" : role === "teacher" ? "pelatih" : "siswa";
+  const roleBase = role === "parent" ? "orang-tua" : (role === "teacher" || role === "pelatih" || role === "admin" || role === "employee") ? "pelatih" : "siswa";
   if (label.includes("Raport") || label.includes("Evaluasi") || label.includes("Nilai")) {
     return `/${roleBase}/raport`;
   }

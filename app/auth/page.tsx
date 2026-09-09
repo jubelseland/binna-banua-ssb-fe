@@ -16,7 +16,7 @@ export default function AuthPage() {
   const [view, setView] = useState<
     "welcome" | "form" | "forgot-password" | "reset-password"
   >("welcome");
-  const [roleMode, setRoleMode] = useState<"siswa" | "pelatih">("siswa");
+  const [roleMode, setRoleMode] = useState<"siswa" | "pelatih_staff">("siswa");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -35,7 +35,13 @@ export default function AuthPage() {
   const handleLogin = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
-    const parsed = loginInputSchema.safeParse({ username, password });
+    const activeActor = roleMode === "siswa" ? "student" : undefined;
+
+    const parsed = loginInputSchema.safeParse({
+      username,
+      password,
+      active_actor: activeActor,
+    });
     if (!parsed.success) {
       const next: { username?: string; password?: string } = {};
       for (const issue of parsed.error.issues) {
@@ -210,8 +216,8 @@ export default function AuthPage() {
             <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />{" "}
             {/* Handle strip ala iOS */}
             <form onSubmit={handleLogin} className="space-y-4">
-              {/* TOGGLE ROLE */}
-              <div className="flex bg-slate-100 p-1 rounded-xl mb-6">
+              {/* TOGGLE ROLE - DUA TAB UTAMA */}
+              <div className="flex bg-slate-100 p-1 rounded-xl mb-4">
                 <button
                   type="button"
                   onClick={() => setRoleMode("siswa")}
@@ -221,25 +227,27 @@ export default function AuthPage() {
                       : "text-slate-500 hover:text-slate-700"
                   }`}
                 >
-                  Student / Parent
+                  Siswa / Ortu
                 </button>
                 <button
                   type="button"
-                  onClick={() => setRoleMode("pelatih")}
+                  onClick={() => setRoleMode("pelatih_staff")}
                   className={`flex-1 text-xs font-bold py-2.5 rounded-lg transition-all ${
-                    roleMode === "pelatih"
+                    roleMode === "pelatih_staff"
                       ? "bg-white text-slate-800 shadow-sm"
                       : "text-slate-500 hover:text-slate-700"
                   }`}
                 >
-                  Coach / Official
+                  Pelatih & Staff
                 </button>
               </div>
 
               {/* Input Username / Email */}
               <div>
                 <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
-                  {roleMode === "siswa" ? "Student NISN" : "NIP or Email"}
+                  {roleMode === "siswa"
+                    ? "Student NISN"
+                    : "NIP atau Email"}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
@@ -260,7 +268,7 @@ export default function AuthPage() {
                     placeholder={
                       roleMode === "siswa"
                         ? "e.g. 00548291..."
-                        : "e.g. coach@binnabanua.com..."
+                        : "e.g. coach@binnabanua.com atau NIP..."
                     }
                     className={`w-full bg-slate-50 border rounded-xl pl-11 pr-4 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
                       fieldErrors.username

@@ -7,11 +7,14 @@ export const authService = {
    * Melakukan proses login
    */
   login: async (credentials: LoginInput) => {
-    // Sesuai dengan format request di bruno: "login" (username/email) dan "password"
-    const body = {
+    // Sesuai dengan format request di bruno: "login", "password", dan "active_actor"
+    const body: Record<string, any> = {
       login: credentials.username,
       password: credentials.password,
     };
+    if (credentials.active_actor) {
+      body.active_actor = credentials.active_actor;
+    }
 
     return fetchApi<any>("/api/v1/auth/login", {
       method: "POST",

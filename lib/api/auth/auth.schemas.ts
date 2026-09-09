@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const userRoleSchema = z.enum(["student", "teacher", "parent", "pelatih", "siswa"]);
+export const userRoleSchema = z.enum(["student", "teacher", "parent", "pelatih", "siswa", "admin", "employee"]);
 
 export const authUserSchema = z.object({
   id: z.string(),
@@ -8,6 +8,7 @@ export const authUserSchema = z.object({
   email: z.string(),
   role: userRoleSchema.optional(), // Keep for backwards compatibility
   roles: z.array(z.string()).optional(),
+  active_actor: z.string().optional(),
   avatar_url: z.string().nullable().optional(),
   phone: z.string().nullable().optional(),
   profiles: z.object({
@@ -25,6 +26,7 @@ export const authUserSchema = z.object({
 export const loginInputSchema = z.object({
   username: z.string().trim().min(1, "Username atau email wajib diisi"),
   password: z.string().min(1, "Password wajib diisi"),
+  active_actor: z.string().optional(),
 });
 
 export const loginResponseSchema = z.object({

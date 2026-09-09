@@ -40,8 +40,9 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
 
   // Jika gagal, tangkap pesan error
   let errorMessage = "Terjadi kesalahan pada server.";
+  let errorData: any = null;
   try {
-    const errorData = await response.json();
+    errorData = await response.json();
     
     if (errorData.errors && typeof errorData.errors === 'object') {
       const firstKey = Object.keys(errorData.errors)[0];
@@ -64,5 +65,8 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
     // Opsional: force redirect to login jika di client side, tapi cukup clear session dulu.
   }
 
-  throw new Error(errorMessage);
+  const apiError: any = new Error(errorMessage);
+  apiError.status = response.status;
+  apiError.data = errorData;
+  throw apiError;
 }

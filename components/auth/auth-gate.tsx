@@ -45,18 +45,34 @@ export function AuthGate({
 
   if (!hydrated) {
     return (
-      <div className="flex flex-col min-h-screen items-center justify-center bg-slate-50">
-        <div className="w-8 h-8 border-4 border-sky-500 border-t-transparent rounded-full animate-spin" />
-        <p className="mt-2 text-xs font-medium text-slate-400">Memuat Portal SSB...</p>
+      <div
+        className="flex flex-col min-h-screen items-center justify-center bg-slate-50"
+        suppressHydrationWarning
+      >
+        <div
+          className="w-8 h-8 border-4 border-sky-500 border-t-transparent rounded-full animate-spin"
+          suppressHydrationWarning
+        />
+        <p className="mt-2 text-xs font-medium text-slate-400" suppressHydrationWarning>
+          Memuat Portal SSB...
+        </p>
       </div>
     );
   }
 
   if (!isAuthRoute && !hasAuthSession()) {
     return (
-      <div className="flex flex-col min-h-screen items-center justify-center bg-slate-50">
-        <div className="w-8 h-8 border-4 border-sky-500 border-t-transparent rounded-full animate-spin" />
-        <p className="mt-2 text-xs font-medium text-slate-400">Mengalihkan ke login...</p>
+      <div
+        className="flex flex-col min-h-screen items-center justify-center bg-slate-50"
+        suppressHydrationWarning
+      >
+        <div
+          className="w-8 h-8 border-4 border-sky-500 border-t-transparent rounded-full animate-spin"
+          suppressHydrationWarning
+        />
+        <p className="mt-2 text-xs font-medium text-slate-400" suppressHydrationWarning>
+          Mengalihkan ke login...
+        </p>
       </div>
     );
   }

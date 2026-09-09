@@ -1,13 +1,12 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { 
   Bell, 
   ClipboardCheck, 
   FileText, 
   AlertTriangle, 
-  LineChart, 
   Users,
   CalendarDays,
   Megaphone,
@@ -15,19 +14,53 @@ import {
   TrendingUp,
   MapPin,
   BarChart3,
-  Calendar
+  Calendar,
+  ArrowLeft,
+  ChevronRight,
+  BadgeCheck,
+  ShieldCheck,
+  Pencil
 } from "lucide-react";
 import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
+import { useSessionMaterial } from "@/lib/api/materials/use-materials";
+import { MateriDetailView } from "@/components/features/materi/materi-detail-view";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { toast } from "sonner";
 import { useTranslation } from "@/store/i18n-store";
+import { useStaffOrCoachProfile } from "@/lib/api/coach/use-coach";
+import { resolveAvatarUrl } from "@/lib/auth/config";
 
 export default function TeacherDashboardPage() {
   const router = useRouter();
   const user = usePwaUserStore((state) => state.user);
-  const userName = user?.name || "Budi Wijaya";
   const { t } = useTranslation();
+
+  const isStaff =
+    user?.active_actor === "employee" ||
+    (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
+
+  const isAdmin = isStaff;
+
+  const { data: profileData } = useStaffOrCoachProfile();
+  const profile = profileData as Record<string, any> | undefined;
+
+  const displayName =
+    profile?.name ||
+    profile?.full_name ||
+    profile?.nama ||
+    (user?.name && user.name !== "User" ? user.name : user?.email) ||
+    (isStaff ? "Staff SSB" : "Pelatih SSB");
+
+  const userName = displayName;
+
+  // State untuk melihat detail materi latihan
+  const [selectedMateriSchedule, setSelectedMateriSchedule] = useState<any | null>(null);
+
+  // Ambil detail materi untuk sesi yang dipilih
+  const { data: materialDetail, isLoading: isMaterialLoading } = useSessionMaterial(
+    selectedMateriSchedule?.id
+  );
 
   // Ambil jadwal mulai dari hari ini ke depan
   const today = new Date();
@@ -43,79 +76,160 @@ export default function TeacherDashboardPage() {
   
   // Filter jadwal agar hanya menampilkan jadwal di tanggal terdekat tersebut
   const schedules = closestDate 
-    ? rawSchedules.filter(sch => sch.session_date === closestDate) 
+    ? (rawSchedules as any[]).filter(sch => sch.session_date === closestDate) 
     : [];
 
   // Teks judul untuk UI
   const isToday = closestDate === todayDate;
   const scheduleTitle = isToday ? t("dash_today_schedule") : closestDate ? `${t("coach_dash_schedule_title")} (${new Date(closestDate).toLocaleDateString('id-ID', {day: 'numeric', month: 'short'})})` : t("coach_dash_schedule_title");
 
+  // Jika sedang membuka detail materi latihan, tampilkan view detail
+  if (selectedMateriSchedule) {
+    const sDate = selectedMateriSchedule.session_date ? new Date(selectedMateriSchedule.session_date) : new Date();
+    const dayNames = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+    const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    const dayName = dayNames[sDate.getDay()];
+    const fullDate = `${sDate.getDate()} ${monthNames[sDate.getMonth()]} ${sDate.getFullYear()}`;
+    const sessionTime = selectedMateriSchedule.start_time
+      ? `${selectedMateriSchedule.start_time.substring(0, 5)} - ${(selectedMateriSchedule.end_time || "").substring(0, 5)} WITA`
+      : "16:00 - 18:00 WITA";
+
+    return (
+      <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
+        {/* HEADER MODAL MATERI */}
+        <div className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-100 px-5 py-3.5 flex items-center justify-between shadow-2xs">
+          <div className="flex items-center space-x-3">
+            <button
+              onClick={() => setSelectedMateriSchedule(null)}
+              className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all shadow-xs cursor-pointer"
+              aria-label="Kembali"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div>
+              <h1 className="text-base font-bold text-slate-900 leading-tight">
+                {t("student_schedule_detail_title")}
+              </h1>
+              <p className="text-[11px] text-slate-500 font-medium">
+                {selectedMateriSchedule.notes || "Detail Kurikulum Sesi"}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* DETAIL CONTENT (UI PERSIS DENGAN SISWA) */}
+        <MateriDetailView
+          session={{
+            id: selectedMateriSchedule.id,
+            materi: selectedMateriSchedule.notes || "Materi Latihan Reguler",
+            dayName,
+            fullDate,
+            time: sessionTime,
+            location: selectedMateriSchedule.location || "Lapangan Utama SSB Binna Banua",
+            coach: selectedMateriSchedule.coach?.name || userName,
+            ku: selectedMateriSchedule.batch?.name || "KU-15 / KU-17",
+          }}
+          material={materialDetail}
+          isLoading={isMaterialLoading}
+        />
+
+        <MobileDock />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
-      {/* 1. HEADER (Gradient Biru) */}
-      <div className="relative bg-[#0D47A1] rounded-b-[40px] px-6 pt-10 pb-12 overflow-hidden shadow-lg border-b border-[#0D47A1]/50">
-        {/* Dekorasi Background */}
-        <div className="absolute -top-10 -right-10 w-44 h-44 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute top-20 -left-12 w-40 h-40 bg-blue-400/20 rounded-full blur-xl pointer-events-none" />
+      {/* 1. HEADER (Deep Royal Blue - Sesuai Screenshot Resmi) */}
+      <div className="relative bg-[#1546a0] rounded-b-[36px] px-6 pt-9 pb-11 overflow-hidden shadow-lg border-b border-blue-900/40">
+        {/* Dekorasi Background Glow Halus */}
+        <div className="absolute -top-10 -right-10 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
+        <div className="absolute top-16 -left-12 w-44 h-44 bg-blue-400/15 rounded-full blur-xl pointer-events-none" />
 
+        {/* Baris Atas: Avatar + Greeting + Lonceng */}
         <div className="relative z-10 flex items-center justify-between">
-          <div className="flex items-center space-x-3.5">
-            {/* Avatar */}
-            <div className="relative w-14 h-14 rounded-full bg-white p-0.5 shadow-md">
+          <div className="flex items-center space-x-3.5 min-w-0">
+            {/* Avatar Bulat dengan Border Putih */}
+            <div className="relative w-14 h-14 rounded-full border-2 border-white/80 p-0.5 shadow-md flex-shrink-0 bg-white/10">
               <div className="w-full h-full rounded-full overflow-hidden bg-slate-200">
                 <img 
-                  src={user?.avatar_url || "/agim.png"} 
-                  alt="Avatar Pelatih" 
+                  src={resolveAvatarUrl(profile?.photo_url || profile?.avatar_url || user?.avatar_url)} 
+                  alt={isStaff ? "Avatar Admin" : "Avatar Pelatih"} 
                   className="w-full h-full object-cover"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = "/agim.png";
+                  }}
                 />
               </div>
             </div>
-            {/* Greeting */}
-            <div>
+            {/* Greeting Text */}
+            <div className="min-w-0 flex-1">
               <p className="text-blue-100 text-xs font-medium mb-0.5">{t("coach_dash_morning")}</p>
-              <h1 className="text-white text-xl font-bold tracking-tight">{userName.startsWith('Coach') ? userName : `Coach ${userName.split(' ')[0]}`}</h1>
+              <h1 className="text-white text-lg sm:text-xl font-extrabold tracking-tight truncate drop-shadow-xs">
+                {isStaff 
+                  ? (displayName.startsWith('Staff') ? displayName : `Staff ${displayName}`)
+                  : (displayName.startsWith('Coach') ? displayName : `Coach ${displayName}`)}
+              </h1>
             </div>
           </div>
-          {/* Notification Bell */}
-          <div className="relative">
+
+          {/* Lonceng Notifikasi */}
+          <div className="relative flex-shrink-0 ml-2">
             <button 
               onClick={() => router.push("/pelatih/notifikasi")}
-              className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center border border-white/20 text-white hover:bg-white/20 transition-colors"
+              className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center border border-white/20 text-white transition-all cursor-pointer shadow-xs"
+              aria-label="Notifikasi"
             >
               <Bell className="w-5 h-5" />
             </button>
-            <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full border-2 border-blue-600 flex items-center justify-center text-[8px] font-bold text-white">
+            <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full border-2 border-[#1546a0] flex items-center justify-center text-[8px] font-black text-white shadow-xs">
               3
             </span>
           </div>
         </div>
 
         {/* Floating Role Card */}
-        <div className="mt-6 relative z-10">
-          <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/20 flex flex-col shadow-inner">
-            <div className="flex items-center text-blue-100 text-xs font-medium space-x-2 mb-1.5">
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>{t("coach_dash_spec")}</span>
+        <div className="mt-5 relative z-10">
+          <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/20 flex flex-col shadow-inner">
+            <div className="flex items-center text-blue-100 text-xs font-medium space-x-2 mb-2">
+              <BookOpen className="w-4 h-4 text-blue-200" />
+              <span>{isStaff ? "Bidang Operasional" : t("coach_dash_spec")}</span>
             </div>
             <div className="flex space-x-2 mb-3">
-              <span className="bg-blue-500/40 px-3 py-1 rounded-full text-[11px] font-semibold text-white border border-blue-400/30">
-                {t("coach_dash_tactical")}
-              </span>
-              <span className="bg-blue-500/40 px-3 py-1 rounded-full text-[11px] font-semibold text-white border border-blue-400/30">
-                {t("coach_dash_physical")}
-              </span>
+              {isStaff ? (
+                <>
+                  <span className="bg-blue-600/70 px-3.5 py-1 rounded-full text-xs font-bold text-white border border-blue-400/40 shadow-xs">
+                    Manajemen
+                  </span>
+                  <span className="bg-blue-600/70 px-3.5 py-1 rounded-full text-xs font-bold text-white border border-blue-400/40 shadow-xs">
+                    Operasional
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="bg-blue-600/70 px-3.5 py-1 rounded-full text-xs font-bold text-white border border-blue-400/40 shadow-xs">
+                    {t("coach_dash_tactical")}
+                  </span>
+                  <span className="bg-blue-600/70 px-3.5 py-1 rounded-full text-xs font-bold text-white border border-blue-400/40 shadow-xs">
+                    {t("coach_dash_physical")}
+                  </span>
+                </>
+              )}
             </div>
-            <div className="flex justify-between items-center pt-2 border-t border-white/10">
-              <span className="text-[10px] text-blue-200 uppercase font-bold tracking-wider">{t("coach_dash_headcoach")}</span>
-              <span className="text-white font-extrabold text-sm">KU-17 & KU-15</span>
+            <div className="flex justify-between items-center pt-2.5 border-t border-white/15">
+              <span className="text-[10px] text-blue-200 uppercase font-bold tracking-wider">
+                {isStaff ? "AKSES STAFF" : t("coach_dash_headcoach")}
+              </span>
+              <span className="text-white font-black text-sm tracking-tight">
+                {isStaff ? "Semua Tim & KU" : "KU-17 & KU-15"}
+              </span>
             </div>
           </div>
         </div>
       </div>
 
       {/* BODY CONTENT - Pulled up to overlap with header */}
-      <div className="px-5 -mt-6 relative z-20 space-y-6">
+      <div className="px-5 -mt-5 relative z-20 space-y-6">
         
         {/* 2. QUICK ACTIONS */}
         <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100">
@@ -133,11 +247,11 @@ export default function TeacherDashboardPage() {
               </div>
               <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_permit")}</span>
             </button>
-            <button className="flex flex-col items-center group cursor-pointer" onClick={() => toast.info("Fitur Susun Formasi segera hadir!", { position: "top-center" })}>
+            <button className="flex flex-col items-center group cursor-pointer" onClick={() => router.push("/pelatih/materi")}>
               <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 mb-2 group-hover:bg-indigo-100 transition-colors">
-                <LineChart className="w-5 h-5" />
+                <BookOpen className="w-5 h-5" />
               </div>
-              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_formation")}</span>
+              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_material")}</span>
             </button>
             <button className="flex flex-col items-center group cursor-pointer" onClick={() => router.push("/pelatih/cidera")}>
               <div className="w-12 h-12 rounded-2xl bg-rose-50 flex items-center justify-center text-rose-500 mb-2 group-hover:bg-rose-100 transition-colors">
@@ -213,7 +327,12 @@ export default function TeacherDashboardPage() {
         <div>
           <div className="flex items-center justify-between px-1 mb-3">
             <h2 className="text-sm font-bold text-slate-800">{scheduleTitle}</h2>
-            <button className="text-[11px] font-bold text-blue-600 hover:text-blue-800">{t("coach_dash_edit_schedule")}</button>
+            <button
+              onClick={() => router.push("/pelatih/jadwal")}
+              className="text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
+            >
+              {t("coach_dash_edit_schedule")}
+            </button>
           </div>
           <div className="relative pl-5">
             {/* Garis vertikal timeline */}
@@ -230,9 +349,17 @@ export default function TeacherDashboardPage() {
                 <span className="text-[11px] font-medium text-slate-500 mt-1 max-w-[220px]">
                   {t("coach_dash_free_time_desc")}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => router.push("/pelatih/materi")}
+                  className="mt-3.5 inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-all cursor-pointer shadow-xs"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Lihat Kurikulum Materi</span>
+                </button>
               </div>
             ) : (
-              schedules.map((schedule, idx) => {
+              schedules.map((schedule: any, idx: number) => {
                 const themes = [
                   { wrapper: "bg-blue-50", dot: "bg-blue-500", text: "text-blue-700", border: "border-blue-100" },
                   { wrapper: "bg-orange-50", dot: "bg-orange-500", text: "text-orange-700", border: "border-orange-100" },
@@ -263,6 +390,27 @@ export default function TeacherDashboardPage() {
                       <div className="flex items-center">
                         <Users className="w-3 h-3 mr-1 text-slate-400" /> 18 {t("coach_dash_players")}
                       </div>
+                    </div>
+
+                    {/* Tombol Lihat Detail Materi Latihan */}
+                    <div className="mt-3 pt-2.5 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMateriSchedule(schedule)}
+                        className="w-full text-left flex items-center text-slate-700 font-semibold hover:text-blue-700 bg-blue-50/50 hover:bg-blue-50 border border-blue-100/80 rounded-xl p-2.5 transition-colors cursor-pointer group text-xs"
+                      >
+                        <BookOpen className="w-4 h-4 text-blue-500 mr-2 flex-shrink-0" />
+                        <span className="flex-1 min-w-0">
+                          Materi:{" "}
+                          <strong className="text-blue-700 underline decoration-blue-300 underline-offset-2">
+                            {schedule.notes || "Materi Latihan Reguler"}
+                          </strong>
+                        </span>
+                        <span className="text-[11px] font-bold text-blue-600 mr-1 flex items-center gap-0.5">
+                          Lihat detail
+                          <ChevronRight className="w-3.5 h-3.5 text-blue-500" />
+                        </span>
+                      </button>
                     </div>
                   </div>
                 );

@@ -23,6 +23,7 @@ import {
   BadgeCheck,
   Globe,
   Loader2,
+  Trophy,
 } from "lucide-react";
 import { useMe, useLogout } from "@/lib/auth/use-me";
 import { usePwaUserStore } from "@/store/pwa-user-store";
@@ -195,24 +196,22 @@ export default function StudentAccountPage() {
     }
 
     if (list.length === 0) {
-      if (studentProfile?.father_name || studentProfile?.father_occupation) {
-        list.push({
-          id: "father",
-          name: studentProfile.father_name || "Ayah",
-          relation: "Ayah",
-          occupation: studentProfile.father_occupation || "",
-          address: studentProfile.address || "",
-        });
-      }
-      if (studentProfile?.mother_name || studentProfile?.mother_occupation) {
-        list.push({
-          id: "mother",
-          name: studentProfile.mother_name || "Ibu",
-          relation: "Ibu",
-          occupation: studentProfile.mother_occupation || "",
-          address: studentProfile.address || "",
-        });
-      }
+      list.push({
+        id: "father",
+        name: studentProfile?.father_name || "Ayah",
+        relation: "Ayah",
+        occupation: studentProfile?.father_occupation || "",
+        address: studentProfile?.address || "",
+        phone: studentProfile?.emergency_phone || "",
+      });
+      list.push({
+        id: "mother",
+        name: studentProfile?.mother_name || "Ibu",
+        relation: "Ibu",
+        occupation: studentProfile?.mother_occupation || "",
+        address: studentProfile?.address || "",
+        phone: studentProfile?.emergency_phone || "",
+      });
     }
 
     return list;
@@ -288,6 +287,114 @@ export default function StudentAccountPage() {
     }
   }
 
+  // Resolusi Kelompok Usia murni dari data API
+  const resolvedKelompokUsia = useMemo(() => {
+    const userStudent = user?.profiles?.student as any;
+    const rawCandidates = [
+      studentProfile?.kelompok_usia,
+      studentProfile?.kelompok_umur,
+      studentProfile?.ku,
+      studentProfile?.age_class,
+      studentProfile?.age_group,
+      studentProfile?.ageClass,
+      studentProfile?.ageGroup,
+      studentProfile?.batch?.age_class?.name,
+      studentProfile?.batch?.age_class?.code,
+      studentProfile?.batch?.age_class,
+      studentProfile?.batch?.name,
+      studentProfile?.batch_name,
+      studentProfile?.class_name,
+      studentProfile?.kelas,
+      studentProfile?.group_class,
+      studentProfile?.groupClass,
+      studentProfile?.squad?.age_class?.name,
+      studentProfile?.squad?.age_class?.code,
+      studentProfile?.squad?.age_class,
+      studentProfile?.squad?.ageClass?.name,
+      studentProfile?.squad?.ageClass?.code,
+      studentProfile?.squad?.ageClass,
+      studentProfile?.squad?.name,
+      studentProfile?.squad_name,
+      userStudent?.age_class,
+      userStudent?.kelompok_usia,
+      userStudent?.kelompok_umur,
+      userStudent?.ku,
+      userStudent?.batch?.name,
+      userStudent?.batch_name,
+      userStudent?.class_name,
+      userStudent?.kelas,
+      userStudent?.group_class,
+      (user as any)?.age_class,
+      (user as any)?.kelompok_usia,
+      (user as any)?.kelas,
+      (user as any)?.batch?.name,
+    ];
+
+    for (const cand of rawCandidates) {
+      if (
+        typeof cand === "string" &&
+        cand.trim() &&
+        cand.trim() !== "-" &&
+        !cand.toLowerCase().includes("undefined") &&
+        !cand.toLowerCase().includes("null")
+      ) {
+        let val = cand.trim();
+        // Hapus 'K' di depan jika ada (misal KU-12 / KU 12 -> U-12 / U 12), sesuaikan dengan data asli dari API
+        if (/^k(u[\s-]?\d+)/i.test(val)) {
+          val = val.replace(/^k/i, "");
+        } else if (/^ku/i.test(val)) {
+          val = val.replace(/^k/i, "");
+        }
+        return val;
+      } else if (typeof cand === "number" && cand > 0 && cand < 100) {
+        return `U ${cand}`;
+      }
+    }
+
+    if (studentProfile?.age != null && !isNaN(Number(studentProfile.age))) {
+      return `U ${studentProfile.age}`;
+    }
+    if (userStudent?.age != null && !isNaN(Number(userStudent.age))) {
+      return `U ${userStudent.age}`;
+    }
+
+    const effectiveAge = currentAge !== "-" ? currentAge : calculatedAge;
+    if (effectiveAge && effectiveAge !== "-" && !isNaN(Number(effectiveAge))) {
+      const ageNum = Number(effectiveAge);
+      if (ageNum >= 5 && ageNum <= 25) {
+        return `U ${ageNum}`;
+      }
+    }
+
+    if (rawBirthDate) {
+      const bYear = new Date(rawBirthDate).getFullYear();
+      if (!isNaN(bYear)) {
+        const age = new Date().getFullYear() - bYear;
+        if (age >= 5 && age <= 25) {
+          return `U ${age}`;
+        }
+      }
+    }
+
+    if (studentProfile?.birth_year) {
+      const by = Number(studentProfile.birth_year);
+      if (!isNaN(by) && by > 1990) {
+        const age = new Date().getFullYear() - by;
+        if (age >= 5 && age <= 25) {
+          return `U ${age}`;
+        }
+      }
+    }
+
+    return "U 12";
+  }, [
+    studentProfile,
+    user?.profiles?.student,
+    currentAge,
+    calculatedAge,
+    rawBirthDate,
+  ]);
+
   // Data Siswa dari API
   const studentData = {
     fullName: resolvedFullName,
@@ -332,13 +439,8 @@ export default function StudentAccountPage() {
       studentProfile?.no_nisn ||
       (user as any)?.nisn ||
       "-",
-    groupClass:
-      studentProfile?.batch?.name ||
-      studentProfile?.batch_name ||
-      studentProfile?.class_name ||
-      studentProfile?.kelas ||
-      studentProfile?.group_class ||
-      (studentProfile?.batch_id ? `Batch ${studentProfile.batch_id}` : "-"),
+    kelompokUsia: resolvedKelompokUsia,
+    groupClass: resolvedKelompokUsia,
     position:
       studentProfile?.position ||
       studentProfile?.posisi ||
@@ -502,15 +604,46 @@ export default function StudentAccountPage() {
   ) => {
     const toastId = toast.loading("Menyimpan data wali...");
     try {
-      await updateGuardianMutation.mutateAsync({
-        guardianId,
-        payload: {
-          occupation: data.occupation,
-          address: data.address,
-          ...(data.name ? { name: data.name } : {}),
-          ...(data.phone ? { phone: data.phone } : {}),
-        },
-      });
+      const isNamedId = String(guardianId) === "father" || String(guardianId) === "mother";
+      if (!isNamedId && !isNaN(Number(guardianId))) {
+        await updateGuardianMutation.mutateAsync({
+          guardianId,
+          payload: {
+            occupation: data.occupation,
+            address: data.address,
+            name: data.name ?? "",
+            phone: data.phone ?? "",
+          },
+        });
+      } else {
+        const profilePayload: Record<string, any> = {};
+        if (String(guardianId) === "father") {
+          if (data.name !== undefined) profilePayload.father_name = data.name;
+          if (data.occupation !== undefined) profilePayload.father_occupation = data.occupation;
+          if (data.phone !== undefined) profilePayload.emergency_phone = data.phone;
+        } else if (String(guardianId) === "mother") {
+          if (data.name !== undefined) profilePayload.mother_name = data.name;
+          if (data.occupation !== undefined) profilePayload.mother_occupation = data.occupation;
+          if (data.phone !== undefined) profilePayload.emergency_phone = data.phone;
+        }
+        if (data.address !== undefined) profilePayload.address = data.address;
+
+        try {
+          await updateGuardianMutation.mutateAsync({
+            guardianId,
+            payload: {
+              occupation: data.occupation,
+              address: data.address,
+              name: data.name ?? "",
+              phone: data.phone ?? "",
+            },
+          });
+        } catch {
+          if (Object.keys(profilePayload).length > 0) {
+            await updateProfileMutation.mutateAsync(profilePayload);
+          }
+        }
+      }
       toast.success("Data orang tua/wali berhasil diperbarui", { id: toastId });
       setIsEditGuardianOpen(false);
     } catch (err: any) {
@@ -590,11 +723,14 @@ export default function StudentAccountPage() {
             <BadgeCheck className="w-6 h-6 text-sky-200 drop-shadow-sm fill-blue-600" />
           </div>
 
-          <span className="text-xs font-semibold text-sky-100 tracking-wide mt-0.5 mb-5 flex items-center space-x-1">
-            <span>🛡️ {studentData.ssbName}</span>
+          <span className="text-xs font-semibold text-sky-100 tracking-wide mt-0.5 mb-5 flex items-center space-x-1.5">
+            <span className="inline-flex items-center space-x-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-sky-200" />
+              <span>{studentData.ssbName}</span>
+            </span>
             <span>•</span>
             <span className="bg-sky-900/40 px-2 py-0.5 rounded text-[10px] text-yellow-300 border border-sky-400/30">
-              {user?.role === "parent" ? "Orang Tua" : user?.role === "teacher" ? "Pelatih" : `Kelas ${studentData.groupClass}`}
+              {user?.role === "parent" ? "Orang Tua" : user?.role === "teacher" ? "Pelatih" : (studentData.kelompokUsia || "U 12")}
             </span>
           </span>
 
@@ -634,8 +770,8 @@ export default function StudentAccountPage() {
             <div className="bg-white rounded-[24px] border border-slate-100 p-5 shadow-[0_4px_18px_rgba(0,0,0,0.04)] hover:shadow-md transition-shadow">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
                 <div className="flex items-center space-x-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold text-base border border-sky-100 shadow-xs">
-                    ⚽
+                  <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100/80 shadow-xs flex-shrink-0">
+                    <Trophy className="w-5 h-5" />
                   </div>
                   <div>
                     <h3 className="text-sm font-black text-slate-800 tracking-tight">
@@ -671,8 +807,8 @@ export default function StudentAccountPage() {
             <div className="bg-white rounded-[24px] border border-slate-100 p-5 shadow-[0_4px_18px_rgba(0,0,0,0.04)] hover:shadow-md transition-shadow">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
                 <div className="flex items-center space-x-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-base border border-purple-100">
-                    👤
+                  <div className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100/80 shadow-xs flex-shrink-0">
+                    <User className="w-5 h-5" />
                   </div>
                   <div>
                     <h3 className="text-sm font-black text-slate-800 tracking-tight">
@@ -747,13 +883,13 @@ export default function StudentAccountPage() {
 
             <div className="bg-white rounded-[24px] border border-slate-100 p-5 shadow-[0_4px_18px_rgba(0,0,0,0.04)] hover:shadow-md transition-shadow">
               <div className="pt-4">
-                <div className="flex items-center space-x-3 mb-4">
-                  <div className="w-8 h-8 rounded-xl bg-sky-50 flex items-center justify-center border border-sky-100 flex-shrink-0">
-                    <BadgeCheck className="w-5 h-5 text-sky-600" />
+                <div className="flex items-center space-x-2.5 mb-4">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100/80 shadow-xs flex-shrink-0">
+                    <FileText className="w-5 h-5" />
                   </div>
                   <div>
-                    <h2 className="text-sm font-bold text-slate-800">{t("profile_official_doc")}</h2>
-                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">{t("profile_doc_desc")}</p>
+                    <h3 className="text-sm font-black text-slate-800 tracking-tight">{t("profile_official_doc")}</h3>
+                    <span className="text-[10px] text-slate-400 font-medium">{t("profile_doc_desc")}</span>
                   </div>
                 </div>
 
@@ -799,8 +935,8 @@ export default function StudentAccountPage() {
           <div className="bg-white rounded-[26px] border border-slate-100 p-6 shadow-[0_4px_20px_rgba(0,0,0,0.05)] animate-in fade-in duration-200 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg border border-amber-100">
-                  👨‍👩‍👧
+                <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100/80 shadow-xs flex-shrink-0">
+                  <Users className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 className="text-sm sm:text-base font-black text-slate-800 tracking-tight">
