@@ -12,6 +12,12 @@ import { useDebounce } from "@/lib/hooks/use-debounce";
 import type { MerchProduct } from "@/lib/data/merchandise";
 import { CategoryPills } from "@/components/features/merchandise/category-pills";
 import { SearchBar } from "@/components/features/merchandise/search-bar";
+import { FilterSheet } from "@/components/features/filters/filter-sheet";
+import {
+  isFullPriceRange,
+  PriceRangeFilter,
+  type PriceRangeValue,
+} from "@/components/features/filters/price-range-filter";
 import { ScrambleText } from "@/components/ui/scramble-text";
 import {
   useMarketplaceCategories,
@@ -19,7 +25,12 @@ import {
 } from "@/lib/api/marketplace/use-marketplace";
 import { ProductGrid, ProductGridSkeleton } from "./_components/product-grid";
 import { formatPrice } from "./_utils/format-price";
-import { toCardProduct, toCategoryPills } from "./_utils/product-view";
+import {
+  catalogPriceBounds,
+  productMatchesPriceRange,
+  toCardProduct,
+  toCategoryPills,
+} from "./_utils/product-view";
 
 export default function MerchandisePage() {
   const router = useRouter();
@@ -30,6 +41,9 @@ export default function MerchandisePage() {
   const [q, setQ] = useState("");
   const debouncedQ = useDebounce(q, 550);
   const [cat, setCat] = useState("all");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [priceRange, setPriceRange] = useState<PriceRangeValue | null>(null);
+  const [draftRange, setDraftRange] = useState<PriceRangeValue | null>(null);
   const wishlistToggle = useWishlistStore((s) => s.toggle);
   const wishlistCount = useWishlistStore((s) => s.count)();
   const wishlistHas = useWishlistStore((s) => s.has);
@@ -44,10 +58,28 @@ export default function MerchandisePage() {
     () => toCategoryPills(categories, lang, lang === "en" ? "All" : "Semua"),
     [categories, lang],
   );
-  const cards = useMemo(
-    () => products.map((product) => toCardProduct(product, lang)),
-    [lang, products],
+  const bounds = useMemo(() => catalogPriceBounds(products), [products]);
+  const activeRange = priceRange && !isFullPriceRange(priceRange, bounds) ? priceRange : null;
+  const visibleProducts = useMemo(
+    () => (activeRange ? products.filter((product) => productMatchesPriceRange(product, activeRange)) : products),
+    [activeRange, products],
   );
+  const cards = useMemo(
+    () => visibleProducts.map((product) => toCardProduct(product, lang)),
+    [lang, visibleProducts],
+  );
+  const draft = draftRange ?? bounds;
+  const pricePresets = useMemo(() => {
+    if (bounds.max <= bounds.min) {
+      return [{ id: "all", label: t("student_merch_filter_all"), value: bounds }];
+    }
+    const mid = bounds.min + Math.round((bounds.max - bounds.min) / 2);
+    return [
+      { id: "all", label: t("student_merch_filter_all"), value: bounds },
+      { id: "low", label: `≤ ${formatPrice(mid, lang)}`, value: { min: bounds.min, max: mid } },
+      { id: "high", label: `≥ ${formatPrice(mid, lang)}`, value: { min: mid, max: bounds.max } },
+    ];
+  }, [bounds, lang, t]);
 
   const toggleFav = (id: string) => {
     const wasFav = wishlistHas(id);
@@ -65,10 +97,24 @@ export default function MerchandisePage() {
       });
       return;
     }
-    addItem({ id: p.id, name: p.name, price: p.price, image: p.image });
+    if (p.hasVariants) {
+      toast.info(t("student_merch_pick_variant"), {
+        description: t("student_merch_pick_variant_desc"),
+      });
+      router.push(`/siswa/merchandise/${p.id}`);
+      return;
+    }
+    addItem({ productId: p.id, name: p.name, price: p.price, imagePath: p.imagePath });
     toast.success("Masuk keranjang", {
       description: `${p.shortName} ditambahkan.`,
     });
+  };
+
+  const resetFilters = () => {
+    setQ("");
+    setCat("all");
+    setPriceRange(null);
+    setDraftRange(bounds);
   };
 
   return (
@@ -131,7 +177,11 @@ export default function MerchandisePage() {
           value={q}
           onChange={setQ}
           placeholder={t("student_merch_search_placeholder")}
-          onFilterClick={() => toast.info("Filter lanjutan segera hadir")}
+          filterActive={Boolean(activeRange)}
+          onFilterClick={() => {
+            setDraftRange(priceRange ?? bounds);
+            setFilterOpen(true);
+          }}
         />
         <div>
           <div className="flex items-center justify-between mb-2">
@@ -158,16 +208,13 @@ export default function MerchandisePage() {
               <Sparkles className="w-7 h-7 text-slate-400" />
             </div>
             <p className="text-sm font-semibold text-slate-700">
-              {t("student_merch_no_product")}
+              {activeRange ? t("student_merch_no_price_match") : t("student_merch_no_product")}
             </p>
             <p className="text-xs text-slate-500 mt-1">
               {t("student_merch_no_product_desc")}
             </p>
             <button
-              onClick={() => {
-                setQ("");
-                setCat("all");
-              }}
+              onClick={resetFilters}
               className="mt-4 px-5 py-2.5 rounded-full bg-slate-900 text-white text-sm font-semibold"
             >
               {t("student_merch_reset_filter")}
@@ -208,6 +255,31 @@ export default function MerchandisePage() {
       </div>
 
       <MobileDock />
+
+      <FilterSheet
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title={t("student_merch_filter_title")}
+        resetLabel={t("student_merch_filter_reset")}
+        applyLabel={t("student_merch_filter_apply")}
+        onReset={() => {
+          setDraftRange(bounds);
+          setPriceRange(null);
+          setFilterOpen(false);
+        }}
+        onApply={() => {
+          setPriceRange(draft);
+          setFilterOpen(false);
+        }}
+      >
+        <PriceRangeFilter
+          bounds={bounds}
+          value={draft}
+          onChange={setDraftRange}
+          presets={pricePresets}
+          lang={lang}
+        />
+      </FilterSheet>
     </div>
   );
 }

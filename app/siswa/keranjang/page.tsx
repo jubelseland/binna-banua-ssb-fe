@@ -4,10 +4,11 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Trash2, Heart, Minus, Plus, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
-import { useCartStore } from "@/store/cart-store";
+import { useCartStore, toCheckoutItems } from "@/store/cart-store";
 import { useTranslation } from "@/store/i18n-store";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useCreateMarketplaceOrder } from "@/lib/api/marketplace/use-marketplace";
+import { ProductImage } from "@/components/features/merchandise/product-image";
 
 export default function CartPage() {
   const router = useRouter();
@@ -51,12 +52,7 @@ export default function CartPage() {
     if (items.length === 0 || createOrder.isPending) return;
     try {
       const response = await createOrder.mutateAsync({
-        items: items.map((item) => ({
-          product_id: item.id,
-          variant_id: item.id,
-          variant_size_id: item.id,
-          quantity: item.quantity,
-        })),
+        items: toCheckoutItems(items),
       });
       const orderId = response.data?.id;
       if (!orderId) throw new Error("missing-order");
@@ -65,9 +61,10 @@ export default function CartPage() {
         description: t("student_merch_cart_toast_desc"),
       });
       router.push(`/siswa/merchandise/pembayaran/${orderId}`);
-    } catch {
+    } catch (error) {
       toast.error(t("student_merch_cart_toast_error"), {
-        description: t("student_merch_cart_toast_error_desc"),
+        description:
+          error instanceof Error ? error.message : t("student_merch_cart_toast_error_desc"),
       });
     }
   };
@@ -102,14 +99,21 @@ export default function CartPage() {
               {items.map((item) => (
                 <div key={item.id} className="bg-white rounded-[20px] border border-slate-100 shadow-sm p-3 flex gap-3">
                   <div className="w-[92px] h-[92px] rounded-[16px] overflow-hidden bg-[#f3f1ff] flex-shrink-0 border border-slate-100">
-                    <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                    <ProductImage
+                      path={item.imagePath}
+                      alt={item.name}
+                      labeled
+                      className="w-full h-full object-cover"
+                    />
                   </div>
                   <div className="flex-1 min-w-0 py-0.5 flex flex-col">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <h3 className="text-[14px] font-bold text-slate-900 leading-tight truncate pr-2">{item.name}</h3>
-                        <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-1">
-                          Size: M <span className="inline-flex items-center gap-1">Color: <span className="w-3 h-3 rounded-full bg-[#8fb5a6] border border-white shadow-sm inline-block" /></span>
+                        <p className="text-xs text-slate-500 mt-1 truncate">
+                          {[item.variantName || t("student_merch_cart_variant_default"), item.size]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </p>
                       </div>
                       <button onClick={() => removeItem(item.id)} className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:text-red-500 hover:border-red-200 transition shrink-0">

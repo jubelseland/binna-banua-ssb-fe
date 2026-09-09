@@ -15,7 +15,7 @@ export function pickLocalized(value?: LocalizedText | null, lang: LanguageCode =
 }
 
 export function resolveProductImage(path?: string | null) {
-  if (!path?.trim()) return "/j1.jpg";
+  if (!path?.trim()) return "";
   const trimmed = path.trim();
   if (
     trimmed.startsWith("http://") ||
@@ -27,7 +27,7 @@ export function resolveProductImage(path?: string | null) {
     return trimmed;
   }
   const resolved = resolveAvatarUrl(trimmed);
-  return resolved === "/agim.png" ? "/j1.jpg" : resolved;
+  return resolved === "/agim.png" ? "" : resolved;
 }
 
 export function getProductStock(product: MarketplaceProduct) {
@@ -72,7 +72,11 @@ export function getOrderItemName(item: MarketplaceOrderItem) {
 }
 
 export function getOrderItemImage(item: MarketplaceOrderItem) {
-  return item.image_url || item.image || "/j1.jpg";
+  return getOrderItemImagePath(item) || "";
+}
+
+export function getOrderItemImagePath(item: MarketplaceOrderItem) {
+  return item.image_path?.trim() || item.image_url?.trim() || item.image?.trim() || null;
 }
 
 export function getOrderItemSubtotal(item: MarketplaceOrderItem) {

@@ -1,4 +1,6 @@
 import { fetchApi } from "@/lib/api/core/api";
+import { getApiBaseUrl } from "@/lib/auth/config";
+import { tokenStore } from "@/lib/auth/token";
 import {
   cancelMockMarketplaceOrder,
   createMockMarketplaceOrder,
@@ -30,7 +32,7 @@ import {
  *   POST /api/v1/pwa/marketplace/orders/:id/cancel
  */
 const MARKETPLACE_CATALOG_API_ENABLED = true;
-const MARKETPLACE_ORDER_API_ENABLED = false;
+const MARKETPLACE_ORDER_API_ENABLED = true;
 
 const CATEGORY_PATHS = [
   "/api/v1/pwa/marketplace/categories",
@@ -129,6 +131,38 @@ async function getFirst<T>(paths: string[], parse: (raw: unknown) => T) {
   throw lastError instanceof Error ? lastError : new Error("Gagal memuat data marketplace.");
 }
 
+function imageCandidates(path: string) {
+  const trimmed = path.replace(/^\/+/, "");
+  const encoded = encodeURIComponent(trimmed);
+  const base = getApiBaseUrl();
+  const urls: string[] = [];
+  if (typeof window !== "undefined") {
+    urls.push(`${window.location.origin}/api/pwa-media?path=${encoded}`);
+  }
+  urls.push(`${base}/storage/${trimmed}`, `${base}/${trimmed}`);
+  return urls;
+}
+
+async function fetchAsImage(url: string) {
+  const token = tokenStore.get();
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      Accept: "image/*,application/octet-stream,*/*",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  if (!response.ok) return null;
+  const type = response.headers.get("content-type") || "";
+  if (type.includes("application/json") || type.includes("text/html")) return null;
+  const blob = await response.blob();
+  if (blob.size < 64) return null;
+  if (type.startsWith("image/") || blob.type.startsWith("image/") || type.includes("octet-stream")) {
+    return URL.createObjectURL(blob);
+  }
+  return null;
+}
+
 export const marketplaceService = {
   listCategories: async () => {
     if (!MARKETPLACE_CATALOG_API_ENABLED) {
@@ -157,7 +191,39 @@ export const marketplaceService = {
     );
   },
 
+  loadProductImage: async (path: string) => {
+    const trimmed = path.trim();
+    if (!trimmed) return null;
+    if (
+      trimmed.startsWith("http://") ||
+      trimmed.startsWith("https://") ||
+      trimmed.startsWith("data:") ||
+      trimmed.startsWith("blob:")
+    ) {
+      return fetchAsImage(trimmed);
+    }
+
+    for (const url of imageCandidates(trimmed)) {
+      try {
+        const imageUrl = await fetchAsImage(url);
+        if (imageUrl) return imageUrl;
+      } catch {
+        // try next candidate
+      }
+    }
+    return null;
+  },
+
   createOrder: async (payload: CreateMarketplaceOrderPayload) => {
+    const body = {
+      items: payload.items.map((item) => ({
+        product_id: item.product_id,
+        quantity: item.quantity,
+        ...(item.variant_id ? { variant_id: item.variant_id } : {}),
+        ...(item.variant_size_id ? { variant_size_id: item.variant_size_id } : {}),
+      })),
+    };
+
     if (!MARKETPLACE_ORDER_API_ENABLED) {
       return wait(asOrder(createMockMarketplaceOrder(payload), "Pesanan dibuat."));
     }
@@ -165,7 +231,7 @@ export const marketplaceService = {
     let lastError: unknown;
     for (const path of ORDER_CREATE_PATHS) {
       try {
-        const raw = await postJson<unknown>(path, payload);
+        const raw = await postJson<unknown>(path, body);
         return marketplaceOrderResponseSchema.parse(raw);
       } catch (err) {
         lastError = err;

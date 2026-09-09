@@ -17,7 +17,7 @@ import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useTranslation } from "@/store/i18n-store";
 import {
   formatMerchPrice,
-  getOrderItemImage,
+  getOrderItemImagePath,
   getOrderItemName,
   getOrderItemSubtotal,
   getOrderQrisSrc,
@@ -28,6 +28,7 @@ import {
   useCancelMarketplaceOrder,
   useMarketplaceOrder,
 } from "@/lib/api/marketplace/use-marketplace";
+import { ProductImage } from "@/components/features/merchandise/product-image";
 
 export default function MerchandisePaymentPage() {
   const params = useParams<{ orderId: string }>();
@@ -217,8 +218,8 @@ export default function MerchandisePaymentPage() {
               {order.items.map((item, index) => (
                 <div key={item.id || `${item.product_id}-${index}`} className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-2xl overflow-hidden bg-[#f3f1ff] border border-slate-100 shrink-0">
-                    <img
-                      src={getOrderItemImage(item)}
+                    <ProductImage
+                      path={getOrderItemImagePath(item)}
                       alt={getOrderItemName(item)}
                       className="w-full h-full object-cover"
                     />

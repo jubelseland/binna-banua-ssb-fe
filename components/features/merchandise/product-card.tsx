@@ -5,6 +5,7 @@ import { Heart, ShoppingCart, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { MerchProduct } from "@/lib/data/merchandise";
 import { useTranslation } from "@/store/i18n-store";
+import { ProductImage } from "@/components/features/merchandise/product-image";
 
 export function ProductCard({
   product,
@@ -43,9 +44,10 @@ export function ProductCard({
         className="bg-white rounded-[24px] border border-slate-100 shadow-sm hover:shadow-md transition-shadow cursor-pointer overflow-hidden group flex flex-col"
       >
         <div className="relative aspect-[1.6] bg-[#f8f7ff] overflow-hidden shrink-0">
-          <img
-            src={product.image}
+          <ProductImage
+            path={product.imagePath}
             alt={product.name}
+            labeled
             className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
           />
           <span className="absolute top-3 left-3 bg-slate-900 text-white text-[11px] font-bold px-3 py-1 rounded-full tracking-wide">
@@ -72,6 +74,11 @@ export function ProductCard({
             <span className="text-[13px] text-slate-400">
               ({product.reviews})
             </span>
+            {typeof product.stockQuantity === "number" && (
+              <span className="text-[13px] font-semibold text-slate-500">
+                · {lang === "id" ? "Stok" : "Stock"} {product.stockQuantity}
+              </span>
+            )}
           </div>
           <div className="mt-3 flex items-center justify-between gap-3">
             <span className="text-[18px] font-black text-slate-900 shrink-0">
@@ -122,9 +129,10 @@ export function ProductCard({
         className="relative overflow-hidden rounded-[22px] bg-white border border-slate-100 shadow-sm hover:shadow-md transition-shadow cursor-pointer group flex flex-col"
       >
         <div className="relative aspect-square bg-[#f3f1ff] overflow-hidden shrink-0">
-          <img
-            src={product.image}
+          <ProductImage
+            path={product.imagePath}
             alt={product.name}
+            labeled
             className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
           />
           <span className="absolute top-2.5 left-2.5 bg-slate-900 text-white text-[9px] font-bold px-2.5 py-1 rounded-full tracking-wide">
@@ -151,6 +159,11 @@ export function ProductCard({
             <span className="text-[11px] text-slate-400">
               ({product.reviews})
             </span>
+            {typeof product.stockQuantity === "number" && (
+              <span className="text-[11px] font-semibold text-slate-500">
+                · {lang === "id" ? "Stok" : "Stock"} {product.stockQuantity}
+              </span>
+            )}
           </div>
           <span className="mt-2 text-[13px] font-bold text-slate-950 leading-none">
             {price}
@@ -200,9 +213,10 @@ export function ProductCard({
         onClick={onClick}
         className="relative aspect-square bg-[#f8f7ff] overflow-hidden cursor-pointer group"
       >
-        <img
-          src={product.image}
+        <ProductImage
+          path={product.imagePath}
           alt={product.name}
+          labeled
           className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
         />
         <div className="absolute top-3 left-3 bg-slate-900/85 backdrop-blur text-white text-[10px] font-bold px-3 py-1.5 rounded-full">
@@ -248,6 +262,11 @@ export function ProductCard({
               <span className="text-[16px] font-black text-slate-900">
                 {price}
               </span>
+              {typeof product.stockQuantity === "number" && (
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {lang === "id" ? "Stok" : "Stock"} {product.stockQuantity}
+                </span>
+              )}
               {product.originalPrice && (
                 <span className="text-xs line-through text-slate-400">
                   {fmt(product.originalPrice)}

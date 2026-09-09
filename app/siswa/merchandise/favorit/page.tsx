@@ -35,7 +35,14 @@ export default function WishlistPage() {
       toast.error("Stok habis");
       return;
     }
-    addItem({ id: p.id, name: p.name, price: p.price, image: p.image });
+    if (p.hasVariants) {
+      toast.info(t("student_merch_pick_variant"), {
+        description: t("student_merch_pick_variant_desc"),
+      });
+      router.push(`/siswa/merchandise/${p.id}`);
+      return;
+    }
+    addItem({ productId: p.id, name: p.name, price: p.price, imagePath: p.imagePath });
     toast.success(t("student_merch_added"), { description: p.shortName });
   };
 

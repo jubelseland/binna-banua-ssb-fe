@@ -13,7 +13,13 @@ import {
   useMarketplaceProducts,
 } from "@/lib/api/marketplace/use-marketplace";
 import { formatPrice } from "../_utils/format-price";
-import { selectedSizePrice, toCardProduct, toProductView } from "../_utils/product-view";
+import {
+  selectedOptionPrice,
+  selectedOptionStock,
+  toCardProduct,
+  toProductView,
+} from "../_utils/product-view";
+import { ProductImage } from "../_components/product-image";
 
 export default function MerchandiseDetailPage() {
   const params = useParams<{ id: string }>();
@@ -26,19 +32,18 @@ export default function MerchandiseDetailPage() {
   const { addItem } = useCartStore();
 
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
-  const [selectedColor, setSelectedColor] = useState(0);
+  const [selectedOption, setSelectedOption] = useState(0);
   const [qty, setQty] = useState(1);
   const [expanded, setExpanded] = useState(false);
   const wishlistHas = useWishlistStore((s) => s.has);
   const wishlistToggle = useWishlistStore((s) => s.toggle);
   const isFav = product ? wishlistHas(product.id) : false;
 
-  const activeVariant = productView?.variants[selectedColor];
-  const sizes = activeVariant?.sizes.map((item) => item.size) ?? product?.sizes ?? [];
-  const unitPrice = productView
-    ? selectedSizePrice(productView.variants, selectedColor, selectedSize, product?.price ?? 0)
-    : 0;
-  const heroImage = activeVariant?.image || product?.image;
+  const activeOption = productView?.options[selectedOption];
+  const sizes = activeOption?.sizes.map((item) => item.size) ?? [];
+  const unitPrice = selectedOptionPrice(activeOption, selectedSize);
+  const displayStock = selectedOptionStock(activeOption, selectedSize);
+  const heroPath = activeOption?.imagePath || product?.imagePath;
   const related = useMemo(
     () =>
       catalog
@@ -49,11 +54,12 @@ export default function MerchandiseDetailPage() {
   );
 
   React.useEffect(() => {
-    const next = activeVariant?.sizes.map((item) => item.size) ?? product?.sizes ?? [];
-    setSelectedSize((current) =>
-      current && next.includes(current) ? current : (next[1] ?? next[0] ?? null),
-    );
-  }, [activeVariant?.id, product?.id]);
+    const next = activeOption?.sizes.map((item) => item.size) ?? [];
+    setSelectedSize((current) => {
+      if (!next.length) return null;
+      return current && next.includes(current) ? current : (next[0] ?? null);
+    });
+  }, [activeOption?.id]);
 
   if (isLoading && !product) {
     return (
@@ -89,26 +95,64 @@ export default function MerchandiseDetailPage() {
 
   const fmt = (n: number) => formatPrice(n, lang);
   const price = unitPrice * qty;
+  const displayName =
+    activeOption?.kind === "variant" ? activeOption.name : product.shortName;
 
   const handleAdd = () => {
-    if (!selectedSize) {
-      toast.error("Pilih ukuran dulu");
-      return;
-    }
-    for (let i = 0; i < qty; i++)
+    if (activeOption?.kind !== "variant") {
+      if (product.hasVariants) {
+        toast.info(lang === "en" ? "Choose a variant first" : "Pilih varian dulu", {
+          description:
+            lang === "en"
+              ? "Price and stock change per variant and size."
+              : "Harga dan stok beda per varian & ukuran.",
+        });
+        return false;
+      }
       addItem({
-        id: product.id,
+        productId: product.id,
         name: product.name,
+        variantName: lang === "en" ? "Default" : "Utama",
         price: unitPrice,
-        image: heroImage || product.image,
+        imagePath: product.imagePath,
+        quantity: qty,
       });
+    } else if (activeOption.sizes.length === 0) {
+      addItem({
+        productId: product.id,
+        variantId: activeOption.id,
+        name: displayName,
+        variantName: activeOption.name,
+        price: unitPrice,
+        imagePath: activeOption.imagePath || product.imagePath,
+        quantity: qty,
+      });
+    } else {
+      const size = activeOption.sizes.find((item) => item.size === selectedSize);
+      if (!size) {
+        toast.error(lang === "en" ? "Choose a size first" : "Pilih ukuran dulu");
+        return false;
+      }
+      addItem({
+        productId: product.id,
+        variantId: activeOption.id,
+        variantSizeId: size.id,
+        name: displayName,
+        variantName: activeOption.name,
+        size: size.size,
+        price: unitPrice,
+        imagePath: activeOption.imagePath || product.imagePath,
+        quantity: qty,
+      });
+    }
     toast.success("Masuk keranjang", {
-      description: `${product.shortName} • ${selectedSize} • x${qty}`,
+      description: [displayName, selectedSize, `x${qty}`].filter(Boolean).join(" • "),
     });
+    return true;
   };
 
   const handleBuy = () => {
-    handleAdd();
+    if (!handleAdd()) return;
     router.push("/siswa/keranjang");
   };
 
@@ -141,9 +185,10 @@ export default function MerchandiseDetailPage() {
       <div className="px-4 max-w-lg mx-auto">
         <div className="relative bg-[#eef0f6] rounded-[24px] overflow-hidden border border-white shadow-sm">
           <div className="aspect-[1.05] relative">
-            <img
-              src={heroImage}
-              alt={product.name}
+            <ProductImage
+              path={heroPath}
+              alt={activeOption?.name || product.name}
+              labeled
               className="w-full h-full object-cover"
             />
           </div>
@@ -153,11 +198,13 @@ export default function MerchandiseDetailPage() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-[18px] font-black text-slate-900 leading-tight">
-                {product.shortName}
+                {displayName}
               </h2>
               <p className="text-sm text-slate-500">
-                {product.name.replace(product.shortName, "").trim() ||
-                  product.category}
+                {product.category}
+                {typeof displayStock === "number" && (
+                  <span className="text-slate-400"> · Stok {displayStock}</span>
+                )}
               </p>
             </div>
             <span className="hidden sm:flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-100 px-2.5 py-1 rounded-full">
@@ -200,28 +247,39 @@ export default function MerchandiseDetailPage() {
                   )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0 pt-1">
-                  {productView.variants.map((variant, i) => (
+                  {productView.options.map((option, i) => (
                     <button
-                      key={variant.id}
-                      onClick={() => setSelectedColor(i)}
+                      key={option.id}
+                      onClick={() => setSelectedOption(i)}
                       className={cn(
-                        "w-7 h-7 rounded-full border-2 transition",
-                        selectedColor === i
+                        "w-10 h-10 rounded-full overflow-hidden border-2 transition bg-[#f3f1ff]",
+                        selectedOption === i
                           ? "border-slate-900 scale-110"
                           : "border-white shadow-sm",
                       )}
-                      style={{ background: variant.color }}
-                      aria-label={variant.name}
-                    />
+                      aria-label={option.name}
+                    >
+                      <ProductImage
+                        path={option.imagePath}
+                        alt={option.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
                   ))}
                 </div>
               </div>
             );
           })()}
 
+          {sizes.length > 0 && (
           <div className="mt-5">
             <h3 className="text-sm font-bold text-slate-900 mb-2.5">
               Select Size
+              {displayStock != null && (
+                <span className="ml-2 text-xs font-semibold text-slate-400">
+                  · Stok {displayStock}
+                </span>
+              )}
             </h3>
             <div className="flex flex-wrap gap-2">
               {sizes.map((s) => {
@@ -243,6 +301,7 @@ export default function MerchandiseDetailPage() {
               })}
             </div>
           </div>
+          )}
 
           <div className="mt-5">
             <h3 className="text-sm font-bold text-slate-900">Description</h3>
@@ -317,9 +376,10 @@ export default function MerchandiseDetailPage() {
                   className="bg-white rounded-[20px] overflow-hidden border border-slate-100 text-left shadow-sm active:scale-[0.98] transition"
                 >
                   <div className="aspect-square bg-[#f8f7ff] overflow-hidden">
-                    <img
-                      src={p.image}
+                    <ProductImage
+                      path={p.imagePath}
                       alt={p.name}
+                      labeled
                       className="w-full h-full object-cover"
                     />
                   </div>

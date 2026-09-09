@@ -107,13 +107,14 @@ function toOrderItem(payloadItem: CreateMarketplaceOrderPayload["items"][number]
   const unitPrice = product?.price ?? 0;
 
   return {
-    id: `${payloadItem.product_id}-${payloadItem.variant_size_id}`,
+    id: `${payloadItem.product_id}-${payloadItem.variant_size_id || "default"}`,
     product_id: payloadItem.product_id,
     variant_id: payloadItem.variant_id,
     variant_size_id: payloadItem.variant_size_id,
     name: product?.name ?? "Merchandise",
     product_name: product?.shortName ?? product?.name,
-    image: product?.image ?? "/j1.jpg",
+    image: product?.image || null,
+    image_path: product?.imagePath ?? null,
     quantity,
     price: unitPrice,
     unit_price: unitPrice,

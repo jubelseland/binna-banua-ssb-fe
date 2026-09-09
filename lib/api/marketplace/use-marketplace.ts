@@ -14,6 +14,7 @@ export const marketplaceQueryKeys = {
   products: (params?: MarketplaceProductListParams) =>
     ["marketplace", "products", params?.q ?? "", params?.categoryId ?? ""] as const,
   product: (id: string) => ["marketplace", "products", "detail", id] as const,
+  image: (path: string) => ["marketplace", "image", path] as const,
   orders: ["marketplace", "orders"] as const,
   order: (id: string) => ["marketplace", "orders", id] as const,
 };
@@ -34,6 +35,18 @@ export function useMarketplaceProducts(params?: MarketplaceProductListParams) {
     queryFn: async () => {
       const response = await marketplaceService.listProducts(params);
       return (response.data ?? []).filter((item) => item.is_active !== false);
+    },
+  });
+}
+
+export function useMarketplaceProductImage(path?: string | null) {
+  return useQuery({
+    queryKey: marketplaceQueryKeys.image(path || "none"),
+    enabled: Boolean(path),
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      if (!path) return null;
+      return marketplaceService.loadProductImage(path);
     },
   });
 }
