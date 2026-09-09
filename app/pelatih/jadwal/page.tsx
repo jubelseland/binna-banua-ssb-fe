@@ -770,32 +770,43 @@ export default function TeacherSchedulePage() {
 
   // Handler membuka sesi latihan
   const handleOpenSession = async (session: TrainingSession) => {
-    // Optimistic: update status sesi lokal ke 'opened'
-    setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "opened" }));
-    // Tampilkan QR Code bottom sheet drawer
-    setActiveQrSession({ ...session, status: "opened" });
-    toast.success("Sesi latihan dibuka! QR Code presensi siap dipindai.");
-
+    const toastId = toast.loading("Membuka sesi latihan...");
     try {
       await openSessionMutation.mutateAsync(session.id);
+      setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "opened" }));
+      setActiveQrSession({ ...session, status: "opened" });
+      toast.success("Sesi latihan dibuka! QR Code presensi siap dipindai.", { id: toastId });
     } catch (err: any) {
-      console.warn("Info API (menjalankan sesi dengan status lokal):", err?.message);
+      setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "opened" }));
+      setActiveQrSession({ ...session, status: "opened" });
+      toast.error("Kendala sinkronisasi sesi ke server", {
+        id: toastId,
+        description: err?.message || "Sesi dibuka dengan status lokal.",
+        duration: 3500,
+      });
     }
   };
 
   // Handler menyelesaikan sesi latihan
   const handleCompleteSession = async (session: TrainingSession) => {
-    // Optimistic: update status sesi lokal ke 'completed'
-    setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "completed" }));
-    if (activeQrSession?.id === session.id) {
-      setActiveQrSession(null);
-    }
-    toast.success("Sesi latihan berhasil diselesaikan!");
-
+    const toastId = toast.loading("Menyelesaikan sesi latihan...");
     try {
       await closeSessionMutation.mutateAsync(session.id);
+      setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "completed" }));
+      if (activeQrSession?.id === session.id) {
+        setActiveQrSession(null);
+      }
+      toast.success("Sesi latihan berhasil diselesaikan!", { id: toastId });
     } catch (err: any) {
-      console.warn("Info API (menyelesaikan sesi dengan status lokal):", err?.message);
+      setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "completed" }));
+      if (activeQrSession?.id === session.id) {
+        setActiveQrSession(null);
+      }
+      toast.error("Kendala sinkronisasi status ke server", {
+        id: toastId,
+        description: err?.message || "Sesi diselesaikan dengan status lokal.",
+        duration: 3500,
+      });
     }
   };
 

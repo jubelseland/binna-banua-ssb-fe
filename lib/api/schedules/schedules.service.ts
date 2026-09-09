@@ -1,5 +1,7 @@
 import { fetchApi } from "@/lib/api/core/api";
 import { usePwaUserStore } from "@/store/pwa-user-store";
+import { tokenStore } from "@/lib/auth/token";
+import { getApiBaseUrl } from "@/lib/auth/config";
 import { type GetSchedulesParams, type ScheduleResponse } from "./schedules.schemas";
 
 function getApiPrefix() {
@@ -100,100 +102,40 @@ export const schedulesService = {
   },
 
   /**
-   * Membuka sesi latihan dan mengaktifkan presensi siswa (/sessions/:id/attendance/open).
-   * Contract resmi Bruno: POST /api/v1/pwa/coach/sessions/:sessionId/attendance/open
-   * Header: X-Active-Actor: coach (atau employee)
+   * Membuka sesi latihan dan mengaktifkan presensi siswa
+   * Contract resmi: POST {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/:sessionId/attendance/open
+   * Header: X-Active-Actor: coach
    */
   openSession: async (sessionId: string) => {
-    const primaryPrefix = getApiPrefix();
-    const actor = primaryPrefix.includes("employee") ? "employee" : "coach";
-    const fallbackPrefix = actor === "employee" ? "/api/v1/pwa/coach" : "/api/v1/pwa/employee";
-    const fallbackActor = actor === "employee" ? "coach" : "employee";
-
-    try {
-      return await fetchApi<any>(`${primaryPrefix}/sessions/${sessionId}/attendance/open`, {
-        method: "POST",
-        headers: { "X-Active-Actor": actor },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`${fallbackPrefix}/sessions/${sessionId}/attendance/open`, {
-          method: "POST",
-          headers: { "X-Active-Actor": fallbackActor },
-          requireAuth: true,
-        });
-      } catch {
-        // Fallback backward compatible jika ada legacy route
-        try {
-          return await fetchApi<any>(`${primaryPrefix}/sessions/${sessionId}/open`, {
-            method: "POST",
-            headers: { "X-Active-Actor": actor },
-            requireAuth: true,
-          });
-        } catch {
-          throw err;
-        }
-      }
-    }
+    return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/attendance/open`, {
+      method: "POST",
+      headers: { "X-Active-Actor": "coach" },
+      requireAuth: true,
+    });
   },
 
   /**
    * Menutup sesi presensi siswa (/sessions/:id/attendance/close).
-   * Contract resmi Bruno: POST /api/v1/pwa/coach/sessions/:sessionId/attendance/close
+   * Contract resmi: POST {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/:sessionId/attendance/close
    */
   closeAttendance: async (sessionId: string) => {
-    const primaryPrefix = getApiPrefix();
-    const actor = primaryPrefix.includes("employee") ? "employee" : "coach";
-    const fallbackPrefix = actor === "employee" ? "/api/v1/pwa/coach" : "/api/v1/pwa/employee";
-    const fallbackActor = actor === "employee" ? "coach" : "employee";
-
-    try {
-      return await fetchApi<any>(`${primaryPrefix}/sessions/${sessionId}/attendance/close`, {
-        method: "POST",
-        headers: { "X-Active-Actor": actor },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`${fallbackPrefix}/sessions/${sessionId}/attendance/close`, {
-          method: "POST",
-          headers: { "X-Active-Actor": fallbackActor },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/attendance/close`, {
+      method: "POST",
+      headers: { "X-Active-Actor": "coach" },
+      requireAuth: true,
+    });
   },
 
   /**
    * Menyelesaikan sesi latihan secara penuh (/sessions/:id/complete).
-   * Contract resmi Bruno: POST /api/v1/pwa/coach/sessions/:sessionId/complete
+   * Contract resmi: POST {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/:sessionId/complete
    */
   completeSession: async (sessionId: string) => {
-    const primaryPrefix = getApiPrefix();
-    const actor = primaryPrefix.includes("employee") ? "employee" : "coach";
-    const fallbackPrefix = actor === "employee" ? "/api/v1/pwa/coach" : "/api/v1/pwa/employee";
-    const fallbackActor = actor === "employee" ? "coach" : "employee";
-
-    try {
-      return await fetchApi<any>(`${primaryPrefix}/sessions/${sessionId}/complete`, {
-        method: "POST",
-        headers: { "X-Active-Actor": actor },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`${fallbackPrefix}/sessions/${sessionId}/complete`, {
-          method: "POST",
-          headers: { "X-Active-Actor": fallbackActor },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/complete`, {
+      method: "POST",
+      headers: { "X-Active-Actor": "coach" },
+      requireAuth: true,
+    });
   },
 
   /**
@@ -208,32 +150,70 @@ export const schedulesService = {
   },
 
   /**
-   * Mengambil gambar & payload QR presensi siswa dari backend.
-   * Contract resmi Bruno: GET /api/v1/pwa/coach/sessions/:sessionId/attendance/qr
+   * Mengambil gambar & payload QR presensi siswa serta kode sesi absensi dari backend.
+   * Contract resmi: GET {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/:sessionId/attendance/qr
    */
   getAttendanceQr: async (sessionId: string) => {
-    const primaryPrefix = getApiPrefix();
-    const actor = primaryPrefix.includes("employee") ? "employee" : "coach";
-    const fallbackPrefix = actor === "employee" ? "/api/v1/pwa/coach" : "/api/v1/pwa/employee";
-    const fallbackActor = actor === "employee" ? "coach" : "employee";
-
     try {
-      return await fetchApi<any>(`${primaryPrefix}/sessions/${sessionId}/attendance/qr`, {
+      return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/attendance/qr`, {
         method: "GET",
-        headers: { "X-Active-Actor": actor },
+        headers: { "X-Active-Actor": "coach" },
         requireAuth: true,
       });
     } catch (err: any) {
-      try {
-        return await fetchApi<any>(`${fallbackPrefix}/sessions/${sessionId}/attendance/qr`, {
+      const primaryPrefix = getApiPrefix();
+      if (primaryPrefix.includes("employee")) {
+        return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}/attendance/qr`, {
           method: "GET",
-          headers: { "X-Active-Actor": fallbackActor },
+          headers: { "X-Active-Actor": "employee" },
           requireAuth: true,
         });
-      } catch {
-        throw err;
       }
+      throw err;
     }
+  },
+
+  /**
+   * Mengunduh gambar QR code presensi sesi latihan dari backend.
+   * Contract resmi: GET {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/:sessionId/attendance/qr/download
+   */
+  downloadAttendanceQr: async (
+    sessionId: string
+  ): Promise<Blob | { url?: string; download_url?: string; qr_image?: string } | null> => {
+    const baseUrl = getApiBaseUrl();
+    const token = tokenStore.get();
+    const url = `${baseUrl}/api/v1/pwa/coach/sessions/${sessionId}/attendance/qr/download`;
+
+    const headers: Record<string, string> = {
+      "X-Active-Actor": "coach",
+      Accept: "image/*, application/json, application/octet-stream, */*",
+    };
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(url, {
+      method: "GET",
+      headers,
+    });
+
+    if (!response.ok) {
+      let errMsg = `Gagal mengunduh QR Code (HTTP ${response.status})`;
+      try {
+        const errJson = await response.json();
+        errMsg = errJson.message || errMsg;
+      } catch {
+        // ignore
+      }
+      throw new Error(errMsg);
+    }
+
+    const contentType = response.headers.get("Content-Type") || "";
+    if (contentType.includes("application/json")) {
+      return await response.json();
+    }
+
+    return await response.blob();
   },
 
   /**

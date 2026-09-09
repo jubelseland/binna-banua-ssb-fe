@@ -56,8 +56,11 @@ export function useOpenCoachSession() {
     mutationFn: async (sessionId: string) => {
       return await schedulesService.openSession(sessionId);
     },
-    onSuccess: () => {
+    onSuccess: (_, sessionId) => {
+      queryClient.invalidateQueries({ queryKey: ["schedules"] });
       queryClient.invalidateQueries({ queryKey: ["schedules", "coach"] });
+      queryClient.invalidateQueries({ queryKey: ["coach", "sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["coach", "sessions", sessionId] });
     },
   });
 }
@@ -68,8 +71,24 @@ export function useCloseCoachSession() {
     mutationFn: async (sessionId: string) => {
       return await schedulesService.closeSession(sessionId);
     },
-    onSuccess: () => {
+    onSuccess: (_, sessionId) => {
+      queryClient.invalidateQueries({ queryKey: ["schedules"] });
       queryClient.invalidateQueries({ queryKey: ["schedules", "coach"] });
+      queryClient.invalidateQueries({ queryKey: ["coach", "sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["coach", "sessions", sessionId] });
     },
+  });
+}
+
+export function useCoachSessionAttendanceQr(sessionId?: string | null, enabled = true) {
+  const id = sessionId?.trim() || "";
+  return useQuery({
+    queryKey: ["coach", "sessions", id, "attendance", "qr"],
+    queryFn: async () => {
+      if (!id) return null;
+      return await schedulesService.getAttendanceQr(id);
+    },
+    enabled: Boolean(id) && enabled,
+    staleTime: 1000 * 60 * 5, // 5 menit
   });
 }
