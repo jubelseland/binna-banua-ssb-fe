@@ -1,0 +1,62 @@
+import { studentTeamSchema, type StudentTeam } from "./teams.schemas";
+
+const ROSTER = [
+  { id: "e1", name: "Andik Vermansyah", position: "Striker", number: 10, is_captain: true },
+  { id: "e2", name: "Bima Sakti", position: "Gelandang", number: 8 },
+  { id: "e3", name: "Kurniawan D.Y.", position: "Striker", number: 9 },
+  { id: "e4", name: "Ponaryo Astaman", position: "Gelandang", number: 11 },
+  { id: "e5", name: "Charis Yulianto", position: "Bek Tengah", number: 4 },
+  { id: "e6", name: "Kurnia Meiga", position: "Kiper", number: 1 },
+  { id: "e7", name: "Savion Predovic", position: "Sayap Kanan", number: 7 },
+] as const;
+
+function normalize(value?: string | null) {
+  return value?.trim().toLowerCase() || "";
+}
+
+export function getMockStudentTeam(currentUser?: {
+  id?: string | null;
+  name?: string | null;
+}): StudentTeam {
+  const currentId = currentUser?.id || "siswa-local";
+  const currentName = currentUser?.name?.trim() || "Imanda";
+
+  const alreadyInRoster = ROSTER.some(
+    (player) =>
+      player.id === currentId ||
+      normalize(player.name) === normalize(currentName)
+  );
+
+  const players = alreadyInRoster
+    ? ROSTER.map((player) => ({
+        ...player,
+        is_me:
+          player.id === currentId ||
+          normalize(player.name) === normalize(currentName),
+      }))
+    : [
+        {
+          id: currentId,
+          student_id: currentId,
+          name: currentName,
+          position: "Striker",
+          number: 17,
+          is_me: true,
+        },
+        ...ROSTER,
+      ];
+
+  return studentTeamSchema.parse({
+    id: "team-ku15",
+    name: "Binna Banua KU-15",
+    age_class: "KU-15",
+    description: "Skuad resmi kamu untuk latihan harian dan kompetisi SSB.",
+    coach: {
+      id: "coach-budi",
+      name: "Budi Santosa",
+      role: "Pelatih Kepala",
+    },
+    coach_name: "Budi Santosa",
+    players,
+  });
+}

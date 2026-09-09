@@ -8,8 +8,10 @@ import { studentTimDict } from "./dictionaries/student/tim";
 import { studentMerchDict } from "./dictionaries/student/merchandise";
 import { studentKelasDict } from "./dictionaries/student/kelas";
 import { studentIzinDict } from "./dictionaries/student/izin";
+import { studentCideraDict } from "./dictionaries/student/cidera";
 import { studentSppDict } from "./dictionaries/student/pembayaran";
 import { studentRaportDict } from "./dictionaries/student/raport";
+import { studentJadwalDict } from "./dictionaries/student/jadwal";
 
 import { coachDashboardDict } from "./dictionaries/coach/dashboard";
 import { coachProfileDict } from "./dictionaries/coach/profile";
@@ -32,8 +34,10 @@ export const dictionaries = {
     ...studentMerchDict.id,
     ...studentKelasDict.id,
     ...studentIzinDict.id,
+    ...studentCideraDict.id,
     ...studentSppDict.id,
     ...studentRaportDict.id,
+    ...studentJadwalDict.id,
     
     ...coachDashboardDict.id,
     ...coachProfileDict.id,
@@ -55,8 +59,10 @@ export const dictionaries = {
     ...studentMerchDict.en,
     ...studentKelasDict.en,
     ...studentIzinDict.en,
+    ...studentCideraDict.en,
     ...studentSppDict.en,
     ...studentRaportDict.en,
+    ...studentJadwalDict.en,
     
     ...coachDashboardDict.en,
     ...coachProfileDict.en,
