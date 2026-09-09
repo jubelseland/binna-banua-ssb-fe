@@ -15,8 +15,9 @@ function getApiPrefix() {
 
 export const schedulesService = {
   /**
-   * Mengambil daftar sesi / jadwal dari server (/api/v1/pwa/coach/sessions atau /api/v1/pwa/employee/sessions).
-   * Mendukung filter seperti rentang tanggal (date_from, date_to), sort, batch_id, scope, dll.
+   * Mengambil daftar sesi / jadwal dari server (/api/v1/pwa/coach/sessions).
+   * Contract resmi: GET /api/v1/pwa/coach/sessions
+   * Header: X-Active-Actor: coach
    */
   getCoachSessions: async (params?: GetSchedulesParams | Record<string, any>) => {
     let query = "";
@@ -31,27 +32,64 @@ export const schedulesService = {
       if (qs) query = `?${qs}`;
     }
 
-    const primaryPrefix = getApiPrefix();
-    const fallbackPrefix = primaryPrefix.includes("employee")
-      ? "/api/v1/pwa/coach"
-      : "/api/v1/pwa/employee";
-
     try {
-      return await fetchApi<any>(`${primaryPrefix}/sessions${query}`, {
+      return await fetchApi<any>(`/api/v1/pwa/coach/sessions${query}`, {
         method: "GET",
+        headers: { "X-Active-Actor": "coach" },
         requireAuth: true,
       });
     } catch (err: any) {
       try {
-        return await fetchApi<any>(`${fallbackPrefix}/sessions${query}`, {
+        return await fetchApi<any>(`/pwa/coach/sessions${query}`, {
           method: "GET",
+          headers: { "X-Active-Actor": "coach" },
           requireAuth: true,
         });
       } catch {
-        // Fallback legacy endpoint jika ada
         try {
-          return await fetchApi<ScheduleResponse>(`/api/v1/schedules${query}`, {
+          return await fetchApi<any>(`/api/v1/pwa/employee/sessions${query}`, {
             method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          try {
+            return await fetchApi<ScheduleResponse>(`/api/v1/schedules${query}`, {
+              method: "GET",
+              requireAuth: true,
+            });
+          } catch {
+            throw err;
+          }
+        }
+      }
+    }
+  },
+
+  /**
+   * Mengambil detail sesi latihan (/api/v1/pwa/coach/sessions/:sessionId).
+   * Contract resmi Bruno: GET /api/v1/pwa/coach/sessions/:sessionId
+   * Header: X-Active-Actor: coach
+   */
+  getSessionDetail: async (sessionId: string) => {
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}`, {
+        method: "GET",
+        headers: { "X-Active-Actor": "coach" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>(`/pwa/coach/sessions/${sessionId}`, {
+          method: "GET",
+          headers: { "X-Active-Actor": "coach" },
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
             requireAuth: true,
           });
         } catch {

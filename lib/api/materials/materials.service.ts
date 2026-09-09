@@ -1,4 +1,5 @@
 import { fetchApi } from "@/lib/api/core/api";
+import { usePwaUserStore } from "@/store/pwa-user-store";
 import { extractMaterialFromSession } from "./materials.catalog";
 import { getMockMaterial } from "./materials.mock";
 import type {
@@ -8,9 +9,9 @@ import type {
 } from "./materials.schemas";
 
 /**
- * Live path uses student session detail:
+ * Live path uses coach or student session detail:
+ *   GET /api/v1/pwa/coach/sessions/:id
  *   GET /api/v1/pwa/student/sessions/:id
- * Set false only for offline demo. Jangan overlay mock saat API sudah bisa diambil.
  */
 const MATERI_API_ENABLED = true;
 
@@ -41,18 +42,50 @@ function emptyMaterial(sessionId: string, hint?: MaterialSessionHint): TrainingM
 }
 
 async function fetchSessionDetail(sessionId: string) {
+  const user = usePwaUserStore.getState().user;
+  const isCoachOrEmployee =
+    user?.active_actor === "coach" ||
+    user?.active_actor === "employee" ||
+    user?.role === "teacher" ||
+    user?.role === "pelatih" ||
+    user?.role === "employee" ||
+    user?.role === "admin";
+
+  const primaryUrl = isCoachOrEmployee
+    ? `/api/v1/pwa/coach/sessions/${sessionId}`
+    : `/api/v1/pwa/student/sessions/${sessionId}`;
+
+  const fallbackUrl = isCoachOrEmployee
+    ? `/pwa/coach/sessions/${sessionId}`
+    : `/pwa/student/sessions/${sessionId}`;
+
+  const actor = isCoachOrEmployee ? "coach" : "student";
+
   try {
-    return await fetchApi<unknown>(`/api/v1/pwa/student/sessions/${sessionId}`, {
+    return await fetchApi<unknown>(primaryUrl, {
       method: "GET",
+      headers: isCoachOrEmployee ? { "X-Active-Actor": "coach" } : undefined,
       requireAuth: true,
     });
   } catch (err) {
     try {
-      return await fetchApi<unknown>(`/pwa/student/sessions/${sessionId}`, {
+      return await fetchApi<unknown>(fallbackUrl, {
         method: "GET",
+        headers: isCoachOrEmployee ? { "X-Active-Actor": actor } : undefined,
         requireAuth: true,
       });
     } catch {
+      if (isCoachOrEmployee) {
+        try {
+          return await fetchApi<unknown>(`/api/v1/pwa/employee/sessions/${sessionId}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          // ignore
+        }
+      }
       throw err;
     }
   }

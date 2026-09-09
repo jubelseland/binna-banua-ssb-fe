@@ -27,6 +27,29 @@ export function useCoachSchedules(params?: GetSchedulesParams | Record<string, a
   });
 }
 
+export function useCoachSessionDetail(sessionId?: string | null) {
+  const id = sessionId?.trim() || "";
+
+  return useQuery({
+    queryKey: ["schedules", "coach", "detail", id],
+    queryFn: async () => {
+      if (!id) return null;
+      try {
+        const response: any = await schedulesService.getSessionDetail(id);
+        if (!response) return null;
+        if (response.data && typeof response.data === "object") return response.data;
+        return response;
+      } catch (error) {
+        if (isAxiosError(error)) {
+          throw new Error(error.response?.data?.message || "Gagal mengambil detail sesi pelatih");
+        }
+        throw error;
+      }
+    },
+    enabled: Boolean(id),
+  });
+}
+
 export function useOpenCoachSession() {
   const queryClient = useQueryClient();
   return useMutation({

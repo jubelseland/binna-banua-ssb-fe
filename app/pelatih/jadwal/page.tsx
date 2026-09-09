@@ -818,8 +818,18 @@ export default function TeacherSchedulePage() {
               ? sch.location.trim()
               : sch.location?.name || sch.venue || currentSquad.field;
           const ku = `${currentSquad.ku} (${currentSquad.teamName})`;
-          const coach = currentSquad.headCoach;
+          const coach =
+            sch.coach_profile?.employee?.full_name ||
+            sch.coach_profile?.full_name ||
+            sch.coach_profile?.name ||
+            sch.coach?.name ||
+            sch.coach?.full_name ||
+            sch.coach_name ||
+            (!isAdmin ? userName : currentSquad.headCoach);
           const materi =
+            sch.training_focus ||
+            sch.trainingFocus ||
+            sch.focus ||
             sch.material_title ||
             sch.topic ||
             sch.notes ||

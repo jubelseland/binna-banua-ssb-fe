@@ -147,4 +147,62 @@ export const coachService = {
       }
     }
   },
+
+  /**
+   * Mengambil daftar sesi jadwal latihan pelatih (/api/v1/pwa/coach/sessions).
+   */
+  getSessions: async (params?: Record<string, any>) => {
+    let query = "";
+    if (params && Object.keys(params).length > 0) {
+      const search = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") {
+          search.append(k, String(v));
+        }
+      });
+      const qs = search.toString();
+      if (qs) query = `?${qs}`;
+    }
+
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/coach/sessions${query}`, {
+        method: "GET",
+        headers: { "X-Active-Actor": "coach" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>(`/pwa/coach/sessions${query}`, {
+          method: "GET",
+          headers: { "X-Active-Actor": "coach" },
+          requireAuth: true,
+        });
+      } catch {
+        throw err;
+      }
+    }
+  },
+
+  /**
+   * Mengambil detail satu sesi latihan pelatih (/api/v1/pwa/coach/sessions/:sessionId).
+   */
+  getSessionDetail: async (sessionId: string) => {
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}`, {
+        method: "GET",
+        headers: { "X-Active-Actor": "coach" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>(`/pwa/coach/sessions/${sessionId}`, {
+          method: "GET",
+          headers: { "X-Active-Actor": "coach" },
+          requireAuth: true,
+        });
+      } catch {
+        throw err;
+      }
+    }
+  },
 };

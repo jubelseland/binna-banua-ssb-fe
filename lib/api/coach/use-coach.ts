@@ -280,3 +280,54 @@ export function useCoachSquadStudents(squadId?: string | null) {
   });
 }
 
+/**
+ * Hook untuk mengambil daftar sesi latihan pelatih (GET /api/v1/pwa/coach/sessions).
+ */
+export function useCoachSessions(params?: Record<string, any>) {
+  return useQuery({
+    queryKey: ["coach", "sessions", params],
+    queryFn: async () => {
+      try {
+        const response: any = await coachService.getSessions(params);
+        if (!response) return [];
+        if (Array.isArray(response)) return response;
+        if (Array.isArray(response.data)) return response.data;
+        if (response.data && Array.isArray(response.data.data)) return response.data.data;
+        if (Array.isArray(response.sessions)) return response.sessions;
+        if (Array.isArray(response.schedules)) return response.schedules;
+        if (Array.isArray(response.items)) return response.items;
+        return response.data ?? response;
+      } catch (error) {
+        console.warn("Gagal mengambil sesi latihan pelatih:", error);
+        return [];
+      }
+    },
+    retry: 1,
+    staleTime: 2 * 60 * 1000,
+  });
+}
+
+/**
+ * Hook untuk mengambil detail satu sesi latihan pelatih (GET /api/v1/pwa/coach/sessions/:sessionId).
+ */
+export function useCoachSessionDetail(sessionId?: string | null) {
+  const id = sessionId?.trim() || "";
+  return useQuery({
+    queryKey: ["coach", "sessions", id, "detail"],
+    queryFn: async () => {
+      if (!id) return null;
+      try {
+        const response: any = await coachService.getSessionDetail(id);
+        if (!response) return null;
+        if (response.data && typeof response.data === "object") return response.data;
+        return response;
+      } catch (error) {
+        console.warn(`Gagal mengambil detail sesi pelatih ${id}:`, error);
+        return null;
+      }
+    },
+    enabled: Boolean(id),
+    retry: 1,
+    staleTime: 2 * 60 * 1000,
+  });
+}

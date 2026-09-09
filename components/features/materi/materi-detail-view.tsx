@@ -23,6 +23,8 @@ export interface MateriSessionInfo {
   coach?: string;
   ku?: string;
   materi?: string;
+  training_focus_description?: string;
+  session?: any;
 }
 
 export interface MateriDetailViewProps {
@@ -139,7 +141,21 @@ export function MateriDetailView({
 }: MateriDetailViewProps) {
   const { t } = useTranslation();
   const title = material?.title || session.materi || "Materi Latihan";
-  const body = [material?.objective, material?.description, material?.notes].find((value) => {
+  const trainingFocusDesc =
+    (material as any)?.training_focus_description ||
+    material?.description ||
+    material?.objective ||
+    session.training_focus_description ||
+    (session.session as any)?.training_focus_description ||
+    (session.session as any)?.trainingFocusDescription ||
+    material?.notes;
+
+  const body = [
+    trainingFocusDesc,
+    material?.description,
+    material?.objective,
+    material?.notes,
+  ].find((value) => {
     if (!value?.trim()) return false;
     if (looksLikeHtml(value)) return true;
     return value.trim() !== title.trim();
@@ -220,7 +236,7 @@ export function MateriDetailView({
           {body?.trim() && (
             <div>
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-2">
-                {t("student_schedule_detail_objective")}
+                Rincian Materi Latihan
               </span>
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 min-h-0">
                 <MateriRichText content={body} />
