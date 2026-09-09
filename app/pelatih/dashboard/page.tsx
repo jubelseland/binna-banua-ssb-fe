@@ -133,77 +133,96 @@ export default function TeacherDashboardPage() {
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
-      {/* 1. HEADER (Gradient Biru Langit - Sesuai Tampilan Sebelumnya) */}
-      <div className="relative bg-gradient-to-b from-sky-500 via-sky-400 to-sky-300 pt-7 px-5 pb-8 text-white overflow-hidden rounded-b-[32px] shadow-[0_8px_24px_rgba(2,132,199,0.18)]">
-        {/* Dekorasi Background Glowing Orbs */}
-        <div className="absolute -top-10 -right-10 w-44 h-44 bg-white/15 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-12 -bottom-12 w-40 h-40 bg-blue-600/15 rounded-full blur-xl pointer-events-none" />
+      {/* 1. HEADER (Deep Royal Blue - Sesuai Screenshot Resmi) */}
+      <div className="relative bg-[#1546a0] rounded-b-[36px] px-6 pt-9 pb-11 overflow-hidden shadow-lg border-b border-blue-900/40">
+        {/* Dekorasi Background Glow Halus */}
+        <div className="absolute -top-10 -right-10 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
+        <div className="absolute top-16 -left-12 w-44 h-44 bg-blue-400/15 rounded-full blur-xl pointer-events-none" />
 
-        {/* Baris Atas: Notifikasi Bell */}
-        <div className="relative z-10 flex items-center justify-end w-full mb-1">
-          <button 
-            onClick={() => router.push("/pelatih/notifikasi")}
-            className="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md flex items-center justify-center border border-white/25 text-white transition-all cursor-pointer relative"
-            aria-label="Notifikasi"
-          >
-            <Bell className="w-4 h-4" />
-            <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 rounded-full border-2 border-sky-400 flex items-center justify-center text-[7px] font-bold text-white">
-              3
-            </span>
-          </button>
-        </div>
-
-        {/* Profil Tengah: Avatar, Pensil Edit, Nama, Verified Badge, Shield SSB */}
-        <div className="relative z-10 flex flex-col items-center text-center">
-          {/* Avatar Picture with High-End Glow & Pencil Badge */}
-          <div className="relative mb-3.5">
-            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-tr from-sky-100 to-white p-1 shadow-[0_8px_25px_rgba(0,0,0,0.15)] flex items-center justify-center relative">
-              <div className="w-full h-full rounded-full bg-slate-100 flex items-center justify-center overflow-hidden">
-                <img
-                  src={user?.avatar_url || "/agim.png"}
-                  alt={isStaff ? "Foto Profil Staff" : "Foto Profil Pelatih"}
-                  className="w-full h-full object-cover select-none"
+        {/* Baris Atas: Avatar + Greeting + Lonceng */}
+        <div className="relative z-10 flex items-center justify-between">
+          <div className="flex items-center space-x-3.5 min-w-0">
+            {/* Avatar Bulat dengan Border Putih */}
+            <div className="relative w-14 h-14 rounded-full border-2 border-white/80 p-0.5 shadow-md flex-shrink-0 bg-white/10">
+              <div className="w-full h-full rounded-full overflow-hidden bg-slate-200">
+                <img 
+                  src={user?.avatar_url || "/agim.png"} 
+                  alt={isStaff ? "Avatar Admin" : "Avatar Pelatih"} 
+                  className="w-full h-full object-cover"
                   onError={(e) => {
                     (e.target as HTMLImageElement).src = "/agim.png";
                   }}
                 />
               </div>
             </div>
+            {/* Greeting Text */}
+            <div className="min-w-0 flex-1">
+              <p className="text-blue-100 text-xs font-medium mb-0.5">{t("coach_dash_morning")}</p>
+              <h1 className="text-white text-lg sm:text-xl font-extrabold tracking-tight truncate drop-shadow-xs">
+                {isStaff 
+                  ? (displayName.startsWith('Staff') ? displayName : `Staff ${displayName}`)
+                  : (displayName.startsWith('Coach') ? displayName : `Coach ${displayName}`)}
+              </h1>
+            </div>
+          </div>
 
-            {/* Floating Pencil Edit Icon Badge */}
-            <button
-              onClick={() => router.push("/pelatih/dashboard/akun")}
-              className="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white flex items-center justify-center shadow-lg border-2 border-white transition-all duration-150 cursor-pointer"
-              title="Edit Profil"
+          {/* Lonceng Notifikasi */}
+          <div className="relative flex-shrink-0 ml-2">
+            <button 
+              onClick={() => router.push("/pelatih/notifikasi")}
+              className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center border border-white/20 text-white transition-all cursor-pointer shadow-xs"
+              aria-label="Notifikasi"
             >
-              <Pencil className="w-3.5 h-3.5" />
+              <Bell className="w-5 h-5" />
             </button>
-          </div>
-
-          {/* Nama / Email + Verified Badge */}
-          <div className="flex items-center space-x-1.5">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight drop-shadow-sm text-white">
-              {displayName}
-            </h1>
-            <BadgeCheck className="w-6 h-6 text-sky-200 drop-shadow-sm fill-blue-600" />
-          </div>
-
-          {/* Subtitle SSB Binna Banua • Pelatih / Staff Badge */}
-          <span className="text-xs font-semibold text-sky-100 tracking-wide mt-1 flex items-center space-x-1.5">
-            <span className="inline-flex items-center space-x-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-sky-200" />
-              <span>SSB Binna Banua</span>
+            <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full border-2 border-[#1546a0] flex items-center justify-center text-[8px] font-black text-white shadow-xs">
+              3
             </span>
-            <span>•</span>
-            <span className="bg-sky-900/40 px-2 py-0.5 rounded text-[10px] text-yellow-300 border border-sky-400/30 font-bold">
-              {isStaff ? "Staff" : "Pelatih"}
-            </span>
-          </span>
+          </div>
+        </div>
+
+        {/* Floating Role Card */}
+        <div className="mt-5 relative z-10">
+          <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/20 flex flex-col shadow-inner">
+            <div className="flex items-center text-blue-100 text-xs font-medium space-x-2 mb-2">
+              <BookOpen className="w-4 h-4 text-blue-200" />
+              <span>{isStaff ? "Bidang Operasional" : t("coach_dash_spec")}</span>
+            </div>
+            <div className="flex space-x-2 mb-3">
+              {isStaff ? (
+                <>
+                  <span className="bg-blue-600/70 px-3.5 py-1 rounded-full text-xs font-bold text-white border border-blue-400/40 shadow-xs">
+                    Manajemen
+                  </span>
+                  <span className="bg-blue-600/70 px-3.5 py-1 rounded-full text-xs font-bold text-white border border-blue-400/40 shadow-xs">
+                    Operasional
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="bg-blue-600/70 px-3.5 py-1 rounded-full text-xs font-bold text-white border border-blue-400/40 shadow-xs">
+                    {t("coach_dash_tactical")}
+                  </span>
+                  <span className="bg-blue-600/70 px-3.5 py-1 rounded-full text-xs font-bold text-white border border-blue-400/40 shadow-xs">
+                    {t("coach_dash_physical")}
+                  </span>
+                </>
+              )}
+            </div>
+            <div className="flex justify-between items-center pt-2.5 border-t border-white/15">
+              <span className="text-[10px] text-blue-200 uppercase font-bold tracking-wider">
+                {isStaff ? "AKSES STAFF" : t("coach_dash_headcoach")}
+              </span>
+              <span className="text-white font-black text-sm tracking-tight">
+                {isStaff ? "Semua Tim & KU" : "KU-17 & KU-15"}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* BODY CONTENT */}
-      <div className="px-5 mt-5 relative z-20 space-y-6">
+      {/* BODY CONTENT - Pulled up to overlap with header */}
+      <div className="px-5 -mt-5 relative z-20 space-y-6">
         
         {/* 2. QUICK ACTIONS */}
         <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100">

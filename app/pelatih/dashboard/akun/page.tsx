@@ -41,9 +41,8 @@ export default function TeacherAccountPage() {
   const user = me ?? storedUser;
   const { t, lang, toggleLanguage } = useTranslation();
 
-  // State Edit Modal & Section
+  // State Edit Modal
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [editSection, setEditSection] = useState<"career" | "biodata" | "contact">("biodata");
 
   // State Profile Overrides (tersimpan di localStorage)
   const [editedProfile, setEditedProfile] = useState<Partial<CoachProfileFormData> | null>(() => {
@@ -146,7 +145,7 @@ export default function TeacherAccountPage() {
     email: editedProfile?.email || user?.email || "pelatih@binnabanua.com",
     phone: editedProfile?.phone || user?.profiles?.coach?.phone || "08123456789",
     joinDate: editedProfile?.joinDate || user?.profiles?.coach?.join_date || "2022",
-    specialization: editedProfile?.specialization || user?.profiles?.coach?.specialization || "Pelatih Utama",
+    specialization: editedProfile?.specialization === "Tidak Aktif" ? "Tidak Aktif" : "Aktif",
     nickname: editedProfile?.nickname || user?.name?.split(" ")[0] || "Coach",
     ssbName: "SSB Binna Banua",
     griisId: editedProfile?.griisId || "P-17061800",
@@ -249,16 +248,6 @@ export default function TeacherAccountPage() {
                 </span>
               </div>
             </div>
-            <button
-              onClick={() => {
-                setEditSection("career");
-                setIsEditModalOpen(true);
-              }}
-              className="text-xs font-bold text-sky-500 hover:text-sky-700 flex items-center space-x-1 py-1 px-2.5 rounded-lg hover:bg-sky-50 transition-colors cursor-pointer"
-            >
-              <Pencil className="w-3.5 h-3.5 mr-1" />
-              <span>{t("profile_edit")}</span>
-            </button>
           </div>
 
           <div className="grid grid-cols-2 gap-4 text-xs">
@@ -274,8 +263,17 @@ export default function TeacherAccountPage() {
               <span className="text-[11px] font-semibold text-slate-400 block mb-1">
                 {t("coach_profile_specialization")}
               </span>
-              <span className="font-extrabold text-sky-600 text-sm tracking-tight">
-                {coachData.specialization}
+              <span
+                className={`font-extrabold text-sm tracking-tight inline-flex items-center gap-1.5 ${
+                  coachData.specialization === "Aktif" ? "text-emerald-600" : "text-rose-600"
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    coachData.specialization === "Aktif" ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
+                  }`}
+                />
+                <span>{coachData.specialization}</span>
               </span>
             </div>
             <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
@@ -315,7 +313,6 @@ export default function TeacherAccountPage() {
             </div>
             <button
               onClick={() => {
-                setEditSection("biodata");
                 setIsEditModalOpen(true);
               }}
               className="text-xs font-bold text-sky-500 hover:text-sky-700 flex items-center space-x-1 py-1 px-2.5 rounded-lg hover:bg-sky-50 transition-colors cursor-pointer"
@@ -371,7 +368,6 @@ export default function TeacherAccountPage() {
             </div>
             <button
               onClick={() => {
-                setEditSection("contact");
                 setIsEditModalOpen(true);
               }}
               className="text-xs font-bold text-sky-500 hover:text-sky-700 flex items-center space-x-1 py-1 px-2.5 rounded-lg hover:bg-sky-50 transition-colors cursor-pointer"
@@ -459,7 +455,6 @@ export default function TeacherAccountPage() {
       <EditCoachProfileModal
         isOpen={isEditModalOpen}
         onClose={() => setIsEditModalOpen(false)}
-        defaultSection={editSection}
         initialData={{
           fullName: coachData.fullName,
           nickname: coachData.nickname,

@@ -126,8 +126,20 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
     try {
       response = await authService.login(parsed);
     } catch (firstErr: any) {
-      // Jika login gagal dan actor adalah coach atau employee, otomatis coba actor pasangannya
-      if (parsed.active_actor === "coach") {
+      // Jika login tanpa active_actor gagal, otomatis coba coach lalu employee
+      if (!parsed.active_actor) {
+        try {
+          response = await authService.login({ ...parsed, active_actor: "coach" });
+          effectiveActor = "coach";
+        } catch {
+          try {
+            response = await authService.login({ ...parsed, active_actor: "employee" });
+            effectiveActor = "employee";
+          } catch {
+            throw firstErr;
+          }
+        }
+      } else if (parsed.active_actor === "coach") {
         try {
           response = await authService.login({ ...parsed, active_actor: "employee" });
           effectiveActor = "employee";
@@ -157,9 +169,15 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
       ? rawUser.roles
       : [];
 
-    const activeActor = effectiveActor || data?.active_actor || rawUser?.active_actor;
-    const mappedRole = resolveUserRole(roles, { ...rawUser, active_actor: activeActor, profiles: data?.profiles ?? rawUser?.profiles });
+    const mappedRole = resolveUserRole(roles, { ...rawUser, active_actor: effectiveActor, profiles: data?.profiles ?? rawUser?.profiles });
     const resolvedName = resolveUserName(rawUser, data, parsed.username);
+
+    // Otomatis tentukan active_actor jika tidak ditentukan sebelumnya
+    const autoDetectedActor = 
+      effectiveActor ||
+      data?.active_actor ||
+      rawUser?.active_actor ||
+      (mappedRole === "employee" || mappedRole === "admin" ? "employee" : mappedRole === "teacher" ? "coach" : "student");
 
     const token = data?.token || data?.access_token || (response as any)?.token || (response as any)?.access_token;
     if (!token) {
@@ -175,7 +193,7 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
       avatar_url: extractAvatarUrl(rawUser, data),
       role: mappedRole,
       roles: data.roles || rawUser?.roles,
-      active_actor: activeActor,
+      active_actor: autoDetectedActor,
       profiles: data.profiles || rawUser?.profiles,
     };
 
