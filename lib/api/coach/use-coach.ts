@@ -311,7 +311,7 @@ export function useCoachSessions(params?: Record<string, any>) {
  * Hook untuk mengambil detail satu sesi latihan pelatih (GET /api/v1/pwa/coach/sessions/:sessionId).
  */
 export function useCoachSessionDetail(sessionId?: string | null) {
-  const id = sessionId?.trim() || "";
+  const id = sessionId ? String(sessionId).trim() : "";
   return useQuery({
     queryKey: ["coach", "sessions", id, "detail"],
     queryFn: async () => {
@@ -328,7 +328,52 @@ export function useCoachSessionDetail(sessionId?: string | null) {
     },
     enabled: Boolean(id),
     retry: 1,
-    staleTime: 2 * 60 * 1000,
+    staleTime: 30 * 1000,
+  });
+}
+
+/**
+ * Hook untuk mengambil presensi sesi latihan pelatih (GET /api/v1/pwa/coach/sessions/:sessionId/attendance).
+ */
+export function useCoachSessionAttendance(sessionId?: string | null) {
+  const id = sessionId ? String(sessionId).trim() : "";
+  return useQuery({
+    queryKey: ["coach", "sessions", id, "attendance"],
+    queryFn: async () => {
+      if (!id) return null;
+      try {
+        const response: any = await coachService.getSessionAttendance(id);
+        if (!response) return null;
+        if (response.data && typeof response.data === "object") return response.data;
+        return response;
+      } catch (error) {
+        return null;
+      }
+    },
+    enabled: Boolean(id),
+    staleTime: 30 * 1000,
+  });
+}
+
+/**
+ * Hook untuk mengambil seluruh daftar riwayat presensi pelatih (GET /api/v1/pwa/coach/attendance).
+ */
+export function useCoachAttendanceHistory() {
+  return useQuery({
+    queryKey: ["coach", "attendance", "history"],
+    queryFn: async () => {
+      try {
+        const response: any = await coachService.getAttendanceHistory();
+        if (!response) return [];
+        if (Array.isArray(response)) return response;
+        if (Array.isArray(response.data)) return response.data;
+        if (response.data && Array.isArray(response.data.data)) return response.data.data;
+        return [];
+      } catch (error) {
+        return [];
+      }
+    },
+    staleTime: 30 * 1000,
   });
 }
 
@@ -347,6 +392,31 @@ export function useCoachCheckIn() {
       payload?: FormData | Record<string, any>;
     }) => {
       return await coachService.checkInSession(sessionId, payload);
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["coach", "sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["coach", "sessions", variables.sessionId] });
+      queryClient.invalidateQueries({ queryKey: ["coach", "me"] });
+      queryClient.invalidateQueries({ queryKey: ["schedules"] });
+    },
+  });
+}
+
+/**
+ * Hook mutasi untuk check-out pelatih pada sesi latihan
+ * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/{{sessionId}}/check-out
+ */
+export function useCoachCheckOut() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      sessionId,
+      payload,
+    }: {
+      sessionId: string;
+      payload?: FormData | Record<string, any>;
+    }) => {
+      return await coachService.checkOutSession(sessionId, payload);
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["coach", "sessions"] });

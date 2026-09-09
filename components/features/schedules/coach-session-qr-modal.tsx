@@ -17,7 +17,8 @@ import {
   KeyRound,
   QrCode as QrCodeIcon,
 } from "lucide-react";
-import type { TrainingSession } from "@/app/pelatih/jadwal/page";
+import { type TrainingSession, resolveSquadNameFromId } from "@/app/pelatih/jadwal/page";
+import { useCoachSquads } from "@/lib/api/coach/use-coach";
 import { schedulesService } from "@/lib/api/schedules/schedules.service";
 import { getApiBaseUrl } from "@/lib/auth/config";
 
@@ -164,8 +165,10 @@ export function CoachSessionQrModal({
   onClose,
   onCompleteSession,
 }: CoachSessionQrModalProps) {
+  const { data: apiSquads } = useCoachSquads();
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [attendanceCode, setAttendanceCode] = useState<string | null>(null);
+  const [displayKu, setDisplayKu] = useState<string>(session?.ku || "");
   const [copied, setCopied] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -199,7 +202,29 @@ export function CoachSessionQrModal({
       const finalCode = extractAttendanceCode(res, session.id);
       setAttendanceCode(finalCode);
 
-      // 2. Ekstrak Gambar QR Code dari Backend
+      // 2. Ekstrak squad_id jika respons API mengembalikan informasi skuad
+      const responseSquadId =
+        rawData?.squad_id ??
+        rawData?.session?.squad_id ??
+        rawData?.squad?.id ??
+        session.squad_id ??
+        (session as any)?.squadId;
+
+      const responseSquadObj = rawData?.squad ?? rawData?.session?.squad ?? session.squad;
+
+      if (responseSquadId || responseSquadObj) {
+        const resolved = resolveSquadNameFromId(
+          responseSquadId,
+          responseSquadObj,
+          session.ku,
+          apiSquads
+        );
+        if (resolved) {
+          setDisplayKu(resolved);
+        }
+      }
+
+      // 3. Ekstrak Gambar QR Code dari Backend
       const rawImg =
         rawData?.qr_image ||
         rawData?.qr_code_image ||
@@ -234,7 +259,7 @@ export function CoachSessionQrModal({
         setIsGenerating(false);
       }
     }
-  }, [session, generateClientQr]);
+  }, [session, generateClientQr, apiSquads]);
 
   const [isDownloading, setIsDownloading] = useState(false);
 
@@ -248,8 +273,17 @@ export function CoachSessionQrModal({
       return;
     }
 
+    const targetSquadId = session.squad_id ?? (session as any).squadId;
+    const resolved = resolveSquadNameFromId(
+      targetSquadId,
+      session.squad,
+      session.ku,
+      apiSquads
+    );
+    setDisplayKu(resolved);
+
     loadAttendanceQr();
-  }, [isOpen, session, loadAttendanceQr]);
+  }, [isOpen, session, loadAttendanceQr, apiSquads]);
 
   if (!isOpen || !session) return null;
 
@@ -398,7 +432,7 @@ export function CoachSessionQrModal({
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center text-slate-900 font-black text-sm gap-1.5">
                   <Users className="w-4 h-4 text-sky-600" />
-                  {session.ku}
+                  {displayKu || session.ku}
                 </span>
                 <span className="inline-flex items-center text-slate-600 font-semibold gap-1 bg-white px-2 py-0.5 rounded-lg border border-slate-200 text-[11px]">
                   <Clock className="w-3 h-3 text-slate-400" />

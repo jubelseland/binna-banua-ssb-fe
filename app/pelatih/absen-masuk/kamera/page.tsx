@@ -5,12 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft, Camera, CheckCircle2, ScanFace, MapPin, Loader2, AlertCircle } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
-import { useCoachSessions, useCoachCheckIn } from "@/lib/api/coach/use-coach";
+import { useCoachSessions, useCoachCheckIn, useCoachCheckOut } from "@/lib/api/coach/use-coach";
 
 function CameraScannerContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlSessionId = searchParams.get("sessionId");
+  const attendanceType = searchParams.get("type") || "check-in";
+  const isCheckOut = attendanceType === "check-out";
 
   const { t } = useTranslation();
   const [isVerifyingGPS, setIsVerifyingGPS] = useState(true);
@@ -21,6 +23,7 @@ function CameraScannerContent() {
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const checkInMutation = useCoachCheckIn();
+  const checkOutMutation = useCoachCheckOut();
 
   // Ambil sesi pelatih jika sessionId tidak diberikan di URL
   const { data: rawSessions } = useCoachSessions();
@@ -205,46 +208,103 @@ function CameraScannerContent() {
       formData.append("notes", "Absensi Mandiri Pelatih via PWA");
 
       let response: any = null;
-      try {
-        response = await checkInMutation.mutateAsync({
-          sessionId,
-          payload: formData,
-        });
-      } catch (formDataError: any) {
-        // 2. Jika FormData ditolak validator, coba kirim JSON payload
-        const jsonPayload: Record<string, any> = {
-          latitude: lat,
-          longitude: lng,
-          lat: lat,
-          lng: lng,
-          notes: "Absensi Mandiri Pelatih via PWA",
-        };
-        if (photoDataUrl) {
-          jsonPayload.selfie = photoDataUrl;
-          jsonPayload.photo = photoDataUrl;
-          jsonPayload.image = photoDataUrl;
-          jsonPayload.foto = photoDataUrl;
+
+      if (isCheckOut) {
+        try {
+          response = await checkOutMutation.mutateAsync({
+            sessionId,
+            payload: formData,
+          });
+        } catch (formDataError: any) {
+          // Fallback JSON payload
+          const jsonPayload: Record<string, any> = {
+            latitude: lat,
+            longitude: lng,
+            lat: lat,
+            lng: lng,
+            notes: "Check-out Kehadiran Pelatih via PWA",
+          };
+          if (photoDataUrl) {
+            jsonPayload.selfie = photoDataUrl;
+            jsonPayload.photo = photoDataUrl;
+            jsonPayload.image = photoDataUrl;
+            jsonPayload.foto = photoDataUrl;
+          }
+
+          response = await checkOutMutation.mutateAsync({
+            sessionId,
+            payload: jsonPayload,
+          });
         }
 
-        response = await checkInMutation.mutateAsync({
-          sessionId,
-          payload: jsonPayload,
+        try {
+          const raw = localStorage.getItem("ssb_coach_checked_out_sessions");
+          const list = raw ? JSON.parse(raw) : [];
+          if (!list.includes(String(sessionId))) {
+            list.push(String(sessionId));
+            localStorage.setItem("ssb_coach_checked_out_sessions", JSON.stringify(list));
+          }
+        } catch {}
+
+        toast.success("Tutup Absensi Berhasil!", {
+          description:
+            response?.message ||
+            "Presensi sesi latihan hari ini telah selesai ditutup.",
+          duration: 3000,
         });
+
+        router.push(`/pelatih/absen-masuk?sessionId=${sessionId}&checkedOut=${sessionId}`);
+      } else {
+        try {
+          response = await checkInMutation.mutateAsync({
+            sessionId,
+            payload: formData,
+          });
+        } catch (formDataError: any) {
+          // 2. Jika FormData ditolak validator, coba kirim JSON payload
+          const jsonPayload: Record<string, any> = {
+            latitude: lat,
+            longitude: lng,
+            lat: lat,
+            lng: lng,
+            notes: "Absensi Mandiri Pelatih via PWA",
+          };
+          if (photoDataUrl) {
+            jsonPayload.selfie = photoDataUrl;
+            jsonPayload.photo = photoDataUrl;
+            jsonPayload.image = photoDataUrl;
+            jsonPayload.foto = photoDataUrl;
+          }
+
+          response = await checkInMutation.mutateAsync({
+            sessionId,
+            payload: jsonPayload,
+          });
+        }
+
+        try {
+          const raw = localStorage.getItem("ssb_coach_checked_in_sessions");
+          const list = raw ? JSON.parse(raw) : [];
+          if (!list.includes(String(sessionId))) {
+            list.push(String(sessionId));
+            localStorage.setItem("ssb_coach_checked_in_sessions", JSON.stringify(list));
+          }
+        } catch {}
+
+        toast.success(t("coach_attendance_success_title") || "Absensi Berhasil!", {
+          description:
+            response?.message ||
+            t("coach_attendance_success_desc") ||
+            "Data kehadiran telah tersimpan di sistem.",
+          duration: 3000,
+        });
+
+        router.push(`/pelatih/absen-masuk?sessionId=${sessionId}&checkedIn=${sessionId}`);
       }
-
-      toast.success(t("coach_attendance_success_title") || "Absensi Berhasil!", {
-        description:
-          response?.message ||
-          t("coach_attendance_success_desc") ||
-          "Data kehadiran telah tersimpan di sistem.",
-        duration: 3000,
-      });
-
-      router.push(`/pelatih/absen-masuk?checkedIn=${sessionId}`);
     } catch (error: any) {
       const msg = error?.message || "Terjadi kendala saat menghubungi server. Silakan coba lagi.";
-      console.error("[Check-in 422 Error]:", msg);
-      toast.error("Gagal Melakukan Absensi", {
+      console.error(isCheckOut ? "[Check-out Error]:" : "[Check-in Error]:", msg);
+      toast.error(isCheckOut ? "Gagal Melakukan Check-Out" : "Gagal Melakukan Absensi", {
         description: msg,
         duration: 5000,
       });
@@ -265,7 +325,7 @@ function CameraScannerContent() {
         </button>
         <div className="flex flex-col items-center">
           <span className="font-bold text-sm tracking-widest uppercase">
-            {t("coach_attendance_selfie") || "Selfie Kehadiran"}
+            {isCheckOut ? "Selfie Check-Out" : (t("coach_attendance_selfie") || "Selfie Kehadiran")}
           </span>
           {targetSession && (
             <span className="text-[10px] text-sky-300 font-medium truncate max-w-[200px]">
@@ -308,7 +368,7 @@ function CameraScannerContent() {
             <div className="absolute inset-0 flex flex-col items-center justify-center opacity-40 mix-blend-overlay pointer-events-none">
               <ScanFace className="w-32 h-32 text-white mb-4" />
               <span className="text-xs tracking-widest uppercase font-semibold drop-shadow-md">
-                {t("coach_attendance_cam_face") || "Posisikan Wajah Anda"}
+                {isCheckOut ? "Posisikan Wajah untuk Check-Out" : (t("coach_attendance_cam_face") || "Posisikan Wajah Anda")}
               </span>
             </div>
           )}

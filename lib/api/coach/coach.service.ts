@@ -207,6 +207,52 @@ export const coachService = {
   },
 
   /**
+   * Mengambil presensi sesi latihan pelatih (/api/v1/pwa/coach/sessions/:sessionId/attendance).
+   */
+  getSessionAttendance: async (sessionId: string) => {
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/attendance`, {
+        method: "GET",
+        headers: { "X-Active-Actor": "coach" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>(`/pwa/coach/sessions/${sessionId}/attendance`, {
+          method: "GET",
+          headers: { "X-Active-Actor": "coach" },
+          requireAuth: true,
+        });
+      } catch {
+        return null;
+      }
+    }
+  },
+
+  /**
+   * Mengambil riwayat / daftar presensi pelatih (/api/v1/pwa/coach/attendance).
+   */
+  getAttendanceHistory: async () => {
+    try {
+      return await fetchApi<any>("/api/v1/pwa/coach/attendance", {
+        method: "GET",
+        headers: { "X-Active-Actor": "coach" },
+        requireAuth: true,
+      });
+    } catch {
+      try {
+        return await fetchApi<any>("/pwa/coach/attendance", {
+          method: "GET",
+          headers: { "X-Active-Actor": "coach" },
+          requireAuth: true,
+        });
+      } catch {
+        return [];
+      }
+    }
+  },
+
+  /**
    * Absensi / Check-in Pelatih pada sesi latihan
    * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/{{sessionId}}/check-in
    */
@@ -220,5 +266,34 @@ export const coachService = {
       headers: { "X-Active-Actor": "coach" },
       requireAuth: true,
     });
+  },
+
+  /**
+   * Absensi / Check-out Pelatih pada sesi latihan
+   * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/{{sessionId}}/check-out
+   */
+  checkOutSession: async (sessionId: string, data?: Record<string, any> | FormData) => {
+    const isFormData = typeof FormData !== "undefined" && data instanceof FormData;
+    const body = isFormData ? data : (data ? JSON.stringify(data) : JSON.stringify({}));
+
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/check-out`, {
+        method: "POST",
+        body,
+        headers: { "X-Active-Actor": "coach" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>(`/pwa/coach/sessions/${sessionId}/check-out`, {
+          method: "POST",
+          body,
+          headers: { "X-Active-Actor": "coach" },
+          requireAuth: true,
+        });
+      } catch {
+        throw err;
+      }
+    }
   },
 };

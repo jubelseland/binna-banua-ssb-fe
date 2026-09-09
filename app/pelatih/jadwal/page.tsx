@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCoachSchedules, useOpenCoachSession, useCloseCoachSession } from "@/lib/api/schedules/use-schedules";
+import { useCoachSquads, useCoachProfile, formatKelompokUsia } from "@/lib/api/coach/use-coach";
 import { useSessionMaterial } from "@/lib/api/materials/use-materials";
 import { MateriDetailView } from "@/components/features/materi/materi-detail-view";
 import { CoachSessionQrModal } from "@/components/features/schedules/coach-session-qr-modal";
@@ -109,11 +110,89 @@ export interface TrainingSession {
   time: string;
   location: string;
   ku: string;
+  squad_id?: string | number;
+  squadId?: string | number;
+  squad?: any;
   coach: string;
   materi: string;
   isToday: boolean;
   periodName: string;
   status: "scheduled" | "opened" | "completed" | "cancelled";
+}
+
+/**
+ * Menyelesaikan nama KU dan Tim dari field squad_id (misal: "u12-utama" -> "U 12 (Tim Utama)", objek squad, atau apiSquads)
+ */
+export function resolveSquadNameFromId(
+  squadIdOrData: any,
+  squadObj?: any,
+  fallbackKu?: string,
+  apiSquads?: any[]
+): string {
+  // 1. Cek langsung dari objek squad/batch jika tersedia
+  if (squadObj && typeof squadObj === "object") {
+    const ku = squadObj.ku || squadObj.age_category || squadObj.age_group || "";
+    const team = squadObj.team_name || squadObj.teamName || squadObj.name || "";
+    if (ku && team && !team.includes(ku)) {
+      return `${ku} (${team})`;
+    }
+    if (squadObj.name) {
+      return squadObj.name;
+    }
+  }
+
+  // Jika squadIdOrData sendiri adalah objek
+  if (squadIdOrData && typeof squadIdOrData === "object") {
+    const ku = squadIdOrData.ku || squadIdOrData.age_category || squadIdOrData.age_group || "";
+    const team = squadIdOrData.team_name || squadIdOrData.teamName || squadIdOrData.name || "";
+    if (ku && team && !team.includes(ku)) {
+      return `${ku} (${team})`;
+    }
+    if (squadIdOrData.name) {
+      return squadIdOrData.name;
+    }
+    squadIdOrData = squadIdOrData.squad_id ?? squadIdOrData.id ?? squadIdOrData.batch_id;
+  }
+
+  const rawId = String(squadIdOrData ?? squadObj?.id ?? squadObj?.squad_id ?? "").trim();
+  if (!rawId) {
+    return fallbackKu || "SSB Binna Banua";
+  }
+
+  // 2. Cocokkan dengan daftar skuad dari API (GET /api/v1/pwa/coach/squads)
+  if (Array.isArray(apiSquads) && apiSquads.length > 0) {
+    const apiMatch = apiSquads.find(
+      (sq: any) =>
+        String(sq.id) === rawId ||
+        String(sq.squad_id) === rawId ||
+        String(sq.slug || "").toLowerCase() === rawId.toLowerCase() ||
+        String(sq.code || "").toLowerCase() === rawId.toLowerCase() ||
+        String(sq.name || "").toLowerCase().includes(rawId.toLowerCase())
+    );
+    if (apiMatch) {
+      const ku = apiMatch.ku || apiMatch.age_group || apiMatch.age_category || "";
+      const team = apiMatch.team_name || apiMatch.teamName || apiMatch.name || "";
+      if (ku && team && !team.includes(ku)) return `${ku} (${team})`;
+      if (apiMatch.name) return apiMatch.name;
+    }
+  }
+
+  // 3. Jika ada daftar skuad API tapi ID belum cocok persis, cek skuad pertama pelatih
+  if (Array.isArray(apiSquads) && apiSquads.length > 0) {
+    const first = apiSquads[0];
+    if (first.name) return first.name;
+    const ku = first.ku || first.age_group || first.age_category || "";
+    const team = first.team_name || first.teamName || "";
+    if (ku && team) return `${ku} (${team})`;
+    if (team) return team;
+  }
+
+  // 4. Jika tidak ada di API, gunakan fallback jika valid dan bukan dummy
+  if (fallbackKu && !fallbackKu.includes("U 12 (Tim Utama)")) {
+    return fallbackKu;
+  }
+
+  return rawId ? `Skuad #${rawId}` : "Skuad Binaan";
 }
 
 const MONTH_NAMES = [
@@ -623,6 +702,8 @@ export default function TeacherSchedulePage() {
   const { t } = useTranslation();
   const user = usePwaUserStore((state) => state.user);
   const userName = user?.name || "Coach SSB";
+  const { data: apiSquads } = useCoachSquads();
+  const { data: coachProfile } = useCoachProfile();
 
   // HANYA true jika aktif sebagai Staff/Employee. Jika Pelatih (coach), isStaff PASTI FALSE!
   const isStaff =
@@ -761,6 +842,118 @@ export default function TeacherSchedulePage() {
     return [];
   }, [apiSchedulesData]);
 
+  // Informasi skuad binaan pelatih dinamis dari API / profil / sesi aktif
+  const coachSquadInfo = useMemo(() => {
+    const coachName =
+      coachProfile?.full_name ||
+      coachProfile?.name ||
+      user?.name ||
+      "Pelatih SSB";
+
+    const cleanKu = (val: any) => {
+      if (!val || typeof val !== "string") return "";
+      const formatted = formatKelompokUsia(val);
+      if (!formatted) return "";
+      return formatted.replace(/^U-?/i, "U ");
+    };
+
+    // 1. Cek jika ada skuad resmi dari API (GET /api/v1/pwa/coach/squads)
+    if (Array.isArray(apiSquads) && apiSquads.length > 0) {
+      const first = apiSquads[0];
+      const rawKu =
+        cleanKu(first.ku) ||
+        cleanKu(first.age_group) ||
+        cleanKu(first.age_category) ||
+        cleanKu(first.kelompok_usia) ||
+        cleanKu(coachProfile?.kelompok_usia) ||
+        "";
+      const teamName = first.team_name || first.teamName || first.name || "";
+      
+      let title = teamName;
+      if (rawKu && teamName) {
+        title =
+          teamName.toLowerCase().includes(rawKu.toLowerCase().replace(/\s+/g, "")) ||
+          teamName.toLowerCase().includes(rawKu.toLowerCase())
+            ? teamName
+            : `${rawKu} (${teamName})`;
+      } else if (teamName) {
+        title = teamName;
+      } else if (rawKu) {
+        title = `Kelas ${rawKu}`;
+      } else {
+        title = "Skuad Binaan";
+      }
+
+      return {
+        ku: rawKu,
+        teamName,
+        title,
+        coachName,
+      };
+    }
+
+    // 2. Cek dari sesi pertama yang tersedia pada jadwal
+    if (rawSessionsList && rawSessionsList.length > 0) {
+      const firstSch = rawSessionsList[0];
+      const targetSquadId = firstSch.squad_id ?? firstSch.squad?.id ?? firstSch.batch_id;
+      const resolved = resolveSquadNameFromId(
+        targetSquadId,
+        firstSch.squad || firstSch.batch,
+        "",
+        apiSquads
+      );
+      if (resolved && resolved !== "SSB Binna Banua" && !resolved.includes("U 12 (Tim Utama)")) {
+        return {
+          ku: "",
+          teamName: resolved,
+          title: resolved,
+          coachName,
+        };
+      }
+    }
+
+    // 3. Cek dari profil pelatih (squads atau kelompok_usia)
+    if (coachProfile?.squads && Array.isArray(coachProfile.squads) && coachProfile.squads.length > 0) {
+      const first = coachProfile.squads[0];
+      const rawKu =
+        cleanKu(first.ku) ||
+        cleanKu(first.age_group) ||
+        cleanKu(first.age_category) ||
+        cleanKu(coachProfile?.kelompok_usia) ||
+        "";
+      const teamName = first.team_name || first.name || "";
+      const title =
+        rawKu && teamName
+          ? `${rawKu} (${teamName})`
+          : teamName || (rawKu ? `Kelas ${rawKu}` : "Skuad Binaan");
+
+      return {
+        ku: rawKu,
+        teamName,
+        title,
+        coachName,
+      };
+    }
+
+    if (coachProfile?.kelompok_usia) {
+      const ku = cleanKu(String(coachProfile.kelompok_usia));
+      return {
+        ku,
+        teamName: ku ? `Kelas ${ku}` : "Skuad Binaan",
+        title: ku ? `Kelas ${ku}` : "Skuad Binaan",
+        coachName,
+      };
+    }
+
+    // 4. Fallback bersih tanpa data statis
+    return {
+      ku: "",
+      teamName: "Skuad Binaan",
+      title: "Skuad Binaan",
+      coachName,
+    };
+  }, [apiSquads, rawSessionsList, coachProfile, user]);
+
   // State QR Bottom Sheet & Override Status Lokal
   const [activeQrSession, setActiveQrSession] = useState<TrainingSession | null>(null);
   const [sessionStatusOverrides, setSessionStatusOverrides] = useState<Record<string, "scheduled" | "opened" | "completed" | "cancelled">>({});
@@ -841,7 +1034,17 @@ export default function TeacherSchedulePage() {
             typeof sch.location === "string" && sch.location.trim()
               ? sch.location.trim()
               : sch.location?.name || sch.venue || currentSquad.field;
-          const ku = `${currentSquad.ku} (${currentSquad.teamName})`;
+
+          // Ambil KU dan Nama Skuad secara akurat dari field squad_id
+          const targetSquadId = sch.squad_id ?? sch.squadId ?? sch.squad?.id ?? sch.batch_id ?? sch.batch?.id;
+          const resolvedSquadObj = sch.squad || sch.batch;
+          const ku = resolveSquadNameFromId(
+            targetSquadId,
+            resolvedSquadObj,
+            `${currentSquad.ku} (${currentSquad.teamName})`,
+            apiSquads
+          );
+
           const coach =
             sch.coach_profile?.employee?.full_name ||
             sch.coach_profile?.full_name ||
@@ -858,7 +1061,7 @@ export default function TeacherSchedulePage() {
             sch.topic ||
             sch.notes ||
             sch.materi ||
-            `Materi Latihan ${currentSquad.ku} ${currentSquad.teamName}`;
+            `Materi Latihan ${ku}`;
           const status = sessionStatusOverrides[String(sch.id)] || resolveSessionStatus(sch);
 
           const dayIdx = schDate.getDay();
@@ -876,6 +1079,9 @@ export default function TeacherSchedulePage() {
             time,
             location,
             ku,
+            squad_id: targetSquadId,
+            squadId: targetSquadId,
+            squad: resolvedSquadObj,
             coach,
             materi,
             periodName: sch.period?.name || sch.period_name || "Musim 2025/2026",
@@ -925,9 +1131,9 @@ export default function TeacherSchedulePage() {
           fullDate,
           time: squadInfo.time,
           location: currentSquad.field,
-          ku: `${currentSquad.ku} (${currentSquad.teamName})`,
-          coach: currentSquad.headCoach,
-          materi: `Latihan Taktikal & Fisik: ${currentSquad.ku} ${currentSquad.teamName}`,
+          ku: !isStaff ? coachSquadInfo.title : `${currentSquad.ku} (${currentSquad.teamName})`,
+          coach: !isStaff ? coachSquadInfo.coachName : (!isAdmin ? userName : currentSquad.headCoach),
+          materi: `Latihan Taktikal & Fisik: ${!isStaff ? coachSquadInfo.title : `${currentSquad.ku} ${currentSquad.teamName}`}`,
           periodName: "Musim 2025/2026",
           status,
           isToday,
@@ -941,9 +1147,11 @@ export default function TeacherSchedulePage() {
     isStaff,
     kuFilter,
     currentSquad,
+    coachSquadInfo,
     sessionStatusOverrides,
     todayIso,
     currentMonthDate,
+    apiSquads,
   ]);
 
   // Kalender mingguan (7 hari dimulai dari Senin)
@@ -1230,11 +1438,8 @@ export default function TeacherSchedulePage() {
             ) : (
               <div className="w-full bg-slate-50/80 border border-slate-200/90 rounded-2xl p-2.5 sm:p-3 shadow-2xs flex items-center justify-between gap-3">
                 <div className="flex items-center space-x-3 min-w-0 flex-1">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 text-white flex flex-col items-center justify-center shrink-0 shadow-xs">
-                    <Trophy className="w-3.5 h-3.5 text-amber-400 mb-0.5" />
-                    <span className="text-[9px] font-black tracking-tight leading-none text-white">
-                      {currentSquad.ku}
-                    </span>
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Trophy className="w-5 h-5 text-amber-400" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center space-x-1.5 mb-0.5">
@@ -1243,11 +1448,15 @@ export default function TeacherSchedulePage() {
                         <span>Skuad Binaan Anda</span>
                       </span>
                     </div>
-                    <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
-                      {currentSquad.ku} <span className="text-slate-600 font-bold">({currentSquad.teamName})</span>
-                    </h3>
+                    {isSchedulesLoading && !coachSquadInfo.title ? (
+                      <div className="h-4 w-32 bg-slate-200 animate-pulse rounded my-0.5" />
+                    ) : (
+                      <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
+                        {coachSquadInfo.title}
+                      </h3>
+                    )}
                     <p className="text-[10px] text-slate-500 font-medium truncate">
-                      Pelatih: <span className="text-slate-700 font-semibold">{currentSquad.headCoach}</span>
+                      Pelatih: <span className="text-slate-700 font-semibold">{coachSquadInfo.coachName}</span>
                     </p>
                   </div>
                 </div>

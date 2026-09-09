@@ -15,33 +15,91 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
+  LogOut,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useTranslation } from "@/store/i18n-store";
 import { MobileDock } from "@/components/layouts/mobile-dock";
-import { useCoachSessions } from "@/lib/api/coach/use-coach";
+import {
+  useCoachSessions,
+  useCoachCheckOut,
+  useCoachSessionDetail,
+  useCoachSessionAttendance,
+  useCoachAttendanceHistory,
+} from "@/lib/api/coach/use-coach";
+import { schedulesService } from "@/lib/api/schedules/schedules.service";
 
 function CoachAttendanceDashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const urlSessionId = searchParams.get("sessionId");
+  const urlSessionId =
+    searchParams.get("sessionId") ||
+    searchParams.get("checkedIn") ||
+    searchParams.get("checkedOut");
   const checkedInParam = searchParams.get("checkedIn");
+  const checkedOutParam = searchParams.get("checkedOut");
 
   const { t } = useTranslation();
   const [time, setTime] = useState(new Date());
   const [calendarDate, setCalendarDate] = useState(new Date());
-  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(urlSessionId);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(() => urlSessionId || null);
 
   // Ambil data sesi jadwal pelatih dari API
-  const { data: rawSessions, isLoading: isLoadingSessions } = useCoachSessions();
+  const { data: rawSessions, isLoading: isLoadingSessions, refetch: refetchSessions } = useCoachSessions();
+  const checkOutMutation = useCoachCheckOut();
 
-  // Local state untuk tracking session yang sudah diabsen di sesi ini
-  const [checkedInSessions, setCheckedInSessions] = useState<Set<string>>(new Set());
+  // Local state untuk tracking session yang sudah diabsen & checkout di sesi ini
+  const [checkedInSessions, setCheckedInSessions] = useState<Set<string>>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem("ssb_coach_checked_in_sessions");
+        if (raw) {
+          const list = JSON.parse(raw);
+          if (Array.isArray(list)) return new Set(list.map((id) => String(id)));
+        }
+      } catch {}
+    }
+    return new Set();
+  });
+
+  const [checkedOutSessions, setCheckedOutSessions] = useState<Set<string>>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem("ssb_coach_checked_out_sessions");
+        if (raw) {
+          const list = JSON.parse(raw);
+          if (Array.isArray(list)) return new Set(list.map((id) => String(id)));
+        }
+      } catch {}
+    }
+    return new Set();
+  });
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
 
   useEffect(() => {
     if (checkedInParam) {
-      setCheckedInSessions((prev) => new Set(prev).add(checkedInParam));
+      const sid = String(checkedInParam);
+      setCheckedInSessions((prev) => {
+        const next = new Set(prev).add(sid);
+        try {
+          localStorage.setItem("ssb_coach_checked_in_sessions", JSON.stringify(Array.from(next)));
+        } catch {}
+        return next;
+      });
+      setSelectedSessionId(sid);
     }
-  }, [checkedInParam]);
+    if (checkedOutParam) {
+      const sid = String(checkedOutParam);
+      setCheckedOutSessions((prev) => {
+        const next = new Set(prev).add(sid);
+        try {
+          localStorage.setItem("ssb_coach_checked_out_sessions", JSON.stringify(Array.from(next)));
+        } catch {}
+        return next;
+      });
+      setSelectedSessionId(sid);
+    }
+  }, [checkedInParam, checkedOutParam]);
 
   // Live timer jam
   useEffect(() => {
@@ -88,7 +146,7 @@ function CoachAttendanceDashboardContent() {
   // Sesi aktif/terpilih
   const activeSession = useMemo(() => {
     if (selectedSessionId) {
-      const found = sessions.find((s: any) => s.id === selectedSessionId);
+      const found = sessions.find((s: any) => String(s.id) === String(selectedSessionId));
       if (found) return found;
     }
     if (todaySessions.length > 0) {
@@ -103,20 +161,226 @@ function CoachAttendanceDashboardContent() {
     return sessions[0] || null;
   }, [sessions, selectedSessionId, todaySessions, todayIso]);
 
-  // Periksa apakah sesi ini sudah diabsen
-  const isCheckedIn = useMemo(() => {
-    if (!activeSession) return false;
-    if (checkedInSessions.has(activeSession.id)) return true;
-    if (
-      activeSession.checked_in_at ||
-      activeSession.coach_checked_in_at ||
-      activeSession.attendance_status === "present" ||
-      activeSession.coach_attendance
-    ) {
+  const activeSessionId = activeSession?.id ? String(activeSession.id) : null;
+  const { data: sessionDetail, refetch: refetchSessionDetail } = useCoachSessionDetail(activeSessionId);
+  const { data: sessionAttendance, refetch: refetchSessionAttendance } = useCoachSessionAttendance(activeSessionId);
+  const { data: attendanceHistory, refetch: refetchAttendanceHistory } = useCoachAttendanceHistory();
+
+  // Selalu trigger pembaruan data terkini dari server saat komponen dimuat
+  useEffect(() => {
+    refetchSessions();
+    if (activeSessionId) {
+      refetchSessionDetail();
+      refetchSessionAttendance();
+    }
+    refetchAttendanceHistory();
+  }, [activeSessionId, refetchSessions, refetchSessionDetail, refetchSessionAttendance, refetchAttendanceHistory]);
+
+  // Helper memeriksa status hadir/check-in dari objek attendance
+  const checkItemPresent = (item: any): boolean => {
+    if (!item || typeof item !== "object") return false;
+
+    const status = String(
+      item.status ||
+      item.attendance_status ||
+      item.coach_attendance_status ||
+      item.presence_status ||
+      item.state ||
+      ""
+    ).toLowerCase().trim();
+
+    if (["present", "hadir", "checked_in", "completed", "attended", "checkedin"].includes(status)) {
       return true;
     }
+
+    if (item.checked_in_at || item.check_in_at || item.coach_checked_in_at) {
+      return true;
+    }
+
+    // Foto selfie atau rekaman absensi yang tersimpan di admin/backend
+    if (item.selfie || item.selfie_path || item.photo_path || item.photo_url || item.image_path) {
+      return true;
+    }
+
+    if (item.has_checked_in === true || item.is_checked_in === true || item.has_coach_checked_in === true) {
+      return true;
+    }
+
     return false;
-  }, [activeSession, checkedInSessions]);
+  };
+
+  const checkItemCheckedOut = (item: any): boolean => {
+    if (!item || typeof item !== "object") return false;
+
+    const status = String(
+      item.status ||
+      item.attendance_status ||
+      item.coach_attendance_status ||
+      ""
+    ).toLowerCase().trim();
+
+    if (["completed", "closed", "checked_out", "checkedout", "selesai"].includes(status)) {
+      return true;
+    }
+
+    if (item.checked_out_at || item.check_out_at || item.coach_checked_out_at) {
+      return true;
+    }
+
+    if (item.has_checked_out === true || item.is_checked_out === true) {
+      return true;
+    }
+
+    return false;
+  };
+
+  // Periksa apakah sesi ini sudah check-in
+  const isCheckedIn = useMemo(() => {
+    if (!activeSession) return false;
+    const sid = String(activeSession.id);
+    if (checkedInSessions.has(sid)) return true;
+
+    const inspectTarget = (target: any): boolean => {
+      if (!target || typeof target !== "object") return false;
+
+      if (checkItemPresent(target)) return true;
+
+      // Handle array or object under 'attendance'
+      if (Array.isArray(target.attendance) && target.attendance.some(checkItemPresent)) return true;
+      if (target.attendance && typeof target.attendance === "object" && checkItemPresent(target.attendance)) return true;
+
+      // Handle array or object under 'attendances'
+      if (Array.isArray(target.attendances) && target.attendances.some(checkItemPresent)) return true;
+      if (target.attendances && typeof target.attendances === "object" && checkItemPresent(target.attendances)) return true;
+
+      // Handle coach_attendance
+      if (Array.isArray(target.coach_attendance) && target.coach_attendance.some(checkItemPresent)) return true;
+      if (target.coach_attendance && typeof target.coach_attendance === "object" && checkItemPresent(target.coach_attendance)) return true;
+
+      // Handle coach_attendances
+      if (Array.isArray(target.coach_attendances) && target.coach_attendances.some(checkItemPresent)) return true;
+
+      // Handle my_attendance / user_attendance
+      if (target.my_attendance && checkItemPresent(target.my_attendance)) return true;
+      if (target.user_attendance && checkItemPresent(target.user_attendance)) return true;
+
+      // Handle coach object
+      if (target.coach && typeof target.coach === "object") {
+        if (checkItemPresent(target.coach)) return true;
+        if (target.coach.attendance && checkItemPresent(target.coach.attendance)) return true;
+        if (Array.isArray(target.coach.attendances) && target.coach.attendances.some(checkItemPresent)) return true;
+      }
+
+      // Check session status opened
+      const status = String(target.status || "").toLowerCase().trim();
+      if (["opened", "in_progress", "open", "dibuka"].includes(status)) return true;
+      if (Boolean(target.attendance_opened_at) && !target.attendance_closed_at) return true;
+
+      return false;
+    };
+
+    if (inspectTarget(activeSession)) return true;
+    if (inspectTarget(sessionDetail)) return true;
+    if (inspectTarget(sessionAttendance)) return true;
+
+    // Periksa riwayat kehadiran dari endpoint attendance
+    if (Array.isArray(attendanceHistory)) {
+      const foundInHistory = attendanceHistory.some((att: any) => {
+        const attSid = String(att.session_id || att.schedule_id || att.id || "");
+        const attDate = att.session_date || att.date || (att.created_at ? att.created_at.slice(0, 10) : "");
+        const sessionDate = activeSession.session_date ? activeSession.session_date.slice(0, 10) : "";
+
+        const matchSession = attSid === sid || (Boolean(attDate) && Boolean(sessionDate) && attDate === sessionDate);
+        return matchSession && checkItemPresent(att);
+      });
+      if (foundInHistory) return true;
+    }
+
+    return false;
+  }, [activeSession, sessionDetail, sessionAttendance, attendanceHistory, checkedInSessions]);
+
+  // Periksa apakah sesi ini sudah check-out
+  const isCheckedOut = useMemo(() => {
+    if (!activeSession) return false;
+    const sid = String(activeSession.id);
+    if (checkedOutSessions.has(sid)) return true;
+
+    const inspectTargetOut = (target: any): boolean => {
+      if (!target || typeof target !== "object") return false;
+
+      if (checkItemCheckedOut(target)) return true;
+
+      if (Array.isArray(target.attendance) && target.attendance.some(checkItemCheckedOut)) return true;
+      if (target.attendance && typeof target.attendance === "object" && checkItemCheckedOut(target.attendance)) return true;
+
+      if (Array.isArray(target.attendances) && target.attendances.some(checkItemCheckedOut)) return true;
+      if (target.attendances && typeof target.attendances === "object" && checkItemCheckedOut(target.attendances)) return true;
+
+      if (Array.isArray(target.coach_attendance) && target.coach_attendance.some(checkItemCheckedOut)) return true;
+      if (target.coach_attendance && typeof target.coach_attendance === "object" && checkItemCheckedOut(target.coach_attendance)) return true;
+
+      if (Array.isArray(target.coach_attendances) && target.coach_attendances.some(checkItemCheckedOut)) return true;
+
+      if (target.my_attendance && checkItemCheckedOut(target.my_attendance)) return true;
+      if (target.user_attendance && checkItemCheckedOut(target.user_attendance)) return true;
+
+      if (Boolean(target.attendance_closed_at) || target.is_completed) return true;
+
+      return false;
+    };
+
+    if (inspectTargetOut(activeSession)) return true;
+    if (inspectTargetOut(sessionDetail)) return true;
+    if (inspectTargetOut(sessionAttendance)) return true;
+
+    if (Array.isArray(attendanceHistory)) {
+      const foundInHistoryOut = attendanceHistory.some((att: any) => {
+        const attSid = String(att.session_id || att.schedule_id || att.id || "");
+        const attDate = att.session_date || att.date || (att.created_at ? att.created_at.slice(0, 10) : "");
+        const sessionDate = activeSession.session_date ? activeSession.session_date.slice(0, 10) : "";
+
+        const matchSession = attSid === sid || (Boolean(attDate) && Boolean(sessionDate) && attDate === sessionDate);
+        return matchSession && checkItemCheckedOut(att);
+      });
+      if (foundInHistoryOut) return true;
+    }
+
+    return false;
+  }, [activeSession, sessionDetail, sessionAttendance, attendanceHistory, checkedOutSessions]);
+
+  // Sinkronisasi otomatis ke state & localStorage jika terdeteksi sudah check-in di server
+  useEffect(() => {
+    if (isCheckedIn && activeSession?.id) {
+      const sid = String(activeSession.id);
+      setCheckedInSessions((prev) => {
+        if (!prev.has(sid)) {
+          const next = new Set(prev).add(sid);
+          try {
+            localStorage.setItem("ssb_coach_checked_in_sessions", JSON.stringify(Array.from(next)));
+          } catch {}
+          return next;
+        }
+        return prev;
+      });
+    }
+  }, [isCheckedIn, activeSession?.id]);
+
+  // Sinkronisasi otomatis ke state & localStorage jika terdeteksi sudah check-out di server
+  useEffect(() => {
+    if (isCheckedOut && activeSession?.id) {
+      const sid = String(activeSession.id);
+      setCheckedOutSessions((prev) => {
+        if (!prev.has(sid)) {
+          const next = new Set(prev).add(sid);
+          try {
+            localStorage.setItem("ssb_coach_checked_out_sessions", JSON.stringify(Array.from(next)));
+          } catch {}
+          return next;
+        }
+        return prev;
+      });
+    }
+  }, [isCheckedOut, activeSession?.id]);
 
   // Navigasi Bulan Kalender
   const handlePrevMonth = () => {
@@ -158,18 +422,33 @@ function CoachAttendanceDashboardContent() {
     sessionsThisMonth.forEach((s: any) => {
       const d = new Date(s.session_date);
       const dayNum = d.getDate();
-      if (
+      const sid = String(s.id);
+      const isAttPresent =
+        checkItemPresent(s) ||
         s.checked_in_at ||
         s.coach_checked_in_at ||
+        s.checked_out_at ||
+        s.coach_checked_out_at ||
         s.attendance_status === "present" ||
+        s.attendance_status === "completed" ||
         s.status === "completed" ||
-        checkedInSessions.has(s.id)
-      ) {
+        checkedInSessions.has(sid) ||
+        checkedOutSessions.has(sid) ||
+        (Array.isArray(attendanceHistory) &&
+          attendanceHistory.some((att: any) => {
+            const attSid = String(att.session_id || att.schedule_id || att.id || "");
+            const attDate = att.session_date || att.date || (att.created_at ? att.created_at.slice(0, 10) : "");
+            const sessionDate = s.session_date ? s.session_date.slice(0, 10) : "";
+            const matchSession = attSid === sid || (Boolean(attDate) && Boolean(sessionDate) && attDate === sessionDate);
+            return matchSession && checkItemPresent(att);
+          }));
+
+      if (isAttPresent) {
         if (!days.includes(dayNum)) days.push(dayNum);
       }
     });
     return days;
-  }, [sessionsThisMonth, checkedInSessions]);
+  }, [sessionsThisMonth, checkedInSessions, checkedOutSessions, attendanceHistory]);
 
   const scheduledDays = useMemo(() => {
     const days: number[] = [];
@@ -183,9 +462,100 @@ function CoachAttendanceDashboardContent() {
 
   const handleStartAttendance = () => {
     if (activeSession?.id) {
-      router.push(`/pelatih/absen-masuk/kamera?sessionId=${activeSession.id}`);
+      router.push(`/pelatih/absen-masuk/kamera?sessionId=${activeSession.id}&type=check-in`);
     } else {
-      router.push("/pelatih/absen-masuk/kamera");
+      router.push("/pelatih/absen-masuk/kamera?type=check-in");
+    }
+  };
+
+  const handleCheckOut = async () => {
+    if (!activeSession?.id) {
+      toast.error("Sesi latihan tidak ditemukan");
+      return;
+    }
+
+    const sid = String(activeSession.id);
+    setIsCheckingOut(true);
+    const toastId = toast.loading("Memproses tutup absensi...");
+
+    try {
+      // Dapatkan koordinat lokasi GPS jika tersedia
+      let lat = -6.2088;
+      let lng = 106.8456;
+      if (typeof window !== "undefined" && "geolocation" in navigator) {
+        try {
+          const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true,
+              timeout: 4000,
+            });
+          });
+          lat = pos.coords.latitude;
+          lng = pos.coords.longitude;
+        } catch (geoErr) {
+          console.warn("GPS timeout/error saat checkout, gunakan fallback:", geoErr);
+        }
+      }
+
+      const payload = {
+        latitude: lat,
+        longitude: lng,
+        lat,
+        lng,
+        notes: "Tutup Absensi Pelatih via PWA",
+      };
+
+      let res: any = null;
+      try {
+        res = await checkOutMutation.mutateAsync({
+          sessionId: sid,
+          payload,
+        });
+      } catch (checkOutErr) {
+        console.warn("Check-out API warning:", checkOutErr);
+      }
+
+      // Pastikan status absensi sesi juga ditutup
+      try {
+        await schedulesService.closeAttendance(sid);
+      } catch (closeErr) {
+        console.warn("Close attendance fallback warning:", closeErr);
+      }
+
+      setCheckedOutSessions((prev) => {
+        const next = new Set(prev).add(sid);
+        try {
+          localStorage.setItem("ssb_coach_checked_out_sessions", JSON.stringify(Array.from(next)));
+        } catch {}
+        return next;
+      });
+
+      toast.success(res?.message || "Tutup Absensi Berhasil!", {
+        id: toastId,
+        description: "Presensi sesi latihan hari ini telah selesai ditutup.",
+        duration: 4000,
+      });
+    } catch (error: any) {
+      const msg = error?.message || "Gagal menutup absensi. Silakan coba lagi.";
+      console.error("[Check-out Error]:", msg);
+
+      // Jika server mewajibkan selfie (misal validasi 422 "Selfie wajib diunggah"), arahkan ke kamera check-out
+      if (/selfie|foto|photo|image|kamera/i.test(msg)) {
+        toast.info("Tutup absensi membutuhkan foto selfie", {
+          id: toastId,
+          description: "Membuka kamera untuk verifikasi selfie tutup absensi...",
+          duration: 3000,
+        });
+        router.push(`/pelatih/absen-masuk/kamera?sessionId=${activeSession.id}&type=check-out`);
+      } else {
+        toast.error("Gagal Tutup Absensi", {
+          id: toastId,
+          description: msg,
+          duration: 5000,
+        });
+      }
+    } finally {
+      setIsCheckingOut(false);
     }
   };
 
@@ -235,10 +605,15 @@ function CoachAttendanceDashboardContent() {
             <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">
               {t("coach_attendance_status_today")}
             </span>
-            {isCheckedIn ? (
+            {isCheckedOut ? (
+              <span className="bg-blue-50 text-blue-600 text-[10px] font-bold px-3 py-1 rounded-full border border-blue-200 flex items-center shadow-xs">
+                <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-blue-600" />
+                Selesai Check-Out
+              </span>
+            ) : isCheckedIn ? (
               <span className="bg-emerald-50 text-emerald-600 text-[10px] font-bold px-3 py-1 rounded-full border border-emerald-200 flex items-center shadow-xs">
                 <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-                {t("coach_attendance_present") || "Sudah Absen"}
+                Sudah Check-In
               </span>
             ) : (
               <span className="bg-rose-50 text-rose-500 text-[10px] font-bold px-3 py-1 rounded-full border border-rose-100 flex items-center shadow-xs">
@@ -289,9 +664,9 @@ function CoachAttendanceDashboardContent() {
                   {todaySessions.map((s: any, idx: number) => (
                     <button
                       key={s.id}
-                      onClick={() => setSelectedSessionId(s.id)}
+                      onClick={() => setSelectedSessionId(String(s.id))}
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border transition-all shrink-0 cursor-pointer ${
-                        activeSession?.id === s.id
+                        String(activeSession?.id) === String(s.id)
                           ? "bg-sky-500 text-white border-sky-600"
                           : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
                       }`}
@@ -311,22 +686,82 @@ function CoachAttendanceDashboardContent() {
             </div>
           )}
 
-          <div className="relative z-10 mb-4">
-            <div className="w-20 h-20 bg-sky-50 rounded-3xl flex items-center justify-center shadow-inner border border-sky-100 mb-4 rotate-3 group-hover:rotate-0 transition-transform duration-300 mx-auto">
-              <Camera className="w-10 h-10 text-sky-500" />
-            </div>
-            <h2 className="text-lg font-black text-slate-800 mb-2">
-              {t("coach_attendance_selfie") || "Selfie Kehadiran"}
-            </h2>
-            <p className="text-xs text-slate-500 px-4 leading-relaxed">
-              {t("coach_attendance_location_note")}
-            </p>
+          {/* Dynamic Card Illustration & Title */}
+          <div className="relative z-10 mb-5">
+            {isCheckedOut ? (
+              <>
+                <div className="w-20 h-20 bg-blue-50 rounded-3xl flex items-center justify-center shadow-inner border border-blue-100 mb-4 mx-auto">
+                  <CheckCircle2 className="w-10 h-10 text-blue-600" />
+                </div>
+                <h2 className="text-lg font-black text-slate-800 mb-2">
+                  Presensi Selesai
+                </h2>
+                <p className="text-xs text-slate-500 px-4 leading-relaxed">
+                  Anda telah menyelesaikan absensi masuk dan check-out untuk sesi latihan ini. Terima kasih atas dedikasi Anda melatih!
+                </p>
+              </>
+            ) : isCheckedIn ? (
+              <>
+                <div className="w-20 h-20 bg-rose-50 rounded-3xl flex items-center justify-center shadow-inner border border-rose-100 mb-4 mx-auto">
+                  <LogOut className="w-10 h-10 text-rose-500" />
+                </div>
+                <h2 className="text-lg font-black text-slate-800 mb-2">
+                  {t("coach_attendance_close") || "Tutup Absensi"}
+                </h2>
+                <p className="text-xs text-slate-500 px-4 leading-relaxed">
+                  Absensi masuk Anda telah tercatat. Setelah sesi latihan selesai, silakan tekan Tutup Absensi untuk menyelesaikan presensi hari ini.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="w-20 h-20 bg-sky-50 rounded-3xl flex items-center justify-center shadow-inner border border-sky-100 mb-4 rotate-3 group-hover:rotate-0 transition-transform duration-300 mx-auto">
+                  <Camera className="w-10 h-10 text-sky-500" />
+                </div>
+                <h2 className="text-lg font-black text-slate-800 mb-2">
+                  {t("coach_attendance_selfie") || "Selfie Kehadiran"}
+                </h2>
+                <p className="text-xs text-slate-500 px-4 leading-relaxed">
+                  {t("coach_attendance_location_note")}
+                </p>
+              </>
+            )}
           </div>
 
-          {isCheckedIn ? (
-            <div className="relative z-10 w-full py-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold flex items-center justify-center space-x-2 shadow-xs">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-              <span>Absensi Sudah Tercatat</span>
+          {/* Action Buttons */}
+          {isCheckedOut ? (
+            <div className="relative z-10 w-full py-3.5 rounded-2xl bg-slate-100 border border-slate-200 text-slate-600 font-bold flex items-center justify-center space-x-2 shadow-xs">
+              <CheckCircle2 className="w-5 h-5 text-blue-600" />
+              <span>Sesi Latihan Telah Selesai Ditutup</span>
+            </div>
+          ) : isCheckedIn ? (
+            <div className="relative z-10 w-full space-y-2.5">
+              <button
+                type="button"
+                onClick={handleCheckOut}
+                disabled={isCheckingOut}
+                className="w-full py-4 rounded-2xl bg-gradient-to-r from-rose-600 via-red-600 to-amber-600 hover:from-rose-700 hover:to-red-700 text-white font-bold shadow-[0_4px_15px_rgba(225,29,72,0.3)] hover:shadow-[0_6px_20px_rgba(225,29,72,0.4)] active:scale-[0.98] transition-all flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-60"
+              >
+                {isCheckingOut ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span>Memproses Tutup Absensi...</span>
+                  </>
+                ) : (
+                  <>
+                    <LogOut className="w-5 h-5" />
+                    <span>{t("coach_attendance_close") || "Tutup Absensi"}</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => router.push(`/pelatih/absen-masuk/kamera?sessionId=${activeSession?.id}&type=check-out`)}
+                className="w-full py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-800 border border-slate-200 text-xs font-semibold transition-all flex items-center justify-center space-x-1.5 cursor-pointer shadow-2xs"
+              >
+                <Camera className="w-3.5 h-3.5 text-slate-400" />
+                <span>Selfie Tutup Absensi dengan Kamera</span>
+              </button>
             </div>
           ) : (
             <button
@@ -412,7 +847,7 @@ function CoachAttendanceDashboardContent() {
                   type="button"
                   onClick={() => {
                     if (hasSession) {
-                      setSelectedSessionId(daySessions[0].id);
+                      setSelectedSessionId(String(daySessions[0].id));
                     }
                   }}
                   className={`h-9 w-full rounded-xl text-xs font-semibold flex flex-col items-center justify-center relative transition-all ${

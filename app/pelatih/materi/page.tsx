@@ -226,8 +226,8 @@ export default function CoachMateriPage() {
         validKu(first.age_class) ||
         validKu(coachProfile?.kelompok_usia) ||
         "";
-      const ku = rawKu || "SSB";
-      const title = first.name || (ku ? `Kelas ${ku}` : "Skuad SSB");
+      const ku = rawKu || "";
+      const title = first.name || (ku ? `Kelas ${ku}` : "Skuad Binaan");
       return { ku, title, squad: first };
     }
     if (coachProfile?.kelompok_usia) {
@@ -337,7 +337,7 @@ export default function CoachMateriPage() {
       return `Kelas ${ku}`;
     }
 
-    return "Skuad SSB";
+    return "Skuad Binaan";
   }, [rawSessionsList, resolveSquadName, coachPrimarySquad, coachProfile]);
 
   // Skuad aktif (Staff = bebas pilih tim manapun, Coach = fiks U 12 Tim Utama)
