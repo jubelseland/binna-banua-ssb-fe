@@ -28,6 +28,8 @@ import { usePwaUserStore } from "@/store/pwa-user-store";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { toast } from "sonner";
 import { useTranslation } from "@/store/i18n-store";
+import { useStaffOrCoachProfile } from "@/lib/api/coach/use-coach";
+import { resolveAvatarUrl } from "@/lib/auth/config";
 
 export default function TeacherDashboardPage() {
   const router = useRouter();
@@ -40,10 +42,15 @@ export default function TeacherDashboardPage() {
 
   const isAdmin = isStaff;
 
+  const { data: profileData } = useStaffOrCoachProfile();
+  const profile = profileData as Record<string, any> | undefined;
+
   const displayName =
-    user?.name && user.name !== "User"
-      ? user.name
-      : user?.email || (isStaff ? "Staff SSB" : "Pelatih SSB");
+    profile?.name ||
+    profile?.full_name ||
+    profile?.nama ||
+    (user?.name && user.name !== "User" ? user.name : user?.email) ||
+    (isStaff ? "Staff SSB" : "Pelatih SSB");
 
   const userName = displayName;
 
@@ -146,7 +153,7 @@ export default function TeacherDashboardPage() {
             <div className="relative w-14 h-14 rounded-full border-2 border-white/80 p-0.5 shadow-md flex-shrink-0 bg-white/10">
               <div className="w-full h-full rounded-full overflow-hidden bg-slate-200">
                 <img 
-                  src={user?.avatar_url || "/agim.png"} 
+                  src={resolveAvatarUrl(profile?.photo_url || profile?.avatar_url || user?.avatar_url)} 
                   alt={isStaff ? "Avatar Admin" : "Avatar Pelatih"} 
                   className="w-full h-full object-cover"
                   onError={(e) => {

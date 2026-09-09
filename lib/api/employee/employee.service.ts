@@ -31,6 +31,59 @@ export interface EmployeeLeavePayload {
 }
 
 export const employeeService = {
+  // ==================== 00 - PROFILE ====================
+  /**
+   * Mengambil profil lengkap employee/staf (/pwa/employee/me).
+   */
+  getProfile: async () => {
+    try {
+      return await fetchApi<any>("/pwa/employee/me", {
+        method: "GET",
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>("/api/v1/pwa/employee/me", {
+          method: "GET",
+          requireAuth: true,
+        });
+      } catch {
+        throw err;
+      }
+    }
+  },
+
+  /**
+   * Memperbarui profil employee/staf (/pwa/employee/me).
+   */
+  updateProfile: async (data: Record<string, any>) => {
+    try {
+      return await fetchApi<any>("/pwa/employee/me", {
+        method: "PATCH",
+        body: JSON.stringify(data),
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>("/api/v1/pwa/employee/me", {
+          method: "PATCH",
+          body: JSON.stringify(data),
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>("/pwa/employee/me", {
+            method: "PUT",
+            body: JSON.stringify(data),
+            requireAuth: true,
+          });
+        } catch {
+          throw err;
+        }
+      }
+    }
+  },
+
   // ==================== 01 - SESSIONS ====================
   getSessions: async (params?: Record<string, any>) => {
     let query = "";

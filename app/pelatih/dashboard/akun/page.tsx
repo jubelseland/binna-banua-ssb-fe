@@ -28,23 +28,34 @@ import { usePwaUserStore } from "@/store/pwa-user-store";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useTranslation } from "@/store/i18n-store";
 import { resolveAvatarUrl } from "@/lib/auth/config";
-import { fetchApi } from "@/lib/api/core/api";
+import { useStaffOrCoachProfile } from "@/lib/api/coach/use-coach";
+import { coachService } from "@/lib/api/coach/coach.service";
+import { employeeService } from "@/lib/api/employee/employee.service";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   EditCoachProfileModal,
   type CoachProfileFormData,
 } from "@/components/features/coach/edit-coach-profile-modal";
 
 export default function TeacherAccountPage() {
+  const queryClient = useQueryClient();
   const logout = useLogout();
   const { data: me } = useMe();
   const storedUser = usePwaUserStore((state) => state.user);
   const user = me ?? storedUser;
   const { t, lang, toggleLanguage } = useTranslation();
 
+  const isStaff =
+    user?.active_actor === "employee" ||
+    (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
+
+  // Query profil langsung dari API endpoint: pwa/coach/me atau /pwa/employee/me
+  const { data: apiProfile, isLoading: isProfileLoading } = useStaffOrCoachProfile();
+
   // State Edit Modal
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
-  // State Profile Overrides (tersimpan di localStorage)
+  // State Profile Overrides (tersimpan di localStorage sebagai fallback instan)
   const [editedProfile, setEditedProfile] = useState<Partial<CoachProfileFormData> | null>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -93,73 +104,154 @@ export default function TeacherAccountPage() {
       localStorage.setItem("coach_profile_override", JSON.stringify(data));
     }
 
+    const payload = {
+      name: data.fullName,
+      full_name: data.fullName,
+      nickname: data.nickname,
+      phone: data.phone,
+      email: data.email,
+      gender: data.gender === "Perempuan" || data.gender === "female" ? "female" : "male",
+      birth_place: data.birthPlace,
+      birth_date: data.birthDate,
+      religion: data.religion,
+      nik: data.nik,
+      address: data.address,
+    };
+
     try {
-      await fetchApi<any>("/api/v1/pwa/coach/me", {
-        method: "PATCH",
-        body: JSON.stringify(data),
-        requireAuth: true,
-      });
-    } catch {
-      try {
-        await fetchApi<any>("/pwa/coach/me", {
-          method: "PATCH",
-          body: JSON.stringify(data),
-          requireAuth: true,
-        });
-      } catch {
-        // Gunakan state tersimpan
+      if (isStaff) {
+        await employeeService.updateProfile(payload);
+      } else {
+        await coachService.updateProfile(payload);
       }
+      queryClient.invalidateQueries({ queryKey: [isStaff ? "employee" : "coach", "me"] });
+      queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+    } catch (err) {
+      console.warn("Update profile API warning:", err);
     }
 
-    toast.success("Profil pelatih berhasil disimpan!");
+    toast.success(isStaff ? "Profil staf berhasil disimpan!" : "Profil pelatih berhasil disimpan!");
   };
 
-  // Format Tanggal & Umur Dinamis
-  const coachProfile = user?.profiles?.coach as Record<string, any> | undefined;
+  // Menggabungkan data dari API (pwa/coach/me atau /pwa/employee/me), user context, dan edit lokal
+  const mergedProfile = (apiProfile as Record<string, any>) || (user?.profiles?.coach as Record<string, any>) || {};
 
   const birthDateDisplay = useMemo(() => {
-    const raw = editedProfile?.birthDate || coachProfile?.birth_date || coachProfile?.birthdate || "1990-04-12";
+    const raw =
+      editedProfile?.birthDate ||
+      mergedProfile?.birth_date ||
+      mergedProfile?.birthdate ||
+      mergedProfile?.tanggal_lahir ||
+      "1990-04-12";
     const d = new Date(raw);
     if (!isNaN(d.getTime())) {
       return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
     }
     return raw;
-  }, [editedProfile, coachProfile]);
+  }, [editedProfile, mergedProfile]);
 
   const ageDisplay = useMemo(() => {
-    const raw = editedProfile?.birthDate || coachProfile?.birth_date || coachProfile?.birthdate || "1990-04-12";
+    const raw =
+      editedProfile?.birthDate ||
+      mergedProfile?.birth_date ||
+      mergedProfile?.birthdate ||
+      mergedProfile?.tanggal_lahir ||
+      "1990-04-12";
     const d = new Date(raw);
     if (!isNaN(d.getTime())) {
       const today = new Date();
       let age = today.getFullYear() - d.getFullYear();
       const m = today.getMonth() - d.getMonth();
       if (m < 0 || (m === 0 && today.getDate() < d.getDate())) age--;
-      return `${age} tahun`;
+      if (age >= 0 && age < 120) return `${age} tahun`;
     }
     return "36 tahun";
-  }, [editedProfile, coachProfile]);
+  }, [editedProfile, mergedProfile]);
 
-  // Data Pelatih - Menggabungkan data API, User Store, dan hasil Edit
+  // Data Pelatih / Staf
   const coachData = {
-    fullName: editedProfile?.fullName || user?.name || "Pelatih SSB",
-    email: editedProfile?.email || user?.email || "pelatih@binnabanua.com",
-    phone: editedProfile?.phone || user?.profiles?.coach?.phone || "08123456789",
-    joinDate: editedProfile?.joinDate || user?.profiles?.coach?.join_date || "2022",
-    specialization: editedProfile?.specialization === "Tidak Aktif" ? "Tidak Aktif" : "Aktif",
-    nickname: editedProfile?.nickname || user?.name?.split(" ")[0] || "Coach",
-    ssbName: "SSB Binna Banua",
-    griisId: editedProfile?.griisId || "P-17061800",
-    birthPlace: editedProfile?.birthPlace || "Jakarta",
+    fullName:
+      editedProfile?.fullName ||
+      mergedProfile?.name ||
+      mergedProfile?.full_name ||
+      mergedProfile?.nama ||
+      user?.name ||
+      (isStaff ? "Staff SSB" : "Pelatih SSB"),
+    email:
+      editedProfile?.email ||
+      mergedProfile?.email ||
+      user?.email ||
+      "pelatih@binnabanua.com",
+    phone:
+      editedProfile?.phone ||
+      mergedProfile?.phone ||
+      mergedProfile?.no_hp ||
+      mergedProfile?.telepon ||
+      user?.profiles?.coach?.phone ||
+      "08123456789",
+    joinDate:
+      editedProfile?.joinDate ||
+      mergedProfile?.join_date ||
+      mergedProfile?.tgl_bergabung ||
+      user?.profiles?.coach?.join_date ||
+      "2022",
+    specialization:
+      editedProfile?.specialization === "Tidak Aktif"
+        ? "Tidak Aktif"
+        : mergedProfile?.status === "inactive" || mergedProfile?.status === "Tidak Aktif"
+        ? "Tidak Aktif"
+        : "Aktif",
+    nickname:
+      editedProfile?.nickname ||
+      mergedProfile?.nickname ||
+      mergedProfile?.nama_panggilan ||
+      user?.name?.split(" ")[0] ||
+      (isStaff ? "Staff" : "Coach"),
+    ssbName: mergedProfile?.ssb_name || "SSB Binna Banua",
+    griisId:
+      editedProfile?.griisId ||
+      mergedProfile?.griis_id ||
+      mergedProfile?.id_pelatih ||
+      mergedProfile?.employee_number ||
+      mergedProfile?.nip ||
+      "P-17061800",
+    birthPlace:
+      editedProfile?.birthPlace ||
+      mergedProfile?.birth_place ||
+      mergedProfile?.tempat_lahir ||
+      "Jakarta",
     birthDate: birthDateDisplay,
     age: ageDisplay,
-    gender: editedProfile?.gender || "Laki-laki",
-    religion: editedProfile?.religion || "Islam",
-    nik: editedProfile?.nik || "3212345678970001",
-    address: editedProfile?.address || "Perum Depok Alam Lestari C.4, Kota Depok, Jawa Barat",
-    license: editedProfile?.license || "Lisensi C AFC",
+    gender:
+      editedProfile?.gender ||
+      (mergedProfile?.gender === "female" || mergedProfile?.gender === "P" || mergedProfile?.gender === "Perempuan"
+        ? "Perempuan"
+        : "Laki-laki"),
+    religion:
+      editedProfile?.religion ||
+      mergedProfile?.religion ||
+      mergedProfile?.agama ||
+      "Islam",
+    nik:
+      editedProfile?.nik ||
+      mergedProfile?.nik ||
+      mergedProfile?.no_ktp ||
+      "3212345678970001",
+    address:
+      editedProfile?.address ||
+      mergedProfile?.address ||
+      mergedProfile?.alamat ||
+      "Perum Depok Alam Lestari C.4, Kota Depok, Jawa Barat",
+    license:
+      editedProfile?.license ||
+      mergedProfile?.license ||
+      mergedProfile?.lisensi ||
+      "Lisensi C AFC",
   };
 
-  const avatarSrc = photoPreview || resolveAvatarUrl(user?.avatar_url);
+  const avatarSrc =
+    photoPreview ||
+    resolveAvatarUrl(mergedProfile?.photo_url || mergedProfile?.avatar_url || user?.avatar_url);
 
   const handleLogout = async () => {
     toast.success("Berhasil Keluar", {
@@ -460,7 +552,12 @@ export default function TeacherAccountPage() {
           nickname: coachData.nickname,
           gender: coachData.gender,
           birthPlace: coachData.birthPlace,
-          birthDate: editedProfile?.birthDate || "1990-04-12",
+          birthDate:
+            editedProfile?.birthDate ||
+            mergedProfile?.birth_date ||
+            mergedProfile?.birthdate ||
+            mergedProfile?.tanggal_lahir ||
+            "1990-04-12",
           religion: coachData.religion,
           nik: coachData.nik,
           phone: coachData.phone,
