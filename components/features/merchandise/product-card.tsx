@@ -1,11 +1,31 @@
 "use client";
 
 import React from "react";
-import { Heart, ShoppingCart, Star } from "lucide-react";
+import { Heart, ShoppingCart } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { MerchProduct } from "@/lib/data/merchandise";
 import { useTranslation } from "@/store/i18n-store";
 import { ProductImage } from "@/components/features/merchandise/product-image";
+
+function ProductFacts({
+  product,
+  lang,
+  className,
+}: {
+  product: MerchProduct;
+  lang: string;
+  className?: string;
+}) {
+  const parts: string[] = [];
+  if (product.variantCount) {
+    parts.push(lang === "id" ? `${product.variantCount} varian` : `${product.variantCount} variants`);
+  }
+  if (typeof product.stockQuantity === "number") {
+    parts.push(`${lang === "id" ? "Stok" : "Stock"} ${product.stockQuantity}`);
+  }
+  if (parts.length === 0) return null;
+  return <p className={className}>{parts.join(" · ")}</p>;
+}
 
 export function ProductCard({
   product,
@@ -66,20 +86,11 @@ export function ProductCard({
           <p className="text-[13px] text-slate-500 leading-tight line-clamp-1">
             {product.name}
           </p>
-          <div className="mt-1.5 flex items-center gap-1">
-            <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
-            <span className="text-[13px] font-bold text-slate-800">
-              {product.rating.toFixed(1)}
-            </span>
-            <span className="text-[13px] text-slate-400">
-              ({product.reviews})
-            </span>
-            {typeof product.stockQuantity === "number" && (
-              <span className="text-[13px] font-semibold text-slate-500">
-                · {lang === "id" ? "Stok" : "Stock"} {product.stockQuantity}
-              </span>
-            )}
-          </div>
+          <ProductFacts
+            product={product}
+            lang={lang}
+            className="mt-1.5 text-[13px] font-semibold text-slate-500"
+          />
           <div className="mt-3 flex items-center justify-between gap-3">
             <span className="text-[18px] font-black text-slate-900 shrink-0">
               {price}
@@ -151,20 +162,11 @@ export function ProductCard({
           <p className="text-[11px] text-slate-400 leading-tight line-clamp-1">
             {product.name}
           </p>
-          <div className="mt-1 flex items-center gap-1">
-            <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
-            <span className="text-xs font-bold text-slate-800">
-              {product.rating.toFixed(1)}
-            </span>
-            <span className="text-[11px] text-slate-400">
-              ({product.reviews})
-            </span>
-            {typeof product.stockQuantity === "number" && (
-              <span className="text-[11px] font-semibold text-slate-500">
-                · {lang === "id" ? "Stok" : "Stock"} {product.stockQuantity}
-              </span>
-            )}
-          </div>
+          <ProductFacts
+            product={product}
+            lang={lang}
+            className="mt-1 text-[11px] font-semibold text-slate-500"
+          />
           <span className="mt-2 text-[13px] font-bold text-slate-950 leading-none">
             {price}
           </span>
@@ -243,12 +245,11 @@ export function ProductCard({
           >
             {product.name}
           </h3>
-          <span className="shrink-0 flex items-center gap-1 bg-amber-50 px-2 py-1 rounded-full border border-amber-100">
-            <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-            <span className="text-xs font-bold text-amber-700">
-              {product.rating.toFixed(1)}
+          {(product.variantCount ?? 0) > 0 && (
+            <span className="shrink-0 text-[11px] font-bold text-[#4f46e5] bg-[#ede9fe] border border-[#ddd6fe] px-2 py-1 rounded-full">
+              {product.variantCount} {lang === "en" ? "variants" : "varian"}
             </span>
-          </span>
+          )}
         </div>
         <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed mt-1.5">
           {product.description}

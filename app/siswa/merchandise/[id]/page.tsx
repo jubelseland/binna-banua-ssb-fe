@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Heart, Star, Minus, Plus, ChevronDown } from "lucide-react";
+import { ArrowLeft, Heart, Minus, Plus, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/cart-store";
 import { useWishlistStore } from "@/store/wishlist-store";
@@ -16,6 +16,7 @@ import { formatPrice } from "../_utils/format-price";
 import {
   selectedOptionPrice,
   selectedOptionStock,
+  formatSizeLabel,
   toCardProduct,
   toProductView,
 } from "../_utils/product-view";
@@ -97,6 +98,7 @@ export default function MerchandiseDetailPage() {
   const price = unitPrice * qty;
   const displayName =
     activeOption?.kind === "variant" ? activeOption.name : product.shortName;
+  const longDescription = (product.description?.trim().length ?? 0) > 140;
 
   const handleAdd = () => {
     if (activeOption?.kind !== "variant") {
@@ -207,10 +209,11 @@ export default function MerchandiseDetailPage() {
                 )}
               </p>
             </div>
-            <span className="hidden sm:flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-100 px-2.5 py-1 rounded-full">
-              <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />{" "}
-              {product.rating.toFixed(1)}
-            </span>
+            {(product.variantCount ?? 0) > 0 && (
+              <span className="shrink-0 text-[11px] font-bold text-[#4f46e5] bg-[#ede9fe] border border-[#ddd6fe] px-2.5 py-1 rounded-full">
+                {product.variantCount} {lang === "en" ? "variants" : "varian"}
+              </span>
+            )}
           </div>
 
           {(() => {
@@ -295,7 +298,7 @@ export default function MerchandiseDetailPage() {
                         : "bg-white border-slate-200 text-slate-600 hover:border-slate-300",
                     )}
                   >
-                    {s}
+                      {formatSizeLabel(s)}
                   </button>
                 );
               })}
@@ -303,13 +306,14 @@ export default function MerchandiseDetailPage() {
           </div>
           )}
 
+          {product.description && (
           <div className="mt-5">
             <h3 className="text-sm font-bold text-slate-900">Description</h3>
-            <div className={cn("relative overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] mt-1.5", expanded ? "max-h-[260px]" : "max-h-[66px]")}>
-              <p className="text-sm text-slate-500 leading-relaxed">{product.description}</p>
-              <p className="text-sm text-slate-500 leading-relaxed mt-2">Bahan ringan, jahitan reinforced dan logo bordir premium memastikan daya tahan untuk latihan intensif maupun pemakaian harian.</p>
-              {!expanded && <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white via-white/80 to-transparent pointer-events-none" />}
+            <div className={cn("relative overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] mt-1.5", longDescription && !expanded ? "max-h-[66px]" : "max-h-[260px]")}>
+              <p className="text-sm text-slate-500 leading-relaxed whitespace-pre-wrap">{product.description}</p>
+              {longDescription && !expanded && <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white via-white/80 to-transparent pointer-events-none" />}
             </div>
+            {longDescription && (
             <button
               onClick={() => setExpanded((v) => !v)}
               className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#4f46e5] hover:text-[#4338ca] active:scale-[0.98] transition"
@@ -317,7 +321,9 @@ export default function MerchandiseDetailPage() {
               {expanded ? "Show less" : "Read more"}
               <ChevronDown className={cn("w-3.5 h-3.5 transition-transform duration-300", expanded && "rotate-180")} />
             </button>
+            )}
           </div>
+          )}
 
           <div className="mt-5 flex items-center gap-3">
             <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-full p-1">

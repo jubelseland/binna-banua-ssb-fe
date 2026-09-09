@@ -10,6 +10,7 @@ import { useWishlistStore } from "@/store/wishlist-store";
 import { useTranslation } from "@/store/i18n-store";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import type { MerchProduct } from "@/lib/data/merchandise";
+import type { MarketplaceProduct } from "@/lib/api/marketplace/marketplace.schemas";
 import { CategoryPills } from "@/components/features/merchandise/category-pills";
 import { SearchBar } from "@/components/features/merchandise/search-bar";
 import { FilterSheet } from "@/components/features/filters/filter-sheet";
@@ -24,6 +25,7 @@ import {
   useMarketplaceProducts,
 } from "@/lib/api/marketplace/use-marketplace";
 import { ProductGrid, ProductGridSkeleton } from "./_components/product-grid";
+import { AddToCartSheet } from "./_components/add-to-cart-sheet";
 import { formatPrice } from "./_utils/format-price";
 import {
   catalogPriceBounds,
@@ -35,12 +37,13 @@ import {
 export default function MerchandisePage() {
   const router = useRouter();
   const { t, lang } = useTranslation();
-  const { addItem, getTotalItems } = useCartStore();
+  const { getTotalItems } = useCartStore();
   const totalItems = getTotalItems();
 
   const [q, setQ] = useState("");
   const debouncedQ = useDebounce(q, 550);
   const [cat, setCat] = useState("all");
+  const [cartProduct, setCartProduct] = useState<MarketplaceProduct | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const [priceRange, setPriceRange] = useState<PriceRangeValue | null>(null);
   const [draftRange, setDraftRange] = useState<PriceRangeValue | null>(null);
@@ -97,17 +100,9 @@ export default function MerchandisePage() {
       });
       return;
     }
-    if (p.hasVariants) {
-      toast.info(t("student_merch_pick_variant"), {
-        description: t("student_merch_pick_variant_desc"),
-      });
-      router.push(`/siswa/merchandise/${p.id}`);
-      return;
-    }
-    addItem({ productId: p.id, name: p.name, price: p.price, imagePath: p.imagePath });
-    toast.success("Masuk keranjang", {
-      description: `${p.shortName} ditambahkan.`,
-    });
+    const raw = products.find((item) => item.id === p.id) ?? null;
+    if (!raw) return;
+    setCartProduct(raw);
   };
 
   const resetFilters = () => {
@@ -255,6 +250,12 @@ export default function MerchandisePage() {
       </div>
 
       <MobileDock />
+
+      <AddToCartSheet
+        product={cartProduct}
+        open={Boolean(cartProduct)}
+        onClose={() => setCartProduct(null)}
+      />
 
       <FilterSheet
         open={filterOpen}

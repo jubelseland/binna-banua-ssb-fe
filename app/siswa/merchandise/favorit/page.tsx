@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Heart, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -9,14 +9,16 @@ import { useCartStore } from "@/store/cart-store";
 import { useWishlistStore } from "@/store/wishlist-store";
 import { useTranslation } from "@/store/i18n-store";
 import { useMarketplaceProducts } from "@/lib/api/marketplace/use-marketplace";
+import type { MarketplaceProduct } from "@/lib/api/marketplace/marketplace.schemas";
 import { ProductGrid } from "../_components/product-grid";
+import { AddToCartSheet } from "../_components/add-to-cart-sheet";
 import { toCardProduct } from "../_utils/product-view";
 
 export default function WishlistPage() {
   const router = useRouter();
   const { t, lang } = useTranslation();
-  const { addItem } = useCartStore();
   const ids = useWishlistStore((s) => s.ids);
+  const [cartProduct, setCartProduct] = useState<MarketplaceProduct | null>(null);
   const toggle = useWishlistStore((s) => s.toggle);
   const has = useWishlistStore((s) => s.has);
   const clear = useWishlistStore((s) => s.clear);
@@ -35,15 +37,9 @@ export default function WishlistPage() {
       toast.error("Stok habis");
       return;
     }
-    if (p.hasVariants) {
-      toast.info(t("student_merch_pick_variant"), {
-        description: t("student_merch_pick_variant_desc"),
-      });
-      router.push(`/siswa/merchandise/${p.id}`);
-      return;
-    }
-    addItem({ productId: p.id, name: p.name, price: p.price, imagePath: p.imagePath });
-    toast.success(t("student_merch_added"), { description: p.shortName });
+    const raw = catalog.find((item) => item.id === p.id) ?? null;
+    if (!raw) return;
+    setCartProduct(raw);
   };
 
   return (
@@ -130,6 +126,12 @@ export default function WishlistPage() {
       </div>
 
       <MobileDock />
+
+      <AddToCartSheet
+        product={cartProduct}
+        open={Boolean(cartProduct)}
+        onClose={() => setCartProduct(null)}
+      />
     </div>
   );
 }

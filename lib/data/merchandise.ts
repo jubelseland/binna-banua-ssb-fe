@@ -18,6 +18,7 @@ export interface MerchProduct {
   inStock: boolean;
   stockQuantity?: number;
   hasVariants?: boolean;
+  variantCount?: number;
 }
 
 export const MERCH_CATEGORIES: { id: MerchCategory; label: string; labelId: string }[] = [

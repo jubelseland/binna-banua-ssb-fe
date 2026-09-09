@@ -101,6 +101,7 @@ export function toProductView(
       inStock: getProductStock(product) > 0,
       stockQuantity: product.stock_quantity ?? 0,
       hasVariants: variants.length > 0,
+      variantCount: variants.length,
     },
   };
 }
@@ -121,6 +122,19 @@ export function toCategoryPills(
       label: pickLocalized(category.name, lang) || "Kategori",
     })),
   ];
+}
+
+export function formatSizeLabel(size: string) {
+  const compact = size.trim().toUpperCase().replace(/[\s-]+/g, "_");
+  if (compact === "ALL_SIZE" || compact === "ALLSIZE" || compact === "FREE_SIZE") {
+    return "All Size";
+  }
+  return size.trim();
+}
+
+export function defaultCartOptionIndex(options: ProductOptionView[]) {
+  const variantIndex = options.findIndex((option) => option.kind === "variant");
+  return variantIndex >= 0 ? variantIndex : 0;
 }
 
 export function selectedOptionPrice(option: ProductOptionView | undefined, size: string | null) {
