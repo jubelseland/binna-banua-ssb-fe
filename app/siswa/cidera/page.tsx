@@ -125,7 +125,7 @@ export default function StudentInjuryPage() {
         : t("student_injury_title_list");
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-32 select-none font-sans">
+    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-8 select-none font-sans">
       <div className="sticky top-0 z-30 bg-slate-50">
         <div className="bg-white px-5 pt-7 pb-4 shadow-2xs border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center space-x-3 min-w-0">

@@ -1,8 +1,6 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import type { MerchCategory } from "@/lib/data/merchandise";
-import { MERCH_CATEGORIES } from "@/lib/data/merchandise";
 import {
   Sparkles,
   Shirt,
@@ -11,25 +9,34 @@ import {
   LayoutGrid,
 } from "lucide-react";
 
-const icons: Record<MerchCategory, React.ElementType> = {
-  all: LayoutGrid,
-  jersey: Shirt,
-  training: Sparkles,
-  accessories: Backpack,
-  footwear: Footprints,
+export type CategoryPillItem = {
+  id: string;
+  label: string;
 };
+
+function iconFor(label: string, id: string) {
+  const key = `${id} ${label}`.toLowerCase();
+  if (id === "all" || key.includes("semua") || key.includes("all")) return LayoutGrid;
+  if (key.includes("jersey") || key.includes("kit")) return Shirt;
+  if (key.includes("train")) return Sparkles;
+  if (key.includes("aksesoris") || key.includes("accessor") || key.includes("bag")) return Backpack;
+  if (key.includes("sepatu") || key.includes("foot") || key.includes("shoe")) return Footprints;
+  return Shirt;
+}
 
 export function CategoryPills({
   value,
   onChange,
+  items,
 }: {
-  value: MerchCategory;
-  onChange: (v: MerchCategory) => void;
+  value: string;
+  onChange: (v: string) => void;
+  items: CategoryPillItem[];
 }) {
   return (
     <div className="flex gap-1.5 overflow-x-auto scrollbar-none pb-1 snap-x">
-      {MERCH_CATEGORIES.map((c) => {
-        const Icon = icons[c.id];
+      {items.map((c) => {
+        const Icon = iconFor(c.label, c.id);
         const active = value === c.id;
         return (
           <button

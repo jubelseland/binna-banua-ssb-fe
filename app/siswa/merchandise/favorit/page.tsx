@@ -1,16 +1,16 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Heart, ShoppingCart, Trash2, Sparkles } from "lucide-react";
+import { ArrowLeft, Heart, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useCartStore } from "@/store/cart-store";
 import { useWishlistStore } from "@/store/wishlist-store";
 import { useTranslation } from "@/store/i18n-store";
-import { MERCH_PRODUCTS } from "@/lib/data/merchandise";
-import { ProductCard } from "@/components/features/merchandise/product-card";
-import { cn } from "@/lib/utils";
+import { useMarketplaceProducts } from "@/lib/api/marketplace/use-marketplace";
+import { ProductGrid } from "../_components/product-grid";
+import { toCardProduct } from "../_utils/product-view";
 
 export default function WishlistPage() {
   const router = useRouter();
@@ -23,11 +23,14 @@ export default function WishlistPage() {
   const count = useWishlistStore((s) => s.count)();
   const cartCount = useCartStore((s) => s.getTotalItems());
 
-  const [q] = useState("");
+  const { data: catalog = [] } = useMarketplaceProducts();
 
-  const products = useMemo(() => MERCH_PRODUCTS.filter((p) => ids.includes(p.id)), [ids]);
+  const products = useMemo(
+    () => catalog.filter((item) => ids.includes(item.id)).map((item) => toCardProduct(item, lang)),
+    [catalog, ids, lang],
+  );
 
-  const handleAdd = (p: (typeof MERCH_PRODUCTS)[0]) => {
+  const handleAdd = (p: (typeof products)[0]) => {
     if (!p.inStock) {
       toast.error("Stok habis");
       return;
@@ -36,13 +39,8 @@ export default function WishlistPage() {
     toast.success(t("student_merch_added"), { description: p.shortName });
   };
 
-  const formatPrice = (n: number) =>
-    lang === "id"
-      ? new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n)
-      : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.round(n / 16000));
-
   return (
-    <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-28">
+    <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-8">
       <div className="bg-white/80 backdrop-blur-xl px-4 py-3.5 sticky top-0 z-30 border-b border-slate-100/80 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <button onClick={() => router.back()} className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 active:scale-[0.96] transition-colors">
@@ -103,13 +101,13 @@ export default function WishlistPage() {
                 {t("student_merch_wishlist_clear")}
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-4 pb-6">
-              {products.map((p, index) => (
-                <div key={p.id} className={cn(index % 2 === 1 && "translate-y-3")}>
-                  <ProductCard product={p} isFav={has(p.id)} onToggleFav={() => toggle(p.id)} onAdd={() => handleAdd(p)} onClick={() => router.push(`/siswa/merchandise/${p.id}`)} variant="compact" />
-                </div>
-              ))}
-            </div>
+            <ProductGrid
+              products={products}
+              isFav={has}
+              onToggleFav={toggle}
+              onAdd={handleAdd}
+              onOpen={(id) => router.push(`/siswa/merchandise/${id}`)}
+            />
             <div className="bg-white rounded-[24px] p-4 border border-slate-100 flex items-center justify-between mt-2">
               <div>
                 <p className="text-xs font-bold tracking-widest text-[#4f46e5] uppercase">{t("student_merch_wishlist_title")}</p>

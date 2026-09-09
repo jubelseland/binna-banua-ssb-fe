@@ -1,19 +1,28 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Heart, Star, Minus, Plus, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
-import { MERCH_PRODUCTS, getProductById } from "@/lib/data/merchandise";
 import { useCartStore } from "@/store/cart-store";
 import { useWishlistStore } from "@/store/wishlist-store";
 import { useTranslation } from "@/store/i18n-store";
 import { cn } from "@/lib/utils";
+import {
+  useMarketplaceProduct,
+  useMarketplaceProducts,
+} from "@/lib/api/marketplace/use-marketplace";
+import { formatPrice } from "../_utils/format-price";
+import { selectedSizePrice, toCardProduct, toProductView } from "../_utils/product-view";
 
 export default function MerchandiseDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const product = getProductById(params.id);
+  const { lang } = useTranslation();
+  const { data: rawProduct, isLoading } = useMarketplaceProduct(params.id);
+  const { data: catalog = [] } = useMarketplaceProducts();
+  const productView = rawProduct ? toProductView(rawProduct, lang) : null;
+  const product = productView?.card;
   const { addItem } = useCartStore();
 
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
@@ -24,12 +33,45 @@ export default function MerchandiseDetailPage() {
   const wishlistToggle = useWishlistStore((s) => s.toggle);
   const isFav = product ? wishlistHas(product.id) : false;
 
-  React.useEffect(() => {
-    if (product && !selectedSize)
-      setSelectedSize(product.sizes[1] ?? product.sizes[0] ?? null);
-  }, [product, selectedSize]);
+  const activeVariant = productView?.variants[selectedColor];
+  const sizes = activeVariant?.sizes.map((item) => item.size) ?? product?.sizes ?? [];
+  const unitPrice = productView
+    ? selectedSizePrice(productView.variants, selectedColor, selectedSize, product?.price ?? 0)
+    : 0;
+  const heroImage = activeVariant?.image || product?.image;
+  const related = useMemo(
+    () =>
+      catalog
+        .filter((item) => item.id !== params.id)
+        .slice(0, 2)
+        .map((item) => toCardProduct(item, lang)),
+    [catalog, lang, params.id],
+  );
 
-  if (!product) {
+  React.useEffect(() => {
+    const next = activeVariant?.sizes.map((item) => item.size) ?? product?.sizes ?? [];
+    setSelectedSize((current) =>
+      current && next.includes(current) ? current : (next[1] ?? next[0] ?? null),
+    );
+  }, [activeVariant?.id, product?.id]);
+
+  if (isLoading && !product) {
+    return (
+      <div className="min-h-screen bg-[#f8f7ff] pb-8">
+        <div className="sticky top-0 z-30 bg-[#f8f7ff]/90 backdrop-blur-md px-4 py-3 flex items-center justify-between">
+          <div className="w-10 h-10 rounded-full bg-white border border-slate-200" />
+          <div className="h-4 w-20 rounded bg-slate-200" />
+          <div className="w-10 h-10 rounded-full bg-white border border-slate-200" />
+        </div>
+        <div className="px-4 max-w-lg mx-auto space-y-4">
+          <div className="aspect-[1.05] rounded-[24px] bg-white border border-slate-100 animate-pulse" />
+          <div className="h-56 rounded-[28px] bg-white border border-slate-100 animate-pulse" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!product || !productView) {
     return (
       <div className="min-h-screen bg-[#f8f7ff] flex flex-col items-center justify-center p-6 text-center">
         <p className="text-sm font-bold text-slate-700">
@@ -45,20 +87,8 @@ export default function MerchandiseDetailPage() {
     );
   }
 
-  const { lang } = useTranslation();
-  const price = product.price * qty;
-  const fmt = (n: number) =>
-    lang === "id"
-      ? new Intl.NumberFormat("id-ID", {
-          style: "currency",
-          currency: "IDR",
-          maximumFractionDigits: 0,
-        }).format(n)
-      : new Intl.NumberFormat("en-US", {
-          style: "currency",
-          currency: "USD",
-          maximumFractionDigits: 0,
-        }).format(Math.round(n / 16000));
+  const fmt = (n: number) => formatPrice(n, lang);
+  const price = unitPrice * qty;
 
   const handleAdd = () => {
     if (!selectedSize) {
@@ -69,8 +99,8 @@ export default function MerchandiseDetailPage() {
       addItem({
         id: product.id,
         name: product.name,
-        price: product.price,
-        image: product.image,
+        price: unitPrice,
+        image: heroImage || product.image,
       });
     toast.success("Masuk keranjang", {
       description: `${product.shortName} • ${selectedSize} • x${qty}`,
@@ -83,7 +113,7 @@ export default function MerchandiseDetailPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8f7ff] pb-28">
+    <div className="min-h-screen bg-[#f8f7ff] pb-8">
       <div className="sticky top-0 z-30 bg-[#f8f7ff]/90 backdrop-blur-md px-4 py-3 flex items-center justify-between">
         <button
           onClick={() => router.back()}
@@ -94,10 +124,8 @@ export default function MerchandiseDetailPage() {
         <h1 className="text-[16px] font-bold text-slate-900">Details</h1>
         <button
           onClick={() => {
-            if (product) {
-              wishlistToggle(product.id);
-              toast.success(wishlistHas(product.id) ? "Dihapus dari favorit" : "Ditambah ke favorit");
-            }
+            wishlistToggle(product.id);
+            toast.success(wishlistHas(product.id) ? "Dihapus dari favorit" : "Ditambah ke favorit");
           }}
           className={cn(
             "w-10 h-10 rounded-full flex items-center justify-center border shadow-sm active:scale-95 transition",
@@ -114,7 +142,7 @@ export default function MerchandiseDetailPage() {
         <div className="relative bg-[#eef0f6] rounded-[24px] overflow-hidden border border-white shadow-sm">
           <div className="aspect-[1.05] relative">
             <img
-              src={product.image}
+              src={heroImage}
               alt={product.name}
               className="w-full h-full object-cover"
             />
@@ -140,11 +168,11 @@ export default function MerchandiseDetailPage() {
 
           {(() => {
             const original = product.originalPrice;
-            const hasDiscount = !!original && original > product.price;
+            const hasDiscount = !!original && original > unitPrice;
             const percent = hasDiscount
-              ? Math.round(((original - product.price) / original) * 100)
+              ? Math.round(((original - unitPrice) / original) * 100)
               : 0;
-            const saving = hasDiscount ? original - product.price : 0;
+            const saving = hasDiscount ? original - unitPrice : 0;
             return (
               <div className="mt-3 flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
@@ -152,7 +180,7 @@ export default function MerchandiseDetailPage() {
                     <>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[18px] font-black text-slate-900 leading-none">
-                          {fmt(product.price)}
+                          {fmt(unitPrice)}
                         </span>
                         <span className="text-[13px] font-medium text-slate-400 line-through">
                           {fmt(original!)}
@@ -167,14 +195,14 @@ export default function MerchandiseDetailPage() {
                     </>
                   ) : (
                     <span className="text-[18px] font-black text-slate-900 leading-none">
-                      {fmt(product.price)}
+                      {fmt(unitPrice)}
                     </span>
                   )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0 pt-1">
-                  {product.colors.map((c, i) => (
+                  {productView.variants.map((variant, i) => (
                     <button
-                      key={c + i}
+                      key={variant.id}
                       onClick={() => setSelectedColor(i)}
                       className={cn(
                         "w-7 h-7 rounded-full border-2 transition",
@@ -182,8 +210,8 @@ export default function MerchandiseDetailPage() {
                           ? "border-slate-900 scale-110"
                           : "border-white shadow-sm",
                       )}
-                      style={{ background: c }}
-                      aria-label={`color ${i}`}
+                      style={{ background: variant.color }}
+                      aria-label={variant.name}
                     />
                   ))}
                 </div>
@@ -196,7 +224,7 @@ export default function MerchandiseDetailPage() {
               Select Size
             </h3>
             <div className="flex flex-wrap gap-2">
-              {product.sizes.map((s) => {
+              {sizes.map((s) => {
                 const active = selectedSize === s;
                 return (
                   <button
@@ -282,9 +310,7 @@ export default function MerchandiseDetailPage() {
             </button>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            {MERCH_PRODUCTS.filter((p) => p.id !== product.id)
-              .slice(0, 2)
-              .map((p) => (
+            {related.map((p) => (
                 <button
                   key={p.id}
                   onClick={() => router.push(`/siswa/merchandise/${p.id}`)}
