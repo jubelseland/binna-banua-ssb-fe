@@ -1,10 +1,12 @@
 import { z } from "zod";
 
-const idSchema = z.union([z.string(), z.number()]).transform((v) => String(v));
-
 export const squadStudentSchema = z
   .object({
-    id: idSchema,
+    id: z
+      .union([z.string(), z.number()])
+      .nullable()
+      .optional()
+      .transform((v) => (v != null ? String(v) : undefined)),
     tenant_id: z.union([z.string(), z.number()]).nullable().optional(),
     user_id: z.union([z.string(), z.number()]).nullable().optional(),
     nik: z.string().nullable().optional(),

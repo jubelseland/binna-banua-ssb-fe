@@ -7,29 +7,38 @@ import { MobileDock } from "@/components/layouts/mobile-dock";
 import { TeamPlayerCard } from "@/components/cards/TeamPlayerCard";
 import { useTranslation } from "@/store/i18n-store";
 import { usePwaUserStore } from "@/store/pwa-user-store";
+import { useSquadStudents } from "@/lib/api/squads/use-squads";
 import { useStudentTeam } from "@/lib/api/teams/use-teams";
 import {
   getTeamCoachName,
   getTeamCoachRole,
   isCurrentTeamPlayer,
   sortRosterWithCurrentFirst,
+  toTeamPlayerFromSquad,
 } from "@/lib/api/teams/teams.catalog";
 
 export default function TeamRosterPage() {
   const router = useRouter();
   const { t } = useTranslation();
   const user = usePwaUserStore((state) => state.user);
+  const studentProfile = user?.profiles?.student;
   const currentUser = {
     id: user?.id || "siswa-local",
-    name: user?.name || "Imanda",
-    studentId: user?.profiles?.student?.id ? String(user.profiles.student.id) : undefined,
+    name: studentProfile?.name || user?.name || "Imanda",
+    studentId: studentProfile?.id ? String(studentProfile.id) : undefined,
   };
-  const { data: team, isLoading } = useStudentTeam(currentUser);
+  const { data: team, isLoading: isTeamLoading, isError: isTeamError } = useStudentTeam(currentUser);
+  const { data: squadStudents = [], isLoading: isSquadLoading } = useSquadStudents(Boolean(team));
 
-  const players = sortRosterWithCurrentFirst(team?.players ?? [], currentUser);
+  const rosterSource =
+    squadStudents.length > 0
+      ? squadStudents.map(toTeamPlayerFromSquad)
+      : (team?.players ?? []);
+  const players = sortRosterWithCurrentFirst(rosterSource, currentUser);
   const teamName = team?.name || t("student_team_fallback_name");
   const coachName = team ? getTeamCoachName(team) : null;
   const coachRole = team ? getTeamCoachRole(team) : null;
+  const isLoading = isTeamLoading;
 
   return (
     <div className="flex flex-col w-full min-h-screen bg-slate-50 text-slate-800 pb-8">
@@ -61,7 +70,7 @@ export default function TeamRosterPage() {
               ))}
             </div>
           </>
-        ) : !team ? (
+        ) : isTeamError || !team ? (
           <div className="bg-white rounded-2xl p-8 text-center border border-slate-100 text-slate-400 shadow-sm">
             <Users className="w-8 h-8 mx-auto mb-2 text-slate-300" />
             <p className="text-xs font-medium">{t("student_team_empty")}</p>
@@ -104,11 +113,20 @@ export default function TeamRosterPage() {
                   {t("student_team_player_list")}
                 </span>
                 <span className="text-[11px] font-bold text-slate-400 bg-slate-200 px-2 py-0.5 rounded-md">
-                  {players.length} {t("student_team_player_count")}
+                  {isSquadLoading ? "…" : `${players.length} ${t("student_team_player_count")}`}
                 </span>
               </div>
 
-              {players.length === 0 ? (
+              {isSquadLoading ? (
+                <div className="space-y-3">
+                  {Array.from({ length: 4 }).map((_, index) => (
+                    <div
+                      key={index}
+                      className="h-18 bg-white rounded-2xl border border-slate-100 animate-pulse"
+                    />
+                  ))}
+                </div>
+              ) : players.length === 0 ? (
                 <div className="bg-white rounded-2xl p-7 text-center border border-slate-100 text-slate-400 shadow-sm">
                   <Users className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                   <p className="text-xs font-medium">{t("student_team_empty")}</p>
