@@ -1,22 +1,10 @@
 import React from "react";
 import { Award, ChevronRight, MapPin, Medal, Trophy, Users } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
+import type { AchievementCardItem } from "@/lib/api/achievements/achievements.catalog";
 import { getAchievementLabelKey } from "@/lib/api/tournaments/tournaments.catalog";
-import type { TournamentResult } from "@/lib/api/tournaments/tournaments.catalog";
 
-export interface TournamentItem {
-  id: string;
-  title: string;
-  date: string;
-  ku: string;
-  achievementType: TournamentResult;
-  teamName: string;
-  location: string;
-  organizer: string;
-  category: string;
-  stats: string;
-  matches: number;
-}
+export type TournamentItem = AchievementCardItem;
 
 interface TurnamenCardProps {
   item: TournamentItem;
@@ -82,7 +70,7 @@ export function TurnamenCard({ item, onClick }: TurnamenCardProps) {
           className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge}`}
         >
           <Medal className="h-3 w-3" aria-hidden />
-          {t(getAchievementLabelKey(item.achievementType))}
+          {item.rankLabel || t(getAchievementLabelKey(item.achievementType))}
         </span>
       </div>
 
@@ -100,7 +88,7 @@ export function ChampionCard({ item, onClick }: TurnamenCardProps) {
     <button
       type="button"
       onClick={() => onClick?.(item)}
-      className="relative h-[132px] w-full overflow-hidden rounded-2xl text-left"
+      className="relative h-[132px] w-full overflow-hidden rounded-2xl text-left ring-1 ring-inset ring-amber-400"
     >
       <img
         src="/images/maskot/header.png"
@@ -132,7 +120,7 @@ export function ChampionCard({ item, onClick }: TurnamenCardProps) {
 
         <span className="mt-2 inline-flex w-fit items-center gap-1 rounded-full border border-amber-400/70 bg-black/40 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
           <Trophy className="h-3 w-3" aria-hidden />
-          {t(getAchievementLabelKey(item.achievementType))}
+          {item.rankLabel || t(getAchievementLabelKey(item.achievementType))}
         </span>
       </div>
 
