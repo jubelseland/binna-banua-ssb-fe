@@ -72,9 +72,9 @@ export function getMockStudentTeam(currentUser?: {
       ];
 
   return studentTeamSchema.parse({
-    id: "team-u15",
-    name: "Binna Banua U-15",
-    age_class: "U-15",
+    id: "team-ku15",
+    name: "Binna Banua KU-15",
+    age_class: "KU-15",
     description: "Skuad resmi kamu untuk latihan harian dan kompetisi SSB.",
     coach: {
       id: "coach-budi",
