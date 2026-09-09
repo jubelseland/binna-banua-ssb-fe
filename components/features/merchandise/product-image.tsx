@@ -3,22 +3,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { Shirt } from "lucide-react";
 import { useMarketplaceProductImage } from "@/lib/api/marketplace/use-marketplace";
+import { ImageSkeleton } from "@/components/ui/image-skeleton";
 import { cn } from "@/lib/utils";
 
 function ProductImageFallback({
   className,
   labeled,
-  pulsing,
 }: {
   className?: string;
   labeled?: boolean;
-  pulsing?: boolean;
 }) {
   return (
     <div
       className={cn(
         "flex h-full w-full flex-col items-center justify-center gap-1.5 bg-[linear-gradient(180deg,#eef2ff_0%,#f4f2ff_100%)]",
-        pulsing && "animate-pulse",
         className,
       )}
       role="img"
@@ -59,19 +57,26 @@ export function ProductImage({
   }, [candidateKey]);
   const [index, setIndex] = useState(0);
   const [broken, setBroken] = useState(false);
+  const [ready, setReady] = useState(false);
   const current = candidates[index] ?? null;
-  const { data: src, isLoading } = useMarketplaceProductImage(current);
-  const failed = broken || (!isLoading && !src);
+  const { data: src, isPending } = useMarketplaceProductImage(current);
+  const failed = broken || (!isPending && !src);
   const hasMore = index < candidates.length - 1;
 
   useEffect(() => {
     setIndex(0);
     setBroken(false);
+    setReady(false);
   }, [candidateKey]);
+
+  useEffect(() => {
+    setReady(false);
+  }, [current]);
 
   useEffect(() => {
     if (!failed || !hasMore) return;
     setBroken(false);
+    setReady(false);
     setIndex((value) => value + 1);
   }, [failed, hasMore]);
 
@@ -79,16 +84,21 @@ export function ProductImage({
     return <ProductImageFallback className={className} labeled={labeled} />;
   }
 
-  if (isLoading || !src || failed) {
-    return <ProductImageFallback className={className} labeled={false} pulsing />;
-  }
+  const waiting = !src || !ready;
 
   return (
-    <img
-      src={src}
-      alt={alt}
-      className={className}
-      onError={() => setBroken(true)}
-    />
+    <div className="relative h-full w-full overflow-hidden">
+      {waiting ? <ImageSkeleton className="absolute inset-0" /> : null}
+      {src ? (
+        <img
+          key={current}
+          src={src}
+          alt={alt}
+          className={cn(className, ready ? "opacity-100" : "opacity-0")}
+          onLoad={() => setReady(true)}
+          onError={() => setBroken(true)}
+        />
+      ) : null}
+    </div>
   );
 }

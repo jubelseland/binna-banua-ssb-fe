@@ -111,6 +111,11 @@ export function AddToCartSheet({
     toast.success(t("student_merch_added"), {
       description: [displayName, selectedSize, `x${qty}`].filter(Boolean).join(" • "),
     });
+    const keepOpen = (view.options.length ?? 0) > 1;
+    if (keepOpen) {
+      setQty(1);
+      return;
+    }
     onClose();
   };
 
