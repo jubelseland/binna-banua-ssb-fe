@@ -1,24 +1,24 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { 
   Bell, 
   ClipboardCheck, 
   FileText, 
   AlertTriangle, 
-  Users,
-  CalendarDays,
-  Megaphone,
-  BookOpen,
-  TrendingUp,
-  MapPin,
-  BarChart3,
-  Calendar,
-  ArrowLeft,
-  ChevronRight,
-  BadgeCheck,
-  ShieldCheck,
+  Users, 
+  CalendarDays, 
+  Megaphone, 
+  BookOpen, 
+  TrendingUp, 
+  MapPin, 
+  BarChart3, 
+  Calendar, 
+  ArrowLeft, 
+  ChevronRight, 
+  BadgeCheck, 
+  ShieldCheck, 
   Pencil
 } from "lucide-react";
 import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
@@ -27,9 +27,14 @@ import { MateriDetailView } from "@/components/features/materi/materi-detail-vie
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { toast } from "sonner";
-import { useTranslation } from "@/store/i18n-store";
-import { useStaffOrCoachProfile } from "@/lib/api/coach/use-coach";
+import {
+  useCoachProfile,
+  useStaffOrCoachProfile,
+  formatCoachTeams,
+  formatKelompokUsia,
+} from "@/lib/api/coach/use-coach";
 import { resolveAvatarUrl } from "@/lib/auth/config";
+import { useTranslation } from "@/store/i18n-store";
 
 export default function TeacherDashboardPage() {
   const router = useRouter();
@@ -42,17 +47,46 @@ export default function TeacherDashboardPage() {
 
   const isAdmin = isStaff;
 
-  const { data: profileData } = useStaffOrCoachProfile();
-  const profile = profileData as Record<string, any> | undefined;
+  const { data: coachProfileData } = useCoachProfile();
+  const { data: staffProfileData } = useStaffOrCoachProfile();
+  const profile = (coachProfileData || staffProfileData) as Record<string, any> | undefined;
 
   const displayName =
-    profile?.name ||
     profile?.full_name ||
+    profile?.name ||
     profile?.nama ||
-    (user?.name && user.name !== "User" ? user.name : user?.email) ||
+    user?.name ||
+    user?.email ||
     (isStaff ? "Staff SSB" : "Pelatih SSB");
 
   const userName = displayName;
+
+  // Kelompok Usia (KU) / Kelas yang dibina pelatih dari API profile (format langsung 'U', tanpa 'K')
+  const coachAgeGroups = useMemo(() => {
+    if (isStaff) return "Semua Tim & Kelas";
+
+    // 1. Ambil dari relasi teams / squads / batches
+    const rawTeams =
+      profile?.teams ||
+      profile?.squads ||
+      profile?.batches ||
+      (profile?.team ? [profile.team] : null) ||
+      (profile?.squad ? [profile.squad] : null) ||
+      (profile?.batch ? [profile.batch] : null);
+
+    if (Array.isArray(rawTeams) && rawTeams.length > 0) {
+      const formatted = formatCoachTeams(rawTeams);
+      if (formatted !== "-") return formatted;
+    }
+
+    // 2. Ambil dari field kelompok_usia / age_groups / age_category jika ada
+    if (profile?.kelompok_usia) return formatKelompokUsia(String(profile.kelompok_usia));
+    if (profile?.age_groups) return formatKelompokUsia(String(profile.age_groups));
+    if (profile?.age_category) return formatKelompokUsia(String(profile.age_category));
+    if (profile?.kelas) return formatKelompokUsia(String(profile.kelas));
+
+    return "-";
+  }, [profile, isStaff]);
 
   // State untuk melihat detail materi latihan
   const [selectedMateriSchedule, setSelectedMateriSchedule] = useState<any | null>(null);
@@ -62,12 +96,16 @@ export default function TeacherDashboardPage() {
     selectedMateriSchedule?.id
   );
 
-  // Ambil jadwal mulai dari hari ini ke depan
+  // Ambil jadwal mulai dari hari ini ke depan (berikan date_to agar lolos validasi backend)
   const today = new Date();
   const todayDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const future = new Date();
+  future.setDate(today.getDate() + 30);
+  const futureDate = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, '0')}-${String(future.getDate()).padStart(2, '0')}`;
   
   const { data: rawSchedules = [], isLoading: isSchedulesLoading } = useCoachSchedules({
     date_from: todayDate,
+    date_to: futureDate,
     sort: "session_date" // Sort Ascending agar yang terdekat ada di index 0
   });
 
@@ -208,20 +246,20 @@ export default function TeacherDashboardPage() {
               ) : (
                 <>
                   <span className="bg-blue-600/70 px-3.5 py-1 rounded-full text-xs font-bold text-white border border-blue-400/40 shadow-xs">
-                    {t("coach_dash_tactical")}
+                    {profile?.license || profile?.lisensi || t("coach_dash_tactical")}
                   </span>
                   <span className="bg-blue-600/70 px-3.5 py-1 rounded-full text-xs font-bold text-white border border-blue-400/40 shadow-xs">
-                    {t("coach_dash_physical")}
+                    {profile?.specialization || profile?.spesialisasi || t("coach_dash_physical")}
                   </span>
                 </>
               )}
             </div>
             <div className="flex justify-between items-center pt-2.5 border-t border-white/15">
               <span className="text-[10px] text-blue-200 uppercase font-bold tracking-wider">
-                {isStaff ? "AKSES STAFF" : t("coach_dash_headcoach")}
+                {isStaff ? "AKSES STAFF" : (t("coach_dash_headcoach") || "PELATIH TIM")}
               </span>
               <span className="text-white font-black text-sm tracking-tight">
-                {isStaff ? "Semua Tim & KU" : "KU-17 & KU-15"}
+                {coachAgeGroups}
               </span>
             </div>
           </div>

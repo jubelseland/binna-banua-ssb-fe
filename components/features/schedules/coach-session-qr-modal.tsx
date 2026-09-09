@@ -15,6 +15,7 @@ import {
   Download,
 } from "lucide-react";
 import type { TrainingSession } from "@/app/pelatih/jadwal/page";
+import { schedulesService } from "@/lib/api/schedules/schedules.service";
 
 interface CoachSessionQrModalProps {
   session: TrainingSession | null;
@@ -33,7 +34,7 @@ export function CoachSessionQrModal({
   const [copied, setCopied] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
 
-  // Generate QR Code ketika modal dibuka atau session berganti
+  // Ambil QR Code resmi dari backend (/attendance/qr) atau generate fallback
   useEffect(() => {
     if (!isOpen || !session) {
       setQrDataUrl(null);
@@ -43,34 +44,51 @@ export function CoachSessionQrModal({
     let isMounted = true;
     setIsGenerating(true);
 
-    // Payload QR standar: JSON string yang memuat token dan session_id
-    const payload = JSON.stringify({
-      qr_token: session.id,
-      session_id: session.id,
-      batch: session.ku,
-      date: session.sessionDate,
-    });
+    const fallbackGenerate = () => {
+      const payload = JSON.stringify({
+        qr_token: session.id,
+        session_id: session.id,
+        batch: session.ku,
+        date: session.sessionDate,
+      });
 
-    QRCode.toDataURL(payload, {
-      width: 280,
-      margin: 1.5,
-      color: {
-        dark: "#0f172a", // slate-900
-        light: "#ffffff",
-      },
-      errorCorrectionLevel: "M",
-    })
-      .then((url) => {
-        if (isMounted) {
-          setQrDataUrl(url);
-          setIsGenerating(false);
-        }
+      QRCode.toDataURL(payload, {
+        width: 280,
+        margin: 1.5,
+        color: {
+          dark: "#0f172a",
+          light: "#ffffff",
+        },
+        errorCorrectionLevel: "M",
       })
-      .catch((err) => {
-        console.error("Gagal generate QR:", err);
-        if (isMounted) {
+        .then((url) => {
+          if (isMounted) {
+            setQrDataUrl(url);
+            setIsGenerating(false);
+          }
+        })
+        .catch((err) => {
+          console.error("Gagal generate QR fallback:", err);
+          if (isMounted) {
+            setIsGenerating(false);
+          }
+        });
+    };
+
+    // Panggil endpoint resmi GET /api/v1/pwa/coach/sessions/:id/attendance/qr
+    schedulesService
+      .getAttendanceQr(session.id)
+      .then((res: any) => {
+        const qrImg = res?.data?.qr_image || res?.qr_image;
+        if (qrImg && isMounted) {
+          setQrDataUrl(qrImg);
           setIsGenerating(false);
+          return;
         }
+        fallbackGenerate();
+      })
+      .catch(() => {
+        fallbackGenerate();
       });
 
     return () => {

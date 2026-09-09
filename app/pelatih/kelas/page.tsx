@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import {
@@ -10,59 +10,122 @@ import {
   LineChart
 } from "lucide-react";
 import { toast } from "sonner";
-import { KelasCard, ClassGroup } from "@/components/cards/KelasCard";
+import { KelasCard, ClassGroup, CoachStaff } from "@/components/cards/KelasCard";
 import { useTranslation } from "@/store/i18n-store";
+import { useCoachSquads, formatKelompokUsia, useStaffOrCoachProfile } from "@/lib/api/coach/use-coach";
+
+// DATA FALLBACK JIKA BACKEND BELUM MEMILIKI DATA SKUAD
+const DEFAULT_CLASSES: ClassGroup[] = [
+  {
+    id: "ku-7",
+    title: "Kelas KU-7",
+    ageRange: "Usia 6 - 7 Tahun (Foundation)",
+    totalStudents: 22,
+    schedule: "Senin & Rabu • 15:30 WITA",
+    staffs: [
+      { role: "Pelatih Kepala", name: "Bima Sakti", icon: "🛡️" },
+      { role: "Asisten Pelatih", name: "Paul Labile Pogba", icon: "🤝" },
+      { role: "Pelatih Kiper", name: "Kurnia Meiga", icon: "🧤" },
+      { role: "Official Teknis", name: "Ian Holloway", icon: "📋" },
+    ],
+  },
+  {
+    id: "ku-10",
+    title: "Kelas KU-10",
+    ageRange: "Usia 8 - 10 Tahun (Skill & Technique)",
+    totalStudents: 28,
+    schedule: "Selasa & Jumat • 15:30 WITA",
+    staffs: [
+      { role: "Pelatih Kepala", name: "Indra Sjafri", icon: "🛡️" },
+      { role: "Asisten Pelatih", name: "Nova Arianto", icon: "🤝" },
+      { role: "Pelatih Kiper", name: "Markus Horison", icon: "🧤" },
+      { role: "Official Teknis", name: "Rene Meulensteen", icon: "📋" },
+    ],
+  },
+  {
+    id: "ku-12",
+    title: "Kelas KU-12 & KU-13",
+    ageRange: "Usia 11 - 13 Tahun (Tactical & Squad)",
+    totalStudents: 30,
+    schedule: "Senin, Rabu & Jumat • 07:00 WITA",
+    isUserClass: true,
+    staffs: [
+      { role: "Pelatih Kepala", name: "Coach Shin Tae-yong", icon: "🛡️" },
+      { role: "Asisten Pelatih", name: "Choi Ju-young", icon: "🤝" },
+      { role: "Pelatih Kiper", name: "Kim Bong-soo", icon: "🧤" },
+      { role: "Official Teknis & Medis", name: "Sumardji & Tim Analitis", icon: "📋" },
+    ],
+  },
+];
 
 export default function TeacherClassesPage() {
   const router = useRouter();
   const { t } = useTranslation();
 
-  // Akordion aktif: secara default kita buka kelas pegangan coach ini (ku-12)
-  const [openClassId, setOpenClassId] = useState<string | null>("ku-12");
+  // 1. GET {{baseUrl}}{{apiBasePath}}/pwa/coach/squads
+  const { data: apiSquads, isLoading } = useCoachSquads();
+  const { data: coachProfile } = useStaffOrCoachProfile();
 
-  // DATA DUMMY RINGKAS (SAMA DENGAN SISWA UNTUK KONSISTENSI)
-  const classesData: ClassGroup[] = [
-    {
-      id: "ku-7",
-      title: "Kelas KU-7",
-      ageRange: "Usia 6 - 7 Tahun (Foundation)",
-      totalStudents: 22,
-      schedule: "Senin & Rabu • 15:30 WIB",
-      staffs: [
-        { role: "Pelatih Kepala", name: "Bima Sakti", icon: "🛡️" },
-        { role: "Asisten Pelatih", name: "Paul Labile Pogba", icon: "🤝" },
-        { role: "Pelatih Kiper", name: "Kurnia Meiga", icon: "🧤" },
-        { role: "Official Teknis", name: "Ian Holloway", icon: "📋" },
-      ],
-    },
-    {
-      id: "ku-10",
-      title: "Kelas KU-10",
-      ageRange: "Usia 8 - 10 Tahun (Skill & Technique)",
-      totalStudents: 28,
-      schedule: "Selasa & Jumat • 15:30 WIB",
-      staffs: [
-        { role: "Pelatih Kepala", name: "Indra Sjafri", icon: "🛡️" },
-        { role: "Asisten Pelatih", name: "Nova Arianto", icon: "🤝" },
-        { role: "Pelatih Kiper", name: "Markus Horison", icon: "🧤" },
-        { role: "Official Teknis", name: "Rene Meulensteen", icon: "📋" },
-      ],
-    },
-    {
-      id: "ku-12",
-      title: "Kelas KU-12 & KU-13",
-      ageRange: "Usia 11 - 13 Tahun (Tactical & Squad)",
-      totalStudents: 30,
-      schedule: "Senin, Rabu & Jumat • 07:00 WIB",
-      isUserClass: true, // Label khusus untuk kelas pegangan coach
-      staffs: [
-        { role: "Pelatih Kepala", name: "Coach Shin Tae-yong", icon: "🛡️" },
-        { role: "Asisten Pelatih", name: "Choi Ju-young", icon: "🤝" },
-        { role: "Pelatih Kiper", name: "Kim Bong-soo", icon: "🧤" },
-        { role: "Official Teknis & Medis", name: "Sumardji & Tim Analitis", icon: "📋" },
-      ],
-    },
-  ];
+  const coachName = coachProfile?.full_name || coachProfile?.name || "Pelatih";
+
+  // Transformasi data API Skuad Pelatih menjadi ClassGroup
+  const classesData: ClassGroup[] = useMemo(() => {
+    if (Array.isArray(apiSquads) && apiSquads.length > 0) {
+      return apiSquads.map((squad: any, idx: number) => {
+        const rawKu = squad.age_group || squad.age_class || squad.code || `KU-${idx + 7}`;
+        const kuFormatted = formatKelompokUsia(rawKu);
+        const title = squad.name || `Kelas ${kuFormatted}`;
+        const headCoachName =
+          squad.head_coach?.name || squad.coach?.name || coachName;
+        const totalStudents = Number(
+          squad.students_count ||
+            squad.total_students ||
+            (Array.isArray(squad.students) ? squad.students.length : 0)
+        );
+
+        const staffs: CoachStaff[] = [];
+        if (Array.isArray(squad.staffs) && squad.staffs.length > 0) {
+          squad.staffs.forEach((s: any) => {
+            staffs.push({
+              role: s.role || "Staf Pelatih",
+              name: s.name || s.user?.name || "Pelatih",
+              icon: s.icon || "🛡️",
+            });
+          });
+        } else {
+          staffs.push({
+            role: "Pelatih Kepala",
+            name: headCoachName,
+            icon: "🛡️",
+          });
+          if (squad.assistant_coach?.name) {
+            staffs.push({
+              role: "Asisten Pelatih",
+              name: squad.assistant_coach.name,
+              icon: "🤝",
+            });
+          }
+        }
+
+        return {
+          id: String(squad.id || rawKu.toLowerCase()),
+          title,
+          ageRange: squad.description || `Usia ${kuFormatted} (Pembinaan SSB)`,
+          totalStudents,
+          schedule: squad.schedule || "Senin & Rabu • 15:30 WITA",
+          isUserClass: true,
+          staffs,
+        };
+      });
+    }
+
+    return DEFAULT_CLASSES;
+  }, [apiSquads, coachName]);
+
+  // Akordion aktif: buka kelas pertama secara default
+  const [openClassId, setOpenClassId] = useState<string | null>(() => {
+    return classesData[0]?.id || "ku-7";
+  });
 
   const handleToggle = (id: string) => {
     setOpenClassId((prev) => (prev === id ? null : id));
@@ -140,28 +203,41 @@ export default function TeacherClassesPage() {
 
         {/* DAFTAR AKORDION KELAS */}
         <div className="space-y-3 pt-2">
-          {classesData.map((cls) => {
-            const isOpen = openClassId === cls.id;
-            // Hanya modifikasi isUserClass badge (sebelumnya "Kelas Anak Anda") menggunakan CSS dari KelasCard 
-            // Kita biarkan saja logic isUserClass di KelasCard, 
-            // Namun karena title badge text di KelasCard hardcoded "Kelas Anak Anda", 
-            // Mari kita passing prop tambahan jika diperlukan, atau ganti text badge-nya secara generik.
-            // Oh, since we modify KelasCard text... Wait.
-            
-            return (
-              <KelasCard
-                key={cls.id}
-                item={{
-                  ...cls, 
-                  isUserClass: cls.isUserClass
-                }}
-                isOpen={isOpen}
-                onToggle={handleToggle}
-                renderActions={renderCoachActions(cls.id)}
-                userClassLabel={t("coach_class_your_class")}
-              />
-            );
-          })}
+          {isLoading ? (
+            <div className="space-y-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="bg-white rounded-[20px] p-5 border border-slate-100 shadow-2xs animate-pulse space-y-3"
+                >
+                  <div className="flex items-center space-x-3">
+                    <div className="w-11 h-11 rounded-2xl bg-slate-100" />
+                    <div className="space-y-2 flex-1">
+                      <div className="h-4 bg-slate-100 rounded w-1/3" />
+                      <div className="h-3 bg-slate-100 rounded w-1/2" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            classesData.map((cls) => {
+              const isOpen = openClassId === cls.id;
+              return (
+                <KelasCard
+                  key={cls.id}
+                  item={{
+                    ...cls,
+                    isUserClass: cls.isUserClass,
+                  }}
+                  isOpen={isOpen}
+                  onToggle={handleToggle}
+                  renderActions={renderCoachActions(cls.id)}
+                  userClassLabel={t("coach_class_your_class")}
+                />
+              );
+            })
+          )}
         </div>
 
       </div>

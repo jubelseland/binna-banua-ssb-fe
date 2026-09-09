@@ -28,7 +28,12 @@ import { usePwaUserStore } from "@/store/pwa-user-store";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useTranslation } from "@/store/i18n-store";
 import { resolveAvatarUrl } from "@/lib/auth/config";
-import { useStaffOrCoachProfile } from "@/lib/api/coach/use-coach";
+import {
+  useCoachProfile,
+  useStaffOrCoachProfile,
+  formatCoachTeams,
+  formatKelompokUsia,
+} from "@/lib/api/coach/use-coach";
 import { coachService } from "@/lib/api/coach/coach.service";
 import { employeeService } from "@/lib/api/employee/employee.service";
 import { useQueryClient } from "@tanstack/react-query";
@@ -49,33 +54,21 @@ export default function TeacherAccountPage() {
     user?.active_actor === "employee" ||
     (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
 
-  // Query profil langsung dari API endpoint: pwa/coach/me atau /pwa/employee/me
-  const { data: apiProfile, isLoading: isProfileLoading } = useStaffOrCoachProfile();
+  // Query profil langsung dari API coach/me
+  const { data: coachApiProfile, isLoading: isCoachLoading } = useCoachProfile();
+  const { data: staffApiProfile, isLoading: isStaffLoading } = useStaffOrCoachProfile();
+  const apiProfile = coachApiProfile || staffApiProfile;
+  const isProfileLoading = isCoachLoading || isStaffLoading;
 
   // State Edit Modal
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
-  // State Profile Overrides (tersimpan di localStorage sebagai fallback instan)
-  const [editedProfile, setEditedProfile] = useState<Partial<CoachProfileFormData> | null>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("coach_profile_override");
-        if (saved) return JSON.parse(saved);
-      } catch {
-        // ignore
-      }
-    }
-    return null;
-  });
+  // State Profile Overrides (hanya untuk sesi form edit aktif)
+  const [editedProfile, setEditedProfile] = useState<Partial<CoachProfileFormData> | null>(null);
 
   // State Foto Profil & File Input
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [photoPreview, setPhotoPreview] = useState<string | null>(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("coach_avatar_preview");
-    }
-    return null;
-  });
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -87,22 +80,33 @@ export default function TeacherAccountPage() {
     }
 
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       const result = reader.result as string;
       setPhotoPreview(result);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("coach_avatar_preview", result);
-      }
       toast.success("Foto profil berhasil diperbarui!");
+
+      // Kirim upload foto ke API jika didukung
+      try {
+        const formData = new FormData();
+        formData.append("photo", file);
+        formData.append("avatar", file);
+        if (isStaff) {
+          await employeeService.updateProfile(formData);
+        } else {
+          await coachService.updateProfile(formData);
+        }
+        queryClient.invalidateQueries({ queryKey: ["coach", "me"] });
+        queryClient.invalidateQueries({ queryKey: ["employee", "me"] });
+        queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      } catch (err) {
+        console.warn("Upload foto ke backend:", err);
+      }
     };
     reader.readAsDataURL(file);
   };
 
   const handleSaveProfile = async (data: CoachProfileFormData) => {
     setEditedProfile(data);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("coach_profile_override", JSON.stringify(data));
-    }
 
     const payload = {
       name: data.fullName,
@@ -116,6 +120,8 @@ export default function TeacherAccountPage() {
       religion: data.religion,
       nik: data.nik,
       address: data.address,
+      license: data.license,
+      specialization: data.specialization,
     };
 
     try {
@@ -124,7 +130,8 @@ export default function TeacherAccountPage() {
       } else {
         await coachService.updateProfile(payload);
       }
-      queryClient.invalidateQueries({ queryKey: [isStaff ? "employee" : "coach", "me"] });
+      queryClient.invalidateQueries({ queryKey: ["coach", "me"] });
+      queryClient.invalidateQueries({ queryKey: ["employee", "me"] });
       queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
     } catch (err) {
       console.warn("Update profile API warning:", err);
@@ -133,30 +140,39 @@ export default function TeacherAccountPage() {
     toast.success(isStaff ? "Profil staf berhasil disimpan!" : "Profil pelatih berhasil disimpan!");
   };
 
-  // Menggabungkan data dari API (pwa/coach/me atau /pwa/employee/me), user context, dan edit lokal
-  const mergedProfile = (apiProfile as Record<string, any>) || (user?.profiles?.coach as Record<string, any>) || {};
+  // Menggabungkan data: API server adalah prioritas UTAMA
+  const mergedProfile: Record<string, any> = useMemo(() => {
+    return {
+      ...(user?.profiles?.coach as Record<string, any> || {}),
+      ...(user?.profiles?.employee as Record<string, any> || {}),
+      ...((apiProfile as Record<string, any>) || {}),
+      ...(editedProfile || {}),
+    };
+  }, [user, apiProfile, editedProfile]);
 
   const birthDateDisplay = useMemo(() => {
     const raw =
-      editedProfile?.birthDate ||
       mergedProfile?.birth_date ||
       mergedProfile?.birthdate ||
       mergedProfile?.tanggal_lahir ||
-      "1990-04-12";
+      editedProfile?.birthDate ||
+      "";
+    if (!raw) return "-";
     const d = new Date(raw);
     if (!isNaN(d.getTime())) {
       return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
     }
     return raw;
-  }, [editedProfile, mergedProfile]);
+  }, [mergedProfile, editedProfile]);
 
   const ageDisplay = useMemo(() => {
     const raw =
-      editedProfile?.birthDate ||
       mergedProfile?.birth_date ||
       mergedProfile?.birthdate ||
       mergedProfile?.tanggal_lahir ||
-      "1990-04-12";
+      editedProfile?.birthDate ||
+      "";
+    if (!raw) return "-";
     const d = new Date(raw);
     if (!isNaN(d.getTime())) {
       const today = new Date();
@@ -165,93 +181,105 @@ export default function TeacherAccountPage() {
       if (m < 0 || (m === 0 && today.getDate() < d.getDate())) age--;
       if (age >= 0 && age < 120) return `${age} tahun`;
     }
-    return "36 tahun";
-  }, [editedProfile, mergedProfile]);
+    return "-";
+  }, [mergedProfile, editedProfile]);
 
-  // Data Pelatih / Staf
+  // Data Pelatih / Staf (Mengutamakan data API)
   const coachData = {
     fullName:
-      editedProfile?.fullName ||
-      mergedProfile?.name ||
       mergedProfile?.full_name ||
+      mergedProfile?.name ||
       mergedProfile?.nama ||
       user?.name ||
       (isStaff ? "Staff SSB" : "Pelatih SSB"),
     email:
-      editedProfile?.email ||
       mergedProfile?.email ||
       user?.email ||
-      "pelatih@binnabanua.com",
+      "-",
     phone:
-      editedProfile?.phone ||
       mergedProfile?.phone ||
       mergedProfile?.no_hp ||
       mergedProfile?.telepon ||
       user?.profiles?.coach?.phone ||
-      "08123456789",
+      "-",
     joinDate:
-      editedProfile?.joinDate ||
       mergedProfile?.join_date ||
       mergedProfile?.tgl_bergabung ||
       user?.profiles?.coach?.join_date ||
-      "2022",
+      "-",
+    kelas: (() => {
+      const rawTeams =
+        mergedProfile?.teams ||
+        mergedProfile?.squads ||
+        mergedProfile?.batches ||
+        (mergedProfile?.team ? [mergedProfile.team] : null) ||
+        (mergedProfile?.squad ? [mergedProfile.squad] : null) ||
+        (mergedProfile?.batch ? [mergedProfile.batch] : null);
+
+      if (Array.isArray(rawTeams) && rawTeams.length > 0) {
+        const formatted = formatCoachTeams(rawTeams);
+        if (formatted !== "-") return formatted;
+      }
+      if (mergedProfile?.kelompok_usia) return formatKelompokUsia(String(mergedProfile.kelompok_usia));
+      if (mergedProfile?.age_groups) return formatKelompokUsia(String(mergedProfile.age_groups));
+      if (mergedProfile?.age_category) return formatKelompokUsia(String(mergedProfile.age_category));
+      if (mergedProfile?.kelas) return formatKelompokUsia(String(mergedProfile.kelas));
+      return "-";
+    })(),
     specialization:
-      editedProfile?.specialization === "Tidak Aktif"
-        ? "Tidak Aktif"
-        : mergedProfile?.status === "inactive" || mergedProfile?.status === "Tidak Aktif"
+      mergedProfile?.status === "inactive" || mergedProfile?.status === "Tidak Aktif"
         ? "Tidak Aktif"
         : "Aktif",
     nickname:
-      editedProfile?.nickname ||
       mergedProfile?.nickname ||
       mergedProfile?.nama_panggilan ||
-      user?.name?.split(" ")[0] ||
-      (isStaff ? "Staff" : "Coach"),
+      (mergedProfile?.full_name
+        ? mergedProfile.full_name.split(" ")[0]
+        : (user?.name ? user.name.split(" ")[0] : "Coach")),
     ssbName: mergedProfile?.ssb_name || "SSB Binna Banua",
     griisId:
-      editedProfile?.griisId ||
+      mergedProfile?.employee_number ||
       mergedProfile?.griis_id ||
       mergedProfile?.id_pelatih ||
-      mergedProfile?.employee_number ||
       mergedProfile?.nip ||
-      "P-17061800",
+      "-",
     birthPlace:
-      editedProfile?.birthPlace ||
       mergedProfile?.birth_place ||
       mergedProfile?.tempat_lahir ||
-      "Jakarta",
+      "-",
     birthDate: birthDateDisplay,
     age: ageDisplay,
     gender:
-      editedProfile?.gender ||
-      (mergedProfile?.gender === "female" || mergedProfile?.gender === "P" || mergedProfile?.gender === "Perempuan"
+      mergedProfile?.gender === "female" || mergedProfile?.gender === "P" || mergedProfile?.gender === "Perempuan"
         ? "Perempuan"
-        : "Laki-laki"),
+        : "Laki-laki",
     religion:
-      editedProfile?.religion ||
       mergedProfile?.religion ||
       mergedProfile?.agama ||
-      "Islam",
+      "-",
     nik:
-      editedProfile?.nik ||
       mergedProfile?.nik ||
       mergedProfile?.no_ktp ||
-      "3212345678970001",
+      "-",
     address:
-      editedProfile?.address ||
       mergedProfile?.address ||
       mergedProfile?.alamat ||
-      "Perum Depok Alam Lestari C.4, Kota Depok, Jawa Barat",
+      "-",
     license:
-      editedProfile?.license ||
+      mergedProfile?.license_number ||
       mergedProfile?.license ||
       mergedProfile?.lisensi ||
-      "Lisensi C AFC",
+      "-",
   };
 
   const avatarSrc =
     photoPreview ||
-    resolveAvatarUrl(mergedProfile?.photo_url || mergedProfile?.avatar_url || user?.avatar_url);
+    resolveAvatarUrl(
+      mergedProfile?.photo_path ||
+      mergedProfile?.photo_url ||
+      mergedProfile?.avatar_url ||
+      user?.avatar_url
+    );
 
   const handleLogout = async () => {
     toast.success("Berhasil Keluar", {
@@ -353,19 +381,10 @@ export default function TeacherAccountPage() {
             </div>
             <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
               <span className="text-[11px] font-semibold text-slate-400 block mb-1">
-                {t("coach_profile_specialization")}
+                {t("coach_profile_specialization") || "Pelatih Tim"}
               </span>
-              <span
-                className={`font-extrabold text-sm tracking-tight inline-flex items-center gap-1.5 ${
-                  coachData.specialization === "Aktif" ? "text-emerald-600" : "text-rose-600"
-                }`}
-              >
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    coachData.specialization === "Aktif" ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
-                  }`}
-                />
-                <span>{coachData.specialization}</span>
+              <span className="font-extrabold text-slate-800 text-sm tracking-tight">
+                {coachData.kelas}
               </span>
             </div>
             <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">

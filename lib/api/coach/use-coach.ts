@@ -5,23 +5,146 @@ import { employeeService } from "@/lib/api/employee/employee.service";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { isAxiosError } from "axios";
 
+/**
+ * Helper untuk memformat nama kelompok usia agar langsung 'U' (tanpa 'K')
+ * Contoh: 'KU-15' -> 'U-15', 'KU 17' -> 'U-17', 'KU12' -> 'U-12', 'Kelompok Usia 10' -> 'U-10', '15' -> 'U-15'
+ */
+export function formatKelompokUsia(str?: string | null): string {
+  if (!str || typeof str !== "string") return "";
+  let formatted = str.trim();
+
+  // Jika isinya murni angka, misal "15" atau "10", langsung jadi "U-15"
+  if (/^[0-9]+$/.test(formatted)) {
+    return `U-${formatted}`;
+  }
+
+  // Replace "Kelompok Usia" (dengan atau tanpa (KU))
+  formatted = formatted.replace(/Kelompok\s*Usia(?:\s*\([a-z0-9_-]+\))?/gi, "U");
+
+  // Replace KU-15, KU 15, KU15, K-15, K 15, K15 -> U-$1
+  formatted = formatted.replace(/\bK(?:U)?\s*[-_ ]*\s*([0-9]+)/gi, "U-$1");
+
+  // Standardize U 15, U_15, U15 -> U-15
+  formatted = formatted.replace(/\bU\s*[-_ ]*\s*([0-9]+)/gi, "U-$1");
+
+  return formatted;
+}
+
+/**
+ * Mengubah array teams/squads menjadi representasi string kelompok usia tanpa huruf K
+ */
+export function formatCoachTeams(teamsOrSquads?: any[] | null): string {
+  if (!Array.isArray(teamsOrSquads) || teamsOrSquads.length === 0) return "-";
+  const names = teamsOrSquads
+    .map((item: any) => {
+      const raw =
+        item?.name ||
+        item?.nama ||
+        item?.code ||
+        item?.kelompok_usia ||
+        item?.age_group ||
+        item?.title ||
+        (typeof item === "string" ? item : "");
+      return formatKelompokUsia(raw);
+    })
+    .filter(Boolean);
+
+  return names.length > 0 ? names.join(" & ") : "-";
+}
+
+/**
+ * Helper untuk membongkar struktur response backend yang bervariasi:
+ * e.g. { data: { coach: {...} } }, { data: {...} }, atau langsung object
+ */
+function extractProfileData(response: any): Record<string, any> | null {
+  if (!response || typeof response !== "object") return null;
+
+  let target = response;
+  if ("data" in target && target.data && typeof target.data === "object") {
+    target = target.data;
+  }
+
+  // Handle nested coach/employee wrappers jika ada
+  if ("coach" in target && target.coach && typeof target.coach === "object") {
+    target = { ...target, ...target.coach };
+  }
+
+  // Struktur resmi CoachProfileResource dari Bruno:
+  // { id, license_number, coaching_notes, photo_path, teams, employee: { full_name, phone, address, ... } }
+  const employeeData =
+    target.employee && typeof target.employee === "object" ? target.employee : {};
+  const userData =
+    employeeData.user && typeof employeeData.user === "object"
+      ? employeeData.user
+      : target.user && typeof target.user === "object"
+      ? target.user
+      : {};
+
+  const resolvedFullName =
+    employeeData.full_name || target.name || target.full_name || userData.name;
+  const firstName = resolvedFullName ? resolvedFullName.split(" ")[0] : "Coach";
+  const resolvedNickname = target.nickname || employeeData.nickname || firstName;
+
+  return {
+    ...userData,
+    ...employeeData,
+    ...target,
+    name: resolvedFullName || "Pelatih SSB",
+    full_name: resolvedFullName || "Pelatih SSB",
+    nickname: resolvedNickname,
+    phone: employeeData.phone || target.phone || userData.phone,
+    address: employeeData.address || target.address,
+    birth_date: employeeData.birth_date || target.birth_date,
+    join_date: employeeData.join_date || target.join_date,
+    license: target.license_number || target.license || target.lisensi,
+    license_number: target.license_number || target.license,
+    photo_url: target.photo_path || employeeData.photo_path || target.photo_url || target.avatar_url,
+    teams:
+      target.teams ||
+      employeeData.teams ||
+      target.squads ||
+      employeeData.squads ||
+      target.batches ||
+      (target.team ? [target.team] : []) ||
+      [],
+    squads:
+      target.squads ||
+      employeeData.squads ||
+      target.teams ||
+      employeeData.teams ||
+      target.batches ||
+      (target.squad ? [target.squad] : []) ||
+      [],
+    kelompok_usia:
+      target.kelompok_usia ||
+      employeeData.kelompok_usia ||
+      target.age_groups ||
+      target.age_category ||
+      target.age_class ||
+      target.kelas ||
+      null,
+    employee_number: employeeData.employee_number || target.employee_number,
+  };
+}
+
 export function useCoachProfile() {
   return useQuery({
     queryKey: ["coach", "me"],
     queryFn: async () => {
       try {
         const response = await coachService.getProfile();
-        const data =
-          response && typeof response === "object" && "data" in response
-            ? (response as any).data
-            : response;
-        return data ?? null;
-      } catch (error) {
-        if (isAxiosError(error)) {
-          console.warn("Gagal mengambil profil pelatih:", error.response?.data?.message || error.message);
-          return null;
+        const parsed = extractProfileData(response);
+
+        // Update user store global jika ada full_name dari profil API
+        if (parsed?.full_name) {
+          const store = usePwaUserStore.getState();
+          if (store.user && store.user.name !== parsed.full_name) {
+            store.updateUser({ name: parsed.full_name });
+          }
         }
-        console.warn("Gagal mengambil profil pelatih:", error);
+
+        return parsed;
+      } catch (error: any) {
         return null;
       }
     },
@@ -33,7 +156,7 @@ export function useCoachProfile() {
 export function useUpdateCoachProfile() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: Record<string, any>) => coachService.updateProfile(data),
+    mutationFn: (data: Record<string, any> | FormData) => coachService.updateProfile(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["coach", "me"] });
       queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
@@ -42,7 +165,7 @@ export function useUpdateCoachProfile() {
 }
 
 /**
- * Hook pintar yang otomatis memilih antara `pwa/coach/me` atau `/pwa/employee/me`
+ * Hook pintar yang otomatis memilih antara `coach` atau `employee`
  * berdasarkan active_actor atau role pengguna saat ini.
  */
 export function useStaffOrCoachProfile() {
@@ -58,17 +181,18 @@ export function useStaffOrCoachProfile() {
         const response = isEmployee
           ? await employeeService.getProfile()
           : await coachService.getProfile();
-        const data =
-          response && typeof response === "object" && "data" in response
-            ? (response as any).data
-            : response;
-        return data ?? null;
-      } catch (error) {
-        if (isAxiosError(error)) {
-          console.warn(`Gagal mengambil profil ${isEmployee ? "employee" : "coach"}:`, error.response?.data?.message || error.message);
-          return null;
+        const parsed = extractProfileData(response);
+
+        // Update user store global jika ada full_name dari profil API
+        if (parsed?.full_name) {
+          const store = usePwaUserStore.getState();
+          if (store.user && store.user.name !== parsed.full_name) {
+            store.updateUser({ name: parsed.full_name });
+          }
         }
-        console.warn(`Gagal mengambil profil ${isEmployee ? "employee" : "coach"}:`, error);
+
+        return parsed;
+      } catch (error: any) {
         return null;
       }
     },
@@ -76,3 +200,83 @@ export function useStaffOrCoachProfile() {
     staleTime: 5 * 60 * 1000,
   });
 }
+
+/**
+ * Hook untuk mengambil daftar skuad pelatih (GET /api/v1/pwa/coach/squads).
+ */
+export function useCoachSquads() {
+  return useQuery({
+    queryKey: ["coach", "squads"],
+    queryFn: async () => {
+      try {
+        const response = await coachService.getSquads();
+        if (response && typeof response === "object" && "data" in response && Array.isArray(response.data)) {
+          return response.data;
+        }
+        if (Array.isArray(response)) {
+          return response;
+        }
+        return [];
+      } catch (error) {
+        console.warn("Gagal mengambil data skuad pelatih:", error);
+        return [];
+      }
+    },
+    retry: 1,
+    staleTime: 3 * 60 * 1000,
+  });
+}
+
+/**
+ * Hook untuk mengambil detail satu skuad pelatih (GET /api/v1/pwa/coach/squads/:id).
+ */
+export function useCoachSquadDetail(squadId?: string | null) {
+  return useQuery({
+    queryKey: ["coach", "squad", squadId, "detail"],
+    queryFn: async () => {
+      if (!squadId) return null;
+      try {
+        const response = await coachService.getSquadDetail(squadId);
+        if (response && typeof response === "object" && "data" in response && response.data) {
+          return response.data;
+        }
+        return response;
+      } catch (error) {
+        console.warn(`Gagal mengambil detail skuad ${squadId}:`, error);
+        return null;
+      }
+    },
+    enabled: Boolean(squadId),
+    retry: 1,
+    staleTime: 3 * 60 * 1000,
+  });
+}
+
+/**
+ * Hook untuk mengambil siswa dalam skuad pelatih (GET /api/v1/pwa/coach/squads/:id/students).
+ */
+export function useCoachSquadStudents(squadId?: string | null) {
+  return useQuery({
+    queryKey: ["coach", "squad", squadId, "students"],
+    queryFn: async () => {
+      if (!squadId) return [];
+      try {
+        const response = await coachService.getSquadStudents(squadId);
+        if (response && typeof response === "object" && "data" in response && Array.isArray(response.data)) {
+          return response.data;
+        }
+        if (Array.isArray(response)) {
+          return response;
+        }
+        return [];
+      } catch (error) {
+        console.warn(`Gagal mengambil siswa skuad ${squadId}:`, error);
+        return [];
+      }
+    },
+    enabled: Boolean(squadId),
+    retry: 1,
+    staleTime: 3 * 60 * 1000,
+  });
+}
+

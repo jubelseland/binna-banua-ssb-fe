@@ -25,6 +25,14 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
     }
   }
 
+  // Otomatis tempel X-Active-Actor dari store jika belum ada
+  if (!headers.has("X-Active-Actor")) {
+    const user = usePwaUserStore.getState().user;
+    if (user?.active_actor) {
+      headers.set("X-Active-Actor", user.active_actor);
+    }
+  }
+
   const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
 

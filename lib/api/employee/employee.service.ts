@@ -33,17 +33,17 @@ export interface EmployeeLeavePayload {
 export const employeeService = {
   // ==================== 00 - PROFILE ====================
   /**
-   * Mengambil profil lengkap employee/staf (/pwa/employee/me).
+   * Mengambil profil lengkap employee/staf (/api/v1/pwa/employee/me).
    */
   getProfile: async () => {
     try {
-      return await fetchApi<any>("/pwa/employee/me", {
+      return await fetchApi<any>("/api/v1/pwa/employee/me", {
         method: "GET",
         requireAuth: true,
       });
     } catch (err: any) {
       try {
-        return await fetchApi<any>("/api/v1/pwa/employee/me", {
+        return await fetchApi<any>("/pwa/employee/me", {
           method: "GET",
           requireAuth: true,
         });
@@ -54,27 +54,30 @@ export const employeeService = {
   },
 
   /**
-   * Memperbarui profil employee/staf (/pwa/employee/me).
+   * Memperbarui profil employee/staf (/api/v1/pwa/employee/me).
    */
-  updateProfile: async (data: Record<string, any>) => {
+  updateProfile: async (data: Record<string, any> | FormData) => {
+    const isFormData = typeof FormData !== "undefined" && data instanceof FormData;
+    const body = isFormData ? data : JSON.stringify(data);
+
     try {
-      return await fetchApi<any>("/pwa/employee/me", {
+      return await fetchApi<any>("/api/v1/pwa/employee/me", {
         method: "PATCH",
-        body: JSON.stringify(data),
+        body,
         requireAuth: true,
       });
     } catch (err: any) {
       try {
         return await fetchApi<any>("/api/v1/pwa/employee/me", {
-          method: "PATCH",
-          body: JSON.stringify(data),
+          method: "PUT",
+          body,
           requireAuth: true,
         });
       } catch {
         try {
           return await fetchApi<any>("/pwa/employee/me", {
-            method: "PUT",
-            body: JSON.stringify(data),
+            method: "PATCH",
+            body,
             requireAuth: true,
           });
         } catch {
