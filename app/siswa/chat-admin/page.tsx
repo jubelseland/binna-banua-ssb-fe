@@ -17,7 +17,7 @@ export default function ChatAdminPage() {
   };
 
   return (
-    <div className="flex flex-col w-full min-h-screen bg-slate-50 text-slate-800 pb-24">
+    <div className="flex flex-col w-full min-h-screen bg-slate-50 text-slate-800 pb-8">
       {/* HEADER */}
       <div className="bg-white px-5 pt-7 pb-4 sticky top-0 z-30 shadow-xs border-b border-slate-100 flex items-center space-x-3.5">
         <button

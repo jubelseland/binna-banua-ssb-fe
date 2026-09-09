@@ -2,16 +2,18 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Trash2, Heart, Minus, Plus, ShoppingBag, Tag } from "lucide-react";
+import { ArrowLeft, Trash2, Heart, Minus, Plus, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/cart-store";
 import { useTranslation } from "@/store/i18n-store";
 import { MobileDock } from "@/components/layouts/mobile-dock";
+import { useCreateMarketplaceOrder } from "@/lib/api/marketplace/use-marketplace";
 
 export default function CartPage() {
   const router = useRouter();
-  const { lang } = useTranslation();
+  const { lang, t } = useTranslation();
   const { items, removeItem, updateQty, clearCart, getTotalPrice } = useCartStore();
+  const createOrder = useCreateMarketplaceOrder();
   const [code, setCode] = useState("");
   const [discount, setDiscount] = useState(0);
   const [codeApplied, setCodeApplied] = useState(false);
@@ -45,17 +47,33 @@ export default function CartPage() {
     }
   };
 
-  const handleCheckout = () => {
-    if (items.length === 0) return;
-    toast.success("Checkout Berhasil!", { description: "Pesanan sedang diproses tim merchandise." });
-    setTimeout(() => {
+  const handleCheckout = async () => {
+    if (items.length === 0 || createOrder.isPending) return;
+    try {
+      const response = await createOrder.mutateAsync({
+        items: items.map((item) => ({
+          product_id: item.id,
+          variant_id: item.id,
+          variant_size_id: item.id,
+          quantity: item.quantity,
+        })),
+      });
+      const orderId = response.data?.id;
+      if (!orderId) throw new Error("missing-order");
       clearCart();
-      router.push("/siswa/merchandise");
-    }, 1500);
+      toast.success(t("student_merch_cart_toast_success"), {
+        description: t("student_merch_cart_toast_desc"),
+      });
+      router.push(`/siswa/merchandise/pembayaran/${orderId}`);
+    } catch {
+      toast.error(t("student_merch_cart_toast_error"), {
+        description: t("student_merch_cart_toast_error_desc"),
+      });
+    }
   };
 
   return (
-    <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-28">
+    <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-8">
       <div className="bg-[#f8f7ff]/90 backdrop-blur-md px-4 pt-6 pb-3 sticky top-0 z-30 flex items-center justify-between">
         <button onClick={() => router.back()} className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow-sm active:scale-95 transition">
           <ArrowLeft className="w-5 h-5 text-slate-700" />
@@ -147,8 +165,12 @@ export default function CartPage() {
               </div>
             </div>
 
-            <button onClick={handleCheckout} className="w-full h-[52px] rounded-full bg-[#4f46e5] hover:bg-[#4338ca] text-white font-bold text-sm shadow-lg shadow-indigo-500/20 active:scale-[0.98] transition">
-              Checkout
+            <button
+              onClick={handleCheckout}
+              disabled={createOrder.isPending}
+              className="w-full h-[52px] rounded-full bg-[#4f46e5] hover:bg-[#4338ca] text-white font-bold text-sm shadow-lg shadow-indigo-500/20 active:scale-[0.98] transition disabled:opacity-70"
+            >
+              {createOrder.isPending ? "..." : "Checkout"}
             </button>
             <p className="text-[11px] text-center text-slate-400">Gunakan BINNA10 untuk 10% off • FREESHIP potongan 15k</p>
           </>

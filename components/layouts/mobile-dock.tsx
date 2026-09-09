@@ -3,7 +3,7 @@
 import React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { usePwaUserStore } from "@/store/pwa-user-store";
-import { getDockTabs, isDockTabActive } from "@/lib/nav/role-nav";
+import { getDockTabs, isDockTabActive, shouldShowMobileDock } from "@/lib/nav/role-nav";
 import { ScanFace, QrCode } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 
@@ -13,6 +13,10 @@ export function MobileDock() {
   const role = usePwaUserStore((state) => state.user?.role) ?? "student";
   const tabs = getDockTabs(role);
   const { t } = useTranslation();
+
+  if (!shouldShowMobileDock(pathname, role)) {
+    return null;
+  }
 
   const getLabel = (id: string, defaultLabel: string) => {
     if (id === "beranda") return t("dock_home");
