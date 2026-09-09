@@ -1,6 +1,6 @@
-import { studentTeamSchema, type StudentTeam, type TeamPlayer } from "./teams.schemas";
+import { studentTeamSchema, type StudentTeam } from "./teams.schemas";
 
-const ROSTER: Omit<TeamPlayer, "is_me">[] = [
+const ROSTER = [
   { id: "e1", name: "Andik Vermansyah", position: "Striker", number: 10, is_captain: true },
   { id: "e2", name: "Bima Sakti", position: "Gelandang", number: 8 },
   { id: "e3", name: "Kurniawan D.Y.", position: "Striker", number: 9 },
@@ -8,7 +8,7 @@ const ROSTER: Omit<TeamPlayer, "is_me">[] = [
   { id: "e5", name: "Charis Yulianto", position: "Bek Tengah", number: 4 },
   { id: "e6", name: "Kurnia Meiga", position: "Kiper", number: 1 },
   { id: "e7", name: "Savion Predovic", position: "Sayap Kanan", number: 7 },
-];
+] as const;
 
 function normalize(value?: string | null) {
   return value?.trim().toLowerCase() || "";
@@ -27,7 +27,7 @@ export function getMockStudentTeam(currentUser?: {
       normalize(player.name) === normalize(currentName)
   );
 
-  const players: TeamPlayer[] = alreadyInRoster
+  const players = alreadyInRoster
     ? ROSTER.map((player) => ({
         ...player,
         is_me:
