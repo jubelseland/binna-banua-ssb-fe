@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import {
   ArrowLeft,
@@ -33,8 +34,8 @@ export default function CoachIzinPage() {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<"semua" | IzinStatus>("semua");
 
-  // DUMMY DATA
-  const izinRequests: IzinRequest[] = [
+  // DUMMY DATA INITIAL STATE
+  const initialIzinRequests: IzinRequest[] = [
     {
       id: "iz-1",
       name: "Andi Pratama",
@@ -77,13 +78,29 @@ export default function CoachIzinPage() {
     },
   ];
 
-  const filteredRequests = activeTab === "semua" 
-    ? izinRequests 
-    : izinRequests.filter(req => req.status === activeTab);
+  const [requests, setRequests] = useState<IzinRequest[]>(initialIzinRequests);
 
-  const pendingCount = izinRequests.filter(r => r.status === "pending").length;
-  const approvedCount = izinRequests.filter(r => r.status === "disetujui").length;
-  const rejectedCount = izinRequests.filter(r => r.status === "ditolak").length;
+  const handleApprove = (id: string, name: string) => {
+    setRequests((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, status: "disetujui" as IzinStatus } : r))
+    );
+    toast.success(`Pengajuan izin ${name} berhasil disetujui.`);
+  };
+
+  const handleReject = (id: string, name: string) => {
+    setRequests((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, status: "ditolak" as IzinStatus } : r))
+    );
+    toast.error(`Pengajuan izin ${name} ditolak.`);
+  };
+
+  const filteredRequests = activeTab === "semua" 
+    ? requests 
+    : requests.filter(req => req.status === activeTab);
+
+  const pendingCount = requests.filter(r => r.status === "pending").length;
+  const approvedCount = requests.filter(r => r.status === "disetujui").length;
+  const rejectedCount = requests.filter(r => r.status === "ditolak").length;
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
@@ -220,14 +237,27 @@ export default function CoachIzinPage() {
 
               {isPending && (
                 <div className="pl-2 flex items-center space-x-2 pt-3 border-t border-slate-100">
-                  <button className="flex-1 bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-600 text-[12px] font-bold py-2.5 rounded-xl transition-colors flex items-center justify-center space-x-1.5 cursor-pointer">
+                  <button
+                    type="button"
+                    onClick={() => toast.info(`Dokumen lampiran izin ${req.name} sedang dibuka.`)}
+                    className="flex-1 bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-600 text-[12px] font-bold py-2.5 rounded-xl transition-colors flex items-center justify-center space-x-1.5 cursor-pointer"
+                  >
                     <FileText className="w-4 h-4 text-slate-400" />
                     <span>{t("coach_leave_view_doc")}</span>
                   </button>
-                  <button className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-bold py-2.5 rounded-xl transition-colors shadow-sm shadow-blue-600/20 cursor-pointer">
+                  <button
+                    type="button"
+                    onClick={() => handleApprove(req.id, req.name)}
+                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-bold py-2.5 rounded-xl transition-colors shadow-sm shadow-blue-600/20 cursor-pointer active:scale-95"
+                  >
                     {t("coach_leave_approve")}
                   </button>
-                  <button className="w-11 h-11 bg-rose-50 hover:bg-rose-100 border border-rose-100 rounded-xl flex items-center justify-center text-rose-600 transition-colors shrink-0 cursor-pointer" title={t("coach_leave_reject")}>
+                  <button
+                    type="button"
+                    onClick={() => handleReject(req.id, req.name)}
+                    className="w-11 h-11 bg-rose-50 hover:bg-rose-100 border border-rose-100 rounded-xl flex items-center justify-center text-rose-600 transition-colors shrink-0 cursor-pointer active:scale-95"
+                    title={t("coach_leave_reject")}
+                  >
                     <XCircle className="w-5 h-5" />
                   </button>
                 </div>

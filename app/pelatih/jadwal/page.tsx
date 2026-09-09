@@ -4,10 +4,13 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCoachSchedules, useOpenCoachSession, useCloseCoachSession } from "@/lib/api/schedules/use-schedules";
 import { useSessionMaterial } from "@/lib/api/materials/use-materials";
 import { MateriDetailView } from "@/components/features/materi/materi-detail-view";
 import { CoachSessionQrModal } from "@/components/features/schedules/coach-session-qr-modal";
+import { AdminRescheduleModal } from "@/components/features/schedules/admin-reschedule-modal";
+import { AdminCancelSessionModal } from "@/components/features/schedules/admin-cancel-session-modal";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import {
   ArrowLeft,
@@ -28,6 +31,7 @@ import {
   CheckCircle2,
   XCircle,
   QrCode,
+  CalendarClock,
 } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import type { DictionaryKey } from "@/lib/i18n/dictionaries";
@@ -322,6 +326,9 @@ function CoachSessionCard({
   onViewAttendance,
   onShowQr,
   onOpenAbsensi,
+  isAdmin,
+  onReschedule,
+  onCancel,
 }: {
   item: TrainingSession;
   isSelected: boolean;
@@ -331,6 +338,9 @@ function CoachSessionCard({
   onViewAttendance?: (item: TrainingSession) => void;
   onShowQr?: (item: TrainingSession) => void;
   onOpenAbsensi?: (item: TrainingSession) => void;
+  isAdmin?: boolean;
+  onReschedule?: (item: TrainingSession) => void;
+  onCancel?: (item: TrainingSession) => void;
 }) {
   const { t } = useTranslation();
   const hasMateri = Boolean(item.materi && item.materi !== "-");
@@ -501,6 +511,35 @@ function CoachSessionCard({
           )
         )}
       </div>
+
+      {/* FITUR KHUSUS ADMIN: RESCHEDULE & BATALKAN SESI (HANYA MUNCUL DI ROLE ADMIN/PEGAWAI) */}
+      {isAdmin && item.status !== "cancelled" && item.status !== "completed" && (
+        <div className="flex items-center gap-1.5 pt-2.5 mt-2.5 border-t border-dashed border-slate-200/80 justify-end">
+          <span className="text-[10px] text-slate-400 font-semibold mr-auto uppercase tracking-wider">
+            Admin Akses:
+          </span>
+          {onReschedule && (
+            <button
+              type="button"
+              onClick={() => onReschedule(item)}
+              className="inline-flex items-center space-x-1 text-[10px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-lg border border-amber-200 transition-all cursor-pointer active:scale-95 shadow-2xs"
+            >
+              <CalendarClock className="w-3 h-3 text-amber-600" />
+              <span>Reschedule</span>
+            </button>
+          )}
+          {onCancel && (
+            <button
+              type="button"
+              onClick={() => onCancel(item)}
+              className="inline-flex items-center space-x-1 text-[10px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg border border-rose-200 transition-all cursor-pointer active:scale-95 shadow-2xs"
+            >
+              <XCircle className="w-3 h-3 text-rose-500" />
+              <span>Batalkan</span>
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -510,9 +549,19 @@ function CoachSessionCard({
 // =========================================================
 export default function TeacherSchedulePage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { t } = useTranslation();
   const user = usePwaUserStore((state) => state.user);
   const userName = user?.name || "Coach SSB";
+
+  const isAdmin =
+    user?.active_actor === "employee" ||
+    user?.role === "admin" ||
+    user?.role === "employee" ||
+    Boolean(user?.profiles?.employee);
+
+  const [rescheduleTargetSession, setRescheduleTargetSession] = useState<TrainingSession | null>(null);
+  const [cancelTargetSession, setCancelTargetSession] = useState<TrainingSession | null>(null);
 
   const [filterScope, setFilterScope] = useState<FilterScope>("weekly");
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
@@ -544,7 +593,7 @@ export default function TeacherSchedulePage() {
 
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
-  // Auto-focus tanggal dari query parameter (?date=YYYY-MM-DD)
+  // Auto-focus tanggal dari query parameter (?date=YYYY-MM-DD) dan buka create modal jika ?action=create
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
@@ -869,22 +918,23 @@ export default function TeacherSchedulePage() {
             </div>
           </div>
 
-          {/* DROPDOWN FILTERING */}
+          {/* AKSI HEADER: DROPDOWN FILTER */}
           {!selectedMateriSession && (
-            <div className="relative flex-shrink-0" ref={dropdownRef}>
-              <button
-                onClick={() => setIsDropdownOpen((prev) => !prev)}
-                className="flex items-center space-x-1.5 px-3 py-1.5 sm:py-2 rounded-2xl bg-sky-50 hover:bg-sky-100/80 active:scale-95 text-sky-600 border border-sky-100 text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap"
-                aria-label="Pilih Mode Filter Kalender"
-              >
-                <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-600 flex-shrink-0" />
-                <span className="whitespace-nowrap font-bold">{currentScopeLabel}</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 text-sky-600 transition-transform duration-200 flex-shrink-0 ${
-                    isDropdownOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
+            <div className="flex items-center gap-1.5 flex-shrink-0">
+              <div className="relative flex-shrink-0" ref={dropdownRef}>
+                <button
+                  onClick={() => setIsDropdownOpen((prev) => !prev)}
+                  className="flex items-center space-x-1.5 px-3 py-1.5 sm:py-2 rounded-2xl bg-sky-50 hover:bg-sky-100/80 active:scale-95 text-sky-600 border border-sky-100 text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap"
+                  aria-label="Pilih Mode Filter Kalender"
+                >
+                  <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-600 flex-shrink-0" />
+                  <span className="whitespace-nowrap font-bold">{currentScopeLabel}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-sky-600 transition-transform duration-200 flex-shrink-0 ${
+                      isDropdownOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
 
               {isDropdownOpen && (
                 <div className="absolute right-0 top-full mt-2 w-52 bg-white rounded-2xl shadow-xl border border-slate-100 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
@@ -956,6 +1006,7 @@ export default function TeacherSchedulePage() {
                   </button>
                 </div>
               )}
+              </div>
             </div>
           )}
         </div>
@@ -1126,22 +1177,22 @@ export default function TeacherSchedulePage() {
                   <CalendarDays className="w-7 h-7" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-800">Tidak Ada Jadwal Melatih</h3>
+                  <h3 className="text-sm font-bold text-slate-800">Tidak Ada Jadwal Latihan</h3>
                   <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
-                    Tidak ada agenda melatih yang ditemukan pada filter kalender yang sedang aktif.
+                    Tidak ada agenda latihan yang ditemukan pada filter kalender yang sedang aktif.
                   </p>
                 </div>
 
-                {selectedDay && (
-                  <div className="pt-2 flex justify-center">
+                <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
+                  {selectedDay && (
                     <button
                       onClick={() => setSelectedDay(null)}
                       className="text-xs font-bold bg-slate-900 text-white px-3.5 py-2 rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
                     >
                       Lihat Semua Hari
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             ) : (
               filteredSessions.map((session) => (
@@ -1149,6 +1200,9 @@ export default function TeacherSchedulePage() {
                   key={session.id}
                   item={session}
                   isSelected={selectedDay === session.sessionDate}
+                  isAdmin={isAdmin}
+                  onReschedule={(s) => setRescheduleTargetSession(s)}
+                  onCancel={(s) => setCancelTargetSession(s)}
                   onOpenMateri={(item) => {
                     setSelectedMateriSession(item);
                     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1170,6 +1224,29 @@ export default function TeacherSchedulePage() {
         isOpen={Boolean(activeQrSession)}
         onClose={() => setActiveQrSession(null)}
         onCompleteSession={handleCompleteSession}
+      />
+
+
+
+      {/* MODAL RESCHEDULE SESI ADMIN */}
+      <AdminRescheduleModal
+        session={rescheduleTargetSession}
+        isOpen={Boolean(rescheduleTargetSession)}
+        onClose={() => setRescheduleTargetSession(null)}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ["schedules"] });
+        }}
+      />
+
+      {/* MODAL BATALKAN SESI ADMIN */}
+      <AdminCancelSessionModal
+        session={cancelTargetSession}
+        isOpen={Boolean(cancelTargetSession)}
+        onClose={() => setCancelTargetSession(null)}
+        onSuccess={(sessionId) => {
+          setSessionStatusOverrides((prev) => ({ ...prev, [sessionId]: "cancelled" }));
+          queryClient.invalidateQueries({ queryKey: ["schedules"] });
+        }}
       />
 
       {/* BILAH NAVIGASI RESMI */}

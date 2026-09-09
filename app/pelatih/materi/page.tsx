@@ -16,9 +16,52 @@ import {
   ChevronRight,
   Check,
   Layers,
+  Sparkles,
+  Users,
+  Trophy,
+  Flame,
+  ShieldCheck,
+  Clock,
+  Search,
+  X,
+  UserCheck,
 } from "lucide-react";
+import { toast } from "sonner";
+import { usePwaUserStore } from "@/store/pwa-user-store";
+import { ALL_SSB_SQUADS, type SquadItem } from "../absensi/page";
 
 export type FilterScope = "all" | "weekly" | "monthly";
+
+export const AGE_CATEGORIES = ["U 7", "U 10", "U 12", "U 13", "U 15", "U 17"] as const;
+
+export const TEAM_OPTIONS = [
+  {
+    id: "utama",
+    label: "Tim Utama",
+    subLabel: "Skuad Inti Kompetisi",
+    icon: Trophy,
+    iconBg: "bg-blue-500 text-white",
+    activeIconBg: "bg-[#0D47A1] text-white",
+  },
+  {
+    id: "training",
+    label: "Training",
+    subLabel: "Sesi Pengembangan",
+    icon: Flame,
+    iconBg: "bg-amber-500 text-white",
+    activeIconBg: "bg-amber-600 text-white",
+  },
+  {
+    id: "gk",
+    label: "Goal Keeper",
+    subLabel: "Khusus Kiper",
+    icon: ShieldCheck,
+    iconBg: "bg-purple-600 text-white",
+    activeIconBg: "bg-purple-700 text-white",
+  },
+] as const;
+
+export type TeamOptionId = (typeof TEAM_OPTIONS)[number]["id"];
 
 export interface TrainingMaterial {
   id: string;
@@ -130,8 +173,264 @@ const DEFAULT_MATERIALS: TrainingMaterial[] = [
   },
 ];
 
+// Silabus Kurikulum Khusus berdasarkan Kelompok Usia & Tim
+const CURRICULUM_DATA: Record<string, TrainingMaterial[]> = {
+  // 1. Goal Keeper (Spesialis Kiper)
+  gk: [
+    {
+      id: "mat-gk-1",
+      title: "Teknik Dasar Menangkap: Posisi Tangan W & Kontrol Tangkapan Bola Bawah",
+      dayName: "Senin",
+      weekIndex: 0,
+    },
+    {
+      id: "mat-gk-2",
+      title: "Footwork & Diving: Gerak Kaki Cepat Menuju Sudut Gawang & Jatuhan Aman",
+      dayName: "Rabu",
+      weekIndex: 0,
+    },
+    {
+      id: "mat-gk-3",
+      title: "Distribusi Bola: Lemparan Cepat Overhand & Akurasi Tendangan Volley",
+      dayName: "Jumat",
+      weekIndex: 1,
+    },
+    {
+      id: "mat-gk-4",
+      title: "Antisipasi Bola Silang (Cross Balls) & Komunikasi Memimpin Lini Belakang",
+      dayName: "Senin",
+      weekIndex: 1,
+    },
+    {
+      id: "mat-gk-5",
+      title: "One-on-One Smothering: Mempersempit Sudut Tembak Penyerang Lawan",
+      dayName: "Rabu",
+      weekIndex: 2,
+    },
+    {
+      id: "mat-gk-6",
+      title: "Reflex & Double Saves: Kecepatan Reaksi Jarak Dekat & Recovery Tubuh",
+      dayName: "Jumat",
+      weekIndex: 2,
+    },
+    {
+      id: "mat-gk-7",
+      title: "Penempatan Posisi (Angle Play) Saat Serangan Balik Kilat Lawan",
+      dayName: "Senin",
+      weekIndex: 3,
+    },
+    {
+      id: "mat-gk-8",
+      title: "Simulasi Adu Penalti & Pengambilan Keputusan Bola Rebound",
+      dayName: "Rabu",
+      weekIndex: 3,
+    },
+  ],
+
+  // 2. U 7 (Fase Foundation / Grassroots)
+  "u7-utama": [
+    { id: "mat-u7-1", title: "Pengenalan Bola & Fun Dribbling: Kontrol Ceria Melewati Cone", dayName: "Selasa", weekIndex: 0 },
+    { id: "mat-u7-2", title: "Koordinasi Motorik Dasar: Lari Berkelok, Melompat, & Keseimbangan", dayName: "Kamis", weekIndex: 0 },
+    { id: "mat-u7-3", title: "Passing Ceria Berpasangan: Mengoper Menggunakan Kaki Terkuat", dayName: "Selasa", weekIndex: 1 },
+    { id: "mat-u7-4", title: "Mini Match 3v3 Fun: Pengenalan Arah Gawang & Kerja Sama Tim", dayName: "Kamis", weekIndex: 1 },
+    { id: "mat-u7-5", title: "Ball Mastery Dasar: Sentuhan Toe Taps & Bell Touches Ringan", dayName: "Selasa", weekIndex: 2 },
+    { id: "mat-u7-6", title: "Game Kucing-Kucingan: Menjaga Bola Tidak Direbut Teman", dayName: "Kamis", weekIndex: 2 },
+    { id: "mat-u7-7", title: "Shooting Gawang Kecil: Menendang Bola Diam dengan Target Sasaran", dayName: "Selasa", weekIndex: 3 },
+    { id: "mat-u7-8", title: "Festival Fun Football: Simulasi Pertandingan Ceria Antar Siswa", dayName: "Kamis", weekIndex: 3 },
+  ],
+  "u7-training": [
+    { id: "mat-u7t-1", title: "Gerak Lokomotor: Variasi Lari, Jinjit, & Kelincahan Tubuh", dayName: "Selasa", weekIndex: 0 },
+    { id: "mat-u7t-2", title: "Sentuhan Pertama: Menghentikan Bola Bergulir Menggunakan Sol Sepatu", dayName: "Kamis", weekIndex: 0 },
+    { id: "mat-u7t-3", title: "Dribbling Bebas dalam Kotak: Menjaga Bola Tetap Dekat dengan Kaki", dayName: "Selasa", weekIndex: 1 },
+    { id: "mat-u7t-4", title: "Game Tangkap Bola: Reaksi Mendengarkan Peluit Pelatih", dayName: "Kamis", weekIndex: 1 },
+    { id: "mat-u7t-5", title: "Passing Sasaran Cone: Akurasi Tendangan Lembut Jarak 3 Meter", dayName: "Selasa", weekIndex: 2 },
+    { id: "mat-u7t-6", title: "Latihan Melompat Rintangan Rendah & Menembak Bola", dayName: "Kamis", weekIndex: 2 },
+    { id: "mat-u7t-7", title: "Kontrol Bola Berarah: Berbelok Kiri & Kanan dengan Bola", dayName: "Selasa", weekIndex: 3 },
+    { id: "mat-u7t-8", title: "Permainan Mini 4v4: Mengenal Lapangan & Garis Tepi", dayName: "Kamis", weekIndex: 3 },
+  ],
+
+  // 3. U 10 (Skill & Agility)
+  "u10-utama": [
+    { id: "mat-u10-1", title: "Passing Pendek Cepat & Kontrol Kaki Bagian Dalam", dayName: "Selasa", weekIndex: 0 },
+    { id: "mat-u10-2", title: "Dribbling Kelincahan: Tipuan Tubuh (Body Feint) Melewati Lawan", dayName: "Jumat", weekIndex: 0 },
+    { id: "mat-u10-3", title: "Shooting Akurat: Menembak Menggunakan Punggung Kaki ke Sudut", dayName: "Selasa", weekIndex: 1 },
+    { id: "mat-u10-4", title: "Taktik Bertahan 1v1: Menahan Lawan (Jockeying) & Tekel Bersih", dayName: "Jumat", weekIndex: 1 },
+    { id: "mat-u10-5", title: "Small-Sided Game 5v5: Rotasi Posisi Sederhana & Komunikasi", dayName: "Selasa", weekIndex: 2 },
+    { id: "mat-u10-6", title: "Transisi Serang ke Bertahan: Menutup Ruang Gerak Cepat", dayName: "Jumat", weekIndex: 2 },
+    { id: "mat-u10-7", title: "Umpan Satu Dua (Wall Pass): Menembus Pertahanan Rapat", dayName: "Selasa", weekIndex: 3 },
+    { id: "mat-u10-8", title: "Simulasi Game Turnamen: Mengatur Formasi 2-1-2", dayName: "Jumat", weekIndex: 3 },
+  ],
+  "u10-training": [
+    { id: "mat-u10t-1", title: "Kelincahan Tangga (Speed Ladder) & Kontrol Bola Pertama", dayName: "Rabu", weekIndex: 0 },
+    { id: "mat-u10t-2", title: "Ball Mastery Intensif: Inside-Outside & Roll Touch", dayName: "Sabtu", weekIndex: 0 },
+    { id: "mat-u10t-3", title: "Passing Berpasangan Dinamis: Mengoper Sambil Bergerak Maju", dayName: "Rabu", weekIndex: 1 },
+    { id: "mat-u10t-4", title: "Menendang Bola Pantul (Half-Volley) ke Arah Sasaran", dayName: "Sabtu", weekIndex: 1 },
+    { id: "mat-u10t-5", title: "Rondo 3v1: Menjaga Penguasaan Bola di Area Terbatas", dayName: "Rabu", weekIndex: 2 },
+    { id: "mat-u10t-6", title: "Fisik & Daya Tahan Kardio dengan Bola Sepak", dayName: "Sabtu", weekIndex: 2 },
+    { id: "mat-u10t-7", title: "Dribbling Slalom Kecepatan Tinggi & Eksekusi Tembakan", dayName: "Rabu", weekIndex: 3 },
+    { id: "mat-u10t-8", title: "Mini Game 4v4 Tanpa Kiper: Mengutamakan Akurasi Passing", dayName: "Sabtu", weekIndex: 3 },
+  ],
+
+  // 4. U 12 (Pre-Tactical & Game Intelligence)
+  "u12-utama": [
+    { id: "mat-1", title: "Teknik Dasar Passing & First Touch: Kontrol Kaki Bagian Dalam", dayName: "Senin", weekIndex: 0 },
+    { id: "mat-2", title: "Dribbling & Ball Mastery: Kontrol Rapat dan Kelincahan Melewati Lawan", dayName: "Rabu", weekIndex: 0 },
+    { id: "mat-3", title: "Shooting & Finishing: Akurasi Tendangan Punggung Kaki dan Sudut", dayName: "Jumat", weekIndex: 1 },
+    { id: "mat-4", title: "Taktik Bertahan: Zonal Marking, Body Shape, dan Blok Pertahanan", dayName: "Senin", weekIndex: 1 },
+    { id: "mat-5", title: "Transisi Cepat: Menyerang ke Bertahan (Counter-Pressing 5 Detik)", dayName: "Rabu", weekIndex: 2 },
+    { id: "mat-6", title: "Small-Sided Games: Game Simulasi 7v7 dengan Batasan Sentuhan", dayName: "Jumat", weekIndex: 2 },
+    { id: "mat-7", title: "Set Piece & Corner Kick: Skema Bola Mati dan Umpan Silang", dayName: "Senin", weekIndex: 3 },
+    { id: "mat-8", title: "Agility & Footwork: Kelincahan Langkah dan Kecepatan Reaksi", dayName: "Rabu", weekIndex: 3 },
+  ],
+  "u12-training": [
+    { id: "mat-12t-1", title: "Kombinasi Passing Segitiga: Mengalirkan Bola Cepat Satu Sentuhan", dayName: "Selasa", weekIndex: 0 },
+    { id: "mat-12t-2", title: "Kontrol Dada & Paha: Menguasai Bola Melambung Sebelum Lawan", dayName: "Kamis", weekIndex: 0 },
+    { id: "mat-12t-3", title: "Finishing Umpan Tarik (Cutback): Menempatkan Bola di Tiang Jauh", dayName: "Sabtu", weekIndex: 1 },
+    { id: "mat-12t-4", title: "Latihan Fisik SAQ: Speed, Agility & Quickness Tanpa Bola", dayName: "Selasa", weekIndex: 1 },
+    { id: "mat-12t-5", title: "Rondo 4v2: Pengambilan Keputusan Cepat di Bawah Tekanan", dayName: "Kamis", weekIndex: 2 },
+    { id: "mat-12t-6", title: "Teknik Merebut Bola (Interception) Memotong Jalur Operan", dayName: "Sabtu", weekIndex: 2 },
+    { id: "mat-12t-7", title: "Umpan Silang (Crossing) dari Sayap Menuju Penyerang Tengah", dayName: "Selasa", weekIndex: 3 },
+    { id: "mat-12t-8", title: "Game 6v6 Menyerang Cepat: Maksimal 3 Sentuhan per Pemain", dayName: "Kamis", weekIndex: 3 },
+  ],
+
+  // 5. U 13 - U 17 (Kompetisi & Taktik Tinggi)
+  "senior-utama": [
+    { id: "mat-su-1", title: "Build Up Play dari Belakang: Menghadapi High Pressing Lawan", dayName: "Senin", weekIndex: 0 },
+    { id: "mat-su-2", title: "Kombinasi Serangan Sayap & Overlapping Bek Kanan/Kiri", dayName: "Kamis", weekIndex: 0 },
+    { id: "mat-su-3", title: "Zonal Marking Kompak: Pengorganisasian Garis Pertahanan 4 Bek", dayName: "Senin", weekIndex: 1 },
+    { id: "mat-su-4", title: "Transisi Menyerang Kilat: Umpan Terobosan Membelah Pertahanan", dayName: "Kamis", weekIndex: 1 },
+    { id: "mat-su-5", title: "Finishing di Bawah Tekanan: Situasi 2v1 Menghadapi Kiper Lawan", dayName: "Senin", weekIndex: 2 },
+    { id: "mat-su-6", title: "Set Piece Ofensif & Defensif: Variasi Corner Kick & Free Kick", dayName: "Kamis", weekIndex: 2 },
+    { id: "mat-su-7", title: "Manajemen Ritme Permainan: Ball Retention di Area Pertahanan", dayName: "Senin", weekIndex: 3 },
+    { id: "mat-su-8", title: "Simulasi Game Penuh 11v11: Penerapan Formasi 4-3-3 Kompetisi", dayName: "Kamis", weekIndex: 3 },
+  ],
+  "senior-training": [
+    { id: "mat-st-1", title: "Kondisioning Aerobik Intensif & Interval Sprint Khusus Sepak Bola", dayName: "Selasa", weekIndex: 0 },
+    { id: "mat-st-2", title: "Long Passing Akurat: Umpan Diagonal Memindahkan Arah Serangan", dayName: "Jumat", weekIndex: 0 },
+    { id: "mat-st-3", title: "Duel Udara & Heading: Menghalau Bola Silang di Kotak Penalti", dayName: "Selasa", weekIndex: 1 },
+    { id: "mat-st-4", title: "Tekel Meluncur Bersih (Slide Tackle) & Pemulihan Posisi Cepat", dayName: "Jumat", weekIndex: 1 },
+    { id: "mat-st-5", title: "Possession Game 6v6 + 2 Netral: Mempertahankan Kepemilikan Bola", dayName: "Selasa", weekIndex: 2 },
+    { id: "mat-st-6", title: "Penyelesaian Akhir Bola Rebound & Second Ball Antisipasi", dayName: "Jumat", weekIndex: 2 },
+    { id: "mat-st-7", title: "Mobilitas & Fleksibilitas Fisik: Pencegahan Cedera Otot Paha", dayName: "Selasa", weekIndex: 3 },
+    { id: "mat-st-8", title: "Game Uji Tanding Internal: Evaluasi Fisik & Taktik Individu", dayName: "Jumat", weekIndex: 3 },
+  ],
+};
+
+function getCurriculumMaterials(ku: string, team: string): TrainingMaterial[] {
+  if (team === "gk") {
+    return CURRICULUM_DATA["gk"] || DEFAULT_MATERIALS;
+  }
+  const kuClean = ku.toLowerCase().replace(/\s+/g, "");
+  if (kuClean === "u7") {
+    return team === "training" ? CURRICULUM_DATA["u7-training"] : CURRICULUM_DATA["u7-utama"];
+  }
+  if (kuClean === "u10") {
+    return team === "training" ? CURRICULUM_DATA["u10-training"] : CURRICULUM_DATA["u10-utama"];
+  }
+  if (kuClean === "u12") {
+    return team === "training" ? CURRICULUM_DATA["u12-training"] : CURRICULUM_DATA["u12-utama"];
+  }
+  // U 13, U 15, U 17
+  return team === "training" ? CURRICULUM_DATA["senior-training"] : CURRICULUM_DATA["senior-utama"];
+}
+
+// Helper detail visual berdasarkan tipe tim (Tim Utama, Training, Goal Keeper)
+const getTeamBadgeDetails = (teamName: string) => {
+  const lower = teamName.toLowerCase();
+  if (lower.includes("utama")) {
+    return {
+      icon: Trophy,
+      label: "Tim Utama",
+      tag: "Skuad Inti",
+      accentBg: "bg-blue-50 text-blue-700 border-blue-200",
+      iconBg: "bg-gradient-to-br from-blue-600 to-indigo-700 text-white",
+    };
+  }
+  if (lower.includes("train")) {
+    return {
+      icon: Flame,
+      label: "Training",
+      tag: "Pengembangan",
+      accentBg: "bg-amber-50 text-amber-800 border-amber-200",
+      iconBg: "bg-gradient-to-br from-amber-500 to-orange-600 text-white",
+    };
+  }
+  return {
+    icon: ShieldCheck,
+    label: "Goal Keeper",
+    tag: "Khusus Kiper",
+    accentBg: "bg-purple-50 text-purple-700 border-purple-200",
+    iconBg: "bg-gradient-to-br from-purple-600 to-violet-700 text-white",
+  };
+};
+
 export default function CoachMateriPage() {
   const router = useRouter();
+
+  const user = usePwaUserStore((state) => state.user);
+  const isStaff =
+    user?.active_actor === "employee" ||
+    (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
+
+  // Skuad aktif (Staff = bebas pilih tim manapun, Coach = fiks U 12 Tim Utama)
+  const [selectedSquadId, setSelectedSquadId] = useState<string>("u12-utama");
+  const [isSquadModalOpen, setIsSquadModalOpen] = useState(false);
+
+  const currentSquad = useMemo<SquadItem>(() => {
+    if (!isStaff) {
+      return ALL_SSB_SQUADS[0]; // Fiks U 12 Tim Utama
+    }
+    return ALL_SSB_SQUADS.find((s) => s.id === selectedSquadId) || ALL_SSB_SQUADS[0];
+  }, [isStaff, selectedSquadId]);
+
+  // Filter kelompok usia di dalam bottom sheet
+  const [kuFilter, setKuFilter] = useState<string>(currentSquad.ku);
+  const [modalSearch, setModalSearch] = useState("");
+
+  useEffect(() => {
+    if (isSquadModalOpen) {
+      setKuFilter(currentSquad.ku);
+      setModalSearch("");
+    }
+  }, [isSquadModalOpen, currentSquad.ku]);
+
+  const kuOptions = ["ALL", "U 7", "U 10", "U 12", "U 13", "U 15", "U 17"];
+
+  const modalFilteredSquads = useMemo(() => {
+    return ALL_SSB_SQUADS.filter((sq) => {
+      const matchKu = kuFilter === "ALL" || sq.ku === kuFilter;
+      const q = modalSearch.toLowerCase().trim();
+      const matchSearch =
+        q === "" ||
+        sq.name.toLowerCase().includes(q) ||
+        sq.shortName.toLowerCase().includes(q) ||
+        sq.teamName.toLowerCase().includes(q) ||
+        sq.ku.toLowerCase().includes(q) ||
+        sq.headCoach.toLowerCase().includes(q);
+      return matchKu && matchSearch;
+    });
+  }, [kuFilter, modalSearch]);
+
+  const handleSelectSquad = (squad: SquadItem) => {
+    setSelectedSquadId(squad.id);
+    setIsSquadModalOpen(false);
+    toast.info(`Memuat silabus: ${squad.shortName}`, {
+      description: `Materi latihan untuk ${squad.name}`,
+      duration: 1800,
+    });
+  };
+
+  // Kurikulum aktif menyesuaikan squad terpilih
+  const activeCurriculum = useMemo(() => {
+    const ku = currentSquad.ku;
+    const teamLower = currentSquad.teamName.toLowerCase();
+    const teamKey = teamLower.includes("utama")
+      ? "utama"
+      : teamLower.includes("train")
+      ? "training"
+      : "gk";
+    return getCurriculumMaterials(ku, teamKey);
+  }, [currentSquad]);
 
   // Default saat pertama dibuka langsung menampilkan "Semua"
   const [filterScope, setFilterScope] = useState<FilterScope>("all");
@@ -271,10 +570,10 @@ export default function CoachMateriPage() {
         }
 
         // Ambil kurikulum materi yang teralokasi di bulan ini
-        const baseIndex = (mIdx * 2) % DEFAULT_MATERIALS.length;
+        const baseIndex = (mIdx * 2) % activeCurriculum.length;
         const defaultPair = [
-          DEFAULT_MATERIALS[baseIndex],
-          DEFAULT_MATERIALS[(baseIndex + 1) % DEFAULT_MATERIALS.length],
+          activeCurriculum[baseIndex],
+          activeCurriculum[(baseIndex + 1) % activeCurriculum.length],
         ];
 
         defaultPair.forEach((defItem) => {
@@ -331,7 +630,7 @@ export default function CoachMateriPage() {
 
       // Default curriculum for this week slot
       const weekSlot = Math.floor((currentWeekMonday.getDate() - 1) / 7) % 4;
-      const weekDefaults = DEFAULT_MATERIALS.filter((m) => m.weekIndex === weekSlot);
+      const weekDefaults = activeCurriculum.filter((m) => m.weekIndex === weekSlot);
       weekDefaults.forEach((item) => {
         if (!itemsInWeek.some((m) => m.title.toLowerCase() === item.title.toLowerCase())) {
           const offset = item.dayName === "Sabtu" ? 5 : 2; // Rabu +2, Sabtu +5
@@ -400,7 +699,7 @@ export default function CoachMateriPage() {
       }
 
       // Add default materials for this week
-      const defaults = DEFAULT_MATERIALS.filter((m) => m.weekIndex === wDef.index);
+      const defaults = activeCurriculum.filter((m) => m.weekIndex === wDef.index);
       defaults.forEach((defItem) => {
         if (!items.some((m) => m.title.toLowerCase() === defItem.title.toLowerCase())) {
           const targetDay = defItem.dayName === "Sabtu" ? 6 : 3;
@@ -419,7 +718,7 @@ export default function CoachMateriPage() {
         items,
       };
     }).filter((g) => g.items.length > 0);
-  }, [filterScope, currentWeekMonday, currentMonthDate, apiSchedules, weekRangeTitle]);
+  }, [filterScope, currentWeekMonday, currentMonthDate, apiSchedules, weekRangeTitle, activeCurriculum]);
 
   // Total count
   const totalCount = useMemo(() => {
@@ -454,10 +753,10 @@ export default function CoachMateriPage() {
             materi: selectedMaterial.title,
             dayName: selectedMaterial.dayName ? selectedMaterial.dayName.replace(/^Hari\s+/i, "") : "Hari Latihan",
             fullDate: selectedMaterial.dateStr || "Sesi Reguler",
-            time: "15:30 - 17:30 WIB",
-            location: "Lapangan Utama SSB Binna Banua",
-            coach: "Coach SSB",
-            ku: "KU-15 & KU-17",
+            time: currentSquad.schedule.split("•")[1]?.trim() || "16:00 WITA",
+            location: currentSquad.field,
+            coach: currentSquad.headCoach,
+            ku: `${currentSquad.ku} (${currentSquad.teamName})`,
           }}
           material={materialDetail}
           isLoading={isMaterialLoading}
@@ -595,6 +894,67 @@ export default function CoachMateriPage() {
         </div>
       </div>
 
+      {/* SQUAD SELECTOR CARD (PERSIS ABSENSI) */}
+      <div className="bg-white border-b border-slate-100 px-4 sm:px-5 py-2.5 shadow-2xs">
+        <div className="max-w-lg mx-auto flex items-center justify-between">
+          {isStaff ? (
+            <button
+              type="button"
+              onClick={() => setIsSquadModalOpen(true)}
+              className="flex items-center space-x-2.5 py-1.5 px-3 rounded-2xl bg-blue-50/70 hover:bg-blue-100/70 border border-blue-200/80 transition-all cursor-pointer group text-left min-w-0 flex-1 max-w-[280px] sm:max-w-xs"
+            >
+              <div className="w-8 h-8 rounded-xl bg-[#0D47A1] text-white flex items-center justify-center flex-shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+                <Users className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center space-x-1.5">
+                  <span className="text-xs font-black text-slate-900 tracking-tight">
+                    {currentSquad.ku}
+                  </span>
+                  <span className="text-[11px] font-bold text-[#0D47A1] truncate">
+                    ({currentSquad.teamName})
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-500 font-medium truncate">
+                  {currentSquad.name}
+                </p>
+              </div>
+              <ChevronDown className="w-4 h-4 text-blue-600 group-hover:text-blue-800 transition-transform flex-shrink-0" />
+            </button>
+          ) : (
+            <div className="flex items-center space-x-2.5 py-1.5 px-3 rounded-2xl bg-slate-50 border border-slate-200 text-left min-w-0 flex-1 max-w-[280px] sm:max-w-xs">
+              <div className="w-8 h-8 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center flex-shrink-0 font-bold text-xs">
+                {currentSquad.ku}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center space-x-1.5">
+                  <span className="text-xs font-black text-slate-900">
+                    {currentSquad.ku}
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-600 truncate">
+                    ({currentSquad.teamName})
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-400 font-medium truncate">
+                  Pelatih: {currentSquad.headCoach}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {isStaff ? (
+            <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-[10px] font-bold text-[#0D47A1] shadow-2xs flex-shrink-0 ml-2">
+              <Sparkles className="w-3 h-3 text-blue-600" />
+              <span>Akses Staff</span>
+            </span>
+          ) : (
+            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold flex-shrink-0 ml-2">
+              Pelatih Skuad
+            </span>
+          )}
+        </div>
+      </div>
+
       {/* BODY CONTENT */}
       <div className="p-4 sm:p-5 max-w-lg mx-auto w-full space-y-4">
         {/* NAVIGASI RENTANG WAKTU (HANYA MUNCUL DI MODE MINGGUAN & BULANAN) */}
@@ -630,10 +990,15 @@ export default function CoachMateriPage() {
         {/* LIST MATERI */}
         <div className="space-y-3 animate-in fade-in duration-200">
           <div className="flex items-center justify-between gap-2 px-1">
-            <h3 className="font-bold text-slate-800 text-xs sm:text-sm truncate">
-              Daftar Judul Materi ({currentScopeLabel})
-            </h3>
-            <span className="bg-slate-100 text-slate-600 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full flex-shrink-0">
+            <div className="min-w-0">
+              <h3 className="font-bold text-slate-800 text-xs sm:text-sm truncate">
+                Silabus {currentSquad.ku} • {currentSquad.teamName}
+              </h3>
+              <p className="text-[10px] text-slate-500 font-medium">
+                Filter: {currentScopeLabel} • Pelatih: {currentSquad.headCoach}
+              </p>
+            </div>
+            <span className="bg-slate-100 text-slate-600 text-[10px] sm:text-[11px] font-bold px-2.5 py-0.5 rounded-full flex-shrink-0">
               {totalCount} Materi
             </span>
           </div>
@@ -709,6 +1074,223 @@ export default function CoachMateriPage() {
           )}
         </div>
       </div>
+
+      {/* ========================================================= */}
+      {/* BOTTOM SHEET PEMILIHAN KELOMPOK USIA & TIM (SEPERTI EDIT PROFIL) */}
+      {/* ========================================================= */}
+      {isStaff && isSquadModalOpen && (
+        <div className="fixed inset-0 z-[100] flex justify-center pointer-events-auto">
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+            onClick={() => setIsSquadModalOpen(false)}
+          />
+
+          {/* Sheet Container: match max-w-md mobile view flush to bottom */}
+          <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10">
+            <div
+              className="bg-white w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.25)] border-t border-slate-100 max-h-[88vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Drag Handle */}
+              <div className="w-12 h-1.5 bg-slate-200 hover:bg-slate-300 rounded-full mx-auto mt-3 shrink-0" />
+
+              {/* Sheet Header */}
+              <div className="px-5 pt-3 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
+                <div className="flex items-center space-x-3">
+                  <div className="w-10 h-10 rounded-2xl bg-blue-50 text-[#0D47A1] border border-blue-100 flex items-center justify-center shrink-0 shadow-xs">
+                    <Users className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center space-x-1.5">
+                      <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
+                        {kuFilter === "ALL" ? "Daftar Semua Tim SSB" : `Daftar Tim di ${kuFilter}`}
+                      </h2>
+                      <span className="px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-[10px] font-bold text-[#0D47A1]">
+                        Staff
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 font-medium">
+                      {kuFilter === "ALL"
+                        ? "Pilih tim untuk melihat silabus materi seluruh kelompok usia"
+                        : `Pilih skuad resmi di ${kuFilter} untuk melihat silabus materi`}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsSquadModalOpen(false)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  aria-label="Tutup"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Filter Kelompok Usia Pills */}
+              <div className="flex items-center border-b border-slate-100 px-5 py-2.5 bg-slate-50/70 gap-2 shrink-0 overflow-x-auto no-scrollbar">
+                {kuOptions.map((ku) => {
+                  const isActive = kuFilter === ku;
+                  return (
+                    <button
+                      key={ku}
+                      type="button"
+                      onClick={() => setKuFilter(ku)}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center space-x-1 shrink-0 ${
+                        isActive
+                          ? "bg-[#0D47A1] text-white shadow-xs ring-2 ring-blue-500/20"
+                          : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 hover:text-slate-800"
+                      }`}
+                    >
+                      {ku === "ALL" ? (
+                        <>
+                          <Layers className="w-3 h-3 mr-1 opacity-80" />
+                          <span>Semua</span>
+                        </>
+                      ) : (
+                        <span>{ku}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Compact Search Bar */}
+              <div className="px-5 py-2.5 border-b border-slate-100 shrink-0 bg-white">
+                <div className="relative flex items-center">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Cari tim, pelatih, atau kelompok usia..."
+                    value={modalSearch}
+                    onChange={(e) => setModalSearch(e.target.value)}
+                    className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                  />
+                  {modalSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setModalSearch("")}
+                      className="absolute right-2.5 text-slate-400 hover:text-slate-600 p-0.5 rounded-full"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Squads List (Scrollable) */}
+              <div className="overflow-y-auto px-5 py-3 space-y-2.5 flex-1">
+                {modalFilteredSquads.map((squad) => {
+                  const isSelected = squad.id === selectedSquadId;
+                  const badgeInfo = getTeamBadgeDetails(squad.teamName);
+                  const TeamIcon = badgeInfo.icon;
+
+                  return (
+                    <button
+                      key={squad.id}
+                      type="button"
+                      onClick={() => handleSelectSquad(squad)}
+                      className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start space-x-3.5 relative overflow-hidden group ${
+                        isSelected
+                          ? "bg-blue-50/70 border-blue-500 shadow-sm ring-2 ring-blue-500/25"
+                          : "bg-white border-slate-200/80 hover:border-blue-300 hover:bg-slate-50/70 hover:shadow-xs"
+                      }`}
+                    >
+                      {/* Badge Themed Icon & Age */}
+                      <div
+                        className={`w-12 h-12 rounded-2xl flex flex-col items-center justify-center flex-shrink-0 shadow-2xs transition-transform group-hover:scale-105 ${
+                          isSelected
+                            ? "bg-[#0D47A1] text-white"
+                            : badgeInfo.iconBg
+                        }`}
+                      >
+                        <TeamIcon className="w-5 h-5" />
+                        <span className="text-[9px] font-black tracking-tight mt-0.5 opacity-90">
+                          {squad.ku}
+                        </span>
+                      </div>
+
+                      {/* Detail Info Skuad */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-1 mb-1">
+                          <div className="flex items-center space-x-2 min-w-0">
+                            <h4
+                              className={`text-sm font-bold truncate ${
+                                isSelected ? "text-blue-950" : "text-slate-800"
+                              }`}
+                            >
+                              {squad.teamName}
+                            </h4>
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${badgeInfo.accentBg}`}
+                            >
+                              {badgeInfo.tag}
+                            </span>
+                          </div>
+
+                          {isSelected ? (
+                            <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center flex-shrink-0">
+                              <Check className="w-3 h-3 stroke-[3]" />
+                            </div>
+                          ) : (
+                            <div className="w-5 h-5 rounded-full border border-slate-300 group-hover:border-blue-400 flex items-center justify-center flex-shrink-0" />
+                          )}
+                        </div>
+
+                        <p className="text-[11px] text-slate-500 font-medium truncate mb-2">
+                          {squad.name}
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-600">
+                          <span className="font-semibold text-blue-700 bg-blue-50/90 px-2 py-0.5 rounded-md border border-blue-100 flex items-center space-x-1">
+                            <Clock className="w-3 h-3 text-blue-600" />
+                            <span>{squad.schedule.split("•")[0]?.trim()}</span>
+                          </span>
+                          <span className="text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60 flex items-center space-x-1 truncate max-w-[130px]">
+                            <UserCheck className="w-3 h-3 text-slate-500 flex-shrink-0" />
+                            <span className="truncate">{squad.headCoach}</span>
+                          </span>
+                          <span className="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60 flex items-center space-x-1">
+                            <Users className="w-3 h-3 text-slate-500" />
+                            <span>{squad.students.length} Siswa</span>
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+
+                {modalFilteredSquads.length === 0 && (
+                  <div className="py-12 text-center text-slate-400 text-xs flex flex-col items-center justify-center">
+                    <Search className="w-8 h-8 text-slate-300 mb-2" />
+                    <p className="font-medium text-slate-500">Tidak ada skuad yang cocok</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Coba ubah kata kunci atau pilih kelompok usia lain.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Sheet Footer (Flush to Bottom) */}
+              <div className="p-4 border-t border-slate-100 bg-white flex items-center justify-between shrink-0">
+                <span className="flex items-center space-x-1.5 font-semibold text-slate-600 text-xs">
+                  <Layers className="w-3.5 h-3.5 text-slate-400" />
+                  <span>
+                    Menampilkan {modalFilteredSquads.length} dari {ALL_SSB_SQUADS.length} Tim
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsSquadModalOpen(false)}
+                  className="py-2.5 px-5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* BILAH NAVIGASI RESMI */}
       <MobileDock />

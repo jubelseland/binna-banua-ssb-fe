@@ -32,6 +32,12 @@ export default function TeacherDashboardPage() {
   const userName = user?.name || "Budi Wijaya";
   const { t } = useTranslation();
 
+  const isAdmin =
+    user?.active_actor === "employee" ||
+    user?.role === "admin" ||
+    user?.role === "employee" ||
+    Boolean(user?.profiles?.employee);
+
   // State untuk melihat detail materi latihan
   const [selectedMateriSchedule, setSelectedMateriSchedule] = useState<any | null>(null);
 
@@ -129,7 +135,7 @@ export default function TeacherDashboardPage() {
               <div className="w-full h-full rounded-full overflow-hidden bg-slate-200">
                 <img 
                   src={user?.avatar_url || "/agim.png"} 
-                  alt="Avatar Pelatih" 
+                  alt={isAdmin ? "Avatar Admin" : "Avatar Pelatih"} 
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -276,7 +282,12 @@ export default function TeacherDashboardPage() {
         <div>
           <div className="flex items-center justify-between px-1 mb-3">
             <h2 className="text-sm font-bold text-slate-800">{scheduleTitle}</h2>
-            <button className="text-[11px] font-bold text-blue-600 hover:text-blue-800">{t("coach_dash_edit_schedule")}</button>
+            <button
+              onClick={() => router.push("/pelatih/jadwal")}
+              className="text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
+            >
+              {t("coach_dash_edit_schedule")}
+            </button>
           </div>
           <div className="relative pl-5">
             {/* Garis vertikal timeline */}
