@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Heart, ShoppingCart, Sparkles } from "lucide-react";
+import { ArrowLeft, Heart, ReceiptText, ShoppingCart, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useCartStore } from "@/store/cart-store";
@@ -22,8 +22,10 @@ import {
 import { ScrambleText } from "@/components/ui/scramble-text";
 import {
   useMarketplaceCategories,
+  useMarketplaceOrders,
   useMarketplaceProducts,
 } from "@/lib/api/marketplace/use-marketplace";
+import { countWaitingOrders } from "@/lib/api/marketplace/marketplace.catalog";
 import { ProductGrid, ProductGridSkeleton } from "./_components/product-grid";
 import { AddToCartSheet } from "./_components/add-to-cart-sheet";
 import { formatPrice } from "./_utils/format-price";
@@ -56,6 +58,8 @@ export default function MerchandisePage() {
     q: debouncedQ,
     categoryId: cat === "all" ? undefined : cat,
   });
+  const { data: orders = [] } = useMarketplaceOrders();
+  const waitingOrderCount = countWaitingOrders(orders);
 
   const pills = useMemo(
     () => toCategoryPills(categories, lang, lang === "en" ? "All" : "Semua"),
@@ -127,6 +131,27 @@ export default function MerchandisePage() {
           </h1>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => router.push("/siswa/merchandise/pesanan")}
+            className="relative w-10 h-10 rounded-full bg-white border border-slate-200 text-slate-600 flex items-center justify-center shadow-sm active:scale-[0.96] transition hover:bg-slate-50"
+            aria-label={
+              waitingOrderCount > 0
+                ? `${waitingOrderCount} ${t("student_merch_orders_waiting_badge")}`
+                : t("student_merch_orders_title")
+            }
+            title={
+              waitingOrderCount > 0
+                ? `${waitingOrderCount} ${t("student_merch_orders_waiting_badge")}`
+                : t("student_merch_orders_title")
+            }
+          >
+            <ReceiptText className="w-[18px] h-[18px]" />
+            {waitingOrderCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#4f46e5] text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white leading-none">
+                {waitingOrderCount}
+              </span>
+            )}
+          </button>
           <button
             onClick={() => router.push("/siswa/merchandise/favorit")}
             className="relative w-10 h-10 rounded-full bg-white border border-slate-200 text-slate-600 flex items-center justify-center shadow-sm active:scale-[0.96] transition hover:bg-slate-50"

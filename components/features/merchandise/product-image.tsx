@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Shirt } from "lucide-react";
 import { useMarketplaceProductImage } from "@/lib/api/marketplace/use-marketplace";
 import { cn } from "@/lib/utils";
@@ -47,27 +47,40 @@ export function ProductImage({
   className,
   labeled = false,
 }: {
-  path?: string | null;
+  path?: string | string[] | null;
   alt: string;
   className?: string;
   labeled?: boolean;
 }) {
-  const { data: src, isLoading } = useMarketplaceProductImage(path?.trim() || null);
+  const candidateKey = Array.isArray(path) ? path.filter(Boolean).join("|") : (path ?? "");
+  const candidates = useMemo(() => {
+    const list = Array.isArray(path) ? path : [path];
+    return [...new Set(list.map((item) => item?.trim()).filter((item): item is string => Boolean(item)))];
+  }, [candidateKey]);
+  const [index, setIndex] = useState(0);
   const [broken, setBroken] = useState(false);
-  const showFallback = !path?.trim() || broken || (!isLoading && !src);
+  const current = candidates[index] ?? null;
+  const { data: src, isLoading } = useMarketplaceProductImage(current);
+  const failed = broken || (!isLoading && !src);
+  const hasMore = index < candidates.length - 1;
 
-  if (showFallback) {
-    return (
-      <ProductImageFallback
-        className={className}
-        labeled={labeled}
-        pulsing={Boolean(path?.trim()) && isLoading}
-      />
-    );
+  useEffect(() => {
+    setIndex(0);
+    setBroken(false);
+  }, [candidateKey]);
+
+  useEffect(() => {
+    if (!failed || !hasMore) return;
+    setBroken(false);
+    setIndex((value) => value + 1);
+  }, [failed, hasMore]);
+
+  if (!current || (failed && !hasMore)) {
+    return <ProductImageFallback className={className} labeled={labeled} />;
   }
 
-  if (isLoading || !src) {
-    return <ProductImageFallback className={className} labeled={labeled} pulsing />;
+  if (isLoading || !src || failed) {
+    return <ProductImageFallback className={className} labeled={false} pulsing />;
   }
 
   return (

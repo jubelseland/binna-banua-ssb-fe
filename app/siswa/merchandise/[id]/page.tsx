@@ -14,9 +14,10 @@ import {
 } from "@/lib/api/marketplace/use-marketplace";
 import { formatPrice } from "../_utils/format-price";
 import {
+  optionSizeKeys,
+  resolveOptionSize,
   selectedOptionPrice,
   selectedOptionStock,
-  formatSizeLabel,
   toCardProduct,
   toProductView,
 } from "../_utils/product-view";
@@ -41,7 +42,7 @@ export default function MerchandiseDetailPage() {
   const isFav = product ? wishlistHas(product.id) : false;
 
   const activeOption = productView?.options[selectedOption];
-  const sizes = activeOption?.sizes.map((item) => item.size) ?? [];
+  const sizes = optionSizeKeys(activeOption);
   const unitPrice = selectedOptionPrice(activeOption, selectedSize);
   const displayStock = selectedOptionStock(activeOption, selectedSize);
   const heroPath = activeOption?.imagePath || product?.imagePath;
@@ -55,7 +56,7 @@ export default function MerchandiseDetailPage() {
   );
 
   React.useEffect(() => {
-    const next = activeOption?.sizes.map((item) => item.size) ?? [];
+    const next = optionSizeKeys(activeOption);
     setSelectedSize((current) => {
       if (!next.length) return null;
       return current && next.includes(current) ? current : (next[0] ?? null);
@@ -97,7 +98,9 @@ export default function MerchandiseDetailPage() {
   const fmt = (n: number) => formatPrice(n, lang);
   const price = unitPrice * qty;
   const displayName =
-    activeOption?.kind === "variant" ? activeOption.name : product.shortName;
+    (productView.options.length > 1 && activeOption?.kind === "variant"
+      ? activeOption.name
+      : product.shortName);
   const longDescription = (product.description?.trim().length ?? 0) > 140;
 
   const handleAdd = () => {
@@ -119,7 +122,7 @@ export default function MerchandiseDetailPage() {
         imagePath: product.imagePath,
         quantity: qty,
       });
-    } else if (activeOption.sizes.length === 0) {
+    } else if (optionSizeKeys(activeOption).length === 0) {
       addItem({
         productId: product.id,
         variantId: activeOption.id,
@@ -130,7 +133,7 @@ export default function MerchandiseDetailPage() {
         quantity: qty,
       });
     } else {
-      const size = activeOption.sizes.find((item) => item.size === selectedSize);
+      const size = resolveOptionSize(activeOption, selectedSize);
       if (!size) {
         toast.error(lang === "en" ? "Choose a size first" : "Pilih ukuran dulu");
         return false;
@@ -141,7 +144,7 @@ export default function MerchandiseDetailPage() {
         variantSizeId: size.id,
         name: displayName,
         variantName: activeOption.name,
-        size: size.size,
+        size: selectedSize,
         price: unitPrice,
         imagePath: activeOption.imagePath || product.imagePath,
         quantity: qty,
@@ -249,6 +252,7 @@ export default function MerchandiseDetailPage() {
                     </span>
                   )}
                 </div>
+                {productView.options.length > 1 && (
                 <div className="flex items-center gap-2 shrink-0 pt-1">
                   {productView.options.map((option, i) => (
                     <button
@@ -270,6 +274,7 @@ export default function MerchandiseDetailPage() {
                     </button>
                   ))}
                 </div>
+                )}
               </div>
             );
           })()}
@@ -298,7 +303,7 @@ export default function MerchandiseDetailPage() {
                         : "bg-white border-slate-200 text-slate-600 hover:border-slate-300",
                     )}
                   >
-                      {formatSizeLabel(s)}
+                      {s}
                   </button>
                 );
               })}

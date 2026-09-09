@@ -3,6 +3,7 @@ import type { LanguageCode } from "@/lib/i18n/dictionaries";
 import {
   getProductStock,
   pickLocalized,
+  resolveMarketplaceMediaUrl,
   resolveProductImage,
 } from "@/lib/api/marketplace/marketplace.catalog";
 import type {
@@ -23,6 +24,35 @@ export type ProductOptionView = {
   sizes: MarketplaceVariantSize[];
 };
 
+export const KIT_SIZES = ["XS", "S", "M", "L", "XL", "XXL"] as const;
+
+export function isAllSizeToken(size: string) {
+  const compact = size.trim().toUpperCase().replace(/[\s-]+/g, "_");
+  return (
+    compact === "ALL_SIZE" ||
+    compact === "ALLSIZE" ||
+    compact === "FREE_SIZE" ||
+    compact === "ONE_SIZE" ||
+    compact === "ONESIZE"
+  );
+}
+
+export function optionSizeKeys(option: ProductOptionView | undefined) {
+  if (!option) return [];
+  const explicit = option.sizes.filter((size) => !isAllSizeToken(size.size)).map((size) => size.size);
+  const hasAllSize = option.sizes.some((size) => isAllSizeToken(size.size));
+  if (!hasAllSize) return explicit;
+  const extras = explicit.filter((size) => !KIT_SIZES.includes(size as (typeof KIT_SIZES)[number]));
+  return [...KIT_SIZES, ...extras];
+}
+
+export function resolveOptionSize(option: ProductOptionView | undefined, selected: string | null) {
+  if (!option || !selected) return undefined;
+  const exact = option.sizes.find((size) => size.size === selected);
+  if (exact) return exact;
+  return option.sizes.find((size) => isAllSizeToken(size.size));
+}
+
 export type ProductView = {
   card: MerchProduct;
   categoryId: string;
@@ -41,7 +71,7 @@ function toVariantOption(
     kind: "variant",
     name,
     image: resolveProductImage(variant.image_path) || fallback.image,
-    imagePath: variant.image_path?.trim() || null,
+    imagePath: resolveMarketplaceMediaUrl(variant.image_path) || null,
     price: hasCustomSizes ? (sizes[0]?.price ?? fallback.price) : fallback.price,
     stock: hasCustomSizes
       ? sizes.reduce((sum, size) => sum + (size.stock_quantity || 0), 0)
@@ -66,19 +96,20 @@ export function toProductView(
         stock: product.stock_quantity ?? 0,
       }),
     );
-  const options: ProductOptionView[] = [
-    {
-      id: `default:${product.id}`,
-      kind: "default",
-      name: lang === "en" ? "Default" : "Utama",
-      image,
-      imagePath: product.image_path?.trim() || null,
-      price: product.price,
-      stock: product.stock_quantity ?? 0,
-      sizes: [],
-    },
-    ...variants,
-  ];
+  const options: ProductOptionView[] = variants.length
+    ? variants
+    : [
+        {
+          id: `default:${product.id}`,
+          kind: "default",
+          name,
+          image,
+          imagePath: resolveMarketplaceMediaUrl(product.image_path) || null,
+          price: product.price,
+          stock: product.stock_quantity ?? 0,
+          sizes: [],
+        },
+      ];
   const sizes = [...new Set(variants.flatMap((option) => option.sizes.map((size) => size.size)))];
 
   return {
@@ -90,7 +121,7 @@ export function toProductView(
       shortName: name,
       price: product.price,
       image,
-      imagePath: product.image_path?.trim() || null,
+      imagePath: resolveMarketplaceMediaUrl(product.image_path) || null,
       category,
       rating: 0,
       reviews: 0,
@@ -125,30 +156,28 @@ export function toCategoryPills(
 }
 
 export function formatSizeLabel(size: string) {
-  const compact = size.trim().toUpperCase().replace(/[\s-]+/g, "_");
-  if (compact === "ALL_SIZE" || compact === "ALLSIZE" || compact === "FREE_SIZE") {
-    return "All Size";
-  }
+  if (isAllSizeToken(size)) return "All Size";
   return size.trim();
 }
 
-export function defaultCartOptionIndex(options: ProductOptionView[]) {
-  const variantIndex = options.findIndex((option) => option.kind === "variant");
-  return variantIndex >= 0 ? variantIndex : 0;
+export function defaultCartOptionIndex(_options: ProductOptionView[]) {
+  return 0;
 }
 
 export function selectedOptionPrice(option: ProductOptionView | undefined, size: string | null) {
   if (!option) return 0;
-  if (option.kind === "default" || option.sizes.length === 0) return option.price;
-  const match = option.sizes.find((item) => item.size === size);
-  return match?.price ?? option.sizes[0]?.price ?? option.price;
+  const match = resolveOptionSize(option, size);
+  if (match) return match.price;
+  if (option.sizes.length === 0) return option.price;
+  return option.sizes[0]?.price ?? option.price;
 }
 
 export function selectedOptionStock(option: ProductOptionView | undefined, size: string | null) {
   if (!option) return 0;
-  if (option.kind === "default" || option.sizes.length === 0) return option.stock;
-  const match = option.sizes.find((item) => item.size === size);
-  return match?.stock_quantity ?? option.stock;
+  const match = resolveOptionSize(option, size);
+  if (match) return match.stock_quantity ?? option.stock;
+  if (option.sizes.length === 0) return option.stock;
+  return option.stock;
 }
 
 export type PriceSpan = { min: number; max: number };

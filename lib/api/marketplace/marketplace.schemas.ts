@@ -137,32 +137,60 @@ export const marketplaceOrderItemSchema = z
   .object({
     id: idSchema.optional(),
     product_id: idSchema.optional(),
+    marketplace_product_id: idSchema.optional(),
     variant_id: idSchema.optional(),
+    marketplace_product_variant_id: idSchema.optional(),
     variant_size_id: idSchema.optional(),
+    marketplace_product_variant_size_id: idSchema.optional(),
     name: z.string().nullable().optional(),
     product_name: z.string().nullable().optional(),
+    product_name_snapshot: localizedTextSchema.optional(),
+    variant_name_snapshot: z.string().nullable().optional(),
+    size_snapshot: z.string().nullable().optional(),
     image: z.string().nullable().optional(),
     image_url: z.string().nullable().optional(),
     image_path: z.string().nullable().optional(),
     quantity: z.number().optional().default(1),
     price: moneySchema.optional(),
     unit_price: moneySchema.optional(),
+    unit_price_snapshot: moneySchema.optional(),
     subtotal: moneySchema.optional(),
     size: z.string().nullable().optional(),
     color: z.string().nullable().optional(),
+    product: z
+      .object({
+        id: idSchema.optional(),
+        image_path: z.string().nullable().optional(),
+        name: localizedTextSchema.optional(),
+      })
+      .passthrough()
+      .optional(),
+    variant: z
+      .object({
+        id: idSchema.optional(),
+        image_path: z.string().nullable().optional(),
+        name: z.string().nullable().optional(),
+      })
+      .passthrough()
+      .optional(),
   })
   .passthrough();
 
 export const marketplaceOrderSchema = z
   .object({
     id: idSchema,
+    order_number: z.string().nullable().optional(),
+    buyer_user_id: idSchema.optional(),
     status: z.string().optional().default("checkout"),
     total: moneySchema.optional(),
     total_amount: moneySchema.optional(),
     grand_total: moneySchema.optional(),
-    items: z.array(marketplaceOrderItemSchema).optional().default([]),
+    items: z.array(marketplaceOrderItemSchema).optional(),
+    order_items: z.array(marketplaceOrderItemSchema).optional(),
     created_at: z.string().nullable().optional(),
     paid_at: z.string().nullable().optional(),
+    completed_at: z.string().nullable().optional(),
+    cancelled_at: z.string().nullable().optional(),
     payment_method: z.string().nullable().optional(),
     qris_image_url: z.string().nullable().optional(),
   })

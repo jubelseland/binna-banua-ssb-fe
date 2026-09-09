@@ -11,8 +11,8 @@ import { cn } from "@/lib/utils";
 import type { MarketplaceProduct } from "@/lib/api/marketplace/marketplace.schemas";
 import { formatPrice } from "../_utils/format-price";
 import {
-  defaultCartOptionIndex,
-  formatSizeLabel,
+  optionSizeKeys,
+  resolveOptionSize,
   selectedOptionPrice,
   selectedOptionStock,
   toProductView,
@@ -36,13 +36,12 @@ export function AddToCartSheet({
 
   useEffect(() => {
     if (!product) return;
-    const next = toProductView(product, lang);
-    setSelectedOption(defaultCartOptionIndex(next.options));
+    setSelectedOption(0);
     setQty(1);
   }, [product, lang]);
 
   const activeOption = view?.options[selectedOption];
-  const sizes = activeOption?.sizes.map((item) => item.size) ?? [];
+  const sizes = optionSizeKeys(activeOption);
 
   useEffect(() => {
     setSelectedSize((current) => {
@@ -54,11 +53,13 @@ export function AddToCartSheet({
   const unitPrice = selectedOptionPrice(activeOption, selectedSize);
   const stock = selectedOptionStock(activeOption, selectedSize);
   const displayName =
-    activeOption?.kind === "variant" ? activeOption.name : (view?.card.shortName ?? "");
+    (view?.options.length ?? 0) > 1 && activeOption?.kind === "variant"
+      ? activeOption.name
+      : (view?.card.shortName ?? "");
   const canAdd =
     Boolean(product && activeOption && stock > 0) &&
     !(view?.card.hasVariants && activeOption?.kind !== "variant") &&
-    (activeOption?.kind !== "variant" || activeOption.sizes.length === 0 || Boolean(selectedSize));
+    (activeOption?.kind !== "variant" || optionSizeKeys(activeOption).length === 0 || Boolean(selectedSize));
 
   const handleAdd = () => {
     if (!product || !view || !activeOption) return;
@@ -77,7 +78,7 @@ export function AddToCartSheet({
         imagePath: view.card.imagePath,
         quantity: qty,
       });
-    } else if (activeOption.sizes.length === 0) {
+    } else if (optionSizeKeys(activeOption).length === 0) {
       addItem({
         productId: product.id,
         variantId: activeOption.id,
@@ -88,7 +89,7 @@ export function AddToCartSheet({
         quantity: qty,
       });
     } else {
-      const size = activeOption.sizes.find((item) => item.size === selectedSize);
+      const size = resolveOptionSize(activeOption, selectedSize);
       if (!size) {
         toast.error(t("student_merch_pick_size"));
         return;
@@ -99,16 +100,14 @@ export function AddToCartSheet({
         variantSizeId: size.id,
         name: displayName,
         variantName: activeOption.name,
-        size: formatSizeLabel(size.size),
+        size: selectedSize,
         price: unitPrice,
         imagePath: activeOption.imagePath || view.card.imagePath,
         quantity: qty,
       });
     }
     toast.success(t("student_merch_added"), {
-      description: [displayName, selectedSize ? formatSizeLabel(selectedSize) : null, `x${qty}`]
-        .filter(Boolean)
-        .join(" • "),
+      description: [displayName, selectedSize, `x${qty}`].filter(Boolean).join(" • "),
     });
     onClose();
   };
@@ -190,7 +189,7 @@ export function AddToCartSheet({
                           : "bg-white border-slate-200 text-slate-600 hover:border-slate-300",
                       )}
                     >
-                      {formatSizeLabel(size)}
+                      {size}
                     </button>
                   );
                 })}

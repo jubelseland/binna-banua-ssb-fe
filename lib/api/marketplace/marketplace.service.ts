@@ -2,6 +2,10 @@ import { fetchApi } from "@/lib/api/core/api";
 import { getApiBaseUrl } from "@/lib/auth/config";
 import { tokenStore } from "@/lib/auth/token";
 import {
+  rememberMarketplaceMediaFromProduct,
+  resolveMarketplaceMediaUrl,
+} from "./marketplace.catalog";
+import {
   cancelMockMarketplaceOrder,
   createMockMarketplaceOrder,
   getMockMarketplaceCategories,
@@ -11,11 +15,13 @@ import {
 } from "./marketplace.mock";
 import {
   marketplaceCategoryListResponseSchema,
+  marketplaceOrderListResponseSchema,
   marketplaceOrderResponseSchema,
   marketplaceProductDetailResponseSchema,
   marketplaceProductListResponseSchema,
   type CreateMarketplaceOrderPayload,
   type MarketplaceCategoryListResponse,
+  type MarketplaceOrderListResponse,
   type MarketplaceOrderResponse,
   type MarketplaceProductDetailResponse,
   type MarketplaceProductListParams,
@@ -28,6 +34,7 @@ import {
  *   GET  /api/v1/pwa/marketplace/products
  *   GET  /api/v1/pwa/marketplace/products/:id
  *   POST /api/v1/pwa/marketplace/orders
+ *   GET  /api/v1/pwa/marketplace/orders
  *   GET  /api/v1/pwa/marketplace/orders/:id
  *   POST /api/v1/pwa/marketplace/orders/:id/cancel
  */
@@ -132,15 +139,19 @@ async function getFirst<T>(paths: string[], parse: (raw: unknown) => T) {
 }
 
 function imageCandidates(path: string) {
+  const publicUrl = resolveMarketplaceMediaUrl(path);
   const trimmed = path.replace(/^\/+/, "");
   const encoded = encodeURIComponent(trimmed);
   const base = getApiBaseUrl();
   const urls: string[] = [];
+  if (publicUrl.startsWith("http://") || publicUrl.startsWith("https://")) {
+    urls.push(publicUrl);
+  }
   if (typeof window !== "undefined") {
     urls.push(`${window.location.origin}/api/pwa-media?path=${encoded}`);
   }
   urls.push(`${base}/storage/${trimmed}`, `${base}/${trimmed}`);
-  return urls;
+  return [...new Set(urls)];
 }
 
 async function fetchAsImage(url: string) {
@@ -178,7 +189,13 @@ export const marketplaceService = {
     const query = productsQuery(params);
     return getFirst(
       PRODUCT_LIST_PATHS.map((path) => `${path}${query}`),
-      (raw) => marketplaceProductListResponseSchema.parse(raw),
+      (raw) => {
+        const parsed = marketplaceProductListResponseSchema.parse(raw);
+        for (const product of parsed.data ?? []) {
+          rememberMarketplaceMediaFromProduct(product);
+        }
+        return parsed;
+      },
     );
   },
 
@@ -186,21 +203,18 @@ export const marketplaceService = {
     if (!MARKETPLACE_CATALOG_API_ENABLED) {
       return wait(asProduct(getMockMarketplaceProduct(productId)));
     }
-    return getFirst(PRODUCT_DETAIL_PATHS(productId), (raw) =>
-      marketplaceProductDetailResponseSchema.parse(raw),
-    );
+    return getFirst(PRODUCT_DETAIL_PATHS(productId), (raw) => {
+      const parsed = marketplaceProductDetailResponseSchema.parse(raw);
+      rememberMarketplaceMediaFromProduct(parsed.data);
+      return parsed;
+    });
   },
 
   loadProductImage: async (path: string) => {
     const trimmed = path.trim();
     if (!trimmed) return null;
-    if (
-      trimmed.startsWith("http://") ||
-      trimmed.startsWith("https://") ||
-      trimmed.startsWith("data:") ||
-      trimmed.startsWith("blob:")
-    ) {
-      return fetchAsImage(trimmed);
+    if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) {
+      return trimmed;
     }
 
     for (const url of imageCandidates(trimmed)) {
@@ -211,7 +225,31 @@ export const marketplaceService = {
         // try next candidate
       }
     }
-    return null;
+
+    const publicUrl = resolveMarketplaceMediaUrl(trimmed);
+    return publicUrl.startsWith("http://") || publicUrl.startsWith("https://") ? publicUrl : null;
+  },
+
+  listOrders: async () => {
+    if (!MARKETPLACE_ORDER_API_ENABLED) {
+      return wait({
+        success: true,
+        message: "Berhasil",
+        data: [],
+        meta: null,
+      } satisfies MarketplaceOrderListResponse);
+    }
+
+    let lastError: unknown;
+    for (const path of ORDER_CREATE_PATHS) {
+      try {
+        const raw = await getJson<unknown>(path);
+        return marketplaceOrderListResponseSchema.parse(raw);
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error("Gagal memuat riwayat pesanan.");
   },
 
   createOrder: async (payload: CreateMarketplaceOrderPayload) => {

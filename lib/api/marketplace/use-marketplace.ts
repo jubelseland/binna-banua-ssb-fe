@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isWaitingOrder } from "./marketplace.catalog";
+import { isWaitingOrder, resolveMarketplaceMediaUrl } from "./marketplace.catalog";
 import { marketplaceService } from "./marketplace.service";
 import type {
   CreateMarketplaceOrderPayload,
@@ -40,13 +40,14 @@ export function useMarketplaceProducts(params?: MarketplaceProductListParams) {
 }
 
 export function useMarketplaceProductImage(path?: string | null) {
+  const resolved = resolveMarketplaceMediaUrl(path) || null;
   return useQuery({
-    queryKey: marketplaceQueryKeys.image(path || "none"),
-    enabled: Boolean(path),
+    queryKey: marketplaceQueryKeys.image(resolved || "none"),
+    enabled: Boolean(resolved),
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
-      if (!path) return null;
-      return marketplaceService.loadProductImage(path);
+      if (!resolved) return null;
+      return marketplaceService.loadProductImage(resolved);
     },
   });
 }
@@ -73,6 +74,16 @@ export function useMarketplaceProduct(productId?: string | null) {
         if (found) return found;
       }
       return undefined;
+    },
+  });
+}
+
+export function useMarketplaceOrders() {
+  return useQuery({
+    queryKey: marketplaceQueryKeys.orders,
+    queryFn: async () => {
+      const response = await marketplaceService.listOrders();
+      return response.data ?? [];
     },
   });
 }

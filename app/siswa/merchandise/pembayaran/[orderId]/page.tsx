@@ -17,8 +17,9 @@ import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useTranslation } from "@/store/i18n-store";
 import {
   formatMerchPrice,
-  getOrderItemImagePath,
+  getOrderItemImageCandidates,
   getOrderItemName,
+  getOrderItems,
   getOrderItemSubtotal,
   getOrderQrisSrc,
   getOrderTotal,
@@ -215,18 +216,22 @@ export default function MerchandisePaymentPage() {
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 {t("student_merch_pay_order")}
               </p>
-              {order.items.map((item, index) => (
-                <div key={item.id || `${item.product_id}-${index}`} className="flex items-center gap-3">
+              {getOrderItems(order).map((item, index) => (
+                <div key={item.id || `${item.marketplace_product_id}-${index}`} className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-2xl overflow-hidden bg-[#f3f1ff] border border-slate-100 shrink-0">
                     <ProductImage
-                      path={getOrderItemImagePath(item)}
-                      alt={getOrderItemName(item)}
+                      path={getOrderItemImageCandidates(item)}
+                      alt={getOrderItemName(item, lang)}
                       className="w-full h-full object-cover"
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-slate-900 truncate">{getOrderItemName(item)}</p>
-                    <p className="text-xs text-slate-500">x{item.quantity}</p>
+                    <p className="text-sm font-bold text-slate-900 truncate">{getOrderItemName(item, lang)}</p>
+                    <p className="text-xs text-slate-500">
+                      {[item.variant_name_snapshot, item.size_snapshot, `x${item.quantity}`]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
                   </div>
                   <p className="text-sm font-black text-slate-900">
                     {formatMerchPrice(getOrderItemSubtotal(item), lang)}
