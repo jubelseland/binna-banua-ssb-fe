@@ -12,6 +12,7 @@ import { CoachSessionQrModal } from "@/components/features/schedules/coach-sessi
 import { AdminRescheduleModal } from "@/components/features/schedules/admin-reschedule-modal";
 import { AdminCancelSessionModal } from "@/components/features/schedules/admin-cancel-session-modal";
 import { usePwaUserStore } from "@/store/pwa-user-store";
+import { ALL_SSB_SQUADS, type SquadItem } from "../absensi/page";
 import {
   ArrowLeft,
   Calendar,
@@ -32,6 +33,14 @@ import {
   XCircle,
   QrCode,
   CalendarClock,
+  Copy,
+  X,
+  Sparkles,
+  Layers,
+  Search,
+  Flame,
+  ShieldCheck,
+  UserCheck,
 } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import type { DictionaryKey } from "@/lib/i18n/dictionaries";
@@ -41,6 +50,53 @@ import type { DictionaryKey } from "@/lib/i18n/dictionaries";
 // =========================================================
 export type FilterScope = "weekly" | "monthly" | "period";
 export type DayStatus = "completed" | "opened" | "material" | "cancelled" | "none";
+
+export function getTeamBadgeDetails(teamName: string) {
+  if (teamName.toLowerCase().includes("utama")) {
+    return {
+      icon: Trophy,
+      label: "Tim Utama",
+      tag: "Skuad Inti",
+      accentBg: "bg-blue-50 text-blue-700 border-blue-200",
+      iconBg: "bg-[#0D47A1] text-white",
+    };
+  }
+  if (teamName.toLowerCase().includes("training")) {
+    return {
+      icon: Flame,
+      label: "Training",
+      tag: "Pengembangan",
+      accentBg: "bg-amber-50 text-amber-800 border-amber-200",
+      iconBg: "bg-amber-600 text-white",
+    };
+  }
+  return {
+    icon: ShieldCheck,
+    label: "Goal Keeper",
+    tag: "Khusus Kiper",
+    accentBg: "bg-purple-50 text-purple-700 border-purple-200",
+    iconBg: "bg-purple-700 text-white",
+  };
+}
+
+const kuOptions = ["ALL", "U 7", "U 10", "U 12", "U 13", "U 15", "U 17"];
+
+function getSquadDays(squad: SquadItem): { days: number[]; time: string } {
+  const sched = squad.schedule.toLowerCase();
+  const time = squad.schedule.split("•")[1]?.trim() || "16:00 WITA";
+  const days: number[] = [];
+  if (sched.includes("senin s/d jumat")) {
+    return { days: [1, 2, 3, 4, 5], time };
+  }
+  if (sched.includes("senin")) days.push(1);
+  if (sched.includes("selasa")) days.push(2);
+  if (sched.includes("rabu")) days.push(3);
+  if (sched.includes("kamis")) days.push(4);
+  if (sched.includes("jumat")) days.push(5);
+  if (sched.includes("sabtu")) days.push(6);
+  if (sched.includes("minggu")) days.push(0);
+  return { days: days.length > 0 ? days : [1, 3, 5], time };
+}
 
 export interface TrainingSession {
   id: string;
@@ -345,6 +401,7 @@ function CoachSessionCard({
   const { t } = useTranslation();
   const hasMateri = Boolean(item.materi && item.materi !== "-");
   const handleOpenSession = onOpenSession || onOpenAbsensi;
+  const [activeQrSession, setActiveQrSession] = useState<TrainingSession | null>(null);
 
   return (
     <div
@@ -476,11 +533,11 @@ function CoachSessionCard({
               <button
                 type="button"
                 onClick={() => onShowQr(item)}
-                className="inline-flex items-center space-x-1 text-[11px] font-bold text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100 px-2.5 py-1.5 rounded-xl border border-sky-100 transition-colors cursor-pointer active:scale-95"
-                title="Tampilkan QR Presensi"
+                className="inline-flex items-center space-x-1.5 text-[11px] font-bold text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-xl border border-sky-100 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+                title="Buka QR Presensi"
               >
                 <QrCode className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">QR Code</span>
+                <span>QR Code</span>
               </button>
             )}
             <button
@@ -554,11 +611,37 @@ export default function TeacherSchedulePage() {
   const user = usePwaUserStore((state) => state.user);
   const userName = user?.name || "Coach SSB";
 
-  const isAdmin =
+  // HANYA true jika aktif sebagai Staff/Employee. Jika Pelatih (coach), isStaff PASTI FALSE!
+  const isStaff =
     user?.active_actor === "employee" ||
-    user?.role === "admin" ||
-    user?.role === "employee" ||
-    Boolean(user?.profiles?.employee);
+    (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
+
+  const isAdmin = isStaff;
+  const [selectedSquadId, setSelectedSquadId] = useState<string>("u12-utama");
+  const [isSquadModalOpen, setIsSquadModalOpen] = useState(false);
+  const [kuFilter, setKuFilter] = useState<string>("U 12");
+  const [modalSearch, setModalSearch] = useState("");
+
+  const currentSquad: SquadItem = useMemo(() => {
+    if (!isStaff) {
+      return ALL_SSB_SQUADS.find((sq) => sq.isDefaultCoachSquad) || ALL_SSB_SQUADS[0];
+    }
+    return ALL_SSB_SQUADS.find((sq) => sq.id === selectedSquadId) || ALL_SSB_SQUADS[0];
+  }, [isStaff, selectedSquadId]);
+
+  const modalFilteredSquads = useMemo(() => {
+    return ALL_SSB_SQUADS.filter((sq) => {
+      const matchKu = kuFilter === "ALL" || sq.ku === kuFilter;
+      const matchSearch =
+        modalSearch === "" ||
+        sq.name.toLowerCase().includes(modalSearch.toLowerCase()) ||
+        sq.shortName.toLowerCase().includes(modalSearch.toLowerCase()) ||
+        sq.teamName.toLowerCase().includes(modalSearch.toLowerCase()) ||
+        sq.ku.toLowerCase().includes(modalSearch.toLowerCase()) ||
+        sq.headCoach.toLowerCase().includes(modalSearch.toLowerCase());
+      return matchKu && matchSearch;
+    });
+  }, [kuFilter, modalSearch]);
 
   const [rescheduleTargetSession, setRescheduleTargetSession] = useState<TrainingSession | null>(null);
   const [cancelTargetSession, setCancelTargetSession] = useState<TrainingSession | null>(null);
@@ -665,7 +748,7 @@ export default function TeacherSchedulePage() {
     return [];
   }, [apiSchedulesData]);
 
-  // State QR Modal & Override Status Lokal
+  // State QR Bottom Sheet & Override Status Lokal
   const [activeQrSession, setActiveQrSession] = useState<TrainingSession | null>(null);
   const [sessionStatusOverrides, setSessionStatusOverrides] = useState<Record<string, "scheduled" | "opened" | "completed" | "cancelled">>({});
 
@@ -676,10 +759,9 @@ export default function TeacherSchedulePage() {
   const handleOpenSession = async (session: TrainingSession) => {
     // Optimistic: update status sesi lokal ke 'opened'
     setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "opened" }));
-
-    // Tampilkan QR Code modal
+    // Tampilkan QR Code bottom sheet drawer
     setActiveQrSession({ ...session, status: "opened" });
-    toast.success("Sesi latihan dibuka! QR Code presensi siap dipindai siswa.");
+    toast.success("Sesi latihan dibuka! QR Code presensi siap dipindai.");
 
     try {
       await openSessionMutation.mutateAsync(session.id);
@@ -692,7 +774,6 @@ export default function TeacherSchedulePage() {
   const handleCompleteSession = async (session: TrainingSession) => {
     // Optimistic: update status sesi lokal ke 'completed'
     setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "completed" }));
-
     if (activeQrSession?.id === session.id) {
       setActiveQrSession(null);
     }
@@ -708,69 +789,128 @@ export default function TeacherSchedulePage() {
   const handleShowQr = (session: TrainingSession) => {
     setActiveQrSession(session);
   };
-
-  // Normalisasi data sesi pelatih
+  // Normalisasi data sesi pelatih / staf
   const allSessions: TrainingSession[] = useMemo(() => {
-    if (!rawSessionsList || rawSessionsList.length === 0) {
-      return [];
+    if (rawSessionsList && rawSessionsList.length > 0) {
+      const list = rawSessionsList.filter((sch: any) => {
+        if (!isStaff) return true;
+        if (kuFilter === "ALL") return true;
+        const schKu = sch.batch?.name || sch.batch_name || sch.ku || sch.age_group || "";
+        return schKu.toLowerCase().includes(currentSquad.ku.toLowerCase()) || !schKu;
+      });
+
+      if (list.length > 0) {
+        return list.map((sch: any) => {
+          const dateVal = sch.session_date || sch.date || sch.tanggal;
+          let schDate = new Date();
+          if (dateVal) {
+            const parsed = new Date(dateVal);
+            if (!isNaN(parsed.getTime())) {
+              schDate = parsed;
+            }
+          }
+
+          const sessionDate = formatToIsoDate(schDate);
+          const isToday = Boolean(sessionDate === todayIso);
+          const time = resolveSessionTime(sch);
+          const location =
+            typeof sch.location === "string" && sch.location.trim()
+              ? sch.location.trim()
+              : sch.location?.name || sch.venue || currentSquad.field;
+          const ku = `${currentSquad.ku} (${currentSquad.teamName})`;
+          const coach = currentSquad.headCoach;
+          const materi =
+            sch.material_title ||
+            sch.topic ||
+            sch.notes ||
+            sch.materi ||
+            `Materi Latihan ${currentSquad.ku} ${currentSquad.teamName}`;
+          const status = sessionStatusOverrides[String(sch.id)] || resolveSessionStatus(sch);
+
+          const dayIdx = schDate.getDay();
+          const monthIdx = schDate.getMonth();
+          const dayName = DAY_NAMES[dayIdx];
+          const fullDate = `${schDate.getDate()} ${MONTH_NAMES[monthIdx]} ${schDate.getFullYear()}`;
+
+          return {
+            id: String(sch.id ?? `sess-${sessionDate}-${Math.random()}`),
+            sessionDate,
+            rawDate: schDate,
+            dateStr: String(schDate.getDate()),
+            dayName,
+            fullDate,
+            time,
+            location,
+            ku,
+            coach,
+            materi,
+            periodName: sch.period?.name || sch.period_name || "Musim 2025/2026",
+            status,
+            isToday,
+          };
+        });
+      }
     }
 
-    return rawSessionsList.map((sch: any) => {
-      const dateVal = sch.session_date || sch.date || sch.tanggal;
-      let schDate = new Date();
-      if (dateVal) {
-        const parsed = new Date(dateVal);
-        if (!isNaN(parsed.getTime())) {
-          schDate = parsed;
-        }
+    // Fallback dinamis: Generate sesi sesuai jadwal skuad yang aktif
+    const squadInfo = getSquadDays(currentSquad);
+    const generated: TrainingSession[] = [];
+    const baseDate = new Date(currentMonthDate);
+    const y = baseDate.getFullYear();
+    const m = baseDate.getMonth();
+
+    const startDate = new Date(y, m, -3);
+    const endDate = new Date(y, m + 1, 7);
+
+    for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+      const dayOfWeek = d.getDay();
+      if (squadInfo.days.includes(dayOfWeek)) {
+        const sessionDate = formatToIsoDate(d);
+        const isToday = Boolean(sessionDate === todayIso);
+        const dayIdx = d.getDay();
+        const monthIdx = d.getMonth();
+        const dayName = DAY_NAMES[dayIdx];
+        const fullDate = `${d.getDate()} ${MONTH_NAMES[monthIdx]} ${d.getFullYear()}`;
+        const sessId = `sess-${currentSquad.id}-${sessionDate}`;
+
+        const isPast = d < new Date(todayIso);
+        const defaultStatus: "completed" | "scheduled" | "opened" = isToday
+          ? "scheduled"
+          : isPast
+          ? "completed"
+          : "scheduled";
+
+        const status = sessionStatusOverrides[sessId] || defaultStatus;
+
+        generated.push({
+          id: sessId,
+          sessionDate,
+          rawDate: new Date(d),
+          dateStr: String(d.getDate()),
+          dayName,
+          fullDate,
+          time: squadInfo.time,
+          location: currentSquad.field,
+          ku: `${currentSquad.ku} (${currentSquad.teamName})`,
+          coach: currentSquad.headCoach,
+          materi: `Latihan Taktikal & Fisik: ${currentSquad.ku} ${currentSquad.teamName}`,
+          periodName: "Musim 2025/2026",
+          status,
+          isToday,
+        });
       }
+    }
 
-      const sessionDate = formatToIsoDate(schDate);
-      const isToday = Boolean(sessionDate === todayIso);
-      const time = resolveSessionTime(sch);
-      const location =
-        typeof sch.location === "string" && sch.location.trim()
-          ? sch.location.trim()
-          : sch.location?.name || sch.venue || "Lapangan Utama SSB Binna Banua";
-      const ku =
-        sch.batch?.name ||
-        sch.batch_name ||
-        sch.ku ||
-        sch.age_group ||
-        (sch.team ? sch.team.name : null) ||
-        "KU-15 & KU-17";
-      const coach = sch.coach?.name || sch.coach_name || userName || "Pelatih";
-      const materi =
-        sch.material_title ||
-        sch.topic ||
-        sch.notes ||
-        sch.materi ||
-        "Materi Latihan Reguler";
-      const status = sessionStatusOverrides[String(sch.id)] || resolveSessionStatus(sch);
-
-      const dayIdx = schDate.getDay();
-      const monthIdx = schDate.getMonth();
-      const dayName = DAY_NAMES[dayIdx];
-      const fullDate = `${schDate.getDate()} ${MONTH_NAMES[monthIdx]} ${schDate.getFullYear()}`;
-
-      return {
-        id: String(sch.id ?? `sess-${sessionDate}-${Math.random()}`),
-        sessionDate,
-        rawDate: schDate,
-        dateStr: String(schDate.getDate()),
-        dayName,
-        fullDate,
-        time,
-        location,
-        ku,
-        coach,
-        materi,
-        isToday,
-        periodName: sch.period?.name || sch.period_name || "Musim 2025/2026",
-        status,
-      };
-    });
-  }, [rawSessionsList, todayIso, userName, sessionStatusOverrides]);
+    return generated;
+  }, [
+    rawSessionsList,
+    isStaff,
+    kuFilter,
+    currentSquad,
+    sessionStatusOverrides,
+    todayIso,
+    currentMonthDate,
+  ]);
 
   // Kalender mingguan (7 hari dimulai dari Senin)
   const weekDays = useMemo(() => {
@@ -1010,6 +1150,83 @@ export default function TeacherSchedulePage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* SQUAD SELECTOR CARD (COACH & STAFF) */}
+      {!selectedMateriSession && (
+        <div className="bg-white border-b border-slate-100 px-4 sm:px-5 py-2.5 shadow-2xs">
+          <div className="max-w-lg mx-auto w-full">
+            {isStaff ? (
+              <button
+                type="button"
+                onClick={() => setIsSquadModalOpen(true)}
+                className="w-full text-left bg-gradient-to-r from-blue-50/80 via-white to-blue-50/50 hover:from-blue-100/80 hover:to-blue-50 border border-blue-200/90 hover:border-blue-400 rounded-2xl p-2.5 sm:p-3 transition-all shadow-2xs hover:shadow-xs cursor-pointer group flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center space-x-3 min-w-0 flex-1">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0D47A1] to-blue-600 text-white flex flex-col items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                    <Users className="w-4 h-4" />
+                    <span className="text-[8px] font-black tracking-wider uppercase opacity-90 -mt-0.5">
+                      {currentSquad.ku}
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center space-x-1.5 mb-0.5">
+                      <span className="px-1.5 py-0.5 rounded-md bg-blue-100/70 border border-blue-200 text-[9px] font-extrabold text-[#0D47A1] flex items-center space-x-1">
+                        <Sparkles className="w-2.5 h-2.5 text-blue-600" />
+                        <span>Akses Staff</span>
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-medium truncate">
+                        • Ketuk untuk ganti skuad
+                      </span>
+                    </div>
+                    <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
+                      {currentSquad.ku} <span className="text-[#0D47A1] font-bold">({currentSquad.teamName})</span>
+                    </h3>
+                    <p className="text-[10px] text-slate-500 font-medium truncate">
+                      Pelatih: <span className="text-slate-700 font-semibold">{currentSquad.headCoach}</span> • {currentSquad.students.length} Siswa
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-white group-hover:bg-[#0D47A1] text-[#0D47A1] group-hover:text-white border border-blue-200 text-[11px] font-bold transition-all shrink-0 shadow-2xs">
+                  <span>Ganti</span>
+                  <ChevronDown className="w-3.5 h-3.5 group-hover:translate-y-0.5 transition-transform" />
+                </div>
+              </button>
+            ) : (
+              <div className="w-full bg-slate-50/80 border border-slate-200/90 rounded-2xl p-2.5 sm:p-3 shadow-2xs flex items-center justify-between gap-3">
+                <div className="flex items-center space-x-3 min-w-0 flex-1">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 text-white flex flex-col items-center justify-center shrink-0 shadow-xs">
+                    <Trophy className="w-3.5 h-3.5 text-amber-400 mb-0.5" />
+                    <span className="text-[9px] font-black tracking-tight leading-none text-white">
+                      {currentSquad.ku}
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center space-x-1.5 mb-0.5">
+                      <span className="px-1.5 py-0.5 rounded-md bg-slate-200/70 border border-slate-300 text-[9px] font-extrabold text-slate-700 flex items-center space-x-1">
+                        <ShieldCheck className="w-2.5 h-2.5 text-slate-600" />
+                        <span>Skuad Binaan Anda</span>
+                      </span>
+                    </div>
+                    <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
+                      {currentSquad.ku} <span className="text-slate-600 font-bold">({currentSquad.teamName})</span>
+                    </h3>
+                    <p className="text-[10px] text-slate-500 font-medium truncate">
+                      Pelatih: <span className="text-slate-700 font-semibold">{currentSquad.headCoach}</span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center space-x-1 px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-[10px] font-bold text-slate-600 shrink-0 shadow-2xs">
+                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                  <span>Pelatih Skuad</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
         {/* KALENDER STRIP MINGGUAN / BULANAN */}
         {!selectedMateriSession && (
@@ -1144,7 +1361,6 @@ export default function TeacherSchedulePage() {
             )}
           </div>
         )}
-      </div>
 
       {/* BODY KONTEN */}
       {selectedMateriSession ? (
@@ -1218,13 +1434,230 @@ export default function TeacherSchedulePage() {
         </div>
       )}
 
-      {/* MODAL QR CODE PRESENSI PELATIH */}
+      {/* BOTTOM SHEET DRAWER QR CODE PRESENSI (SEPERTI EDIT PROFIL & PILIH KELOMPOK USIA) */}
       <CoachSessionQrModal
         session={activeQrSession}
         isOpen={Boolean(activeQrSession)}
         onClose={() => setActiveQrSession(null)}
         onCompleteSession={handleCompleteSession}
       />
+
+      {/* BOTTOM SHEET DRAWER PEMILIHAN KELOMPOK USIA & TIM (STAFF) */}
+      {isStaff && isSquadModalOpen && (
+        <div className="fixed inset-0 z-[100] flex flex-col justify-end">
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+            onClick={() => setIsSquadModalOpen(false)}
+          />
+
+          {/* Sheet Container */}
+          <div className="relative w-full max-w-md mx-auto h-full flex flex-col justify-end pointer-events-none z-10">
+            <div
+              className="bg-white w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.25)] border-t border-slate-100 max-h-[85vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Drag Handle */}
+              <div className="w-12 h-1.5 bg-slate-200 hover:bg-slate-300 rounded-full mx-auto mt-3 shrink-0" />
+
+              {/* Sheet Header */}
+              <div className="px-5 pt-3 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
+                <div className="flex items-center space-x-3">
+                  <div className="w-10 h-10 rounded-2xl bg-blue-50 text-[#0D47A1] border border-blue-100 flex items-center justify-center shrink-0 shadow-xs">
+                    <Users className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center space-x-1.5">
+                      <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
+                        {kuFilter === "ALL" ? "Daftar Semua Tim SSB" : `Daftar Tim di ${kuFilter}`}
+                      </h2>
+                      <span className="px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-[10px] font-bold text-[#0D47A1]">
+                        Staff
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 font-medium">
+                      {kuFilter === "ALL"
+                        ? "Pilih tim untuk melihat jadwal seluruh kelompok usia"
+                        : `Pilih skuad resmi di ${kuFilter} untuk melihat jadwal latihan`}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsSquadModalOpen(false)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  aria-label="Tutup"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Filter Kelompok Usia Pills */}
+              <div className="flex items-center border-b border-slate-100 px-5 py-2.5 bg-slate-50/70 gap-2 shrink-0 overflow-x-auto no-scrollbar">
+                {kuOptions.map((ku) => {
+                  const isActive = kuFilter === ku;
+                  return (
+                    <button
+                      key={ku}
+                      type="button"
+                      onClick={() => setKuFilter(ku)}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center space-x-1 shrink-0 ${
+                        isActive
+                          ? "bg-[#0D47A1] text-white shadow-xs ring-2 ring-blue-500/20"
+                          : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 hover:text-slate-800"
+                      }`}
+                    >
+                      {ku === "ALL" ? (
+                        <>
+                          <Layers className="w-3 h-3 mr-1 opacity-80" />
+                          <span>Semua</span>
+                        </>
+                      ) : (
+                        <span>{ku}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Compact Search Bar */}
+              <div className="px-5 py-2.5 border-b border-slate-100 shrink-0 bg-white">
+                <div className="relative flex items-center">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Cari tim, pelatih, atau kelompok usia..."
+                    value={modalSearch}
+                    onChange={(e) => setModalSearch(e.target.value)}
+                    className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                  />
+                  {modalSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setModalSearch("")}
+                      className="absolute right-2.5 text-slate-400 hover:text-slate-600 p-0.5 rounded-full cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Squads List */}
+              <div className="overflow-y-auto px-5 py-3 space-y-2.5 flex-1">
+                {modalFilteredSquads.map((squad) => {
+                  const isSelected = squad.id === selectedSquadId;
+                  const badgeInfo = getTeamBadgeDetails(squad.teamName);
+                  const TeamIcon = badgeInfo.icon;
+
+                  return (
+                    <button
+                      key={squad.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedSquadId(squad.id);
+                        setIsSquadModalOpen(false);
+                        toast.success(`Jadwal beralih ke ${squad.ku} (${squad.teamName})`);
+                      }}
+                      className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start space-x-3.5 relative overflow-hidden group ${
+                        isSelected
+                          ? "bg-blue-50/70 border-blue-500 shadow-sm ring-2 ring-blue-500/25"
+                          : "bg-white border-slate-200/80 hover:border-blue-300 hover:bg-slate-50/70 hover:shadow-xs"
+                      }`}
+                    >
+                      {/* Badge Themed Icon & Age */}
+                      <div
+                        className={`w-12 h-12 rounded-2xl flex flex-col items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105 ${
+                          isSelected ? "bg-[#0D47A1] text-white" : badgeInfo.iconBg
+                        }`}
+                      >
+                        <TeamIcon className="w-5 h-5" />
+                        <span className="text-[9px] font-black tracking-tight mt-0.5 opacity-90">
+                          {squad.ku}
+                        </span>
+                      </div>
+
+                      {/* Detail Info Skuad */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-1 mb-1">
+                          <div className="flex items-center space-x-2 min-w-0">
+                            <h4
+                              className={`text-sm font-bold truncate ${
+                                isSelected ? "text-blue-950" : "text-slate-800"
+                              }`}
+                            >
+                              {squad.teamName}
+                            </h4>
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${badgeInfo.accentBg}`}
+                            >
+                              {badgeInfo.tag}
+                            </span>
+                          </div>
+
+                          {isSelected ? (
+                            <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
+                              <Check className="w-3 h-3 stroke-[3]" />
+                            </div>
+                          ) : (
+                            <div className="w-5 h-5 rounded-full border border-slate-300 group-hover:border-blue-400 flex items-center justify-center shrink-0" />
+                          )}
+                        </div>
+
+                        <p className="text-[11px] text-slate-500 font-medium truncate mb-2">
+                          {squad.name}
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-600">
+                          <span className="font-semibold text-blue-700 bg-blue-50/90 px-2 py-0.5 rounded-md border border-blue-100 flex items-center space-x-1">
+                            <Clock className="w-3 h-3 text-blue-600" />
+                            <span>{squad.schedule.split("•")[0]?.trim()}</span>
+                          </span>
+                          <span className="text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60 flex items-center space-x-1 truncate max-w-[130px]">
+                            <UserCheck className="w-3 h-3 text-slate-500 shrink-0" />
+                            <span className="truncate">{squad.headCoach}</span>
+                          </span>
+                          <span className="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60 flex items-center space-x-1">
+                            <Users className="w-3 h-3 text-slate-500" />
+                            <span>{squad.students.length} Siswa</span>
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+
+                {modalFilteredSquads.length === 0 && (
+                  <div className="py-12 text-center text-slate-400 text-xs flex flex-col items-center justify-center">
+                    <Search className="w-8 h-8 text-slate-300 mb-2" />
+                    <p className="font-medium text-slate-500">Tidak ada skuad yang cocok</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Coba ubah kata kunci atau pilih kelompok usia lain.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Sheet Footer */}
+              <div className="p-4 border-t border-slate-100 bg-white flex items-center justify-between shrink-0">
+                <span className="flex items-center space-x-1.5 font-semibold text-slate-600 text-xs">
+                  <Layers className="w-3.5 h-3.5 text-slate-400" />
+                  <span>
+                    Menampilkan {modalFilteredSquads.length} dari {ALL_SSB_SQUADS.length} Tim
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsSquadModalOpen(false)}
+                  className="py-2.5 px-5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
 
 

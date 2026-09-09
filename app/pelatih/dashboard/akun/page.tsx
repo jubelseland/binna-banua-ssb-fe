@@ -217,7 +217,7 @@ export default function TeacherAccountPage() {
             <BadgeCheck className="w-6 h-6 text-sky-200 drop-shadow-sm fill-blue-600" />
           </div>
 
-          <span className="text-xs font-semibold text-sky-100 tracking-wide mt-0.5 mb-2 flex items-center space-x-1.5">
+          <span className="text-xs font-semibold text-sky-100 tracking-wide mt-0.5 flex items-center space-x-1.5">
             <span className="inline-flex items-center space-x-1">
               <ShieldCheck className="w-3.5 h-3.5 text-sky-200" />
               <span>{coachData.ssbName}</span>
@@ -227,18 +227,6 @@ export default function TeacherAccountPage() {
               Pelatih
             </span>
           </span>
-
-          {/* Tombol Cepat Edit Profil */}
-          <button
-            onClick={() => {
-              setEditSection("biodata");
-              setIsEditModalOpen(true);
-            }}
-            className="mt-1 inline-flex items-center space-x-1.5 bg-white/20 hover:bg-white/30 active:scale-95 text-white text-xs font-bold px-3.5 py-1.5 rounded-xl border border-white/25 shadow-xs transition-all cursor-pointer backdrop-blur-xs"
-          >
-            <Pencil className="w-3 h-3" />
-            <span>Edit Data Profil</span>
-          </button>
         </div>
       </div>
 

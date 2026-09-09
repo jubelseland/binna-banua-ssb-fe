@@ -894,63 +894,76 @@ export default function CoachMateriPage() {
         </div>
       </div>
 
-      {/* SQUAD SELECTOR CARD (PERSIS ABSENSI) */}
+      {/* SQUAD SELECTOR CARD (COACH & STAFF) */}
       <div className="bg-white border-b border-slate-100 px-4 sm:px-5 py-2.5 shadow-2xs">
-        <div className="max-w-lg mx-auto flex items-center justify-between">
+        <div className="max-w-lg mx-auto w-full">
           {isStaff ? (
             <button
               type="button"
               onClick={() => setIsSquadModalOpen(true)}
-              className="flex items-center space-x-2.5 py-1.5 px-3 rounded-2xl bg-blue-50/70 hover:bg-blue-100/70 border border-blue-200/80 transition-all cursor-pointer group text-left min-w-0 flex-1 max-w-[280px] sm:max-w-xs"
+              className="w-full text-left bg-gradient-to-r from-blue-50/80 via-white to-blue-50/50 hover:from-blue-100/80 hover:to-blue-50 border border-blue-200/90 hover:border-blue-400 rounded-2xl p-2.5 sm:p-3 transition-all shadow-2xs hover:shadow-xs cursor-pointer group flex items-center justify-between gap-3"
             >
-              <div className="w-8 h-8 rounded-xl bg-[#0D47A1] text-white flex items-center justify-center flex-shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
-                <Users className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center space-x-1.5">
-                  <span className="text-xs font-black text-slate-900 tracking-tight">
+              <div className="flex items-center space-x-3 min-w-0 flex-1">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0D47A1] to-blue-600 text-white flex flex-col items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                  <Users className="w-4 h-4" />
+                  <span className="text-[8px] font-black tracking-wider uppercase opacity-90 -mt-0.5">
                     {currentSquad.ku}
                   </span>
-                  <span className="text-[11px] font-bold text-[#0D47A1] truncate">
-                    ({currentSquad.teamName})
-                  </span>
                 </div>
-                <p className="text-[10px] text-slate-500 font-medium truncate">
-                  {currentSquad.name}
-                </p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center space-x-1.5 mb-0.5">
+                    <span className="px-1.5 py-0.5 rounded-md bg-blue-100/70 border border-blue-200 text-[9px] font-extrabold text-[#0D47A1] flex items-center space-x-1">
+                      <Sparkles className="w-2.5 h-2.5 text-blue-600" />
+                      <span>Akses Staff</span>
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-medium truncate">
+                      • Ketuk untuk ganti skuad
+                    </span>
+                  </div>
+                  <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
+                    {currentSquad.ku} <span className="text-[#0D47A1] font-bold">({currentSquad.teamName})</span>
+                  </h3>
+                  <p className="text-[10px] text-slate-500 font-medium truncate">
+                    Pelatih: <span className="text-slate-700 font-semibold">{currentSquad.headCoach}</span> • {currentSquad.students.length} Siswa
+                  </p>
+                </div>
               </div>
-              <ChevronDown className="w-4 h-4 text-blue-600 group-hover:text-blue-800 transition-transform flex-shrink-0" />
+
+              <div className="flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-white group-hover:bg-[#0D47A1] text-[#0D47A1] group-hover:text-white border border-blue-200 text-[11px] font-bold transition-all shrink-0 shadow-2xs">
+                <span>Ganti</span>
+                <ChevronDown className="w-3.5 h-3.5 group-hover:translate-y-0.5 transition-transform" />
+              </div>
             </button>
           ) : (
-            <div className="flex items-center space-x-2.5 py-1.5 px-3 rounded-2xl bg-slate-50 border border-slate-200 text-left min-w-0 flex-1 max-w-[280px] sm:max-w-xs">
-              <div className="w-8 h-8 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center flex-shrink-0 font-bold text-xs">
-                {currentSquad.ku}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center space-x-1.5">
-                  <span className="text-xs font-black text-slate-900">
+            <div className="w-full bg-slate-50/80 border border-slate-200/90 rounded-2xl p-2.5 sm:p-3 shadow-2xs flex items-center justify-between gap-3">
+              <div className="flex items-center space-x-3 min-w-0 flex-1">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 text-white flex flex-col items-center justify-center shrink-0 shadow-xs">
+                  <Trophy className="w-3.5 h-3.5 text-amber-400 mb-0.5" />
+                  <span className="text-[9px] font-black tracking-tight leading-none text-white">
                     {currentSquad.ku}
                   </span>
-                  <span className="text-[11px] font-bold text-slate-600 truncate">
-                    ({currentSquad.teamName})
-                  </span>
                 </div>
-                <p className="text-[10px] text-slate-400 font-medium truncate">
-                  Pelatih: {currentSquad.headCoach}
-                </p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center space-x-1.5 mb-0.5">
+                    <span className="px-1.5 py-0.5 rounded-md bg-slate-200/70 border border-slate-300 text-[9px] font-extrabold text-slate-700 flex items-center space-x-1">
+                      <ShieldCheck className="w-2.5 h-2.5 text-slate-600" />
+                      <span>Skuad Binaan Anda</span>
+                    </span>
+                  </div>
+                  <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
+                    {currentSquad.ku} <span className="text-slate-600 font-bold">({currentSquad.teamName})</span>
+                  </h3>
+                  <p className="text-[10px] text-slate-500 font-medium truncate">
+                    Pelatih: <span className="text-slate-700 font-semibold">{currentSquad.headCoach}</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-1 px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-[10px] font-bold text-slate-600 shrink-0 shadow-2xs">
+                <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                <span>Pelatih Skuad</span>
               </div>
             </div>
-          )}
-
-          {isStaff ? (
-            <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-[10px] font-bold text-[#0D47A1] shadow-2xs flex-shrink-0 ml-2">
-              <Sparkles className="w-3 h-3 text-blue-600" />
-              <span>Akses Staff</span>
-            </span>
-          ) : (
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold flex-shrink-0 ml-2">
-              Pelatih Skuad
-            </span>
           )}
         </div>
       </div>
