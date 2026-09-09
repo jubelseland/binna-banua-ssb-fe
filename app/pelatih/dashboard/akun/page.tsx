@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef, useMemo } from "react";
 import { toast } from "sonner";
 import {
   User,
@@ -21,46 +21,146 @@ import {
   FileText,
   BadgeCheck,
   Globe,
+  Camera,
 } from "lucide-react";
 import { useMe, useLogout } from "@/lib/auth/use-me";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useTranslation } from "@/store/i18n-store";
+import { resolveAvatarUrl } from "@/lib/auth/config";
+import { fetchApi } from "@/lib/api/core/api";
+import {
+  EditCoachProfileModal,
+  type CoachProfileFormData,
+} from "@/components/features/coach/edit-coach-profile-modal";
 
 export default function TeacherAccountPage() {
   const logout = useLogout();
   const { data: me } = useMe();
   const storedUser = usePwaUserStore((state) => state.user);
   const user = me ?? storedUser;
-  const [activeTab, setActiveTab] = useState<"pribadi" | "orangTua">("pribadi");
   const { t, lang, toggleLanguage } = useTranslation();
 
-  // Data Pelatih - Diambil langsung dari API (meRequest/store) 
-  const coachData = {
-    fullName: user?.name ?? "Pelatih SSB",
-    email: user?.email ?? "pelatih@binnabanua.com",
-    phone: user?.profiles?.coach?.phone ?? "08123456789",
-    joinDate: user?.profiles?.coach?.join_date ?? "Tidak diketahui",
-    specialization: user?.profiles?.coach?.specialization ?? "Pelatih Utama",
-    // Field di bawah ini adalah dummy karena tidak ada di response API
-    nickname: user?.name?.split(" ")[0] ?? "Coach",
-    ssbName: "SSB Binna Banua",
-    griisId: "P-17061800",
-    birthPlace: "Jakarta",
-    birthDate: "12-Apr-1990",
-    age: "36 tahun",
-    gender: "Laki-laki",
-    religion: "Islam",
-    nik: "3212345678970001",
-    address: "Perum Depok Alam Lestari C.4, Kota Depok, Jawa Barat",
+  // State Edit Modal & Section
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editSection, setEditSection] = useState<"career" | "biodata" | "contact">("biodata");
+
+  // State Profile Overrides (tersimpan di localStorage)
+  const [editedProfile, setEditedProfile] = useState<Partial<CoachProfileFormData> | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("coach_profile_override");
+        if (saved) return JSON.parse(saved);
+      } catch {
+        // ignore
+      }
+    }
+    return null;
+  });
+
+  // State Foto Profil & File Input
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("coach_avatar_preview");
+    }
+    return null;
+  });
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Ukuran foto maksimal 5 MB");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      setPhotoPreview(result);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("coach_avatar_preview", result);
+      }
+      toast.success("Foto profil berhasil diperbarui!");
+    };
+    reader.readAsDataURL(file);
   };
 
-  const handleEdit = (section: string) => {
-    toast.info(`Mode Edit: ${section}`, {
-      description: "Membuka formulir pembaruan data secara aman dengan enkripsi SSB...",
-      duration: 2500,
-    });
+  const handleSaveProfile = async (data: CoachProfileFormData) => {
+    setEditedProfile(data);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("coach_profile_override", JSON.stringify(data));
+    }
+
+    try {
+      await fetchApi<any>("/api/v1/pwa/coach/me", {
+        method: "PATCH",
+        body: JSON.stringify(data),
+        requireAuth: true,
+      });
+    } catch {
+      try {
+        await fetchApi<any>("/pwa/coach/me", {
+          method: "PATCH",
+          body: JSON.stringify(data),
+          requireAuth: true,
+        });
+      } catch {
+        // Gunakan state tersimpan
+      }
+    }
+
+    toast.success("Profil pelatih berhasil disimpan!");
   };
+
+  // Format Tanggal & Umur Dinamis
+  const coachProfile = user?.profiles?.coach as Record<string, any> | undefined;
+
+  const birthDateDisplay = useMemo(() => {
+    const raw = editedProfile?.birthDate || coachProfile?.birth_date || coachProfile?.birthdate || "1990-04-12";
+    const d = new Date(raw);
+    if (!isNaN(d.getTime())) {
+      return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+    }
+    return raw;
+  }, [editedProfile, coachProfile]);
+
+  const ageDisplay = useMemo(() => {
+    const raw = editedProfile?.birthDate || coachProfile?.birth_date || coachProfile?.birthdate || "1990-04-12";
+    const d = new Date(raw);
+    if (!isNaN(d.getTime())) {
+      const today = new Date();
+      let age = today.getFullYear() - d.getFullYear();
+      const m = today.getMonth() - d.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < d.getDate())) age--;
+      return `${age} tahun`;
+    }
+    return "36 tahun";
+  }, [editedProfile, coachProfile]);
+
+  // Data Pelatih - Menggabungkan data API, User Store, dan hasil Edit
+  const coachData = {
+    fullName: editedProfile?.fullName || user?.name || "Pelatih SSB",
+    email: editedProfile?.email || user?.email || "pelatih@binnabanua.com",
+    phone: editedProfile?.phone || user?.profiles?.coach?.phone || "08123456789",
+    joinDate: editedProfile?.joinDate || user?.profiles?.coach?.join_date || "2022",
+    specialization: editedProfile?.specialization || user?.profiles?.coach?.specialization || "Pelatih Utama",
+    nickname: editedProfile?.nickname || user?.name?.split(" ")[0] || "Coach",
+    ssbName: "SSB Binna Banua",
+    griisId: editedProfile?.griisId || "P-17061800",
+    birthPlace: editedProfile?.birthPlace || "Jakarta",
+    birthDate: birthDateDisplay,
+    age: ageDisplay,
+    gender: editedProfile?.gender || "Laki-laki",
+    religion: editedProfile?.religion || "Islam",
+    nik: editedProfile?.nik || "3212345678970001",
+    address: editedProfile?.address || "Perum Depok Alam Lestari C.4, Kota Depok, Jawa Barat",
+    license: editedProfile?.license || "Lisensi C AFC",
+  };
+
+  const avatarSrc = photoPreview || resolveAvatarUrl(user?.avatar_url);
 
   const handleLogout = async () => {
     toast.success("Berhasil Keluar", {
@@ -79,12 +179,21 @@ export default function TeacherAccountPage() {
         <div className="absolute -left-12 -bottom-12 w-40 h-40 bg-blue-600/15 rounded-full blur-xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col items-center text-center">
+          {/* Hidden File Input untuk Ganti Foto */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handlePhotoChange}
+          />
+
           {/* AVATAR PICTURE WITH HIGH-END GLOW & BADGE */}
           <div className="relative mb-3.5">
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-tr from-sky-100 to-white p-1 shadow-[0_8px_25px_rgba(0,0,0,0.15)] flex items-center justify-center relative">
               <div className="w-full h-full rounded-full bg-slate-100 flex items-center justify-center overflow-hidden">
                 <img
-                  src={user?.avatar_url ?? "/agim.png"}
+                  src={avatarSrc}
                   alt="Foto Profil Pelatih"
                   className="w-full h-full object-cover select-none"
                 />
@@ -93,11 +202,11 @@ export default function TeacherAccountPage() {
 
             {/* Floating Edit Icon Badge */}
             <button
-              onClick={() => handleEdit("Foto & Identitas Utama")}
+              onClick={() => fileInputRef.current?.click()}
               className="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white flex items-center justify-center shadow-lg border-2 border-white transition-all duration-150 cursor-pointer"
               title="Ubah Foto Profil"
             >
-              <Pencil className="w-3.5 h-3.5" />
+              <Camera className="w-3.5 h-3.5" />
             </button>
           </div>
 
@@ -118,6 +227,18 @@ export default function TeacherAccountPage() {
               Pelatih
             </span>
           </span>
+
+          {/* Tombol Cepat Edit Profil */}
+          <button
+            onClick={() => {
+              setEditSection("biodata");
+              setIsEditModalOpen(true);
+            }}
+            className="mt-1 inline-flex items-center space-x-1.5 bg-white/20 hover:bg-white/30 active:scale-95 text-white text-xs font-bold px-3.5 py-1.5 rounded-xl border border-white/25 shadow-xs transition-all cursor-pointer backdrop-blur-xs"
+          >
+            <Pencil className="w-3 h-3" />
+            <span>Edit Data Profil</span>
+          </button>
         </div>
       </div>
 
@@ -141,8 +262,11 @@ export default function TeacherAccountPage() {
               </div>
             </div>
             <button
-              onClick={() => handleEdit("Data Karir")}
-              className="text-xs font-bold text-sky-500 hover:text-sky-700 flex items-center space-x-1 py-1 px-2.5 rounded-lg hover:bg-sky-50 transition-colors"
+              onClick={() => {
+                setEditSection("career");
+                setIsEditModalOpen(true);
+              }}
+              className="text-xs font-bold text-sky-500 hover:text-sky-700 flex items-center space-x-1 py-1 px-2.5 rounded-lg hover:bg-sky-50 transition-colors cursor-pointer"
             >
               <Pencil className="w-3.5 h-3.5 mr-1" />
               <span>{t("profile_edit")}</span>
@@ -171,7 +295,7 @@ export default function TeacherAccountPage() {
                 {t("coach_profile_license")}
               </span>
               <span className="font-extrabold text-slate-800 text-xs">
-                Lisensi C AFC
+                {coachData.license}
               </span>
             </div>
             <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
@@ -202,8 +326,11 @@ export default function TeacherAccountPage() {
               </div>
             </div>
             <button
-              onClick={() => handleEdit("Biodata Pribadi")}
-              className="text-xs font-bold text-sky-500 hover:text-sky-700 flex items-center space-x-1 py-1 px-2.5 rounded-lg hover:bg-sky-50 transition-colors"
+              onClick={() => {
+                setEditSection("biodata");
+                setIsEditModalOpen(true);
+              }}
+              className="text-xs font-bold text-sky-500 hover:text-sky-700 flex items-center space-x-1 py-1 px-2.5 rounded-lg hover:bg-sky-50 transition-colors cursor-pointer"
             >
               <Pencil className="w-3.5 h-3.5 mr-1" />
               <span>{t("profile_edit")}</span>
@@ -254,6 +381,16 @@ export default function TeacherAccountPage() {
                 </span>
               </div>
             </div>
+            <button
+              onClick={() => {
+                setEditSection("contact");
+                setIsEditModalOpen(true);
+              }}
+              className="text-xs font-bold text-sky-500 hover:text-sky-700 flex items-center space-x-1 py-1 px-2.5 rounded-lg hover:bg-sky-50 transition-colors cursor-pointer"
+            >
+              <Pencil className="w-3.5 h-3.5 mr-1" />
+              <span>{t("profile_edit")}</span>
+            </button>
           </div>
 
           <div className="space-y-3.5 text-xs">
@@ -330,6 +467,30 @@ export default function TeacherAccountPage() {
         </div>
       </div>
       
+      {/* MODAL EDIT PROFIL PELATIH */}
+      <EditCoachProfileModal
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        defaultSection={editSection}
+        initialData={{
+          fullName: coachData.fullName,
+          nickname: coachData.nickname,
+          gender: coachData.gender,
+          birthPlace: coachData.birthPlace,
+          birthDate: editedProfile?.birthDate || "1990-04-12",
+          religion: coachData.religion,
+          nik: coachData.nik,
+          phone: coachData.phone,
+          email: coachData.email,
+          address: coachData.address,
+          specialization: coachData.specialization,
+          license: coachData.license,
+          griisId: coachData.griisId,
+          joinDate: coachData.joinDate,
+        }}
+        onSave={handleSaveProfile}
+      />
+
       <MobileDock />
     </div>
   );

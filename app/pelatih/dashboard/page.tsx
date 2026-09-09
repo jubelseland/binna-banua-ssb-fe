@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { 
   Bell, 
@@ -14,9 +14,13 @@ import {
   TrendingUp,
   MapPin,
   BarChart3,
-  Calendar
+  Calendar,
+  ArrowLeft,
+  ChevronRight
 } from "lucide-react";
 import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
+import { useSessionMaterial } from "@/lib/api/materials/use-materials";
+import { MateriDetailView } from "@/components/features/materi/materi-detail-view";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { toast } from "sonner";
@@ -27,6 +31,15 @@ export default function TeacherDashboardPage() {
   const user = usePwaUserStore((state) => state.user);
   const userName = user?.name || "Budi Wijaya";
   const { t } = useTranslation();
+
+  // State untuk melihat detail materi latihan
+  const [selectedMateriSchedule, setSelectedMateriSchedule] = useState<any | null>(null);
+
+  // Ambil detail materi untuk sesi yang dipilih
+  const { data: materialDetail, isLoading: isMaterialLoading } = useSessionMaterial(
+    selectedMateriSchedule?.id,
+    { title: selectedMateriSchedule?.notes || undefined }
+  );
 
   // Ambil jadwal mulai dari hari ini ke depan
   const today = new Date();
@@ -41,14 +54,65 @@ export default function TeacherDashboardPage() {
   const closestDate = rawSchedules.length > 0 ? rawSchedules[0].session_date : null;
   
   // Filter jadwal agar hanya menampilkan jadwal di tanggal terdekat tersebut
-  const schedules = closestDate 
-    ? rawSchedules.filter(sch => sch.session_date === closestDate) 
+  const schedules: any[] = closestDate 
+    ? (rawSchedules as any[]).filter((sch: any) => sch.session_date === closestDate) 
     : [];
 
   // Teks judul untuk UI
   const isToday = closestDate === todayDate;
   const scheduleTitle = isToday ? t("dash_today_schedule") : closestDate ? `${t("coach_dash_schedule_title")} (${new Date(closestDate).toLocaleDateString('id-ID', {day: 'numeric', month: 'short'})})` : t("coach_dash_schedule_title");
 
+  // Jika sedang membuka detail materi dari jadwal
+  if (selectedMateriSchedule) {
+    const rawDate = selectedMateriSchedule.session_date ? new Date(selectedMateriSchedule.session_date) : new Date();
+    const dayName = !isNaN(rawDate.getTime()) ? rawDate.toLocaleDateString("id-ID", { weekday: "long" }) : "Hari Latihan";
+    const fullDate = !isNaN(rawDate.getTime()) ? rawDate.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : "";
+    const sessionTime = selectedMateriSchedule.start_time && selectedMateriSchedule.end_time 
+      ? `${selectedMateriSchedule.start_time.substring(0, 5)} - ${selectedMateriSchedule.end_time.substring(0, 5)} WIB`
+      : selectedMateriSchedule.start_time 
+      ? `${selectedMateriSchedule.start_time.substring(0, 5)} WIB` 
+      : "15:30 - 17:30 WIB";
+
+    return (
+      <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
+        {/* HEADER UTAMA DETAIL MATERI */}
+        <div className="bg-white px-4 sm:px-5 pt-5 pb-3.5 sticky top-0 z-30 shadow-xs border-b border-slate-100 transition-all">
+          <div className="flex items-center space-x-2.5 sm:space-x-3.5 min-w-0 flex-1">
+            <button
+              onClick={() => setSelectedMateriSchedule(null)}
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all shadow-xs cursor-pointer flex-shrink-0"
+              aria-label="Kembali"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-tight whitespace-nowrap">
+                Detail Materi Latihan
+              </h1>
+            </div>
+          </div>
+        </div>
+
+        {/* DETAIL CONTENT (UI PERSIS DENGAN SISWA) */}
+        <MateriDetailView
+          session={{
+            id: selectedMateriSchedule.id,
+            materi: selectedMateriSchedule.notes || "Materi Latihan Reguler",
+            dayName,
+            fullDate,
+            time: sessionTime,
+            location: selectedMateriSchedule.location || "Lapangan Utama SSB Binna Banua",
+            coach: selectedMateriSchedule.coach?.name || userName,
+            ku: selectedMateriSchedule.batch?.name || "KU-15 / KU-17",
+          }}
+          material={materialDetail}
+          isLoading={isMaterialLoading}
+        />
+
+        <MobileDock />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
@@ -229,9 +293,17 @@ export default function TeacherDashboardPage() {
                 <span className="text-[11px] font-medium text-slate-500 mt-1 max-w-[220px]">
                   {t("coach_dash_free_time_desc")}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => router.push("/pelatih/materi")}
+                  className="mt-3.5 inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-all cursor-pointer shadow-xs"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Lihat Kurikulum Materi</span>
+                </button>
               </div>
             ) : (
-              schedules.map((schedule, idx) => {
+              schedules.map((schedule: any, idx: number) => {
                 const themes = [
                   { wrapper: "bg-blue-50", dot: "bg-blue-500", text: "text-blue-700", border: "border-blue-100" },
                   { wrapper: "bg-orange-50", dot: "bg-orange-500", text: "text-orange-700", border: "border-orange-100" },
@@ -262,6 +334,27 @@ export default function TeacherDashboardPage() {
                       <div className="flex items-center">
                         <Users className="w-3 h-3 mr-1 text-slate-400" /> 18 {t("coach_dash_players")}
                       </div>
+                    </div>
+
+                    {/* Tombol Lihat Detail Materi Latihan */}
+                    <div className="mt-3 pt-2.5 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMateriSchedule(schedule)}
+                        className="w-full text-left flex items-center text-slate-700 font-semibold hover:text-blue-700 bg-blue-50/50 hover:bg-blue-50 border border-blue-100/80 rounded-xl p-2.5 transition-colors cursor-pointer group text-xs"
+                      >
+                        <BookOpen className="w-4 h-4 text-blue-500 mr-2 flex-shrink-0" />
+                        <span className="flex-1 min-w-0">
+                          Materi:{" "}
+                          <strong className="text-blue-700 underline decoration-blue-300 underline-offset-2">
+                            {schedule.notes || "Materi Latihan Reguler"}
+                          </strong>
+                        </span>
+                        <span className="text-[11px] font-bold text-blue-600 mr-1 flex items-center gap-0.5">
+                          Lihat detail
+                          <ChevronRight className="w-3.5 h-3.5 text-blue-500" />
+                        </span>
+                      </button>
                     </div>
                   </div>
                 );

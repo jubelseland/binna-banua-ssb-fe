@@ -3,28 +3,131 @@ import { type GetSchedulesParams, type ScheduleResponse } from "./schedules.sche
 
 export const schedulesService = {
   /**
-   * Mengambil daftar jadwal (schedules) dari server.
-   * Mendukung filter berdasarkan parameter seperti rentang tanggal dan sort.
+   * Mengambil daftar sesi / jadwal pelatih dari server (/pwa/coach/sessions).
+   * Mendukung filter seperti rentang tanggal (date_from, date_to), sort, batch_id, scope, dll.
    */
-  getSchedules: async (params?: GetSchedulesParams) => {
-    // Bangun URL dengan query string (jika ada)
-    const url = new URL("/api/v1/schedules", "http://localhost"); // host dummy untuk membantu build query
-    
-    if (params) {
-      if (params.page) url.searchParams.append("page", params.page.toString());
-      if (params.per_page) url.searchParams.append("per_page", params.per_page.toString());
-      if (params.sort) url.searchParams.append("sort", params.sort);
-      if (params.batch_id) url.searchParams.append("batch_id", params.batch_id);
-      if (params.date_from) url.searchParams.append("date_from", params.date_from);
-      if (params.date_to) url.searchParams.append("date_to", params.date_to);
+  getCoachSessions: async (params?: GetSchedulesParams | Record<string, any>) => {
+    let query = "";
+    if (params && Object.keys(params).length > 0) {
+      const search = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") {
+          search.append(k, String(v));
+        }
+      });
+      const qs = search.toString();
+      if (qs) query = `?${qs}`;
     }
 
-    // Ekstrak relative path beserta query string
-    const endpoint = `${url.pathname}${url.search}`;
+    // Prioritas 1: /pwa/coach/sessions
+    try {
+      return await fetchApi<any>(`/pwa/coach/sessions${query}`, {
+        method: "GET",
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      // Prioritas 2: /api/v1/pwa/coach/sessions
+      try {
+        return await fetchApi<any>(`/api/v1/pwa/coach/sessions${query}`, {
+          method: "GET",
+          requireAuth: true,
+        });
+      } catch {
+        // Prioritas 3: /api/pwa/coach/sessions
+        try {
+          return await fetchApi<any>(`/api/pwa/coach/sessions${query}`, {
+            method: "GET",
+            requireAuth: true,
+          });
+        } catch {
+          // Fallback legacy: /api/v1/schedules
+          try {
+            return await fetchApi<ScheduleResponse>(`/api/v1/schedules${query}`, {
+              method: "GET",
+              requireAuth: true,
+            });
+          } catch {
+            throw err;
+          }
+        }
+      }
+    }
+  },
 
-    return fetchApi<ScheduleResponse>(endpoint, {
-      method: "GET",
-      requireAuth: true,
-    });
+  /**
+   * Membuka sesi latihan dan mengaktifkan presensi siswa (/pwa/coach/sessions/:id/open).
+   */
+  openSession: async (sessionId: string) => {
+    try {
+      return await fetchApi<any>(`/pwa/coach/sessions/${sessionId}/open`, {
+        method: "POST",
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/open`, {
+          method: "POST",
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>(`/pwa/coach/sessions/${sessionId}/start`, {
+            method: "POST",
+            requireAuth: true,
+          });
+        } catch {
+          try {
+            return await fetchApi<any>(`/api/v1/schedules/${sessionId}/open`, {
+              method: "POST",
+              requireAuth: true,
+            });
+          } catch {
+            throw err;
+          }
+        }
+      }
+    }
+  },
+
+  /**
+   * Menyelesaikan dan menutup sesi latihan (/pwa/coach/sessions/:id/close).
+   */
+  closeSession: async (sessionId: string) => {
+    try {
+      return await fetchApi<any>(`/pwa/coach/sessions/${sessionId}/close`, {
+        method: "POST",
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/close`, {
+          method: "POST",
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>(`/pwa/coach/sessions/${sessionId}/finish`, {
+            method: "POST",
+            requireAuth: true,
+          });
+        } catch {
+          try {
+            return await fetchApi<any>(`/api/v1/schedules/${sessionId}/close`, {
+              method: "POST",
+              requireAuth: true,
+            });
+          } catch {
+            throw err;
+          }
+        }
+      }
+    }
+  },
+
+  /**
+   * Alias kompatibilitas mundur untuk getCoachSessions.
+   */
+  getSchedules: async (params?: GetSchedulesParams | Record<string, any>) => {
+    return schedulesService.getCoachSessions(params);
   },
 };

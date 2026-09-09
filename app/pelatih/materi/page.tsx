@@ -4,6 +4,8 @@ import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
+import { useSessionMaterial } from "@/lib/api/materials/use-materials";
+import { MateriDetailView } from "@/components/features/materi/materi-detail-view";
 import {
   ArrowLeft,
   BookOpen,
@@ -135,6 +137,14 @@ export default function CoachMateriPage() {
   const [filterScope, setFilterScope] = useState<FilterScope>("all");
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // State untuk melihat detail materi
+  const [selectedMaterial, setSelectedMaterial] = useState<TrainingMaterial | null>(null);
+
+  const { data: materialDetail, isLoading: isMaterialLoading } = useSessionMaterial(
+    selectedMaterial?.id,
+    { title: selectedMaterial?.title }
+  );
 
   const [currentWeekMonday, setCurrentWeekMonday] = useState<Date>(() => getMondayOfWeek(new Date()));
   const [currentMonthDate, setCurrentMonthDate] = useState<Date>(() => {
@@ -416,6 +426,48 @@ export default function CoachMateriPage() {
     return groupedSections.reduce((acc, g) => acc + g.items.length, 0);
   }, [groupedSections]);
 
+  if (selectedMaterial) {
+    return (
+      <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
+        {/* HEADER UTAMA DETAIL MATERI */}
+        <div className="bg-white px-4 sm:px-5 pt-5 pb-3.5 sticky top-0 z-30 shadow-xs border-b border-slate-100 transition-all">
+          <div className="flex items-center space-x-2.5 sm:space-x-3.5 min-w-0 flex-1 max-w-lg mx-auto w-full">
+            <button
+              onClick={() => setSelectedMaterial(null)}
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all shadow-xs cursor-pointer flex-shrink-0"
+              aria-label="Kembali"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-tight whitespace-nowrap">
+                Detail Materi Latihan
+              </h1>
+            </div>
+          </div>
+        </div>
+
+        {/* DETAIL CONTENT (UI SAMA PERSIS DENGAN SISWA) */}
+        <MateriDetailView
+          session={{
+            id: selectedMaterial.id,
+            materi: selectedMaterial.title,
+            dayName: selectedMaterial.dayName ? selectedMaterial.dayName.replace(/^Hari\s+/i, "") : "Hari Latihan",
+            fullDate: selectedMaterial.dateStr || "Sesi Reguler",
+            time: "15:30 - 17:30 WIB",
+            location: "Lapangan Utama SSB Binna Banua",
+            coach: "Coach SSB",
+            ku: "KU-15 & KU-17",
+          }}
+          material={materialDetail}
+          isLoading={isMaterialLoading}
+        />
+
+        <MobileDock />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
       {/* HEADER UTAMA */}
@@ -628,6 +680,7 @@ export default function CoachMateriPage() {
                   {group.items.map((item) => (
                     <div
                       key={item.id}
+                      onClick={() => setSelectedMaterial(item)}
                       className="bg-white border border-slate-100 hover:border-sky-300 active:border-sky-500 active:ring-2 active:ring-sky-100 active:bg-sky-50/25 p-4 sm:p-5 rounded-2xl sm:rounded-3xl shadow-[0_2px_12px_rgba(0,0,0,0.02)] hover:shadow-xs active:scale-[0.99] transition-all cursor-pointer group flex items-start space-x-3.5 select-none"
                     >
                       <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center flex-shrink-0 group-hover:bg-sky-100/80 group-active:scale-105 transition-all mt-0.5">
@@ -644,6 +697,9 @@ export default function CoachMateriPage() {
                         <h4 className="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-slate-900 group-active:text-sky-700 leading-snug transition-colors">
                           {item.title}
                         </h4>
+                      </div>
+                      <div className="flex-shrink-0 self-center">
+                        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-sky-600 transition-colors" />
                       </div>
                     </div>
                   ))}
