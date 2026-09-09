@@ -1,5 +1,5 @@
 import React from "react";
-import { Award, ChevronRight, MapPin, Trophy, Users } from "lucide-react";
+import { Award, ChevronRight, MapPin, Medal, Trophy, Users } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import { getAchievementLabelKey } from "@/lib/api/tournaments/tournaments.catalog";
 import type { TournamentResult } from "@/lib/api/tournaments/tournaments.catalog";
@@ -25,63 +25,71 @@ interface TurnamenCardProps {
 
 export function TurnamenCard({ item, onClick }: TurnamenCardProps) {
   const { t } = useTranslation();
-  const isGold = item.achievementType === "gold";
-  const badgeStyle = isGold
-    ? "bg-amber-50 text-amber-800 border-amber-200/80"
-    : item.achievementType === "silver"
-      ? "bg-slate-100 text-slate-700 border-slate-200"
-      : "bg-sky-50 text-sky-700 border-sky-100";
-  const iconBg = isGold
-    ? "bg-amber-50 text-amber-500 border-amber-200"
-    : "bg-slate-100 text-slate-600 border-slate-200";
+  const isSilver = item.achievementType === "silver";
+  const isBronze = item.achievementType === "bronze";
+
+  const rail = isSilver
+    ? "from-slate-300 to-slate-500"
+    : isBronze
+      ? "from-amber-300 to-amber-700"
+      : "from-sky-300 to-sky-600";
+  const iconWrap = isSilver
+    ? "bg-linear-to-br from-slate-50 to-slate-200 text-slate-600 ring-1 ring-slate-300/70"
+    : isBronze
+      ? "bg-linear-to-br from-amber-50 to-orange-200 text-amber-800 ring-1 ring-amber-300/70"
+      : "bg-linear-to-br from-sky-50 to-sky-100 text-sky-700 ring-1 ring-sky-200";
+  const badge = isSilver
+    ? "bg-slate-800 text-white"
+    : isBronze
+      ? "bg-amber-800 text-white"
+      : "bg-sky-700 text-white";
 
   return (
-    <div
+    <button
+      type="button"
       onClick={() => onClick?.(item)}
-      className="bg-white border border-slate-100 hover:border-slate-200 p-4 sm:p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.02)] flex items-center justify-between transition-all group cursor-pointer"
+      className="relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-[0_12px_30px_rgba(15,23,42,0.1)]"
     >
-      <div className="flex items-center space-x-3.5 flex-1 pr-3 min-w-0">
-        <div
-          className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border ${iconBg}`}
+      <span className={`absolute inset-y-0 left-0 w-1.5 bg-linear-to-b ${rail}`} />
+
+      <div
+        className={`ml-1.5 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${iconWrap}`}
+      >
+        {isSilver || isBronze ? (
+          <Medal className="h-7 w-7" aria-hidden />
+        ) : (
+          <Award className="h-7 w-7" aria-hidden />
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+            {item.ku}
+          </span>
+          <span className="truncate text-[11px] text-slate-400">{item.date}</span>
+        </div>
+
+        <h3 className="mt-1 truncate text-sm font-bold tracking-tight text-slate-900">
+          {item.title}
+        </h3>
+        <p className="mt-0.5 truncate text-[11px] text-slate-500">
+          {t("student_tourney_team")}:{" "}
+          <span className="font-medium text-slate-700">{item.teamName}</span>
+        </p>
+
+        <span
+          className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge}`}
         >
-          {isGold ? (
-            <Trophy className="w-6 h-6" aria-hidden />
-          ) : (
-            <Award className="w-6 h-6" aria-hidden />
-          )}
-        </div>
-
-        <div className="flex flex-col min-w-0">
-          <div className="flex items-center gap-1.5">
-            <span className="bg-slate-100 text-slate-700 font-semibold text-[10px] px-2 py-0.5 rounded-md shrink-0">
-              {item.ku}
-            </span>
-            <span className="text-[11px] font-normal text-slate-400 truncate">
-              {item.date}
-            </span>
-          </div>
-
-          <h3 className="text-sm sm:text-base font-bold text-slate-800 mt-1 group-hover:text-sky-600 transition-colors truncate">
-            {item.title}
-          </h3>
-          <p className="text-xs text-slate-500 font-normal truncate mt-0.5">
-            {t("student_tourney_team")}:{" "}
-            <span className="text-slate-700 font-medium">{item.teamName}</span>
-          </p>
-
-          <div className="mt-2">
-            <span className={`inline-block text-[11px] font-semibold px-2.5 py-1 rounded-xl border ${badgeStyle}`}>
-              {t(getAchievementLabelKey(item.achievementType))}
-            </span>
-          </div>
-        </div>
+          <Medal className="h-3 w-3" aria-hidden />
+          {t(getAchievementLabelKey(item.achievementType))}
+        </span>
       </div>
 
-      <div className="flex items-center space-x-0.5 text-xs font-semibold text-slate-400 group-hover:text-sky-600 transition-colors shrink-0">
-        <span>{t("student_tourney_detail")}</span>
-        <ChevronRight className="w-4 h-4" />
-      </div>
-    </div>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
+        <ChevronRight className="h-4 w-4" />
+      </span>
+    </button>
   );
 }
 
@@ -92,7 +100,7 @@ export function ChampionCard({ item, onClick }: TurnamenCardProps) {
     <button
       type="button"
       onClick={() => onClick?.(item)}
-      className="relative w-full overflow-hidden rounded-2xl text-left cursor-pointer h-[132px]"
+      className="relative h-[132px] w-full overflow-hidden rounded-2xl text-left"
     >
       <img
         src="/images/maskot/header.png"
@@ -128,7 +136,7 @@ export function ChampionCard({ item, onClick }: TurnamenCardProps) {
         </span>
       </div>
 
-      <span className="absolute bottom-2.5 right-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white text-slate-900">
+      <span className="absolute right-2.5 bottom-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white text-slate-900">
         <ChevronRight className="h-3.5 w-3.5" />
       </span>
     </button>

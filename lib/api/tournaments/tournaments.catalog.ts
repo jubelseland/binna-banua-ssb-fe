@@ -18,6 +18,6 @@ export function summarizeTournamentRecord(items: TournamentRecord[]) {
   return {
     juara1: items.filter((item) => item.achievementType === "gold").length,
     prestasi: items.filter((item) => item.achievementType !== "participation").length,
-    matches: items.reduce((sum, item) => sum + (item.matches ?? 0), 0),
+    juara2: items.filter((item) => item.achievementType === "silver").length,
   };
 }

@@ -83,7 +83,7 @@ export default function MerchandiseDetailPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8f7ff] pb-28">
+    <div className="min-h-screen bg-[#f8f7ff] pb-8">
       <div className="sticky top-0 z-30 bg-[#f8f7ff]/90 backdrop-blur-md px-4 py-3 flex items-center justify-between">
         <button
           onClick={() => router.back()}

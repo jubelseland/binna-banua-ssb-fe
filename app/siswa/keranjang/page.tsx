@@ -55,7 +55,7 @@ export default function CartPage() {
   };
 
   return (
-    <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-28">
+    <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-8">
       <div className="bg-[#f8f7ff]/90 backdrop-blur-md px-4 pt-6 pb-3 sticky top-0 z-30 flex items-center justify-between">
         <button onClick={() => router.back()} className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow-sm active:scale-95 transition">
           <ArrowLeft className="w-5 h-5 text-slate-700" />

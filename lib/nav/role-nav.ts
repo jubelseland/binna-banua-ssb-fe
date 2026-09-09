@@ -64,6 +64,14 @@ export function getDockTabs(role: UserRole): DockTab[] {
   ];
 }
 
+const STUDENT_DOCK_ROUTES = new Set(["/siswa/dashboard", "/siswa/lainnya"]);
+
+export function shouldShowMobileDock(pathname: string, role: UserRole) {
+  if (role !== "student") return true;
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  return STUDENT_DOCK_ROUTES.has(normalized);
+}
+
 export function isDockTabActive(tab: DockTab, pathname: string) {
   if (tab.id === "akun") return pathname.includes("/akun");
   if (tab.id === "jadwal") return pathname.includes("/jadwal");
