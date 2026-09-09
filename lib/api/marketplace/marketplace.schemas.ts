@@ -220,3 +220,103 @@ export type MarketplaceOrderItem = z.infer<typeof marketplaceOrderItemSchema>;
 export type MarketplaceOrder = z.infer<typeof marketplaceOrderSchema>;
 export type MarketplaceOrderResponse = z.infer<typeof marketplaceOrderResponseSchema>;
 export type MarketplaceOrderListResponse = z.infer<typeof marketplaceOrderListResponseSchema>;
+
+export const marketplaceCartItemSchema = z
+  .object({
+    id: idSchema,
+    marketplace_product_id: idSchema.optional(),
+    product_id: idSchema.optional(),
+    marketplace_product_variant_id: idSchema.optional(),
+    variant_id: idSchema.optional(),
+    marketplace_product_variant_size_id: idSchema.optional(),
+    variant_size_id: idSchema.optional(),
+    quantity: z.number().optional().default(1),
+    price: moneySchema.optional(),
+    unit_price: moneySchema.optional(),
+    product: z
+      .object({
+        id: idSchema.optional(),
+        image_path: z.string().nullable().optional(),
+        name: localizedTextSchema.optional(),
+        price: moneySchema.optional(),
+      })
+      .passthrough()
+      .optional(),
+    variant: z
+      .object({
+        id: idSchema.optional(),
+        image_path: z.string().nullable().optional(),
+        name: z.string().nullable().optional(),
+      })
+      .passthrough()
+      .optional(),
+    variant_size: z
+      .object({
+        id: idSchema.optional(),
+        size: z.string().optional(),
+        price: moneySchema.optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
+
+export const marketplaceCartSchema = z
+  .object({
+    id: idSchema.optional(),
+    tenant_id: idSchema.optional(),
+    user_id: idSchema.optional(),
+    status: z.string().optional(),
+    items: z.array(marketplaceCartItemSchema).optional().default([]),
+  })
+  .passthrough();
+
+export const marketplaceCartResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: marketplaceCartSchema.nullable().optional(),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export const addMarketplaceCartItemPayloadSchema = z.object({
+  product_id: z.string().min(1),
+  variant_id: z.string().min(1).optional(),
+  variant_size_id: z.string().min(1).optional(),
+  quantity: z.number().int().positive(),
+});
+
+export const marketplaceFavoriteListResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: z.array(z.unknown()).nullable().optional().default([]),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export const marketplaceQrisResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: z
+      .object({
+        photo_qris: z.string().nullable().optional(),
+        qris_url: z.string().nullable().optional(),
+        image_url: z.string().nullable().optional(),
+        image_path: z.string().nullable().optional(),
+      })
+      .passthrough()
+      .nullable()
+      .optional(),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export type MarketplaceCartItem = z.infer<typeof marketplaceCartItemSchema>;
+export type MarketplaceCart = z.infer<typeof marketplaceCartSchema>;
+export type MarketplaceCartResponse = z.infer<typeof marketplaceCartResponseSchema>;
+export type AddMarketplaceCartItemPayload = z.infer<typeof addMarketplaceCartItemPayloadSchema>;
+export type MarketplaceFavoriteListResponse = z.infer<typeof marketplaceFavoriteListResponseSchema>;
+export type MarketplaceQrisResponse = z.infer<typeof marketplaceQrisResponseSchema>;

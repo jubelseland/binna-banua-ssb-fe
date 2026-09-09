@@ -5,8 +5,6 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Heart, ReceiptText, ShoppingCart, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
-import { useCartStore } from "@/store/cart-store";
-import { useWishlistStore } from "@/store/wishlist-store";
 import { useTranslation } from "@/store/i18n-store";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import type { MerchProduct } from "@/lib/data/merchandise";
@@ -21,11 +19,14 @@ import {
 } from "@/components/features/filters/price-range-filter";
 import { ScrambleText } from "@/components/ui/scramble-text";
 import {
+  useMarketplaceCart,
   useMarketplaceCategories,
+  useMarketplaceFavorites,
   useMarketplaceOrders,
   useMarketplaceProducts,
+  useToggleMarketplaceFavorite,
 } from "@/lib/api/marketplace/use-marketplace";
-import { countWaitingOrders } from "@/lib/api/marketplace/marketplace.catalog";
+import { countWaitingOrders, getCartQuantity } from "@/lib/api/marketplace/marketplace.catalog";
 import { ProductGrid, ProductGridSkeleton } from "./_components/product-grid";
 import { AddToCartSheet } from "./_components/add-to-cart-sheet";
 import { formatPrice } from "./_utils/format-price";
@@ -39,9 +40,6 @@ import {
 export default function MerchandisePage() {
   const router = useRouter();
   const { t, lang } = useTranslation();
-  const { getTotalItems } = useCartStore();
-  const totalItems = getTotalItems();
-
   const [q, setQ] = useState("");
   const debouncedQ = useDebounce(q, 550);
   const [cat, setCat] = useState("all");
@@ -49,9 +47,6 @@ export default function MerchandisePage() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [priceRange, setPriceRange] = useState<PriceRangeValue | null>(null);
   const [draftRange, setDraftRange] = useState<PriceRangeValue | null>(null);
-  const wishlistToggle = useWishlistStore((s) => s.toggle);
-  const wishlistCount = useWishlistStore((s) => s.count)();
-  const wishlistHas = useWishlistStore((s) => s.has);
 
   const { data: categories = [] } = useMarketplaceCategories();
   const { data: products = [], isLoading } = useMarketplaceProducts({
@@ -59,7 +54,13 @@ export default function MerchandisePage() {
     categoryId: cat === "all" ? undefined : cat,
   });
   const { data: orders = [] } = useMarketplaceOrders();
+  const { data: favorites = [] } = useMarketplaceFavorites();
+  const { data: cart } = useMarketplaceCart();
+  const toggleFavorite = useToggleMarketplaceFavorite();
   const waitingOrderCount = countWaitingOrders(orders);
+  const favoriteIds = useMemo(() => new Set(favorites.map((item) => item.id)), [favorites]);
+  const wishlistCount = favoriteIds.size;
+  const totalItems = getCartQuantity(cart);
 
   const pills = useMemo(
     () => toCategoryPills(categories, lang, lang === "en" ? "All" : "Semua"),
@@ -89,12 +90,21 @@ export default function MerchandisePage() {
   }, [bounds, lang, t]);
 
   const toggleFav = (id: string) => {
-    const wasFav = wishlistHas(id);
-    wishlistToggle(id);
-    toast.success(wasFav ? "Dihapus dari favorit" : "Ditambah ke favorit", {
-      description: cards.find((p) => p.id === id)?.shortName,
-      duration: 1500,
-    });
+    const wasFav = favoriteIds.has(id) || Boolean(products.find((item) => item.id === id)?.is_favorite);
+    toggleFavorite.mutate(
+      { productId: id, favorite: wasFav },
+      {
+        onSuccess: () => {
+          toast.success(wasFav ? "Dihapus dari favorit" : "Ditambah ke favorit", {
+            description: cards.find((p) => p.id === id)?.shortName,
+            duration: 1500,
+          });
+        },
+        onError: (error) => {
+          toast.error(error instanceof Error ? error.message : "Gagal mengubah favorit");
+        },
+      },
+    );
   };
 
   const handleAdd = (p: MerchProduct) => {
@@ -244,7 +254,7 @@ export default function MerchandisePage() {
           <>
             <ProductGrid
               products={cards}
-              isFav={wishlistHas}
+              isFav={(id) => favoriteIds.has(id) || Boolean(products.find((item) => item.id === id)?.is_favorite)}
               onToggleFav={toggleFav}
               onAdd={handleAdd}
               onOpen={(id) => router.push(`/siswa/merchandise/${id}`)}

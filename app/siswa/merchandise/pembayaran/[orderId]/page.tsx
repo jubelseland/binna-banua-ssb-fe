@@ -23,11 +23,13 @@ import {
   getOrderItemSubtotal,
   getOrderQrisSrc,
   getOrderTotal,
+  getQrisPhotoUrl,
   normalizeOrderStatus,
 } from "@/lib/api/marketplace/marketplace.catalog";
 import {
   useCancelMarketplaceOrder,
   useMarketplaceOrder,
+  useMarketplaceQris,
 } from "@/lib/api/marketplace/use-marketplace";
 import { ProductImage } from "@/components/features/merchandise/product-image";
 
@@ -42,7 +44,10 @@ export default function MerchandisePaymentPage() {
 
   const phase = normalizeOrderStatus(order?.status);
   const total = getOrderTotal(order);
-  const qrisSrc = getOrderQrisSrc(order);
+  const { data: qris } = useMarketplaceQris(
+    Boolean(order) && phase === "waiting",
+  );
+  const qrisSrc = getQrisPhotoUrl(qris) || getOrderQrisSrc(order);
 
   const copyAmount = async () => {
     try {
@@ -75,7 +80,9 @@ export default function MerchandisePaymentPage() {
         >
           <ArrowLeft className="w-5 h-5 text-slate-700" />
         </button>
-        <h1 className="text-[16px] font-bold text-slate-900">{t("student_merch_pay_title")}</h1>
+        <h1 className="text-[16px] font-bold text-slate-900">
+          {t("student_merch_pay_title")}
+        </h1>
         <div className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-[#4f46e5] shadow-sm">
           <ScanLine className="w-5 h-5" />
         </div>
@@ -87,8 +94,12 @@ export default function MerchandisePaymentPage() {
         ) : !order ? (
           <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm p-8 text-center">
             <XCircle className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-            <h2 className="text-base font-black text-slate-800">{t("student_merch_pay_missing")}</h2>
-            <p className="text-sm text-slate-500 mt-1 leading-relaxed">{t("student_merch_pay_missing_desc")}</p>
+            <h2 className="text-base font-black text-slate-800">
+              {t("student_merch_pay_missing")}
+            </h2>
+            <p className="text-sm text-slate-500 mt-1 leading-relaxed">
+              {t("student_merch_pay_missing_desc")}
+            </p>
             <button
               onClick={() => router.push("/siswa/merchandise")}
               className="mt-5 h-11 px-6 rounded-full bg-[#4f46e5] text-white text-sm font-bold active:scale-95"
@@ -128,9 +139,15 @@ export default function MerchandisePaymentPage() {
                 <div className="w-16 h-16 mx-auto rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center">
                   <ShieldCheck className="w-8 h-8 text-emerald-600" />
                 </div>
-                <h2 className="text-lg font-black text-slate-900">{t("student_merch_pay_paid")}</h2>
-                <p className="text-sm text-slate-500 leading-relaxed">{t("student_merch_pay_paid_desc")}</p>
-                <p className="text-2xl font-black text-[#4f46e5]">{formatMerchPrice(total, lang)}</p>
+                <h2 className="text-lg font-black text-slate-900">
+                  {t("student_merch_pay_paid")}
+                </h2>
+                <p className="text-sm text-slate-500 leading-relaxed">
+                  {t("student_merch_pay_paid_desc")}
+                </p>
+                <p className="text-2xl font-black text-[#4f46e5]">
+                  {formatMerchPrice(total, lang)}
+                </p>
                 <button
                   onClick={() => router.push("/siswa/merchandise")}
                   className="w-full h-[52px] rounded-full bg-[#4f46e5] text-white font-bold text-sm active:scale-[0.98]"
@@ -140,7 +157,9 @@ export default function MerchandisePaymentPage() {
               </div>
             ) : phase === "cancelled" ? (
               <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm p-6 text-center space-y-3">
-                <h2 className="text-lg font-black text-slate-900">{t("student_merch_pay_cancelled")}</h2>
+                <h2 className="text-lg font-black text-slate-900">
+                  {t("student_merch_pay_cancelled")}
+                </h2>
                 <button
                   onClick={() => router.push("/siswa/merchandise")}
                   className="w-full h-[52px] rounded-full bg-slate-900 text-white font-bold text-sm active:scale-[0.98]"
@@ -155,7 +174,9 @@ export default function MerchandisePaymentPage() {
                     <p className="text-[10px] font-bold tracking-[0.18em] uppercase text-[#4f46e5]">
                       SSB Store · QRIS
                     </p>
-                    <p className="text-xs text-slate-500 mt-1">{t("student_merch_pay_amount")}</p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {t("student_merch_pay_amount")}
+                    </p>
                     <p className="text-[28px] leading-none font-black text-slate-950 mt-1">
                       {formatMerchPrice(total, lang)}
                     </p>
@@ -164,8 +185,14 @@ export default function MerchandisePaymentPage() {
                     onClick={copyAmount}
                     className="h-9 px-3 rounded-full bg-white border border-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 active:scale-95"
                   >
-                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copied ? t("student_merch_pay_copied") : t("student_merch_pay_copy")}
+                    {copied ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-500" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    {copied
+                      ? t("student_merch_pay_copied")
+                      : t("student_merch_pay_copy")}
                   </button>
                 </div>
 
@@ -196,17 +223,33 @@ export default function MerchandisePaymentPage() {
             {phase === "waiting" && (
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  { n: "01", label: t("student_merch_pay_step_scan"), icon: ScanLine },
-                  { n: "02", label: t("student_merch_pay_step_amount"), icon: Ticket },
-                  { n: "03", label: t("student_merch_pay_step_wait"), icon: Timer },
+                  {
+                    n: "01",
+                    label: t("student_merch_pay_step_scan"),
+                    icon: ScanLine,
+                  },
+                  {
+                    n: "02",
+                    label: t("student_merch_pay_step_amount"),
+                    icon: Ticket,
+                  },
+                  {
+                    n: "03",
+                    label: t("student_merch_pay_step_wait"),
+                    icon: Timer,
+                  },
                 ].map((step) => (
                   <div
                     key={step.n}
                     className="bg-white rounded-[18px] border border-slate-100 p-3 text-center"
                   >
-                    <p className="text-[10px] font-black text-[#4f46e5]">{step.n}</p>
+                    <p className="text-[10px] font-black text-[#4f46e5]">
+                      {step.n}
+                    </p>
                     <step.icon className="w-4 h-4 text-slate-700 mx-auto my-1.5" />
-                    <p className="text-[10px] font-semibold text-slate-600 leading-tight">{step.label}</p>
+                    <p className="text-[10px] font-semibold text-slate-600 leading-tight">
+                      {step.label}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -217,7 +260,10 @@ export default function MerchandisePaymentPage() {
                 {t("student_merch_pay_order")}
               </p>
               {getOrderItems(order).map((item, index) => (
-                <div key={item.id || `${item.marketplace_product_id}-${index}`} className="flex items-center gap-3">
+                <div
+                  key={item.id || `${item.marketplace_product_id}-${index}`}
+                  className="flex items-center gap-3"
+                >
                   <div className="w-12 h-12 rounded-2xl overflow-hidden bg-[#f3f1ff] border border-slate-100 shrink-0">
                     <ProductImage
                       path={getOrderItemImageCandidates(item)}
@@ -226,9 +272,15 @@ export default function MerchandisePaymentPage() {
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-slate-900 truncate">{getOrderItemName(item, lang)}</p>
+                    <p className="text-sm font-bold text-slate-900 truncate">
+                      {getOrderItemName(item, lang)}
+                    </p>
                     <p className="text-xs text-slate-500">
-                      {[item.variant_name_snapshot, item.size_snapshot, `x${item.quantity}`]
+                      {[
+                        item.variant_name_snapshot,
+                        item.size_snapshot,
+                        `x${item.quantity}`,
+                      ]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
@@ -242,7 +294,9 @@ export default function MerchandisePaymentPage() {
 
             {phase === "waiting" && (
               <>
-                <p className="text-[11px] text-center text-slate-400">{t("student_merch_pay_polling")}</p>
+                <p className="text-[11px] text-center text-slate-400">
+                  {t("student_merch_pay_polling")}
+                </p>
                 <button
                   onClick={handleCancel}
                   disabled={cancelOrder.isPending}

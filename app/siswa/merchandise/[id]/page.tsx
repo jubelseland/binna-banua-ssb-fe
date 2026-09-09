@@ -4,13 +4,14 @@ import React, { useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Heart, Minus, Plus, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
-import { useCartStore } from "@/store/cart-store";
-import { useWishlistStore } from "@/store/wishlist-store";
 import { useTranslation } from "@/store/i18n-store";
 import { cn } from "@/lib/utils";
 import {
+  useAddMarketplaceCartItem,
+  useMarketplaceFavorites,
   useMarketplaceProduct,
   useMarketplaceProducts,
+  useToggleMarketplaceFavorite,
 } from "@/lib/api/marketplace/use-marketplace";
 import { formatPrice } from "../_utils/format-price";
 import {
@@ -31,15 +32,17 @@ export default function MerchandiseDetailPage() {
   const { data: catalog = [] } = useMarketplaceProducts();
   const productView = rawProduct ? toProductView(rawProduct, lang) : null;
   const product = productView?.card;
-  const { addItem } = useCartStore();
+  const addCartItem = useAddMarketplaceCartItem();
+  const toggleFavorite = useToggleMarketplaceFavorite();
+  const { data: favorites = [] } = useMarketplaceFavorites();
 
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [selectedOption, setSelectedOption] = useState(0);
   const [qty, setQty] = useState(1);
   const [expanded, setExpanded] = useState(false);
-  const wishlistHas = useWishlistStore((s) => s.has);
-  const wishlistToggle = useWishlistStore((s) => s.toggle);
-  const isFav = product ? wishlistHas(product.id) : false;
+  const isFav = Boolean(
+    product && (favorites.some((item) => item.id === product.id) || rawProduct?.is_favorite),
+  );
 
   const activeOption = productView?.options[selectedOption];
   const sizes = optionSizeKeys(activeOption);
@@ -103,7 +106,7 @@ export default function MerchandiseDetailPage() {
       : product.shortName);
   const longDescription = (product.description?.trim().length ?? 0) > 140;
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     if (activeOption?.kind !== "variant") {
       if (product.hasVariants) {
         toast.info(lang === "en" ? "Choose a variant first" : "Pilih varian dulu", {
@@ -114,41 +117,43 @@ export default function MerchandiseDetailPage() {
         });
         return false;
       }
-      addItem({
-        productId: product.id,
-        name: product.name,
-        variantName: lang === "en" ? "Default" : "Utama",
-        price: unitPrice,
-        imagePath: product.imagePath,
-        quantity: qty,
-      });
+      try {
+        await addCartItem.mutateAsync({
+          product_id: product.id,
+          quantity: qty,
+        });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Gagal masuk keranjang");
+        return false;
+      }
     } else if (optionSizeKeys(activeOption).length === 0) {
-      addItem({
-        productId: product.id,
-        variantId: activeOption.id,
-        name: displayName,
-        variantName: activeOption.name,
-        price: unitPrice,
-        imagePath: activeOption.imagePath || product.imagePath,
-        quantity: qty,
-      });
+      try {
+        await addCartItem.mutateAsync({
+          product_id: product.id,
+          variant_id: activeOption.id,
+          quantity: qty,
+        });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Gagal masuk keranjang");
+        return false;
+      }
     } else {
       const size = resolveOptionSize(activeOption, selectedSize);
       if (!size) {
         toast.error(lang === "en" ? "Choose a size first" : "Pilih ukuran dulu");
         return false;
       }
-      addItem({
-        productId: product.id,
-        variantId: activeOption.id,
-        variantSizeId: size.id,
-        name: displayName,
-        variantName: activeOption.name,
-        size: selectedSize,
-        price: unitPrice,
-        imagePath: activeOption.imagePath || product.imagePath,
-        quantity: qty,
-      });
+      try {
+        await addCartItem.mutateAsync({
+          product_id: product.id,
+          variant_id: activeOption.id,
+          variant_size_id: size.id,
+          quantity: qty,
+        });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Gagal masuk keranjang");
+        return false;
+      }
     }
     toast.success("Masuk keranjang", {
       description: [displayName, selectedSize, `x${qty}`].filter(Boolean).join(" • "),
@@ -156,8 +161,8 @@ export default function MerchandiseDetailPage() {
     return true;
   };
 
-  const handleBuy = () => {
-    if (!handleAdd()) return;
+  const handleBuy = async () => {
+    if (!(await handleAdd())) return;
     router.push("/siswa/keranjang");
   };
 
@@ -173,8 +178,15 @@ export default function MerchandiseDetailPage() {
         <h1 className="text-[16px] font-bold text-slate-900">Details</h1>
         <button
           onClick={() => {
-            wishlistToggle(product.id);
-            toast.success(wishlistHas(product.id) ? "Dihapus dari favorit" : "Ditambah ke favorit");
+            toggleFavorite.mutate(
+              { productId: product.id, favorite: isFav },
+              {
+                onSuccess: () =>
+                  toast.success(isFav ? "Dihapus dari favorit" : "Ditambah ke favorit"),
+                onError: (error) =>
+                  toast.error(error instanceof Error ? error.message : "Gagal mengubah favorit"),
+              },
+            );
           }}
           className={cn(
             "w-10 h-10 rounded-full flex items-center justify-center border shadow-sm active:scale-95 transition",
@@ -354,12 +366,14 @@ export default function MerchandiseDetailPage() {
           <div className="grid grid-cols-2 gap-3 mt-5">
             <button
               onClick={handleAdd}
-              className="h-[52px] rounded-full bg-[#ede9fe] border border-[#ddd6fe] text-[#4f46e5] font-bold text-sm active:scale-[0.98] transition"
+              disabled={addCartItem.isPending}
+              className="h-[52px] rounded-full bg-[#ede9fe] border border-[#ddd6fe] text-[#4f46e5] font-bold text-sm active:scale-[0.98] transition disabled:opacity-60"
             >
               Add to Cart
             </button>
             <button
               onClick={handleBuy}
+              disabled={addCartItem.isPending}
               className="h-[52px] rounded-full bg-[#4f46e5] hover:bg-[#4338ca] text-white font-bold text-sm shadow-lg shadow-indigo-500/20 active:scale-[0.98] transition"
             >
               Buy Now

@@ -5,7 +5,7 @@ import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { ProductImage } from "@/components/features/merchandise/product-image";
-import { useCartStore } from "@/store/cart-store";
+import { useAddMarketplaceCartItem } from "@/lib/api/marketplace/use-marketplace";
 import { useTranslation } from "@/store/i18n-store";
 import { cn } from "@/lib/utils";
 import type { MarketplaceProduct } from "@/lib/api/marketplace/marketplace.schemas";
@@ -28,7 +28,7 @@ export function AddToCartSheet({
   onClose: () => void;
 }) {
   const { lang, t } = useTranslation();
-  const addItem = useCartStore((s) => s.addItem);
+  const addCartItem = useAddMarketplaceCartItem();
   const view = product ? toProductView(product, lang) : null;
   const [selectedOption, setSelectedOption] = useState(0);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
@@ -61,7 +61,7 @@ export function AddToCartSheet({
     !(view?.card.hasVariants && activeOption?.kind !== "variant") &&
     (activeOption?.kind !== "variant" || optionSizeKeys(activeOption).length === 0 || Boolean(selectedSize));
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     if (!product || !view || !activeOption) return;
     if (activeOption.kind !== "variant") {
       if (view.card.hasVariants) {
@@ -70,41 +70,43 @@ export function AddToCartSheet({
         });
         return;
       }
-      addItem({
-        productId: product.id,
-        name: view.card.name,
-        variantName: lang === "en" ? "Default" : "Utama",
-        price: unitPrice,
-        imagePath: view.card.imagePath,
-        quantity: qty,
-      });
+      try {
+        await addCartItem.mutateAsync({
+          product_id: product.id,
+          quantity: qty,
+        });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : t("student_merch_cart_toast_error"));
+        return;
+      }
     } else if (optionSizeKeys(activeOption).length === 0) {
-      addItem({
-        productId: product.id,
-        variantId: activeOption.id,
-        name: displayName,
-        variantName: activeOption.name,
-        price: unitPrice,
-        imagePath: activeOption.imagePath || view.card.imagePath,
-        quantity: qty,
-      });
+      try {
+        await addCartItem.mutateAsync({
+          product_id: product.id,
+          variant_id: activeOption.id,
+          quantity: qty,
+        });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : t("student_merch_cart_toast_error"));
+        return;
+      }
     } else {
       const size = resolveOptionSize(activeOption, selectedSize);
       if (!size) {
         toast.error(t("student_merch_pick_size"));
         return;
       }
-      addItem({
-        productId: product.id,
-        variantId: activeOption.id,
-        variantSizeId: size.id,
-        name: displayName,
-        variantName: activeOption.name,
-        size: selectedSize,
-        price: unitPrice,
-        imagePath: activeOption.imagePath || view.card.imagePath,
-        quantity: qty,
-      });
+      try {
+        await addCartItem.mutateAsync({
+          product_id: product.id,
+          variant_id: activeOption.id,
+          variant_size_id: size.id,
+          quantity: qty,
+        });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : t("student_merch_cart_toast_error"));
+        return;
+      }
     }
     toast.success(t("student_merch_added"), {
       description: [displayName, selectedSize, `x${qty}`].filter(Boolean).join(" • "),
@@ -223,7 +225,7 @@ export function AddToCartSheet({
           <button
             type="button"
             onClick={handleAdd}
-            disabled={!canAdd}
+            disabled={!canAdd || addCartItem.isPending}
             className="w-full h-12 rounded-full bg-[#4f46e5] hover:bg-[#4338ca] text-white text-sm font-bold shadow-lg shadow-indigo-500/20 active:scale-[0.98] transition disabled:opacity-50"
           >
             {t("student_merch_confirm_add")}

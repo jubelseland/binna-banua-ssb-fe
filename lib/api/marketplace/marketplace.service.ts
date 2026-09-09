@@ -15,14 +15,21 @@ import {
 } from "./marketplace.mock";
 import {
   marketplaceCategoryListResponseSchema,
+  marketplaceCartResponseSchema,
+  marketplaceFavoriteListResponseSchema,
   marketplaceOrderListResponseSchema,
   marketplaceOrderResponseSchema,
   marketplaceProductDetailResponseSchema,
   marketplaceProductListResponseSchema,
+  marketplaceProductSchema,
+  marketplaceQrisResponseSchema,
+  type AddMarketplaceCartItemPayload,
   type CreateMarketplaceOrderPayload,
   type MarketplaceCategoryListResponse,
+  type MarketplaceFavoriteListResponse,
   type MarketplaceOrderListResponse,
   type MarketplaceOrderResponse,
+  type MarketplaceProduct,
   type MarketplaceProductDetailResponse,
   type MarketplaceProductListParams,
   type MarketplaceProductListResponse,
@@ -37,6 +44,15 @@ import {
  *   GET  /api/v1/pwa/marketplace/orders
  *   GET  /api/v1/pwa/marketplace/orders/:id
  *   POST /api/v1/pwa/marketplace/orders/:id/cancel
+ *   GET    /pwa/marketplace/favorites
+ *   POST   /pwa/marketplace/products/:id/favorite
+ *   DELETE /pwa/marketplace/products/:id/favorite
+ *   GET    /pwa/marketplace/cart
+ *   POST   /pwa/marketplace/cart/items
+ *   PATCH  /pwa/marketplace/cart/items/:id
+ *   DELETE /pwa/marketplace/cart/items/:id
+ *   DELETE /pwa/marketplace/cart
+ *   GET    /pwa/marketplace/qris
  */
 const MARKETPLACE_CATALOG_API_ENABLED = true;
 const MARKETPLACE_ORDER_API_ENABLED = true;
@@ -70,6 +86,30 @@ const ORDER_CANCEL_PATHS = (orderId: string) => [
   `/api/v1/pwa/marketplace/orders/${orderId}/cancel`,
   `/pwa/marketplace/orders/${orderId}/cancel`,
 ];
+
+const FAVORITE_LIST_PATHS = [
+  "/api/v1/pwa/marketplace/favorites",
+  "/pwa/marketplace/favorites",
+];
+
+const FAVORITE_TOGGLE_PATHS = (productId: string) => [
+  `/api/v1/pwa/marketplace/products/${productId}/favorite`,
+  `/pwa/marketplace/products/${productId}/favorite`,
+];
+
+const CART_PATHS = ["/api/v1/pwa/marketplace/cart", "/pwa/marketplace/cart"];
+
+const CART_ITEM_PATHS = [
+  "/api/v1/pwa/marketplace/cart/items",
+  "/pwa/marketplace/cart/items",
+];
+
+const CART_ITEM_DETAIL_PATHS = (cartItemId: string) => [
+  `/api/v1/pwa/marketplace/cart/items/${cartItemId}`,
+  `/pwa/marketplace/cart/items/${cartItemId}`,
+];
+
+const QRIS_PATHS = ["/api/v1/pwa/marketplace/qris", "/pwa/marketplace/qris"];
 
 function asOrder(
   data: MarketplaceOrderResponse["data"],
@@ -123,6 +163,46 @@ async function postJson<T>(path: string, body?: unknown) {
 
 async function getJson<T>(path: string) {
   return fetchApi<T>(path, { method: "GET", requireAuth: true });
+}
+
+async function mutateFirst<T>(
+  paths: string[],
+  method: "POST" | "PATCH" | "DELETE",
+  parse: (raw: unknown) => T,
+  body?: unknown,
+) {
+  let lastError: unknown;
+  for (const path of paths) {
+    try {
+      const raw = await fetchApi<unknown>(path, {
+        method,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        requireAuth: true,
+      });
+      return parse(raw);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Gagal memproses marketplace.");
+}
+
+function unwrapFavorites(raw: MarketplaceFavoriteListResponse): MarketplaceProduct[] {
+  const rows = raw.data ?? [];
+  const products: MarketplaceProduct[] = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const candidate =
+      "product" in row && row.product && typeof row.product === "object"
+        ? row.product
+        : row;
+    const parsed = marketplaceProductSchema.safeParse(candidate);
+    if (parsed.success) {
+      rememberMarketplaceMediaFromProduct(parsed.data);
+      products.push(parsed.data);
+    }
+  }
+  return products;
 }
 
 async function getFirst<T>(paths: string[], parse: (raw: unknown) => T) {
@@ -318,5 +398,64 @@ export const marketplaceService = {
       }
     }
     throw lastError instanceof Error ? lastError : new Error("Gagal membatalkan pesanan.");
+  },
+
+  listFavorites: async () => {
+    const parsed = await getFirst(FAVORITE_LIST_PATHS, (raw) =>
+      marketplaceFavoriteListResponseSchema.parse(raw),
+    );
+    return unwrapFavorites(parsed);
+  },
+
+  addFavorite: async (productId: string) => {
+    return mutateFirst(FAVORITE_TOGGLE_PATHS(productId), "POST", (raw) => {
+      const parsed = marketplaceProductDetailResponseSchema.safeParse(raw);
+      return parsed.success ? parsed.data : { success: true, data: null };
+    });
+  },
+
+  removeFavorite: async (productId: string) => {
+    return mutateFirst(FAVORITE_TOGGLE_PATHS(productId), "DELETE", (raw) => raw);
+  },
+
+  getCart: async () => {
+    return getFirst(CART_PATHS, (raw) => marketplaceCartResponseSchema.parse(raw));
+  },
+
+  addCartItem: async (payload: AddMarketplaceCartItemPayload) => {
+    const body = {
+      product_id: payload.product_id,
+      quantity: payload.quantity,
+      ...(payload.variant_id ? { variant_id: payload.variant_id } : {}),
+      ...(payload.variant_size_id ? { variant_size_id: payload.variant_size_id } : {}),
+    };
+    return mutateFirst(CART_ITEM_PATHS, "POST", (raw) => {
+      const parsed = marketplaceCartResponseSchema.safeParse(raw);
+      return parsed.success ? parsed.data : { success: true, data: null };
+    }, body);
+  },
+
+  updateCartItem: async (cartItemId: string, quantity: number) => {
+    return mutateFirst(
+      CART_ITEM_DETAIL_PATHS(cartItemId),
+      "PATCH",
+      (raw) => {
+        const parsed = marketplaceCartResponseSchema.safeParse(raw);
+        return parsed.success ? parsed.data : { success: true, data: null };
+      },
+      { quantity },
+    );
+  },
+
+  removeCartItem: async (cartItemId: string) => {
+    return mutateFirst(CART_ITEM_DETAIL_PATHS(cartItemId), "DELETE", (raw) => raw);
+  },
+
+  clearCart: async () => {
+    return mutateFirst(CART_PATHS, "DELETE", (raw) => raw);
+  },
+
+  getQris: async () => {
+    return getFirst(QRIS_PATHS, (raw) => marketplaceQrisResponseSchema.parse(raw));
   },
 };

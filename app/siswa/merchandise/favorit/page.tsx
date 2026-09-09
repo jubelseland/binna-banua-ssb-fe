@@ -5,10 +5,16 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Heart, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
-import { useCartStore } from "@/store/cart-store";
-import { useWishlistStore } from "@/store/wishlist-store";
 import { useTranslation } from "@/store/i18n-store";
-import { useMarketplaceProducts } from "@/lib/api/marketplace/use-marketplace";
+import {
+  marketplaceQueryKeys,
+  useMarketplaceCart,
+  useMarketplaceFavorites,
+  useToggleMarketplaceFavorite,
+} from "@/lib/api/marketplace/use-marketplace";
+import { getCartQuantity } from "@/lib/api/marketplace/marketplace.catalog";
+import { marketplaceService } from "@/lib/api/marketplace/marketplace.service";
+import { useQueryClient } from "@tanstack/react-query";
 import type { MarketplaceProduct } from "@/lib/api/marketplace/marketplace.schemas";
 import { ProductGrid } from "../_components/product-grid";
 import { AddToCartSheet } from "../_components/add-to-cart-sheet";
@@ -17,19 +23,17 @@ import { toCardProduct } from "../_utils/product-view";
 export default function WishlistPage() {
   const router = useRouter();
   const { t, lang } = useTranslation();
-  const ids = useWishlistStore((s) => s.ids);
+  const queryClient = useQueryClient();
   const [cartProduct, setCartProduct] = useState<MarketplaceProduct | null>(null);
-  const toggle = useWishlistStore((s) => s.toggle);
-  const has = useWishlistStore((s) => s.has);
-  const clear = useWishlistStore((s) => s.clear);
-  const count = useWishlistStore((s) => s.count)();
-  const cartCount = useCartStore((s) => s.getTotalItems());
-
-  const { data: catalog = [] } = useMarketplaceProducts();
+  const { data: favorites = [] } = useMarketplaceFavorites();
+  const { data: cart } = useMarketplaceCart();
+  const toggleFavorite = useToggleMarketplaceFavorite();
+  const count = favorites.length;
+  const cartCount = getCartQuantity(cart);
 
   const products = useMemo(
-    () => catalog.filter((item) => ids.includes(item.id)).map((item) => toCardProduct(item, lang)),
-    [catalog, ids, lang],
+    () => favorites.map((item) => toCardProduct(item, lang)),
+    [favorites, lang],
   );
 
   const handleAdd = (p: (typeof products)[0]) => {
@@ -37,9 +41,30 @@ export default function WishlistPage() {
       toast.error("Stok habis");
       return;
     }
-    const raw = catalog.find((item) => item.id === p.id) ?? null;
+    const raw = favorites.find((item) => item.id === p.id) ?? null;
     if (!raw) return;
     setCartProduct(raw);
+  };
+
+  const handleToggle = (id: string) => {
+    toggleFavorite.mutate(
+      { productId: id, favorite: true },
+      {
+        onSuccess: () => toast.success("Dihapus dari favorit"),
+        onError: (error) => toast.error(error instanceof Error ? error.message : "Gagal mengubah favorit"),
+      },
+    );
+  };
+
+  const handleClear = async () => {
+    try {
+      await Promise.all(favorites.map((item) => marketplaceService.removeFavorite(item.id)));
+      await queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.favorites });
+      await queryClient.invalidateQueries({ queryKey: ["marketplace", "products"] });
+      toast.success("Favorit dikosongkan");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal mengosongkan favorit");
+    }
   };
 
   return (
@@ -62,10 +87,7 @@ export default function WishlistPage() {
         <div className="flex items-center gap-2">
           {count > 0 && (
             <button
-              onClick={() => {
-                clear();
-                toast.success("Favorit dikosongkan");
-              }}
+              onClick={handleClear}
               className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-slate-50 active:scale-95 transition"
             >
               <Trash2 className="w-4 h-4" />
@@ -100,14 +122,14 @@ export default function WishlistPage() {
               <p className="text-xs font-semibold text-slate-500">
                 {count} {t("student_merch_wishlist_count")}
               </p>
-              <button onClick={clear} className="text-xs font-semibold text-red-500 hover:text-red-600">
+              <button onClick={handleClear} className="text-xs font-semibold text-red-500 hover:text-red-600">
                 {t("student_merch_wishlist_clear")}
               </button>
             </div>
             <ProductGrid
               products={products}
-              isFav={has}
-              onToggleFav={toggle}
+              isFav={() => true}
+              onToggleFav={handleToggle}
               onAdd={handleAdd}
               onOpen={(id) => router.push(`/siswa/merchandise/${id}`)}
             />

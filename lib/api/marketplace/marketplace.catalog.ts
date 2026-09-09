@@ -2,6 +2,8 @@ import { resolveAvatarUrl } from "@/lib/auth/config";
 import type { LanguageCode } from "@/lib/i18n/dictionaries";
 import type {
   LocalizedText,
+  MarketplaceCart,
+  MarketplaceCartItem,
   MarketplaceOrder,
   MarketplaceOrderItem,
   MarketplaceProduct,
@@ -192,4 +194,62 @@ export function isWaitingOrder(order?: MarketplaceOrder | null) {
 
 export function countWaitingOrders(orders: MarketplaceOrder[] = []) {
   return orders.filter((order) => isWaitingOrder(order)).length;
+}
+
+export function getCartItems(cart?: MarketplaceCart | null) {
+  return cart?.items ?? [];
+}
+
+export function getCartItemProductId(item: MarketplaceCartItem) {
+  return item.marketplace_product_id || item.product_id || item.product?.id || "";
+}
+
+export function getCartItemVariantId(item: MarketplaceCartItem) {
+  return item.marketplace_product_variant_id || item.variant_id || item.variant?.id || "";
+}
+
+export function getCartItemSizeId(item: MarketplaceCartItem) {
+  return item.marketplace_product_variant_size_id || item.variant_size_id || item.variant_size?.id || "";
+}
+
+export function getCartItemName(item: MarketplaceCartItem, lang: LanguageCode = "id") {
+  return (
+    pickLocalized(item.product?.name, lang) ||
+    item.variant?.name?.trim() ||
+    "Merchandise"
+  );
+}
+
+export function getCartItemImagePath(item: MarketplaceCartItem) {
+  return (
+    item.variant?.image_path?.trim() ||
+    item.product?.image_path?.trim() ||
+    null
+  );
+}
+
+export function getCartItemPrice(item: MarketplaceCartItem) {
+  return item.variant_size?.price || item.unit_price || item.price || item.product?.price || 0;
+}
+
+export function getCartItemSizeLabel(item: MarketplaceCartItem) {
+  return item.variant_size?.size?.trim() || "";
+}
+
+export function getCartTotal(cart?: MarketplaceCart | null) {
+  return getCartItems(cart).reduce((sum, item) => sum + getCartItemPrice(item) * (item.quantity || 1), 0);
+}
+
+export function getCartQuantity(cart?: MarketplaceCart | null) {
+  return getCartItems(cart).reduce((sum, item) => sum + (item.quantity || 0), 0);
+}
+
+export function getQrisPhotoUrl(data?: { photo_qris?: string | null; qris_url?: string | null; image_url?: string | null; image_path?: string | null } | null) {
+  return (
+    data?.photo_qris?.trim() ||
+    data?.qris_url?.trim() ||
+    data?.image_url?.trim() ||
+    data?.image_path?.trim() ||
+    STATIC_QRIS_SRC
+  );
 }
