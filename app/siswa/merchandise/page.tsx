@@ -9,12 +9,17 @@ import { useCartStore } from "@/store/cart-store";
 import { useWishlistStore } from "@/store/wishlist-store";
 import { useTranslation } from "@/store/i18n-store";
 import { useDebounce } from "@/lib/hooks/use-debounce";
-import { MERCH_PRODUCTS, type MerchCategory } from "@/lib/data/merchandise";
-import { ProductCard } from "@/components/features/merchandise/product-card";
+import type { MerchProduct } from "@/lib/data/merchandise";
 import { CategoryPills } from "@/components/features/merchandise/category-pills";
 import { SearchBar } from "@/components/features/merchandise/search-bar";
 import { ScrambleText } from "@/components/ui/scramble-text";
-import { cn } from "@/lib/utils";
+import {
+  useMarketplaceCategories,
+  useMarketplaceProducts,
+} from "@/lib/api/marketplace/use-marketplace";
+import { ProductGrid, ProductGridSkeleton } from "./_components/product-grid";
+import { formatPrice } from "./_utils/format-price";
+import { toCardProduct, toCategoryPills } from "./_utils/product-view";
 
 export default function MerchandisePage() {
   const router = useRouter();
@@ -24,37 +29,36 @@ export default function MerchandisePage() {
 
   const [q, setQ] = useState("");
   const debouncedQ = useDebounce(q, 550);
-  const [cat, setCat] = useState<MerchCategory>("all");
-  const wishlistIds = useWishlistStore((s) => s.ids);
+  const [cat, setCat] = useState("all");
   const wishlistToggle = useWishlistStore((s) => s.toggle);
   const wishlistCount = useWishlistStore((s) => s.count)();
   const wishlistHas = useWishlistStore((s) => s.has);
 
-  const filtered = useMemo(() => {
-    let r = MERCH_PRODUCTS;
-    if (cat !== "all") r = r.filter((p) => p.category === cat);
-    if (debouncedQ.trim()) {
-      const s = debouncedQ.toLowerCase();
-      r = r.filter(
-        (p) =>
-          p.name.toLowerCase().includes(s) ||
-          p.shortName.toLowerCase().includes(s) ||
-          p.category.includes(s),
-      );
-    }
-    return r;
-  }, [cat, debouncedQ]);
+  const { data: categories = [] } = useMarketplaceCategories();
+  const { data: products = [], isLoading } = useMarketplaceProducts({
+    q: debouncedQ,
+    categoryId: cat === "all" ? undefined : cat,
+  });
+
+  const pills = useMemo(
+    () => toCategoryPills(categories, lang, lang === "en" ? "All" : "Semua"),
+    [categories, lang],
+  );
+  const cards = useMemo(
+    () => products.map((product) => toCardProduct(product, lang)),
+    [lang, products],
+  );
 
   const toggleFav = (id: string) => {
     const wasFav = wishlistHas(id);
     wishlistToggle(id);
     toast.success(wasFav ? "Dihapus dari favorit" : "Ditambah ke favorit", {
-      description: MERCH_PRODUCTS.find((p) => p.id === id)?.shortName,
+      description: cards.find((p) => p.id === id)?.shortName,
       duration: 1500,
     });
   };
 
-  const handleAdd = (p: (typeof MERCH_PRODUCTS)[0]) => {
+  const handleAdd = (p: MerchProduct) => {
     if (!p.inStock) {
       toast.error("Stok habis", {
         description: `${p.name} sedang tidak tersedia.`,
@@ -66,19 +70,6 @@ export default function MerchandisePage() {
       description: `${p.shortName} ditambahkan.`,
     });
   };
-
-  const formatPrice = (n: number) =>
-    lang === "id"
-      ? new Intl.NumberFormat("id-ID", {
-          style: "currency",
-          currency: "IDR",
-          maximumFractionDigits: 0,
-        }).format(n)
-      : new Intl.NumberFormat("en-US", {
-          style: "currency",
-          currency: "USD",
-          maximumFractionDigits: 0,
-        }).format(Math.round(n / 16000));
 
   return (
     <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-8">
@@ -154,12 +145,14 @@ export default function MerchandisePage() {
               {t("student_merch_see_all")}
             </button>
           </div>
-          <CategoryPills value={cat} onChange={setCat} />
+          <CategoryPills value={cat} onChange={setCat} items={pills} />
         </div>
       </div>
 
       <div className="px-3 max-w-lg mx-auto w-full">
-        {filtered.length === 0 ? (
+        {isLoading ? (
+          <ProductGridSkeleton />
+        ) : cards.length === 0 ? (
           <div className="bg-white rounded-[24px] p-8 text-center border border-slate-100 mx-1">
             <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-3">
               <Sparkles className="w-7 h-7 text-slate-400" />
@@ -182,23 +175,13 @@ export default function MerchandisePage() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-4 pb-6">
-              {filtered.map((p, index) => (
-                <div
-                  key={p.id}
-                  className={cn(index % 2 === 1 && "translate-y-3")}
-                >
-                  <ProductCard
-                    product={p}
-                    isFav={wishlistHas(p.id)}
-                    onToggleFav={() => toggleFav(p.id)}
-                    onAdd={() => handleAdd(p)}
-                    onClick={() => router.push(`/siswa/merchandise/${p.id}`)}
-                    variant="compact"
-                  />
-                </div>
-              ))}
-            </div>
+            <ProductGrid
+              products={cards}
+              isFav={wishlistHas}
+              onToggleFav={toggleFav}
+              onAdd={handleAdd}
+              onOpen={(id) => router.push(`/siswa/merchandise/${id}`)}
+            />
             <div className="bg-white rounded-[24px] p-4 border border-slate-100 flex items-center justify-between mx-1 mt-2">
               <div>
                 <p className="text-xs font-bold tracking-widest text-[#4f46e5] uppercase">
@@ -216,7 +199,7 @@ export default function MerchandisePage() {
                   {t("student_merch_start_from")}
                 </p>
                 <p className="text-sm font-black text-slate-900">
-                  {formatPrice(285000)}
+                  {formatPrice(cards[0]?.price ?? 0, lang)}
                 </p>
               </div>
             </div>

@@ -40,7 +40,24 @@ export function resolveMediaUrl(rawUrl?: string | null): string | null {
 
 export function isRemoteMediaUrl(rawUrl?: string | null): boolean {
   if (!rawUrl) return false;
-  return /^https?:\/\//i.test(rawUrl) && !rawUrl.includes("/storage/");
+  return /^https?:\/\//i.test(rawUrl.trim()) && !rawUrl.includes("/storage/");
+}
+
+export function isStorageRelativePath(rawUrl?: string | null): boolean {
+  if (!rawUrl) return false;
+  const trimmed = rawUrl.trim();
+  return Boolean(trimmed) && !/^https?:\/\//i.test(trimmed) && !trimmed.startsWith("data:") && !trimmed.startsWith("blob:");
+}
+
+export function pickCertificateSource(item: {
+  certificate_url?: string | null;
+  certificate_path?: string | null;
+}): string | null {
+  if (isRemoteMediaUrl(item.certificate_url)) return item.certificate_url!.trim();
+  if (isRemoteMediaUrl(item.certificate_path)) return item.certificate_path!.trim();
+  if (isStorageRelativePath(item.certificate_path)) return item.certificate_path!.trim();
+  if (isStorageRelativePath(item.certificate_url)) return item.certificate_url!.trim();
+  return null;
 }
 
 function normalizeRank(rank?: string | null) {
@@ -109,8 +126,10 @@ export function toAchievementCardItem(
       ? item.certificate_url!.trim()
       : isRemoteMediaUrl(item.certificate_path)
         ? item.certificate_path!.trim()
-        : resolveMediaUrl(item.certificate_url ?? item.certificate_path),
-    certificatePath: item.certificate_path?.trim() || item.certificate_url?.trim() || null,
+        : null,
+    certificatePath: isStorageRelativePath(item.certificate_path)
+      ? item.certificate_path!.trim()
+      : pickCertificateSource(item),
   };
 }
 

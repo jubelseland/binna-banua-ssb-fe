@@ -9,6 +9,119 @@ const moneySchema = z
     return Number.isFinite(amount) ? amount : 0;
   });
 
+export const localizedTextSchema = z.union([
+  z.string(),
+  z
+    .object({
+      id: z.string().nullable().optional(),
+      en: z.string().nullable().optional(),
+    })
+    .passthrough(),
+]);
+
+export const marketplaceCategorySchema = z
+  .object({
+    id: idSchema,
+    tenant_id: idSchema.optional(),
+    sort_order: z.number().optional(),
+    is_active: z.boolean().optional(),
+    created_at: z.string().nullable().optional(),
+    updated_at: z.string().nullable().optional(),
+    name: localizedTextSchema,
+  })
+  .passthrough();
+
+export const marketplaceVariantSizeSchema = z
+  .object({
+    id: idSchema,
+    tenant_id: idSchema.optional(),
+    marketplace_product_variant_id: idSchema.optional(),
+    size: z.string(),
+    price: moneySchema,
+    stock_quantity: z.number().optional().default(0),
+    is_active: z.boolean().optional(),
+    created_at: z.string().nullable().optional(),
+    updated_at: z.string().nullable().optional(),
+  })
+  .passthrough();
+
+export const marketplaceVariantSchema = z
+  .object({
+    id: idSchema,
+    tenant_id: idSchema.optional(),
+    marketplace_product_id: idSchema.optional(),
+    is_active: z.boolean().optional(),
+    created_at: z.string().nullable().optional(),
+    updated_at: z.string().nullable().optional(),
+    sku: z.string().nullable().optional(),
+    image_path: z.string().nullable().optional(),
+    name: z.string().nullable().optional(),
+    sizes: z.array(marketplaceVariantSizeSchema).optional().default([]),
+  })
+  .passthrough();
+
+export const marketplaceProductSchema = z
+  .object({
+    id: idSchema,
+    tenant_id: idSchema.optional(),
+    marketplace_category_id: idSchema.optional(),
+    image_path: z.string().nullable().optional(),
+    price: moneySchema,
+    stock_quantity: z.number().optional().default(0),
+    is_active: z.boolean().optional(),
+    created_at: z.string().nullable().optional(),
+    updated_at: z.string().nullable().optional(),
+    name: localizedTextSchema,
+    description: localizedTextSchema.optional(),
+    is_favorite: z.boolean().optional().default(false),
+    category: marketplaceCategorySchema.nullable().optional(),
+    variants: z.array(marketplaceVariantSchema).optional().default([]),
+  })
+  .passthrough();
+
+export const marketplaceCategoryListResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: z.array(marketplaceCategorySchema).nullable().optional().default([]),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export const marketplaceProductListResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: z.array(marketplaceProductSchema).nullable().optional().default([]),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export const marketplaceProductDetailResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: marketplaceProductSchema.nullable().optional(),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export type LocalizedText = z.infer<typeof localizedTextSchema>;
+export type MarketplaceCategory = z.infer<typeof marketplaceCategorySchema>;
+export type MarketplaceVariantSize = z.infer<typeof marketplaceVariantSizeSchema>;
+export type MarketplaceVariant = z.infer<typeof marketplaceVariantSchema>;
+export type MarketplaceProduct = z.infer<typeof marketplaceProductSchema>;
+export type MarketplaceCategoryListResponse = z.infer<typeof marketplaceCategoryListResponseSchema>;
+export type MarketplaceProductListResponse = z.infer<typeof marketplaceProductListResponseSchema>;
+export type MarketplaceProductDetailResponse = z.infer<
+  typeof marketplaceProductDetailResponseSchema
+>;
+
+export type MarketplaceProductListParams = {
+  q?: string;
+  categoryId?: string;
+};
+
 export const createMarketplaceOrderItemSchema = z.object({
   product_id: z.string().min(1),
   variant_id: z.string().min(1),

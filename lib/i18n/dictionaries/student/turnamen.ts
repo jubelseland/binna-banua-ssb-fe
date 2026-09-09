@@ -39,6 +39,7 @@ export const studentTurnamenDict = {
     student_tourney_cert_view: "Lihat sertifikat",
     student_tourney_cert_download: "Unduh",
     student_tourney_cert_enlarge: "Ketuk untuk memperbesar",
+    student_tourney_cert_unavailable: "Sertifikat tersimpan, tapi gambar belum bisa ditampilkan. Ketuk untuk coba buka.",
     student_tourney_cert_download_error: "Gagal mengunduh sertifikat.",
   },
   en: {
@@ -81,6 +82,7 @@ export const studentTurnamenDict = {
     student_tourney_cert_view: "View certificate",
     student_tourney_cert_download: "Download",
     student_tourney_cert_enlarge: "Tap to enlarge",
+    student_tourney_cert_unavailable: "Certificate is saved, but the image could not be loaded. Tap to try opening it.",
     student_tourney_cert_download_error: "Could not download the certificate.",
   },
 };

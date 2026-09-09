@@ -42,11 +42,9 @@ async function getJson<T>(path: string) {
 
 function isDirectMediaUrl(path: string) {
   return (
-    path.startsWith("http://") ||
-    path.startsWith("https://") ||
-    path.startsWith("data:") ||
-    path.startsWith("blob:")
-  );
+    (path.startsWith("http://") || path.startsWith("https://")) &&
+    !path.includes("/storage/")
+  ) || path.startsWith("data:") || path.startsWith("blob:");
 }
 
 function certificateCandidates(path: string, achievementId?: string | null) {

@@ -16,6 +16,7 @@ import {
   User,
   Download,
   Expand,
+  ImageIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "@/store/i18n-store";
@@ -23,7 +24,7 @@ import {
   useAchievementCertificate,
   useStudentAchievement,
 } from "@/lib/api/achievements/use-achievements";
-import { toAchievementCardItem } from "@/lib/api/achievements/achievements.catalog";
+import { toAchievementCardItem, pickCertificateSource } from "@/lib/api/achievements/achievements.catalog";
 import { getAchievementLabelKey } from "@/lib/api/tournaments/tournaments.catalog";
 import { useSquadStudents } from "@/lib/api/squads/use-squads";
 import { getSquadStudentPhoto } from "@/lib/api/squads/squads.catalog";
@@ -35,12 +36,16 @@ function CertificatePreview({
   alt,
   loading,
   enlargeLabel,
+  unavailableLabel,
+  hasCertificate,
   onOpen,
 }: {
   src: string | null;
   alt: string;
   loading?: boolean;
   enlargeLabel: string;
+  unavailableLabel: string;
+  hasCertificate: boolean;
   onOpen: () => void;
 }) {
   const [broken, setBroken] = useState(false);
@@ -49,15 +54,31 @@ function CertificatePreview({
     setBroken(false);
   }, [src]);
 
-  if (loading) {
-    return <div className="mb-4 h-44 w-full rounded-2xl bg-slate-200/70 animate-pulse" />;
-  }
-
-  if (!src || broken) {
+  if (!hasCertificate) {
     return (
       <div className="w-20 h-20 bg-linear-to-tr from-amber-400 to-amber-200 rounded-3xl mx-auto flex items-center justify-center mb-4">
         <Trophy className="w-10 h-10 text-slate-900" />
       </div>
+    );
+  }
+
+  if (loading) {
+    return <div className="mb-4 h-52 w-full rounded-2xl bg-slate-200/70 animate-pulse" />;
+  }
+
+  if (!src || broken) {
+    return (
+      <button
+        type="button"
+        onClick={onOpen}
+        className="relative mb-4 flex min-h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-amber-300 bg-amber-50 px-4 py-8 text-center"
+      >
+        <ImageIcon className="h-8 w-8 text-amber-700" aria-hidden />
+        <span className="text-sm font-semibold text-slate-800">{alt}</span>
+        <span className="max-w-[240px] text-[11px] leading-relaxed text-slate-500">
+          {unavailableLabel}
+        </span>
+      </button>
     );
   }
 
@@ -67,7 +88,7 @@ function CertificatePreview({
       onClick={onOpen}
       className="relative mb-4 w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 text-left"
     >
-      <img src={src} alt={alt} className="mx-auto block h-auto w-full" onError={() => setBroken(true)} />
+      <img src={src} alt={alt} className="mx-auto block max-h-72 w-full object-contain" onError={() => setBroken(true)} />
       <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white">
         <Expand className="h-3 w-3" aria-hidden />
         {enlargeLabel}
@@ -136,13 +157,10 @@ export default function StudentTournamentDetailPage() {
     [achievement, lang],
   );
 
-  const certificatePath =
-    achievement?.certificate_url ||
-    achievement?.certificate_path ||
-    selectedTournament?.certificatePath ||
-    null;
+  const certificateKey = pickCertificateSource(achievement ?? {});
+  const hasCertificate = Boolean(certificateKey);
   const { data: certificateSrc, isLoading: isCertificateLoading } = useAchievementCertificate(
-    certificatePath,
+    certificateKey,
     slug,
   );
   const {
@@ -153,11 +171,13 @@ export default function StudentTournamentDetailPage() {
   } = useSquadStudents(Boolean(selectedTournament));
   const [certOpen, setCertOpen] = useState(false);
 
+  const previewSrc = certificateSrc ?? selectedTournament?.certificateUrl ?? null;
+
   const handleDownloadCertificate = async () => {
-    if (!certificateSrc || !selectedTournament) return;
+    if (!previewSrc || !selectedTournament) return;
     try {
       await downloadCertificate(
-        certificateSrc,
+        previewSrc,
         `${selectedTournament.title.replace(/\s+/g, "-").toLowerCase()}-sertifikat.webp`,
       );
     } catch {
@@ -204,10 +224,12 @@ export default function StudentTournamentDetailPage() {
           <div className="space-y-5 animate-in slide-in-from-right-4 fade-in duration-200">
             <div className="bg-white border border-slate-100 rounded-3xl p-5 text-center shadow-xs relative overflow-hidden">
               <CertificatePreview
-                src={certificateSrc ?? null}
+                src={previewSrc}
                 alt={t("student_tourney_cert_alt")}
                 loading={isCertificateLoading}
                 enlargeLabel={t("student_tourney_cert_enlarge")}
+                unavailableLabel={t("student_tourney_cert_unavailable")}
+                hasCertificate={hasCertificate}
                 onOpen={() => setCertOpen(true)}
               />
 
@@ -378,7 +400,7 @@ export default function StudentTournamentDetailPage() {
       <MobileDock />
 
       <GlassBottomSheet
-        open={certOpen && Boolean(certificateSrc)}
+        open={certOpen && hasCertificate}
         onClose={() => setCertOpen(false)}
         labelledBy="achievement-certificate-title"
       >
@@ -386,21 +408,25 @@ export default function StudentTournamentDetailPage() {
           <h2 id="achievement-certificate-title" className="pr-8 text-base font-bold">
             {t("student_tourney_cert_view")}
           </h2>
-          {certificateSrc ? (
+          {previewSrc ? (
             <img
-              src={certificateSrc}
+              src={previewSrc}
               alt={t("student_tourney_cert_alt")}
               className="w-full rounded-2xl bg-white object-contain"
             />
+          ) : (
+            <p className="text-sm text-white/70">{t("student_tourney_cert_unavailable")}</p>
+          )}
+          {previewSrc ? (
+            <button
+              type="button"
+              onClick={handleDownloadCertificate}
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-4 py-3 text-sm font-semibold text-slate-900 active:scale-[0.98]"
+            >
+              <Download className="h-4 w-4" aria-hidden />
+              {t("student_tourney_cert_download")}
+            </button>
           ) : null}
-          <button
-            type="button"
-            onClick={handleDownloadCertificate}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-4 py-3 text-sm font-semibold text-slate-900 active:scale-[0.98]"
-          >
-            <Download className="h-4 w-4" aria-hidden />
-            {t("student_tourney_cert_download")}
-          </button>
         </div>
       </GlassBottomSheet>
     </div>

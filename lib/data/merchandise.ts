@@ -7,7 +7,7 @@ export interface MerchProduct {
   price: number;
   originalPrice?: number;
   image: string;
-  category: Exclude<MerchCategory, "all">;
+  category: string;
   rating: number;
   reviews: number;
   sizes: string[];

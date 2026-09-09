@@ -1,5 +1,43 @@
+import { resolveAvatarUrl } from "@/lib/auth/config";
 import type { LanguageCode } from "@/lib/i18n/dictionaries";
-import type { MarketplaceOrder, MarketplaceOrderItem } from "./marketplace.schemas";
+import type {
+  LocalizedText,
+  MarketplaceOrder,
+  MarketplaceOrderItem,
+  MarketplaceProduct,
+} from "./marketplace.schemas";
+
+export function pickLocalized(value?: LocalizedText | null, lang: LanguageCode = "id") {
+  if (!value) return "";
+  if (typeof value === "string") return value.trim();
+  const localized = lang === "en" ? value.en : value.id;
+  return (localized || value.id || value.en || "").trim();
+}
+
+export function resolveProductImage(path?: string | null) {
+  if (!path?.trim()) return "/j1.jpg";
+  const trimmed = path.trim();
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("data:") ||
+    trimmed.startsWith("blob:") ||
+    trimmed.startsWith("/")
+  ) {
+    return trimmed;
+  }
+  const resolved = resolveAvatarUrl(trimmed);
+  return resolved === "/agim.png" ? "/j1.jpg" : resolved;
+}
+
+export function getProductStock(product: MarketplaceProduct) {
+  const variantStock = product.variants.reduce(
+    (sum, variant) =>
+      sum + variant.sizes.reduce((inner, size) => inner + (size.stock_quantity || 0), 0),
+    0,
+  );
+  return Math.max(product.stock_quantity || 0, variantStock);
+}
 
 export const STATIC_QRIS_SRC = "/images/merchandise/qris-static.svg";
 
