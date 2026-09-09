@@ -4,7 +4,7 @@ import React, { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { Trophy, ArrowLeft, Medal, Award } from "lucide-react";
-import { TurnamenCard, ChampionCard } from "@/components/cards/TurnamenCard";
+import { ChampionCard } from "@/components/cards/TurnamenCard";
 import { useTranslation } from "@/store/i18n-store";
 import { useStudentAchievements } from "@/lib/api/achievements/use-achievements";
 import {
@@ -23,8 +23,6 @@ export default function StudentTournamentPage() {
   );
 
   const record = summarizeAchievements(tournaments);
-  const championCards = tournaments.filter((item) => item.achievementType === "gold");
-  const otherTournaments = tournaments.filter((item) => item.achievementType !== "gold");
 
   const handleOpenDetail = (id: string) => {
     router.push(`/siswa/turnamen/${id}`);
@@ -128,16 +126,8 @@ export default function StudentTournamentPage() {
             </div>
           ) : (
             <>
-              {championCards.map((item) => (
+              {tournaments.map((item) => (
                 <ChampionCard
-                  key={item.id}
-                  item={item}
-                  onClick={(card) => handleOpenDetail(card.id)}
-                />
-              ))}
-
-              {otherTournaments.map((item) => (
-                <TurnamenCard
                   key={item.id}
                   item={item}
                   onClick={(card) => handleOpenDetail(card.id)}

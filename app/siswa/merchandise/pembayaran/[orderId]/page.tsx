@@ -217,7 +217,11 @@ export default function MerchandisePaymentPage() {
               {order.items.map((item, index) => (
                 <div key={item.id || `${item.product_id}-${index}`} className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-2xl overflow-hidden bg-[#f3f1ff] border border-slate-100 shrink-0">
-                    <img src={getOrderItemImage(item)} alt="" className="w-full h-full object-cover" />
+                    <img
+                      src={getOrderItemImage(item)}
+                      alt={getOrderItemName(item)}
+                      className="w-full h-full object-cover"
+                    />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-bold text-slate-900 truncate">{getOrderItemName(item)}</p>

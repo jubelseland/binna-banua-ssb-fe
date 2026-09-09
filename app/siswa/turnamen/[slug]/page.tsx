@@ -14,7 +14,10 @@ import {
   Activity,
   Flag,
   User,
+  Download,
+  Expand,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useTranslation } from "@/store/i18n-store";
 import {
   useAchievementCertificate,
@@ -25,15 +28,20 @@ import { getAchievementLabelKey } from "@/lib/api/tournaments/tournaments.catalo
 import { useSquadStudents } from "@/lib/api/squads/use-squads";
 import { getSquadStudentPhoto } from "@/lib/api/squads/squads.catalog";
 import type { SquadStudent } from "@/lib/api/squads/squads.schemas";
+import { GlassBottomSheet } from "@/components/ui/glass-bottom-sheet";
 
 function CertificatePreview({
   src,
   alt,
   loading,
+  enlargeLabel,
+  onOpen,
 }: {
   src: string | null;
   alt: string;
   loading?: boolean;
+  enlargeLabel: string;
+  onOpen: () => void;
 }) {
   const [broken, setBroken] = useState(false);
 
@@ -42,7 +50,7 @@ function CertificatePreview({
   }, [src]);
 
   if (loading) {
-    return <div className="mb-4 h-40 w-full rounded-2xl bg-slate-200/70 animate-pulse" />;
+    return <div className="mb-4 h-44 w-full rounded-2xl bg-slate-200/70 animate-pulse" />;
   }
 
   if (!src || broken) {
@@ -54,15 +62,32 @@ function CertificatePreview({
   }
 
   return (
-    <div className="rounded-2xl overflow-hidden border border-slate-200 mb-4 w-full bg-slate-50">
-      <img
-        src={src}
-        alt={alt}
-        className="w-full h-auto block mx-auto"
-        onError={() => setBroken(true)}
-      />
-    </div>
+    <button
+      type="button"
+      onClick={onOpen}
+      className="relative mb-4 w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 text-left"
+    >
+      <img src={src} alt={alt} className="mx-auto block h-auto w-full" onError={() => setBroken(true)} />
+      <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white">
+        <Expand className="h-3 w-3" aria-hidden />
+        {enlargeLabel}
+      </span>
+    </button>
   );
+}
+
+async function downloadCertificate(src: string, filename: string) {
+  const response = await fetch(src);
+  if (!response.ok) throw new Error("download-failed");
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(objectUrl);
 }
 
 function SquadStudentRow({
@@ -126,6 +151,19 @@ export default function StudentTournamentDetailPage() {
     isError: isSquadError,
     refetch: refetchSquad,
   } = useSquadStudents(Boolean(selectedTournament));
+  const [certOpen, setCertOpen] = useState(false);
+
+  const handleDownloadCertificate = async () => {
+    if (!certificateSrc || !selectedTournament) return;
+    try {
+      await downloadCertificate(
+        certificateSrc,
+        `${selectedTournament.title.replace(/\s+/g, "-").toLowerCase()}-sertifikat.webp`,
+      );
+    } catch {
+      toast.error(t("student_tourney_cert_download_error"));
+    }
+  };
 
   return (
     <div className="relative flex min-h-dvh flex-col bg-white font-sans text-slate-800 select-none">
@@ -169,6 +207,8 @@ export default function StudentTournamentDetailPage() {
                 src={certificateSrc ?? null}
                 alt={t("student_tourney_cert_alt")}
                 loading={isCertificateLoading}
+                enlargeLabel={t("student_tourney_cert_enlarge")}
+                onOpen={() => setCertOpen(true)}
               />
 
               <h2 className="text-lg sm:text-xl font-bold text-slate-900">
@@ -232,7 +272,7 @@ export default function StudentTournamentDetailPage() {
                     {t("student_tourney_squad_label")}
                   </span>
                   <span className="text-sm font-semibold text-slate-800 mt-0.5 block">
-                    {selectedTournament.ku} · {selectedTournament.teamName}
+                    {selectedTournament.teamName}
                   </span>
                 </div>
               </div>
@@ -336,6 +376,33 @@ export default function StudentTournamentDetailPage() {
       </div>
 
       <MobileDock />
+
+      <GlassBottomSheet
+        open={certOpen && Boolean(certificateSrc)}
+        onClose={() => setCertOpen(false)}
+        labelledBy="achievement-certificate-title"
+      >
+        <div className="space-y-4 text-white">
+          <h2 id="achievement-certificate-title" className="pr-8 text-base font-bold">
+            {t("student_tourney_cert_view")}
+          </h2>
+          {certificateSrc ? (
+            <img
+              src={certificateSrc}
+              alt={t("student_tourney_cert_alt")}
+              className="w-full rounded-2xl bg-white object-contain"
+            />
+          ) : null}
+          <button
+            type="button"
+            onClick={handleDownloadCertificate}
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-4 py-3 text-sm font-semibold text-slate-900 active:scale-[0.98]"
+          >
+            <Download className="h-4 w-4" aria-hidden />
+            {t("student_tourney_cert_download")}
+          </button>
+        </div>
+      </GlassBottomSheet>
     </div>
   );
 }

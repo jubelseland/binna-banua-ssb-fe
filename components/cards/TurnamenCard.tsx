@@ -1,8 +1,7 @@
 import React from "react";
-import { ChevronRight, MapPin, Medal, Trophy, Users } from "lucide-react";
+import { ChevronRight, MapPin, Trophy, Users } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import type { AchievementCardItem } from "@/lib/api/achievements/achievements.catalog";
-import { isRemoteMediaUrl } from "@/lib/api/achievements/achievements.catalog";
 import { getAchievementLabelKey } from "@/lib/api/tournaments/tournaments.catalog";
 
 export type TournamentItem = AchievementCardItem;
@@ -12,82 +11,31 @@ interface TurnamenCardProps {
   onClick?: (item: TournamentItem) => void;
 }
 
-export function TurnamenCard({ item, onClick }: TurnamenCardProps) {
-  const { t } = useTranslation();
-  const isSilver = item.achievementType === "silver";
-  const isBronze = item.achievementType === "bronze";
-  const cover = isRemoteMediaUrl(item.certificateUrl)
-    ? item.certificateUrl!
-    : "/images/maskot/header.png";
+function rankRing(type: TournamentItem["achievementType"]) {
+  if (type === "gold") return "ring-amber-400";
+  if (type === "silver") return "ring-slate-300";
+  if (type === "bronze") return "ring-amber-700";
+  return "ring-sky-400";
+}
 
-  const rail = isSilver
-    ? "from-slate-300 to-slate-500"
-    : isBronze
-      ? "from-amber-300 to-amber-700"
-      : "from-sky-300 to-sky-600";
-  const badge = isSilver
-    ? "bg-slate-800 text-white"
-    : isBronze
-      ? "bg-amber-800 text-white"
-      : "bg-sky-700 text-white";
-
-  return (
-    <button
-      type="button"
-      onClick={() => onClick?.(item)}
-      className="relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-[0_12px_30px_rgba(15,23,42,0.1)]"
-    >
-      <span className={`absolute inset-y-0 left-0 w-1.5 bg-linear-to-b ${rail}`} />
-
-      <div className="ml-1.5 h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-200">
-        <img src={cover} alt="" className="h-full w-full object-cover object-center" />
-      </div>
-
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-            {item.ku}
-          </span>
-          <span className="truncate text-[11px] text-slate-400">{item.date}</span>
-        </div>
-
-        <h3 className="mt-1 truncate text-sm font-bold tracking-tight text-slate-900">
-          {item.title}
-        </h3>
-        <p className="mt-0.5 truncate text-[11px] text-slate-500">
-          {t("student_tourney_team")}:{" "}
-          <span className="font-medium text-slate-700">{item.teamName}</span>
-        </p>
-
-        <span
-          className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge}`}
-        >
-          <Medal className="h-3 w-3" aria-hidden />
-          {item.rankLabel || t(getAchievementLabelKey(item.achievementType))}
-        </span>
-      </div>
-
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
-        <ChevronRight className="h-4 w-4" />
-      </span>
-    </button>
-  );
+function rankBadge(type: TournamentItem["achievementType"]) {
+  if (type === "gold") return "border-amber-400/70 text-amber-300";
+  if (type === "silver") return "border-slate-200/80 text-slate-100";
+  if (type === "bronze") return "border-amber-500/70 text-amber-200";
+  return "border-sky-300/70 text-sky-200";
 }
 
 export function ChampionCard({ item, onClick }: TurnamenCardProps) {
   const { t } = useTranslation();
-  const cover = isRemoteMediaUrl(item.certificateUrl)
-    ? item.certificateUrl!
-    : "/images/maskot/header.png";
 
   return (
     <button
       type="button"
       onClick={() => onClick?.(item)}
-      className="relative h-[132px] w-full overflow-hidden rounded-2xl text-left ring-1 ring-inset ring-amber-400"
+      className={`relative h-[132px] w-full overflow-hidden rounded-2xl text-left ring-1 ring-inset ${rankRing(item.achievementType)}`}
     >
       <img
-        src={cover}
+        src="/images/maskot/header.png"
         alt=""
         className="absolute inset-0 h-full w-full object-cover object-[82%_center]"
       />
@@ -114,7 +62,9 @@ export function ChampionCard({ item, onClick }: TurnamenCardProps) {
           <span className="truncate">{item.location}</span>
         </p>
 
-        <span className="mt-2 inline-flex w-fit items-center gap-1 rounded-full border border-amber-400/70 bg-black/40 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+        <span
+          className={`mt-2 inline-flex w-fit items-center gap-1 rounded-full border bg-black/40 px-2 py-0.5 text-[10px] font-semibold ${rankBadge(item.achievementType)}`}
+        >
           <Trophy className="h-3 w-3" aria-hidden />
           {item.rankLabel || t(getAchievementLabelKey(item.achievementType))}
         </span>
@@ -125,4 +75,8 @@ export function ChampionCard({ item, onClick }: TurnamenCardProps) {
       </span>
     </button>
   );
+}
+
+export function TurnamenCard(props: TurnamenCardProps) {
+  return <ChampionCard {...props} />;
 }

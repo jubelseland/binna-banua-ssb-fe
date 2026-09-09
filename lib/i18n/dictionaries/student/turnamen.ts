@@ -36,6 +36,10 @@ export const studentTurnamenDict = {
     student_tourney_team_empty: "Belum ada siswa di skuad ini.",
     student_tourney_team_error: "Gagal memuat daftar siswa. Coba lagi.",
     student_tourney_years: "tahun",
+    student_tourney_cert_view: "Lihat sertifikat",
+    student_tourney_cert_download: "Unduh",
+    student_tourney_cert_enlarge: "Ketuk untuk memperbesar",
+    student_tourney_cert_download_error: "Gagal mengunduh sertifikat.",
   },
   en: {
     student_tourney_title_list: "Tournament & Achievement History",
@@ -74,5 +78,9 @@ export const studentTurnamenDict = {
     student_tourney_team_empty: "No students in this squad yet.",
     student_tourney_team_error: "Could not load the team roster. Try again.",
     student_tourney_years: "years old",
+    student_tourney_cert_view: "View certificate",
+    student_tourney_cert_download: "Download",
+    student_tourney_cert_enlarge: "Tap to enlarge",
+    student_tourney_cert_download_error: "Could not download the certificate.",
   },
 };
