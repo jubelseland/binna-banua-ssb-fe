@@ -25,8 +25,22 @@ export type AchievementCardItem = {
 
 export function resolveMediaUrl(rawUrl?: string | null): string | null {
   if (!rawUrl || typeof rawUrl !== "string" || !rawUrl.trim()) return null;
-  const resolved = resolveAvatarUrl(rawUrl);
+  const trimmed = rawUrl.trim();
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("data:") ||
+    trimmed.startsWith("blob:")
+  ) {
+    return trimmed;
+  }
+  const resolved = resolveAvatarUrl(trimmed);
   return resolved === "/agim.png" ? null : resolved;
+}
+
+export function isRemoteMediaUrl(rawUrl?: string | null): boolean {
+  if (!rawUrl) return false;
+  return /^https?:\/\//i.test(rawUrl) && !rawUrl.includes("/storage/");
 }
 
 function normalizeRank(rank?: string | null) {
@@ -91,7 +105,11 @@ export function toAchievementCardItem(
     typeLabel,
     notes,
     squadId: item.squad_id ? String(item.squad_id) : item.squad?.id ?? null,
-    certificateUrl: resolveMediaUrl(item.certificate_url ?? item.certificate_path),
+    certificateUrl: isRemoteMediaUrl(item.certificate_url)
+      ? item.certificate_url!.trim()
+      : isRemoteMediaUrl(item.certificate_path)
+        ? item.certificate_path!.trim()
+        : resolveMediaUrl(item.certificate_url ?? item.certificate_path),
     certificatePath: item.certificate_path?.trim() || item.certificate_url?.trim() || null,
   };
 }

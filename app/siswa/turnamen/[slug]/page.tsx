@@ -111,7 +111,6 @@ export default function StudentTournamentDetailPage() {
     [achievement, lang],
   );
 
-  const squadId = selectedTournament?.squadId ?? null;
   const certificatePath =
     achievement?.certificate_url ||
     achievement?.certificate_path ||
@@ -126,7 +125,7 @@ export default function StudentTournamentDetailPage() {
     isLoading: isSquadLoading,
     isError: isSquadError,
     refetch: refetchSquad,
-  } = useSquadStudents(squadId);
+  } = useSquadStudents(Boolean(selectedTournament));
 
   return (
     <div className="relative flex min-h-dvh flex-col bg-white font-sans text-slate-800 select-none">
@@ -297,8 +296,7 @@ export default function StudentTournamentDetailPage() {
               ) : null}
             </div>
 
-            {squadId ? (
-              <div className="space-y-2.5">
+            <div className="space-y-2.5">
                 <div className="text-xs font-medium text-slate-400 px-1">
                   {t("student_tourney_team_list")}
                 </div>
@@ -329,7 +327,6 @@ export default function StudentTournamentDetailPage() {
                   ))
                 )}
               </div>
-            ) : null}
 
             <div className="text-[11px] text-center text-slate-400 pt-2">
               {t("student_tourney_back_hint")}

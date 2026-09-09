@@ -1,7 +1,8 @@
 import React from "react";
-import { Award, ChevronRight, MapPin, Medal, Trophy, Users } from "lucide-react";
+import { ChevronRight, MapPin, Medal, Trophy, Users } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import type { AchievementCardItem } from "@/lib/api/achievements/achievements.catalog";
+import { isRemoteMediaUrl } from "@/lib/api/achievements/achievements.catalog";
 import { getAchievementLabelKey } from "@/lib/api/tournaments/tournaments.catalog";
 
 export type TournamentItem = AchievementCardItem;
@@ -15,17 +16,15 @@ export function TurnamenCard({ item, onClick }: TurnamenCardProps) {
   const { t } = useTranslation();
   const isSilver = item.achievementType === "silver";
   const isBronze = item.achievementType === "bronze";
+  const cover = isRemoteMediaUrl(item.certificateUrl)
+    ? item.certificateUrl!
+    : "/images/maskot/header.png";
 
   const rail = isSilver
     ? "from-slate-300 to-slate-500"
     : isBronze
       ? "from-amber-300 to-amber-700"
       : "from-sky-300 to-sky-600";
-  const iconWrap = isSilver
-    ? "bg-linear-to-br from-slate-50 to-slate-200 text-slate-600 ring-1 ring-slate-300/70"
-    : isBronze
-      ? "bg-linear-to-br from-amber-50 to-orange-200 text-amber-800 ring-1 ring-amber-300/70"
-      : "bg-linear-to-br from-sky-50 to-sky-100 text-sky-700 ring-1 ring-sky-200";
   const badge = isSilver
     ? "bg-slate-800 text-white"
     : isBronze
@@ -40,14 +39,8 @@ export function TurnamenCard({ item, onClick }: TurnamenCardProps) {
     >
       <span className={`absolute inset-y-0 left-0 w-1.5 bg-linear-to-b ${rail}`} />
 
-      <div
-        className={`ml-1.5 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${iconWrap}`}
-      >
-        {isSilver || isBronze ? (
-          <Medal className="h-7 w-7" aria-hidden />
-        ) : (
-          <Award className="h-7 w-7" aria-hidden />
-        )}
+      <div className="ml-1.5 h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-200">
+        <img src={cover} alt="" className="h-full w-full object-cover object-center" />
       </div>
 
       <div className="min-w-0 flex-1">
@@ -83,6 +76,9 @@ export function TurnamenCard({ item, onClick }: TurnamenCardProps) {
 
 export function ChampionCard({ item, onClick }: TurnamenCardProps) {
   const { t } = useTranslation();
+  const cover = isRemoteMediaUrl(item.certificateUrl)
+    ? item.certificateUrl!
+    : "/images/maskot/header.png";
 
   return (
     <button
@@ -91,7 +87,7 @@ export function ChampionCard({ item, onClick }: TurnamenCardProps) {
       className="relative h-[132px] w-full overflow-hidden rounded-2xl text-left ring-1 ring-inset ring-amber-400"
     >
       <img
-        src="/images/maskot/header.png"
+        src={cover}
         alt=""
         className="absolute inset-0 h-full w-full object-cover object-[82%_center]"
       />

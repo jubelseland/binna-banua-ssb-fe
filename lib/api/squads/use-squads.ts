@@ -3,16 +3,15 @@ import { squadsService } from "./squads.service";
 
 export const squadQueryKeys = {
   all: ["squads"] as const,
-  students: (squadId: string) => ["squads", "students", squadId] as const,
+  students: ["squads", "students", "mine"] as const,
 };
 
-export function useSquadStudents(squadId?: string | null) {
+export function useSquadStudents(enabled = true) {
   return useQuery({
-    queryKey: squadQueryKeys.students(squadId || "none"),
-    enabled: Boolean(squadId),
+    queryKey: squadQueryKeys.students,
+    enabled,
     queryFn: async () => {
-      if (!squadId) return [];
-      const response = await squadsService.listStudents(squadId);
+      const response = await squadsService.listStudents();
       return response.data ?? [];
     },
   });
