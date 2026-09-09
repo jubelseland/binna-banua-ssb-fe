@@ -1,7 +1,7 @@
 # Cedera / Injury — Audit & Handoff
 
 **Tanggal:** 2026-09-08  
-**Status:** UI + domain layer done (mock localStorage). Siap flip ke API Laravel.  
+**Status:** PWA siswa memakai live API; flow pelatih masih memakai mock localStorage.
 **Scope:** PWA Siswa — pengajuan cedera; PWA Pelatih — antrean + rekomendasi + status
 
 ---
@@ -10,11 +10,11 @@
 
 Modul cidera berubah dari “pilih bagian tubuh → dummy rumah sakit → submit” menjadi **alur pengajuan medis**:
 
-1. Siswa ajukan laporan (kategori → form → `pending`).
+1. Siswa ajukan laporan (form kategori + kronologi → API).
 2. Pelatih lihat antrean, isi rekomendasi + opsional faskes, update status (`reviewed` / `recovering` / `recovered`).
 3. Siswa lihat cidera aktif di list; riwayat di halaman terpisah; rekomendasi + rujukan muncul di kartu.
 
-Data sementara **mock + `localStorage`** (`ssb-injury-reports`). Flag `INJURY_API_ENABLED = false` di service — flip ke `true` saat endpoint live.
+Data siswa memakai endpoint live. Flow pelatih sementara tetap memakai mock + `localStorage` (`ssb-injury-reports`).
 
 Tidak ada upload lampiran/foto di flow cidera (sengaja dihapus). Form izin masih boleh punya surat.
 
@@ -22,7 +22,7 @@ Tidak ada upload lampiran/foto di flow cidera (sengaja dihapus). Form izin masih
 
 | Route | File | Deskripsi |
 |---|---|---|
-| `/siswa/cidera` | `app/siswa/cidera/page.tsx` | List aktif + CTA ajukan → kategori → form |
+| `/siswa/cidera` | `app/siswa/cidera/page.tsx` | List aktif + CTA ajukan → form dengan dropdown kategori |
 | `/siswa/cidera/riwayat` | `app/siswa/cidera/riwayat/page.tsx` | Semua laporan siswa (bukan hanya recovered) |
 | `/pelatih/cidera` | `app/pelatih/cidera/page.tsx` | Stats + tab + kartu rekomendasi/status |
 | Entry siswa | `app/siswa/lainnya/page.tsx` | Menu “Cidera” |
@@ -35,15 +35,16 @@ Tidak ada upload lampiran/foto di flow cidera (sengaja dihapus). Form izin masih
 | `lib/api/injuries/injuries.schemas.ts` | Zod: kategori, severity, status, report, recommendation, payloads |
 | `lib/api/injuries/injuries.catalog.ts` | `INJURY_CATEGORIES`, style severity/status, `todayIsoDate`, `formatIdDate` |
 | `lib/api/injuries/injuries.mock.ts` | Persist localStorage + seed Andi (pending) / Bima (recovering) |
-| `lib/api/injuries/injuries.service.ts` | Mock ↔ API switch (`INJURY_API_ENABLED`) |
+| `lib/api/injuries/injuries.service.ts` | Live student API + mock/API switch untuk flow pelatih |
 | `lib/api/injuries/use-injuries.ts` | React Query hooks + invalidate `["injuries"]` |
+| `store/injury-form-store.ts` | Zustand state untuk view, draft, dan error form siswa |
 
 ### UI / kartu
 
 | File | Peran |
 |---|---|
-| `components/cards/CideraReportCard.tsx` | Kartu laporan siswa (severity, can_train, status, rekomendasi, faskes) |
-| `components/cards/CideraCard.tsx` | `HospitalCard` (rujukan) — masih dipakai di dalam report card |
+| `components/cards/CideraReportCard.tsx` | Kartu laporan siswa dari kontrak `category` + `detail` |
+| `components/cards/CideraCard.tsx` | `HospitalCard` untuk flow mock/legacy pelatih |
 | `components/ui/date-picker.tsx` | Popover + Calendar shadcn (locale ID) |
 | `components/ui/calendar.tsx` | react-day-picker v10, style new-york + locale |
 | `components/ui/{button,input,textarea,label,popover,toggle,toggle-group}.tsx` | Primitive shadcn dipakai form cidera |
@@ -58,14 +59,14 @@ Tidak ada upload lampiran/foto di flow cidera (sengaja dihapus). Form izin masih
 
 ## 3) Alur Siswa
 
-Views di satu page (`list` | `category` | `form`):
+Views di satu page (`list` | `form`):
 
-1. **List** — sticky header + History → `/siswa/cidera/riwayat`; CTA **Ajukan Laporan Cedera** di atas; daftar **cidera aktif** (`status !== recovered`).
-2. **Category** — grid 6 lokasi + card merah “Klinik & Laporan Medis” (signature visual).
-3. **Form** — info sky banner, kartu tipe + Ubah, **Tanggal** (DatePicker shadcn), **Tingkat keluhan** (ToggleGroup ringan/sedang/berat), **Kronologi** (Textarea), submit.
-   - **Status Latihan UI dihapus.** `can_train` di-derive: `severity === "ringan"`.
+1. **List** — sticky header + History → `/siswa/cidera/riwayat`; CTA **Ajukan Laporan Cedera** di atas; daftar cidera aktif dari live endpoint.
+2. **Form** — info sky banner, dropdown 6 kategori, **Tanggal**, **Tingkat keluhan**, **Kronologi** (Textarea), submit.
+   - Halaman grid pemilihan lokasi terpisah sudah dihapus.
+   - Tanggal dan severity dikelola sebagai state form; kontrak POST terbaru tetap hanya mengirim `category` dan `detail`.
 
-Setelah submit → toast → kembali list; report `status: pending`.
+Setelah submit → toast → invalidasi TanStack Query → kembali list.
 
 ## 4) Alur Pelatih
 
@@ -79,6 +80,16 @@ Header navy `#0D47A1` (pola mirip izin).
   - Tombol update status → `recovering` / `recovered`.
 
 ## 5) Model Data
+
+Live API siswa:
+
+```ts
+StudentInjury {
+  id, category, detail, status?, created_at?, updated_at?
+}
+```
+
+Model mock/legacy pelatih:
 
 ```ts
 category_id: "lutut" | "engkel" | "paha" | "kepala" | "bahu" | "lainnya"
@@ -102,9 +113,7 @@ InjuryReferral {
 
 Mock storage key: **`ssb-injury-reports`** (sama-browser). Seed default: Andi pending engkel; Bima recovering lutut + faskes.
 
-## 6) Kontrak API (target)
-
-Flag: `lib/api/injuries/injuries.service.ts` → `INJURY_API_ENABLED`.
+## 6) Kontrak API
 
 ```
 GET    /api/v1/pwa/student/injuries
@@ -115,19 +124,12 @@ PATCH  /api/v1/pwa/coach/injuries/:id/status
 Auth: Bearer JWT (bb.access_token) via fetchApi requireAuth
 ```
 
-**POST body (create)** — selaras `createInjuryPayloadSchema`:
+**POST body siswa (create)** — selaras `submitInjuryPayloadSchema`:
 
 ```json
 {
-  "student_id": "...",
-  "student_name": "...",
-  "student_class": "KU-15",
-  "student_avatar": "...",
-  "category_id": "engkel",
-  "occurred_on": "2026-09-08",
-  "severity": "sedang",
-  "description": "...",
-  "can_train": false
+  "category": "Cedera kaki",
+  "detail": "Kaki terasa sakit setelah latihan."
 }
 ```
 
@@ -147,10 +149,10 @@ Auth: Bearer JWT (bb.access_token) via fetchApi requireAuth
 { "status": "recovering" }
 ```
 
-Response shape yang diharapkan FE:
+Response shape siswa yang diterima FE:
 
 ```ts
-{ success: boolean, message?: string, data: InjuryReport | InjuryReport[] }
+{ success?: boolean, message?: string, data?: StudentInjury | StudentInjury[] | null, meta?: unknown }
 ```
 
 ## 7) React Query
@@ -179,23 +181,23 @@ Mutations invalidate `["injuries"]` (semua cabang).
 
 ## 9) Yang Sudah Aman
 
-- Flow siswa: list → kategori → form → mock persist → list aktif.
+- Flow siswa: list → form kategori dropdown → live API → list aktif.
 - Riwayat terpisah + icon History di header.
 - CTA ajukan sticky di atas list (bukan di bawah).
 - Tanpa attachment.
-- Form cidera pakai shadcn (DatePicker, ToggleGroup severity, Textarea, Button, Label).
+- Form cidera pakai primitive UI konsisten (Select, Textarea, Button, Label).
 - Coach: list, recommend, faskes opsional, update status.
 - i18n id/en untuk siswa + pelatih.
-- Domain siap flip API (schemas + service flag).
+- Payload dan respons siswa divalidasi Zod; draft form dikelola Zustand.
 
 ## 10) Yang Belum / TODO
 
-- **Backend live:** implement 5 endpoint di atas; set `INJURY_API_ENABLED = true`.
+- Lengkapi live endpoint pelatih sebelum mengganti `COACH_INJURY_API_ENABLED`.
 - Sync cross-device: localStorage hanya sama browser; API wajib untuk siswa↔pelatih nyata.
 - Seed mock Andi/Bima `student_id` beda dari user login — di mock list siswa filter by `studentId`; laporan seed bisa “hilang” untuk user lain (expected).
 - Notifikasi push / badge dock saat ada `pending` (belum).
 - Admin web (di luar PWA) untuk oversight medis.
-- QA: form DatePicker di iOS Safari + Android Chrome; pastikan popover tidak tertutup dock.
+- QA: dropdown kategori di iOS Safari + Android Chrome; pastikan popover tidak tertutup dock.
 - Pertimbangkan hapus badge `can_train` di kartu jika produk tidak lagi peduli field itu, atau biarkan derived dari severity.
 - `CideraCard` lama (hospital browser dummy) mungkin masih ada path usang — audit apakah masih di-import selain `HospitalCard`.
 
@@ -205,15 +207,13 @@ Mutations invalidate `["injuries"]` (semua cabang).
 # Dev
 bun dev   # biasanya :3000 / :3001
 
-# Flip API
-# lib/api/injuries/injuries.service.ts → INJURY_API_ENABLED = true
 # NEXT_PUBLIC_API_BASE_URL=https://staging-ssb.jubelse.com
 ```
 
-QA cepat (mock):
+QA cepat:
 
-1. Login siswa → Lainnya → Cidera → Ajukan → pilih lokasi → isi tanggal/severity/kronologi → Kirim.
-2. Refresh: laporan masih ada (localStorage).
+1. Login siswa → Lainnya → Cidera → Ajukan → pilih kategori dari dropdown → isi kronologi → Kirim.
+2. Pastikan request POST hanya berisi `category` dan `detail`, lalu daftar otomatis refetch.
 3. Buka Riwayat.
 4. Login/role pelatih → `/pelatih/cidera` → isi rekomendasi + faskes → tandai recovering/recovered.
 5. Kembali siswa: kartu aktif tampil rekomendasi + rujukan.

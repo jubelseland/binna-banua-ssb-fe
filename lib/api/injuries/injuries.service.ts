@@ -1,16 +1,18 @@
 import { fetchApi } from "@/lib/api/core/api";
 import {
-  createMockInjury,
   listMockInjuries,
   recommendMockInjury,
   updateMockInjuryStatus,
 } from "./injuries.mock";
 import {
-  type CreateInjuryPayload,
+  studentInjuryListResponseSchema,
+  submitInjuryPayloadSchema,
+  submitInjuryResponseSchema,
   type InjuryListResponse,
   type InjuryMutationResponse,
   type InjuryStatus,
   type RecommendInjuryPayload,
+  type SubmitInjuryPayload,
 } from "./injuries.schemas";
 
 /**
@@ -22,7 +24,7 @@ import {
  *   PATCH  /api/v1/pwa/coach/injuries/:id/recommend
  *   PATCH  /api/v1/pwa/coach/injuries/:id/status
  */
-const INJURY_API_ENABLED = false;
+const COACH_INJURY_API_ENABLED = false;
 
 function asList(data: InjuryListResponse["data"], message = "OK"): InjuryListResponse {
   return { success: true, message, data };
@@ -39,19 +41,16 @@ function wait<T>(value: T, ms = 160): Promise<T> {
 }
 
 export const injuriesService = {
-  listMine: async (studentId: string) => {
-    if (!INJURY_API_ENABLED) {
-      return wait(asList(listMockInjuries(studentId)));
-    }
-
-    return fetchApi<InjuryListResponse>("/api/v1/pwa/student/injuries", {
+  listMine: async () => {
+    const raw = await fetchApi<unknown>("/api/v1/pwa/student/injuries", {
       method: "GET",
       requireAuth: true,
     });
+    return studentInjuryListResponseSchema.parse(raw);
   },
 
   listCoach: async () => {
-    if (!INJURY_API_ENABLED) {
+    if (!COACH_INJURY_API_ENABLED) {
       return wait(asList(listMockInjuries()));
     }
 
@@ -61,20 +60,18 @@ export const injuriesService = {
     });
   },
 
-  create: async (payload: CreateInjuryPayload) => {
-    if (!INJURY_API_ENABLED) {
-      return wait(asMutation(createMockInjury(payload), "Pengajuan cedera terkirim."));
-    }
-
-    return fetchApi<InjuryMutationResponse>("/api/v1/pwa/student/injuries", {
+  create: async (payload: SubmitInjuryPayload) => {
+    const body = submitInjuryPayloadSchema.parse(payload);
+    const raw = await fetchApi<unknown>("/api/v1/pwa/student/injuries", {
       method: "POST",
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
       requireAuth: true,
     });
+    return submitInjuryResponseSchema.parse(raw);
   },
 
   recommend: async (id: string, payload: RecommendInjuryPayload) => {
-    if (!INJURY_API_ENABLED) {
+    if (!COACH_INJURY_API_ENABLED) {
       return wait(asMutation(recommendMockInjury(id, payload), "Rekomendasi tersimpan."));
     }
 
@@ -86,7 +83,7 @@ export const injuriesService = {
   },
 
   updateStatus: async (id: string, status: InjuryStatus) => {
-    if (!INJURY_API_ENABLED) {
+    if (!COACH_INJURY_API_ENABLED) {
       return wait(asMutation(updateMockInjuryStatus(id, status), "Status cedera diperbarui."));
     }
 

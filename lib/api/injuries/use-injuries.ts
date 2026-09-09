@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { injuriesService } from "./injuries.service";
 import type {
-  CreateInjuryPayload,
   InjuryStatus,
   RecommendInjuryPayload,
+  SubmitInjuryPayload,
 } from "./injuries.schemas";
 
 export const injuryQueryKeys = {
@@ -12,13 +12,12 @@ export const injuryQueryKeys = {
   coach: ["injuries", "coach"] as const,
 };
 
-export function useStudentInjuries(studentId?: string) {
-  const id = studentId || "siswa-local";
-
+export function useStudentInjuries(sessionId?: string) {
+  const cacheScope = sessionId || "current";
   return useQuery({
-    queryKey: injuryQueryKeys.mine(id),
+    queryKey: injuryQueryKeys.mine(cacheScope),
     queryFn: async () => {
-      const response = await injuriesService.listMine(id);
+      const response = await injuriesService.listMine();
       return response.data ?? [];
     },
   });
@@ -38,7 +37,7 @@ export function useCreateInjury() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (payload: CreateInjuryPayload) => {
+    mutationFn: async (payload: SubmitInjuryPayload) => {
       return injuriesService.create(payload);
     },
     onSuccess: () => {
