@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import React, { useState } from "react";
@@ -12,12 +13,17 @@ import { authService } from "@/lib/api/auth/auth.service";
 
 export default function AuthPage() {
   const login = useLogin();
-  const [view, setView] = useState<"welcome" | "form" | "forgot-password" | "reset-password">("welcome");
+  const [view, setView] = useState<
+    "welcome" | "form" | "forgot-password" | "reset-password"
+  >("welcome");
   const [roleMode, setRoleMode] = useState<"siswa" | "pelatih">("siswa");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<{ username?: string; password?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{
+    username?: string;
+    password?: string;
+  }>({});
 
   // Lupa Password State
   const [forgotEmail, setForgotEmail] = useState("");
@@ -71,9 +77,13 @@ export default function AuthPage() {
       if (res.data?.token) {
         setResetToken(res.data.token);
         setView("reset-password");
-        toast.success("Berhasil", { description: "Token reset diterima (Staging Mode)" });
+        toast.success("Berhasil", {
+          description: "Token reset diterima (Staging Mode)",
+        });
       } else {
-        toast.error("Gagal", { description: "Token tidak ditemukan di respon" });
+        toast.error("Gagal", {
+          description: "Token tidak ditemukan di respon",
+        });
       }
     } catch (error: any) {
       toast.error("Gagal mengirim email reset", { description: error.message });
@@ -100,7 +110,9 @@ export default function AuthPage() {
         password: newPassword,
         password_confirmation: confirmPassword,
       });
-      toast.success("Berhasil", { description: "Password berhasil diubah. Silakan login." });
+      toast.success("Berhasil", {
+        description: "Password berhasil diubah. Silakan login.",
+      });
       setView("form");
       setPassword(newPassword);
       setUsername(forgotEmail);
@@ -115,8 +127,11 @@ export default function AuthPage() {
     <div className="relative min-h-screen w-full flex flex-col justify-between overflow-hidden bg-slate-950 font-sans select-none">
       {/* BACKGROUND IMAGE FROM PUBLIC FOLDER */}
       <div
-        className={`absolute inset-0 bg-[url('/img1.jpeg')] bg-cover bg-center transition-all duration-700 pointer-events-none ${view === "form" ? "scale-105 blur-[6px] brightness-50" : "scale-100 brightness-90"
-          }`}
+        className={`absolute inset-0 bg-[url('/img1.jpeg')] bg-cover bg-center transition-all duration-700 pointer-events-none ${
+          view === "form"
+            ? "scale-105 blur-[6px] brightness-50"
+            : "scale-100 brightness-90"
+        }`}
       />
       {/* Gradient overlays agar teks selalu terbaca kontras tajam */}
       <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/30 to-slate-900/50 pointer-events-none" />
@@ -144,7 +159,8 @@ export default function AuthPage() {
                 Make Your Dreams Come True.
               </h2>
               <p className="text-xs text-slate-200/90 font-light leading-relaxed drop-shadow">
-                Never give up in every training. Let's join Binna Banua to make your dreams come true.
+                Never give up in every training. Let&apos;s join Binna Banua to
+                make your dreams come true.
               </p>
             </div>
 
@@ -175,9 +191,7 @@ export default function AuthPage() {
             >
               <X className="w-5 h-5" />
             </button>
-            <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200">
-
-            </span>
+            <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200"></span>
             <div className="w-9" /> {/* Spacer untuk keseimbangan tengah */}
           </div>
 
@@ -193,24 +207,30 @@ export default function AuthPage() {
 
           {/* BOTTOM SHEET CARD - FORM CLEAN, ELEGAN, DAN TIDAK COPY-PASTE PEACH */}
           <div className="bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4">
-            <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" /> {/* Handle strip ala iOS */}
-
+            <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />{" "}
+            {/* Handle strip ala iOS */}
             <form onSubmit={handleLogin} className="space-y-4">
               {/* TOGGLE ROLE */}
               <div className="flex bg-slate-100 p-1 rounded-xl mb-6">
                 <button
                   type="button"
                   onClick={() => setRoleMode("siswa")}
-                  className={`flex-1 text-xs font-bold py-2.5 rounded-lg transition-all ${roleMode === "siswa" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"
-                    }`}
+                  className={`flex-1 text-xs font-bold py-2.5 rounded-lg transition-all ${
+                    roleMode === "siswa"
+                      ? "bg-white text-slate-800 shadow-sm"
+                      : "text-slate-500 hover:text-slate-700"
+                  }`}
                 >
                   Student / Parent
                 </button>
                 <button
                   type="button"
                   onClick={() => setRoleMode("pelatih")}
-                  className={`flex-1 text-xs font-bold py-2.5 rounded-lg transition-all ${roleMode === "pelatih" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"
-                    }`}
+                  className={`flex-1 text-xs font-bold py-2.5 rounded-lg transition-all ${
+                    roleMode === "pelatih"
+                      ? "bg-white text-slate-800 shadow-sm"
+                      : "text-slate-500 hover:text-slate-700"
+                  }`}
                 >
                   Coach / Official
                 </button>
@@ -230,16 +250,29 @@ export default function AuthPage() {
                     value={username}
                     onChange={(e) => {
                       setUsername(e.target.value);
-                      if (fieldErrors.username) setFieldErrors((prev) => ({ ...prev, username: undefined }));
+                      if (fieldErrors.username)
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          username: undefined,
+                        }));
                     }}
                     autoComplete="username"
-                    placeholder={roleMode === "siswa" ? "e.g. 00548291..." : "e.g. coach@binnabanua.com..."}
-                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-4 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${fieldErrors.username ? "border-rose-400" : "border-slate-200"
-                      }`}
+                    placeholder={
+                      roleMode === "siswa"
+                        ? "e.g. 00548291..."
+                        : "e.g. coach@binnabanua.com..."
+                    }
+                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-4 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
+                      fieldErrors.username
+                        ? "border-rose-400"
+                        : "border-slate-200"
+                    }`}
                   />
                 </div>
                 {fieldErrors.username && (
-                  <p className="mt-1.5 ml-1 text-[11px] font-medium text-rose-500">{fieldErrors.username}</p>
+                  <p className="mt-1.5 ml-1 text-[11px] font-medium text-rose-500">
+                    {fieldErrors.username}
+                  </p>
                 )}
               </div>
 
@@ -266,18 +299,29 @@ export default function AuthPage() {
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
-                      if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                      if (fieldErrors.password)
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          password: undefined,
+                        }));
                     }}
                     autoComplete="current-password"
                     placeholder="••••••••"
-                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-12 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${fieldErrors.password ? "border-rose-400" : "border-slate-200"
-                      }`}
+                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-12 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
+                      fieldErrors.password
+                        ? "border-rose-400"
+                        : "border-slate-200"
+                    }`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((open) => !open)}
                     className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-                    aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                    aria-label={
+                      showPassword
+                        ? "Sembunyikan password"
+                        : "Tampilkan password"
+                    }
                   >
                     {showPassword ? (
                       <EyeOffIcon size={18} className="flex items-center" />
@@ -287,7 +331,9 @@ export default function AuthPage() {
                   </button>
                 </div>
                 {fieldErrors.password && (
-                  <p className="mt-1.5 ml-1 text-[11px] font-medium text-rose-500">{fieldErrors.password}</p>
+                  <p className="mt-1.5 ml-1 text-[11px] font-medium text-rose-500">
+                    {fieldErrors.password}
+                  </p>
                 )}
               </div>
 
@@ -301,11 +347,12 @@ export default function AuthPage() {
                   <span className="text-sm font-extrabold tracking-wide uppercase">
                     {isLoading ? "Loading Portal..." : "Login Now"}
                   </span>
-                  {!isLoading && <ArrowRight className="w-4 h-4 text-sky-100" />}
+                  {!isLoading && (
+                    <ArrowRight className="w-4 h-4 text-sky-100" />
+                  )}
                 </button>
               </div>
             </form>
-
             {/* <div className="mt-5 text-center">
               <p className="text-[11px] text-slate-400 leading-relaxed">
                 Demo: <span className="font-semibold text-slate-500">pemain</span>,{" "}
@@ -375,7 +422,9 @@ export default function AuthPage() {
                   <span className="text-sm font-extrabold tracking-wide uppercase">
                     {isResetting ? "Processing..." : "Send Reset Code"}
                   </span>
-                  {!isResetting && <ArrowRight className="w-4 h-4 text-sky-100" />}
+                  {!isResetting && (
+                    <ArrowRight className="w-4 h-4 text-sky-100" />
+                  )}
                 </button>
               </div>
             </form>
@@ -434,7 +483,11 @@ export default function AuthPage() {
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400"
                   >
-                    {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
+                    {showPassword ? (
+                      <EyeOffIcon size={18} />
+                    ) : (
+                      <EyeIcon size={18} />
+                    )}
                   </button>
                 </div>
               </div>
