@@ -19,9 +19,15 @@ export const submitInjuryPayloadSchema = z.object({
 export const studentInjurySchema = z
   .object({
     id: idSchema,
+    tenant_id: idSchema.nullable().optional(),
+    student_id: idSchema.nullable().optional(),
     category: z.string().trim().min(1),
     detail: z.string().nullable().optional().transform((value) => value?.trim() ?? ""),
     status: z.string().nullable().optional(),
+    status_code: z.string().nullable().optional(),
+    reviewed_by: z.unknown().nullable().optional(),
+    reviewed_at: z.string().nullable().optional(),
+    review_note: z.string().nullable().optional(),
     created_at: z.string().nullable().optional(),
     updated_at: z.string().nullable().optional(),
   })
@@ -32,6 +38,15 @@ export const studentInjuryListResponseSchema = z
     success: z.boolean().optional(),
     message: z.string().optional(),
     data: z.array(studentInjurySchema).nullable().optional().default([]),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export const studentInjuryDetailResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: studentInjurySchema.nullable().optional(),
     meta: z.unknown().nullable().optional(),
   })
   .passthrough();
@@ -137,6 +152,7 @@ export type InjuryCategoryValue = z.infer<typeof injuryCategoryValueSchema>;
 export type SubmitInjuryPayload = z.infer<typeof submitInjuryPayloadSchema>;
 export type StudentInjury = z.infer<typeof studentInjurySchema>;
 export type StudentInjuryListResponse = z.infer<typeof studentInjuryListResponseSchema>;
+export type StudentInjuryDetailResponse = z.infer<typeof studentInjuryDetailResponseSchema>;
 export type SubmitInjuryResponse = z.infer<typeof submitInjuryResponseSchema>;
 export type InjurySeverity = z.infer<typeof injurySeveritySchema>;
 export type InjuryFormValues = z.infer<typeof injuryFormSchema>;

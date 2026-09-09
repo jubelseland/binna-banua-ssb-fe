@@ -65,7 +65,12 @@ export default function StudentInjuryHistoryPage() {
           </div>
         ) : (
           reports.map((item) => (
-            <CideraReportCard key={item.id} data={item} expanded />
+            <CideraReportCard
+              key={item.id}
+              data={item}
+              expanded
+              onOpen={(id) => router.push(`/siswa/cidera/${encodeURIComponent(id)}`)}
+            />
           ))
         )}
       </div>

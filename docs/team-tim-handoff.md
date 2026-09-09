@@ -294,4 +294,4 @@ Entry Lainnya / `dash_menu_team` **tidak diubah** (hanya route yang sudah ada).
 
 ---
 
-> Visual: mobile PWA `bg-slate-50`, banner amber `from-amber-500 to-yellow-600`, kartu `rounded-2xl`. Jangan redesign aesthetic baru. Handoff modul lain: `docs/injury-cidera-handoff.md`, `docs/attendance-scan-handoff.md`, `docs/merchandise-handoff.md`.
+> Visual: mobile PWA `bg-slate-50`, banner amber `from-amber-500 to-yellow-600`, kartu `rounded-2xl`. Jangan redesign aesthetic baru. Handoff modul lain: `docs/cidera/HANDOFF.md`, `docs/attendance-scan-handoff.md`, `docs/merchandise-handoff.md`.

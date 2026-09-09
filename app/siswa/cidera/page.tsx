@@ -3,12 +3,19 @@
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertCircle, ArrowLeft, ChevronDown, History, Info, Plus, Send } from "lucide-react";
+import { AlertCircle, ArrowLeft, History, Info, Plus, Send } from "lucide-react";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { CideraReportCard } from "@/components/cards/CideraReportCard";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useTranslation } from "@/store/i18n-store";
@@ -54,7 +61,9 @@ export default function StudentInjuryPage() {
   } = useStudentInjuries(user?.id);
   const createInjury = useCreateInjury();
 
-  const activeReports = reports.filter((item) => isStudentInjuryActive(item.status));
+  const activeReports = reports.filter((item) =>
+    isStudentInjuryActive(item.status_code ?? item.status),
+  );
 
   const handleBack = () => {
     if (view === "form") {
@@ -200,7 +209,14 @@ export default function StudentInjuryPage() {
               <p className="text-xs font-medium">{t("student_injury_active_empty")}</p>
             </div>
           ) : (
-            activeReports.map((item) => <CideraReportCard key={item.id} data={item} expanded />)
+            activeReports.map((item) => (
+              <CideraReportCard
+                key={item.id}
+                data={item}
+                expanded
+                onOpen={(id) => router.push(`/siswa/cidera/${encodeURIComponent(id)}`)}
+              />
+            ))
           )}
         </main>
       ) : (
@@ -220,36 +236,31 @@ export default function StudentInjuryPage() {
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="injury-category">{t("student_injury_form_category")}</Label>
-              <div className="relative">
-                <select
+              <Select
+                value={category}
+                onValueChange={(value) => {
+                  const parsedCategory = injuryCategoryValueSchema.safeParse(value);
+                  if (parsedCategory.success) setCategory(parsedCategory.data);
+                }}
+              >
+                <SelectTrigger
                   id="injury-category"
-                  value={category}
-                  onChange={(event) => {
-                    const parsedCategory = injuryCategoryValueSchema.safeParse(event.target.value);
-                    if (parsedCategory.success) setCategory(parsedCategory.data);
-                  }}
                   aria-invalid={Boolean(errors.category)}
                   aria-describedby={errors.category ? "injury-category-error" : undefined}
-                  className={`min-h-14 w-full appearance-none rounded-2xl border bg-white px-4 pr-11 text-sm font-semibold shadow-xs outline-none transition-[border-color,box-shadow] focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 ${
-                    category ? "text-slate-800" : "text-slate-400"
-                  } ${
+                  className={`h-14 w-full rounded-2xl bg-white px-4 text-sm font-semibold ${
                     errors.category ? "border-rose-400 ring-3 ring-rose-100" : "border-slate-200"
                   }`}
                 >
-                  <option value="" disabled>
-                    {t("student_injury_form_category_ph")}
-                  </option>
+                  <SelectValue placeholder={t("student_injury_form_category_ph")} />
+                </SelectTrigger>
+                <SelectContent className="rounded-2xl">
                   {INJURY_CATEGORIES.map((injury) => (
-                    <option key={injury.id} value={injury.apiValue}>
-                      {injury.icon} {t(injury.labelKey)}
-                    </option>
+                    <SelectItem key={injury.id} value={injury.apiValue}>
+                      {`${injury.icon} ${t(injury.labelKey)}`}
+                    </SelectItem>
                   ))}
-                </select>
-                <ChevronDown
-                  className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-              </div>
+                </SelectContent>
+              </Select>
               {errors.category ? (
                 <p id="injury-category-error" className="px-1 text-[11px] font-medium text-rose-600">
                   {t("student_injury_form_category_required")}

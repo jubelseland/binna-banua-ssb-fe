@@ -5,6 +5,7 @@ import {
   updateMockInjuryStatus,
 } from "./injuries.mock";
 import {
+  studentInjuryDetailResponseSchema,
   studentInjuryListResponseSchema,
   submitInjuryPayloadSchema,
   submitInjuryResponseSchema,
@@ -19,6 +20,7 @@ import {
  * Flip this flag when backend injury endpoints are live.
  * Expected contract:
  *   GET    /api/v1/pwa/student/injuries
+ *   GET    /api/v1/pwa/student/injuries/:id
  *   POST   /api/v1/pwa/student/injuries
  *   GET    /api/v1/pwa/coach/injuries
  *   PATCH  /api/v1/pwa/coach/injuries/:id/recommend
@@ -47,6 +49,17 @@ export const injuriesService = {
       requireAuth: true,
     });
     return studentInjuryListResponseSchema.parse(raw);
+  },
+
+  getMineById: async (id: string) => {
+    const raw = await fetchApi<unknown>(
+      `/api/v1/pwa/student/injuries/${encodeURIComponent(id)}`,
+      {
+        method: "GET",
+        requireAuth: true,
+      },
+    );
+    return studentInjuryDetailResponseSchema.parse(raw);
   },
 
   listCoach: async () => {

@@ -1,5 +1,5 @@
 import React from "react";
-import { CalendarDays, CheckCircle2, Clock } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronRight, Clock } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import type { StudentInjury } from "@/lib/api/injuries/injuries.schemas";
 import {
@@ -11,6 +11,7 @@ import {
 interface CideraReportCardProps {
   data: StudentInjury;
   expanded?: boolean;
+  onOpen?: (id: string) => void;
 }
 
 const KNOWN_STATUSES = ["pending", "reviewed", "recovering", "recovered"] as const;
@@ -24,14 +25,15 @@ function sentenceCase(value: string) {
   return normalized ? normalized.charAt(0).toLocaleUpperCase("id-ID") + normalized.slice(1) : "";
 }
 
-export function CideraReportCard({ data, expanded = false }: CideraReportCardProps) {
+export function CideraReportCard({ data, expanded = false, onOpen }: CideraReportCardProps) {
   const { t } = useTranslation();
   const category = getInjuryCategoryByValue(data.category);
-  const normalizedStatus = data.status?.toLocaleLowerCase("id-ID") ?? "";
-  const isActive = isStudentInjuryActive(data.status);
+  const statusCode = data.status_code ?? data.status;
+  const normalizedStatus = statusCode?.toLocaleLowerCase("id-ID") ?? "";
+  const isActive = isStudentInjuryActive(statusCode);
   const statusLabel = isKnownStatus(normalizedStatus)
-    ? t(`student_injury_status_${normalizedStatus}`)
-    : sentenceCase(data.status ?? "");
+    ? data.status?.trim() || t(`student_injury_status_${normalizedStatus}`)
+    : sentenceCase(data.status ?? statusCode ?? "");
   const submittedOn = data.created_at?.slice(0, 10);
 
   return (
@@ -74,10 +76,26 @@ export function CideraReportCard({ data, expanded = false }: CideraReportCardPro
         {data.detail || t("student_injury_detail_empty")}
       </p>
 
-      {submittedOn ? (
-        <div className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-2.5 text-[11px] font-medium text-slate-400">
-          <CalendarDays className="size-3.5" />
-          <span>{formatIdDate(submittedOn)}</span>
+      {submittedOn || onOpen ? (
+        <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-2.5 text-[11px] font-medium text-slate-400">
+          {submittedOn ? (
+            <span className="flex items-center gap-1.5">
+              <CalendarDays className="size-3.5" />
+              {formatIdDate(submittedOn)}
+            </span>
+          ) : (
+            <span />
+          )}
+          {onOpen ? (
+            <button
+              type="button"
+              onClick={() => onOpen(data.id)}
+              className="inline-flex cursor-pointer items-center gap-0.5 rounded-md font-bold text-sky-700 outline-none transition-colors hover:text-sky-900 focus-visible:ring-3 focus-visible:ring-sky-500/25"
+            >
+              {t("student_injury_view_detail")}
+              <ChevronRight className="size-3.5" />
+            </button>
+          ) : null}
         </div>
       ) : null}
     </article>

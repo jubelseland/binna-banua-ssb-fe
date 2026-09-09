@@ -9,6 +9,7 @@ import type {
 export const injuryQueryKeys = {
   all: ["injuries"] as const,
   mine: (studentId: string) => ["injuries", "mine", studentId] as const,
+  detail: (injuryId: string) => ["injuries", "detail", injuryId] as const,
   coach: ["injuries", "coach"] as const,
 };
 
@@ -20,6 +21,19 @@ export function useStudentInjuries(sessionId?: string) {
       const response = await injuriesService.listMine();
       return response.data ?? [];
     },
+  });
+}
+
+export function useStudentInjury(injuryId?: string) {
+  const cacheId = injuryId ?? "";
+
+  return useQuery({
+    queryKey: injuryQueryKeys.detail(cacheId),
+    queryFn: async () => {
+      const response = await injuriesService.getMineById(cacheId);
+      return response.data ?? null;
+    },
+    enabled: Boolean(injuryId),
   });
 }
 
