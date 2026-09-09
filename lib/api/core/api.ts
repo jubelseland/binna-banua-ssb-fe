@@ -53,14 +53,21 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
     errorData = await response.json();
     
     if (errorData.errors && typeof errorData.errors === 'object') {
-      const firstKey = Object.keys(errorData.errors)[0];
-      if (firstKey && Array.isArray(errorData.errors[firstKey]) && errorData.errors[firstKey].length > 0) {
-        errorMessage = errorData.errors[firstKey][0];
-      } else {
-        errorMessage = errorData.message || errorMessage;
+      const allMsgs: string[] = [];
+      Object.entries(errorData.errors).forEach(([field, val]) => {
+        if (Array.isArray(val)) {
+          allMsgs.push(`${field}: ${val.join(", ")}`);
+        } else if (typeof val === 'string') {
+          allMsgs.push(`${field}: ${val}`);
+        }
+      });
+      if (allMsgs.length > 0) {
+        errorMessage = allMsgs.join(" | ");
+      } else if (errorData.message) {
+        errorMessage = errorData.message;
       }
-    } else {
-      errorMessage = errorData.message || errorMessage;
+    } else if (errorData.message) {
+      errorMessage = errorData.message;
     }
   } catch (e) {
     errorMessage = response.statusText || errorMessage;

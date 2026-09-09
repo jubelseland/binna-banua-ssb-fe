@@ -205,4 +205,20 @@ export const coachService = {
       }
     }
   },
+
+  /**
+   * Absensi / Check-in Pelatih pada sesi latihan
+   * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/{{sessionId}}/check-in
+   */
+  checkInSession: async (sessionId: string, data?: Record<string, any> | FormData) => {
+    const isFormData = typeof FormData !== "undefined" && data instanceof FormData;
+    const body = isFormData ? data : (data ? JSON.stringify(data) : JSON.stringify({}));
+
+    return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/check-in`, {
+      method: "POST",
+      body,
+      headers: { "X-Active-Actor": "coach" },
+      requireAuth: true,
+    });
+  },
 };

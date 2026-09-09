@@ -16,6 +16,7 @@ import { ALL_SSB_SQUADS, type SquadItem } from "../absensi/page";
 import {
   ArrowLeft,
   Calendar,
+  Camera,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -398,6 +399,7 @@ function CoachSessionCard({
   onReschedule?: (item: TrainingSession) => void;
   onCancel?: (item: TrainingSession) => void;
 }) {
+  const router = useRouter();
   const { t } = useTranslation();
   const hasMateri = Boolean(item.materi && item.materi !== "-");
   const handleOpenSession = onOpenSession || onOpenAbsensi;
@@ -556,16 +558,27 @@ function CoachSessionCard({
             </button>
           </div>
         ) : (
-          handleOpenSession && (
+          <div className="flex items-center gap-1.5 flex-wrap justify-end">
             <button
               type="button"
-              onClick={() => handleOpenSession(item)}
-              className="inline-flex items-center space-x-1.5 text-[11px] font-bold text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-xl border border-sky-100 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+              onClick={() => router.push(`/pelatih/absen-masuk?sessionId=${item.id}`)}
+              className="inline-flex items-center space-x-1.5 text-[11px] font-bold text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-xl border border-sky-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+              title="Absensi Selfie Pelatih"
             >
-              <PlayCircle className="w-3.5 h-3.5" />
-              <span>Buka Sesi Latihan</span>
+              <Camera className="w-3.5 h-3.5 text-sky-600" />
+              <span>Absen Masuk</span>
             </button>
-          )
+            {handleOpenSession && (
+              <button
+                type="button"
+                onClick={() => handleOpenSession(item)}
+                className="inline-flex items-center space-x-1.5 text-[11px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+              >
+                <PlayCircle className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Buka Sesi</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
 

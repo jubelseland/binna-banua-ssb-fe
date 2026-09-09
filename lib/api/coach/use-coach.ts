@@ -331,3 +331,28 @@ export function useCoachSessionDetail(sessionId?: string | null) {
     staleTime: 2 * 60 * 1000,
   });
 }
+
+/**
+ * Hook mutasi untuk check-in pelatih pada sesi latihan
+ * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/{{sessionId}}/check-in
+ */
+export function useCoachCheckIn() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      sessionId,
+      payload,
+    }: {
+      sessionId: string;
+      payload?: FormData | Record<string, any>;
+    }) => {
+      return await coachService.checkInSession(sessionId, payload);
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["coach", "sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["coach", "sessions", variables.sessionId] });
+      queryClient.invalidateQueries({ queryKey: ["coach", "me"] });
+      queryClient.invalidateQueries({ queryKey: ["schedules"] });
+    },
+  });
+}
