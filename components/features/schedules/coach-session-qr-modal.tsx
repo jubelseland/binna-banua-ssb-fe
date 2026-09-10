@@ -61,10 +61,6 @@ function formatQrImageUrl(rawImg: unknown): string | null {
  * Memprioritaskan field qr_code, code, attendance_code, token, pin berukuran 5 karakter.
  */
 function extractAttendanceCode(res: any, fallbackId: string): string {
-  if (typeof window !== "undefined") {
-    console.log("[Attendance QR API Response]:", res);
-  }
-
   if (!res) {
     const cleanId = fallbackId.replace(/[^a-zA-Z0-9]/g, "");
     return cleanId.length >= 5 ? cleanId.slice(-5).toUpperCase() : fallbackId;

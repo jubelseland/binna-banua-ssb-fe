@@ -786,11 +786,11 @@ export default function TeacherSchedulePage() {
   const [kuFilter, setKuFilter] = useState<string>("ALL");
   const [modalSearch, setModalSearch] = useState("");
 
-  // Ambil data filter sesi resmi dari endpoint:
-  // GET {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/filters
+  // Filter employee hanya diambil untuk actor employee. Coach memakai
+  // useCoachSquads dan useCoachSchedules sebagai sumber filter yang valid.
   const { data: rawSessionFilters, isLoading: isFiltersLoading } = useEmployeeSessionFilters(
     undefined,
-    { enabled: true }
+    { enabled: isStaff }
   );
 
   // Map ID kelompok usia ke nama terformat (misal: "01a0785e-..." -> "U 13")
@@ -1581,7 +1581,7 @@ export default function TeacherSchedulePage() {
           squadCoachMap.set(String(s.squad_id), s.coach);
         }
       }
-      return parsed.map((s) => {
+      return parsed.map((s: { squad_id?: string | number; coach: string }) => {
         if (s.coach === "Belum ditentukan" && s.squad_id) {
           const resolved = squadCoachMap.get(String(s.squad_id));
           if (resolved) return { ...s, coach: resolved };

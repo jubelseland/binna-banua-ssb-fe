@@ -174,10 +174,12 @@ export default function CoachMateriPage() {
 
   const { data: apiSquads } = useCoachSquads();
 
-  // Gunakan metadata filter yang sama dengan halaman Jadwal Latihan.
+  // Metadata filter employee hanya dipakai saat actor aktif memang employee.
+  // Coach memakai data skuad dan sesi dari endpoint coach agar tidak mengirim
+  // request employee yang ditolak API sebagai INVALID_ACTOR_CONTEXT.
   const { data: rawSessionFilters } = useEmployeeSessionFilters(
     undefined,
-    { enabled: true }
+    { enabled: isStaff }
   );
 
   const ageClassMap = useMemo(() => {

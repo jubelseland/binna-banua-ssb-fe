@@ -41,51 +41,36 @@ function emptyMaterial(sessionId: string, hint?: MaterialSessionHint): TrainingM
   };
 }
 
-async function fetchSessionDetail(sessionId: string) {
+function getSessionActor() {
   const user = usePwaUserStore.getState().user;
-  const isCoachOrEmployee =
-    user?.active_actor === "coach" ||
+  const isEmployee =
     user?.active_actor === "employee" ||
-    user?.role === "teacher" ||
-    user?.role === "pelatih" ||
-    user?.role === "employee" ||
-    user?.role === "admin";
+    (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
 
-  const primaryUrl = isCoachOrEmployee
-    ? `/api/v1/pwa/coach/sessions/${sessionId}`
-    : `/api/v1/pwa/student/sessions/${sessionId}`;
+  if (isEmployee) return "employee";
+  if (user?.active_actor === "student") return "student";
+  return "coach";
+}
 
-  const fallbackUrl = isCoachOrEmployee
-    ? `/pwa/coach/sessions/${sessionId}`
-    : `/pwa/student/sessions/${sessionId}`;
-
-  const actor = isCoachOrEmployee ? "coach" : "student";
+async function fetchSessionDetail(sessionId: string) {
+  const actor = getSessionActor();
+  const primaryUrl = `/api/v1/pwa/${actor}/sessions/${sessionId}`;
+  const fallbackUrl = `/pwa/${actor}/sessions/${sessionId}`;
 
   try {
     return await fetchApi<unknown>(primaryUrl, {
       method: "GET",
-      headers: isCoachOrEmployee ? { "X-Active-Actor": "coach" } : undefined,
+      headers: { "X-Active-Actor": actor },
       requireAuth: true,
     });
   } catch (err) {
     try {
       return await fetchApi<unknown>(fallbackUrl, {
         method: "GET",
-        headers: isCoachOrEmployee ? { "X-Active-Actor": actor } : undefined,
+        headers: { "X-Active-Actor": actor },
         requireAuth: true,
       });
     } catch {
-      if (isCoachOrEmployee) {
-        try {
-          return await fetchApi<unknown>(`/api/v1/pwa/employee/sessions/${sessionId}`, {
-            method: "GET",
-            headers: { "X-Active-Actor": "employee" },
-            requireAuth: true,
-          });
-        } catch {
-          // ignore
-        }
-      }
       throw err;
     }
   }

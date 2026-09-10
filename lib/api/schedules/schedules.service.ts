@@ -8,11 +8,19 @@ function getApiPrefix() {
   const user = usePwaUserStore.getState().user;
   const isEmployee =
     user?.active_actor === "employee" ||
-    user?.role === "admin" ||
-    user?.role === "employee" ||
-    Boolean(user?.profiles?.employee);
+    (user?.active_actor !== "coach" && (user?.role === "admin" || user?.role === "employee"));
 
   return isEmployee ? "/api/v1/pwa/employee" : "/api/v1/pwa/coach";
+}
+
+function getSessionActor() {
+  return getApiPrefix().includes("/employee") ? "employee" : "coach";
+}
+
+function sessionEndpoint(sessionId: string | number, suffix = "", fallback = false) {
+  const prefix = getApiPrefix();
+  const apiRoot = fallback ? prefix.replace("/api/v1", "") : prefix;
+  return `${apiRoot}/sessions/${sessionId}${suffix}`;
 }
 
 export const schedulesService = {
@@ -34,12 +42,17 @@ export const schedulesService = {
     });
 
     const empQuery = empSearch.toString() ? `?${empSearch.toString()}` : "";
+    const apiPrefix = getApiPrefix();
+    const actor = getSessionActor();
+    const primaryPath = `${apiPrefix}/sessions${empQuery}`;
+    const fallbackPath = `${apiPrefix.replace("/api/v1", "")}/sessions${empQuery}`;
 
-    // 1. Primary endpoint: GET {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions?age_class_id={{ageClassId}}&squad_id={{squadId}}
+    // Keep the request in the active actor context. Coach accounts cannot use
+    // the employee endpoint even when both roles exist on the same user.
     try {
-      return await fetchApi<any>(`/api/v1/pwa/employee/sessions${empQuery}`, {
+      return await fetchApi<any>(primaryPath, {
         method: "GET",
-        headers: { "X-Active-Actor": "employee" },
+        headers: { "X-Active-Actor": actor },
         requireAuth: true,
       });
     } catch (err: any) {
@@ -47,28 +60,9 @@ export const schedulesService = {
         throw err;
       }
       try {
-        return await fetchApi<any>(`/pwa/employee/sessions${empQuery}`, {
+        return await fetchApi<any>(fallbackPath, {
           method: "GET",
-          headers: { "X-Active-Actor": "employee" },
-          requireAuth: true,
-        });
-      } catch {
-        // Fallback ke coach sessions jika endpoint employee gagal
-      }
-    }
-
-    // 2. Fallback jika endpoint employee tidak tersedia (404/405)
-    try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/sessions${empQuery}`, {
-        method: "GET",
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`/pwa/coach/sessions${empQuery}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
+          headers: { "X-Active-Actor": actor },
           requireAuth: true,
         });
       } catch {
@@ -85,28 +79,23 @@ export const schedulesService = {
    */
   getSessionDetail: async (sessionId: string) => {
     try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}`, {
+      return await fetchApi<any>(sessionEndpoint(sessionId), {
         method: "GET",
-        headers: { "X-Active-Actor": "coach" },
+        headers: { "X-Active-Actor": getSessionActor() },
         requireAuth: true,
       });
     } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
       try {
-        return await fetchApi<any>(`/pwa/coach/sessions/${sessionId}`, {
+        return await fetchApi<any>(sessionEndpoint(sessionId, "", true), {
           method: "GET",
-          headers: { "X-Active-Actor": "coach" },
+          headers: { "X-Active-Actor": getSessionActor() },
           requireAuth: true,
         });
       } catch {
-        try {
-          return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}`, {
-            method: "GET",
-            headers: { "X-Active-Actor": "employee" },
-            requireAuth: true,
-          });
-        } catch {
-          throw err;
-        }
+        throw err;
       }
     }
   },
@@ -122,10 +111,9 @@ export const schedulesService = {
 
   openSession: async (sessionId: string) => {
     try {
-      // 1. Primary: POST /api/v1/pwa/employee/sessions/:sessionId/attendance/open
-      return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}/attendance/open`, {
+      return await fetchApi<any>(sessionEndpoint(sessionId, "/attendance/open"), {
         method: "POST",
-        headers: { "X-Active-Actor": "employee" },
+        headers: { "X-Active-Actor": getSessionActor() },
         requireAuth: true,
       });
     } catch (err: any) {
@@ -133,19 +121,13 @@ export const schedulesService = {
         throw err;
       }
       try {
-        // 2. Fallback prefix: POST /pwa/employee/sessions/:sessionId/attendance/open
-        return await fetchApi<any>(`/pwa/employee/sessions/${sessionId}/attendance/open`, {
+        return await fetchApi<any>(sessionEndpoint(sessionId, "/attendance/open", true), {
           method: "POST",
-          headers: { "X-Active-Actor": "employee" },
+          headers: { "X-Active-Actor": getSessionActor() },
           requireAuth: true,
         });
       } catch {
-        // 3. Fallback route coach: POST /api/v1/pwa/coach/sessions/:sessionId/attendance/open
-        return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/attendance/open`, {
-          method: "POST",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
+        throw err;
       }
     }
   },
@@ -155,9 +137,9 @@ export const schedulesService = {
    * Contract resmi: POST {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/:sessionId/attendance/close
    */
   closeAttendance: async (sessionId: string) => {
-    return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/attendance/close`, {
+    return await fetchApi<any>(sessionEndpoint(sessionId, "/attendance/close"), {
       method: "POST",
-      headers: { "X-Active-Actor": "coach" },
+      headers: { "X-Active-Actor": getSessionActor() },
       requireAuth: true,
     });
   },
@@ -168,9 +150,9 @@ export const schedulesService = {
    */
   completeSession: async (sessionId: string) => {
     try {
-      return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}/complete`, {
+      return await fetchApi<any>(sessionEndpoint(sessionId, "/complete"), {
         method: "POST",
-        headers: { "X-Active-Actor": "employee" },
+        headers: { "X-Active-Actor": getSessionActor() },
         requireAuth: true,
       });
     } catch (err: any) {
@@ -178,17 +160,13 @@ export const schedulesService = {
         throw err;
       }
       try {
-        return await fetchApi<any>(`/pwa/employee/sessions/${sessionId}/complete`, {
+        return await fetchApi<any>(sessionEndpoint(sessionId, "/complete", true), {
           method: "POST",
-          headers: { "X-Active-Actor": "employee" },
+          headers: { "X-Active-Actor": getSessionActor() },
           requireAuth: true,
         });
       } catch {
-        return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/complete`, {
-          method: "POST",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
+        throw err;
       }
     }
   },
@@ -200,9 +178,9 @@ export const schedulesService = {
   cancelSession: async (sessionId: string, reason?: string) => {
     const body = JSON.stringify({ reason: reason || "Sesi latihan dibatalkan" });
     try {
-      return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}/cancel`, {
+      return await fetchApi<any>(sessionEndpoint(sessionId, "/cancel"), {
         method: "POST",
-        headers: { "X-Active-Actor": "employee" },
+        headers: { "X-Active-Actor": getSessionActor() },
         body,
         requireAuth: true,
       });
@@ -211,9 +189,9 @@ export const schedulesService = {
         throw err;
       }
       try {
-        return await fetchApi<any>(`/pwa/employee/sessions/${sessionId}/cancel`, {
+        return await fetchApi<any>(sessionEndpoint(sessionId, "/cancel", true), {
           method: "POST",
-          headers: { "X-Active-Actor": "employee" },
+          headers: { "X-Active-Actor": getSessionActor() },
           body,
           requireAuth: true,
         });
@@ -296,10 +274,9 @@ export const schedulesService = {
    */
   getAttendanceQr: async (sessionId: string | number) => {
     try {
-      // 1. Primary: GET /api/v1/pwa/employee/sessions/:sessionId/attendance/qr
-      return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}/attendance/qr`, {
+      return await fetchApi<any>(sessionEndpoint(sessionId, "/attendance/qr"), {
         method: "GET",
-        headers: { "X-Active-Actor": "employee" },
+        headers: { "X-Active-Actor": getSessionActor() },
         requireAuth: true,
       });
     } catch (err: any) {
@@ -307,19 +284,13 @@ export const schedulesService = {
         throw err;
       }
       try {
-        // 2. Fallback prefix: GET /pwa/employee/sessions/:sessionId/attendance/qr
-        return await fetchApi<any>(`/pwa/employee/sessions/${sessionId}/attendance/qr`, {
+        return await fetchApi<any>(sessionEndpoint(sessionId, "/attendance/qr", true), {
           method: "GET",
-          headers: { "X-Active-Actor": "employee" },
+          headers: { "X-Active-Actor": getSessionActor() },
           requireAuth: true,
         });
       } catch {
-        // 3. Fallback route coach: GET /api/v1/pwa/coach/sessions/:sessionId/attendance/qr
-        return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/attendance/qr`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
+        throw err;
       }
     }
   },
@@ -333,10 +304,13 @@ export const schedulesService = {
   ): Promise<Blob | { url?: string; download_url?: string; qr_image?: string } | null> => {
     const baseUrl = getApiBaseUrl();
     const token = tokenStore.get();
-    const primaryUrl = `${baseUrl}/api/v1/pwa/employee/sessions/${sessionId}/attendance/qr/download`;
+    const actor = getSessionActor();
+    const prefix = getApiPrefix();
+    const primaryUrl = `${baseUrl}${prefix}/sessions/${sessionId}/attendance/qr/download`;
+    const fallbackUrl = `${baseUrl}${prefix.replace("/api/v1", "")}/sessions/${sessionId}/attendance/qr/download`;
 
     const headers: Record<string, string> = {
-      "X-Active-Actor": "employee",
+      "X-Active-Actor": actor,
       Accept: "image/*, application/json, application/octet-stream, */*",
     };
     if (token) {
@@ -349,16 +323,6 @@ export const schedulesService = {
     });
 
     if (!response.ok && (response.status === 404 || response.status === 405)) {
-      const fallbackUrlNoPrefix = `${baseUrl}/pwa/employee/sessions/${sessionId}/attendance/qr/download`;
-      response = await fetch(fallbackUrlNoPrefix, {
-        method: "GET",
-        headers,
-      });
-    }
-
-    if (!response.ok && (response.status === 404 || response.status === 405)) {
-      const fallbackUrl = `${baseUrl}/api/v1/pwa/coach/sessions/${sessionId}/attendance/qr/download`;
-      headers["X-Active-Actor"] = "coach";
       response = await fetch(fallbackUrl, {
         method: "GET",
         headers,
