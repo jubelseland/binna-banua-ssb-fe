@@ -18,6 +18,7 @@ import {
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { NotificationCard } from "@/components/notifications/notification-card";
 import { Button } from "@/components/ui/button";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import {
   getNotificationHref,
   isNotificationUnread,
@@ -38,13 +39,19 @@ import { rolePathPrefix, shouldShowMobileDock } from "@/lib/nav/role-nav";
 import { useTranslation } from "@/store/i18n-store";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 
-const FILTERS: NotificationStatusFilter[] = ["all", "unread", "read"];
 const HINT_KEY = "bb.notif-swipe-hint";
 
 interface NotificationInboxProps {
   title: string;
   homeHref: string;
   emptyDesc?: string;
+  tabsClassName?: string;
+  tabsTrackClassName?: string;
+  tabsIndicatorClassName?: string;
+  tabsItemClassName?: string;
+  tabsActiveItemClassName?: string;
+  tabsInactiveItemClassName?: string;
+  tabsIconClassName?: string;
 }
 
 function NotificationSkeleton() {
@@ -73,7 +80,18 @@ function NotificationSkeleton() {
   );
 }
 
-export function NotificationInbox({ title, homeHref, emptyDesc }: NotificationInboxProps) {
+export function NotificationInbox({
+  title,
+  homeHref,
+  emptyDesc,
+  tabsClassName,
+  tabsTrackClassName,
+  tabsIndicatorClassName,
+  tabsItemClassName,
+  tabsActiveItemClassName,
+  tabsInactiveItemClassName,
+  tabsIconClassName,
+}: NotificationInboxProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useTranslation();
@@ -200,11 +218,11 @@ export function NotificationInbox({ title, homeHref, emptyDesc }: NotificationIn
 
   return (
     <div
-      className={`flex min-h-screen select-none flex-col overflow-x-hidden bg-slate-50 font-sans text-slate-800 ${
+      className={`flex min-h-screen select-none flex-col overflow-x-hidden bg-[#f2f2f7] font-sans text-slate-800 ${
         showDock ? "pb-28" : "pb-8"
       }`}
     >
-      <div className="sticky top-0 z-30 border-b border-slate-100 bg-white px-5 pb-4 pt-7 shadow-xs">
+      <div className="sticky top-0 z-30 border-b border-white/40 bg-white/80 px-5 pb-4 pt-7 shadow-xs backdrop-blur-xl backdrop-saturate-150">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3.5">
             <button
@@ -252,32 +270,23 @@ export function NotificationInbox({ title, homeHref, emptyDesc }: NotificationIn
       </div>
 
       <div className="mx-auto w-full max-w-lg space-y-4 p-5">
-        <div className="flex gap-2">
-          {FILTERS.map((item) => {
-            const active = filter === item;
-            const label =
-              item === "unread"
-                ? t("student_notif_filter_unread")
-                : item === "read"
-                  ? t("student_notif_filter_read")
-                  : t("student_notif_filter_all");
-
-            return (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setFilter(item)}
-                className={`cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30 ${
-                  active
-                    ? "bg-slate-900 text-white"
-                    : "bg-white text-slate-500 ring-1 ring-slate-200"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedTabs
+          value={filter}
+          onValueChange={setFilter}
+          aria-label={title}
+          className={tabsClassName}
+          trackClassName={tabsTrackClassName}
+          indicatorClassName={tabsIndicatorClassName}
+          itemClassName={tabsItemClassName}
+          activeItemClassName={tabsActiveItemClassName}
+          inactiveItemClassName={tabsInactiveItemClassName}
+          iconClassName={tabsIconClassName}
+          items={[
+            { value: "all", label: t("student_notif_filter_all"), icon: Inbox },
+            { value: "unread", label: t("student_notif_filter_unread"), icon: Bell },
+            { value: "read", label: t("student_notif_filter_read"), icon: MailCheck },
+          ]}
+        />
 
         <AnimatePresence>
           {confirmDeleteAll ? (

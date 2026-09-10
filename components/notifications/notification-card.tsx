@@ -6,9 +6,10 @@ import {
   animate,
   motion,
   useMotionValue,
+  useMotionValueEvent,
   useTransform,
 } from "framer-motion";
-import { Check, ChevronRight, Trash2 } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import {
   formatNotificationTime,
   getNotificationActionLabel,
@@ -20,6 +21,8 @@ import {
 } from "@/lib/api/notifications/notifications.catalog";
 import type { PwaNotification } from "@/lib/api/notifications/notifications.schemas";
 import type { RolePathPrefix } from "@/lib/nav/role-nav";
+import { CheckIcon, type CheckIconHandle } from "@/components/ui/check";
+import { DeleteIcon, type DeleteIconHandle } from "@/components/ui/delete";
 import { useTranslation } from "@/store/i18n-store";
 
 type ExitIntent = "read" | "delete" | null;
@@ -37,6 +40,12 @@ interface NotificationCardProps {
 const READ_THRESHOLD = 88;
 const DELETE_THRESHOLD = -88;
 const FLICK_VELOCITY = 680;
+const ANIMATE_REVEAL = 24;
+const ACTION_MAX = 176;
+const CARD_RADIUS = 22;
+
+const ICON_WELL =
+  "flex size-10 shrink-0 items-center justify-center rounded-full border border-white/50 bg-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),inset_0_-1px_0_rgba(255,255,255,0.12)] backdrop-blur-md backdrop-saturate-150";
 
 export function NotificationCard({
   notification,
@@ -50,6 +59,12 @@ export function NotificationCard({
   const { t, lang } = useTranslation();
   const x = useMotionValue(0);
   const dragRef = useRef(0);
+  const checkIconRef = useRef<CheckIconHandle>(null);
+  const deleteIconRef = useRef<DeleteIconHandle>(null);
+  const checkArmed = useRef(false);
+  const deleteArmed = useRef(false);
+  const checkCommitted = useRef(false);
+  const deleteCommitted = useRef(false);
   const [readFlash, setReadFlash] = useState(false);
 
   const unread = isNotificationUnread(notification);
@@ -60,10 +75,55 @@ export function NotificationCard({
   const body = getNotificationBody(notification, lang);
   const actionLabel = href ? getNotificationActionLabel(notification, t("student_notif_open"), lang) : null;
 
-  const leftOpacity = useTransform(x, [12, READ_THRESHOLD], [0.18, 1]);
-  const rightOpacity = useTransform(x, [-READ_THRESHOLD, -12], [1, 0.18]);
-  const leftScale = useTransform(x, [0, READ_THRESHOLD], [0.86, 1]);
-  const rightScale = useTransform(x, [-READ_THRESHOLD, 0], [1, 0.86]);
+  const leftIconScale = useTransform(x, [0, ANIMATE_REVEAL, READ_THRESHOLD], [0.55, 0.86, 1]);
+  const rightIconScale = useTransform(x, [-READ_THRESHOLD, -ANIMATE_REVEAL, 0], [1, 0.86, 0.55]);
+  const leftWidth = useTransform(x, (value) => (value > 0.5 ? value + CARD_RADIUS : 0));
+  const rightWidth = useTransform(x, (value) => (value < -0.5 ? -value + CARD_RADIUS : 0));
+  const leftLabelOpacity = useTransform(x, [0, 52, 96], [0, 0, 1]);
+  const rightLabelOpacity = useTransform(x, [-96, -52, 0], [1, 0, 0]);
+  const swipeGlass = useTransform(x, (value) => Math.min(1, Math.abs(value) / 28));
+  const cardFill = useTransform(swipeGlass, [0, 1], ["rgb(255,255,255)", "rgba(255,255,255,0.28)"]);
+  const cardBlur = useTransform(swipeGlass, [0, 1], ["blur(0px)", "blur(28px) saturate(1.85)"]);
+  const cardShadow = useTransform(
+    swipeGlass,
+    [0, 1],
+    [
+      "0 8px 28px rgba(15,23,42,0.05)",
+      "inset 0 1px 0 rgba(255,255,255,0.82), inset 0 -1px 0 rgba(255,255,255,0.2), 0 8px 28px rgba(15,23,42,0.06)",
+    ],
+  );
+
+  useMotionValueEvent(x, "change", (latest) => {
+    if (latest > ANIMATE_REVEAL) {
+      if (!checkArmed.current) {
+        checkArmed.current = true;
+        checkIconRef.current?.startAnimation();
+      }
+      if (latest > READ_THRESHOLD && !checkCommitted.current) {
+        checkCommitted.current = true;
+        checkIconRef.current?.startAnimation();
+      }
+    } else if (checkArmed.current || checkCommitted.current) {
+      checkArmed.current = false;
+      checkCommitted.current = false;
+      checkIconRef.current?.stopAnimation();
+    }
+
+    if (latest < -ANIMATE_REVEAL) {
+      if (!deleteArmed.current) {
+        deleteArmed.current = true;
+        deleteIconRef.current?.startAnimation();
+      }
+      if (latest < DELETE_THRESHOLD && !deleteCommitted.current) {
+        deleteCommitted.current = true;
+        deleteIconRef.current?.startAnimation();
+      }
+    } else if (deleteArmed.current || deleteCommitted.current) {
+      deleteArmed.current = false;
+      deleteCommitted.current = false;
+      deleteIconRef.current?.stopAnimation();
+    }
+  });
 
   useEffect(() => {
     if (!peek) return;
@@ -114,30 +174,43 @@ export function NotificationCard({
           : { opacity: 0, x: 84, scale: 0.97, transition: { duration: 0.26, ease: "easeIn" } }
       }
       transition={{ type: "spring", stiffness: 380, damping: 32, mass: 0.8 }}
-      className="relative overflow-hidden rounded-[22px]"
+      className="relative"
     >
-      <div className="absolute inset-0 flex">
+      <div
+        className="pointer-events-none absolute inset-0 overflow-hidden rounded-[22px] [clip-path:inset(0_round_22px)]"
+        aria-hidden="true"
+      >
         <motion.div
-          style={{ opacity: leftOpacity, scale: leftScale }}
-          className="flex flex-1 items-center gap-2 bg-sky-500 px-5 text-white"
+          style={{ width: leftWidth }}
+          className="absolute inset-y-0 left-0 bg-sky-500"
         >
-          <span className="flex size-9 items-center justify-center rounded-full bg-white/15">
-            <Check className="size-4" aria-hidden="true" />
-          </span>
-          <span className="text-[11px] font-bold tracking-wide uppercase">
-            {unread ? t("student_notif_swipe_read") : t("student_notif_already_read")}
-          </span>
+          <div className="absolute inset-y-0 left-0 flex items-center gap-2.5 pl-5 pr-3 text-white">
+            <motion.span style={{ scale: leftIconScale }} className={ICON_WELL}>
+              <CheckIcon ref={checkIconRef} size={18} />
+            </motion.span>
+            <motion.span
+              style={{ opacity: leftLabelOpacity }}
+              className="whitespace-nowrap text-[11px] font-bold tracking-wide uppercase"
+            >
+              {unread ? t("student_notif_swipe_read") : t("student_notif_already_read")}
+            </motion.span>
+          </div>
         </motion.div>
         <motion.div
-          style={{ opacity: rightOpacity, scale: rightScale }}
-          className="flex flex-1 items-center justify-end gap-2 bg-rose-500 px-5 text-white"
+          style={{ width: rightWidth }}
+          className="absolute inset-y-0 right-0 bg-rose-500"
         >
-          <span className="text-[11px] font-bold tracking-wide uppercase">
-            {t("student_notif_swipe_delete")}
-          </span>
-          <span className="flex size-9 items-center justify-center rounded-full bg-white/15">
-            <Trash2 className="size-4" aria-hidden="true" />
-          </span>
+          <div className="absolute inset-y-0 right-0 flex items-center gap-2.5 pr-5 pl-3 text-white">
+            <motion.span
+              style={{ opacity: rightLabelOpacity }}
+              className="whitespace-nowrap text-[11px] font-bold tracking-wide uppercase"
+            >
+              {t("student_notif_swipe_delete")}
+            </motion.span>
+            <motion.span style={{ scale: rightIconScale }} className={ICON_WELL}>
+              <DeleteIcon ref={deleteIconRef} size={18} />
+            </motion.span>
+          </div>
         </motion.div>
       </div>
 
@@ -145,9 +218,15 @@ export function NotificationCard({
         drag="x"
         dragDirectionLock
         dragElastic={0.18}
-        dragConstraints={{ left: -168, right: unread ? 168 : 36 }}
+        dragConstraints={{ left: -ACTION_MAX, right: unread ? ACTION_MAX : 36 }}
         dragMomentum={false}
-        style={{ x }}
+        style={{
+          x,
+          backgroundColor: cardFill,
+          backdropFilter: cardBlur,
+          WebkitBackdropFilter: cardBlur,
+          boxShadow: cardShadow,
+        }}
         onDragStart={() => {
           dragRef.current = 0;
         }}
@@ -171,18 +250,16 @@ export function NotificationCard({
             onOpen(notification);
           }
         }}
-        className={`relative cursor-pointer overflow-hidden rounded-[22px] border bg-white p-4 shadow-[0_8px_28px_rgba(15,23,42,0.05)] transition-colors ${
-          unread
-            ? "border-sky-300 bg-linear-to-br from-sky-50/80 via-white to-white"
-            : "border-slate-200/80"
+        className={`relative z-10 cursor-pointer overflow-hidden rounded-[22px] border p-4 ${
+          unread ? "border-sky-300" : "border-slate-200/80"
         }`}
       >
         <span
-          className={`absolute inset-y-0 left-0 w-1.5 ${unread ? "bg-sky-500" : "bg-transparent"}`}
+          className={`absolute inset-y-0 left-0 w-1.5 rounded-l-[22px] ${unread ? "bg-sky-500" : "bg-transparent"}`}
           aria-hidden="true"
         />
 
-        <div className="flex items-center justify-between gap-3 pl-1">
+        <div className="relative z-10 flex items-center justify-between gap-3 pl-1">
           <span
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[10px] font-bold ${visual.badgeClass}`}
           >
@@ -210,7 +287,7 @@ export function NotificationCard({
           </div>
         </div>
 
-        <div className="mt-3 flex items-start gap-3.5 pl-1">
+        <div className="relative z-10 mt-3 flex items-start gap-3.5 pl-1">
           <div
             className={`flex size-11 shrink-0 items-center justify-center rounded-2xl border ${visual.iconClass}`}
           >

@@ -14,8 +14,8 @@ import {
   BarChart3,
   Megaphone,
 } from "lucide-react";
+import { AnnouncementShareSheet } from "@/components/features/announcements/announcement-share-sheet";
 import { MobileDock } from "@/components/layouts/mobile-dock";
-import { toast } from "sonner";
 import { useTranslation } from "@/store/i18n-store";
 
 // Simulasi data fetch berdasarkan ID
@@ -64,6 +64,7 @@ export default function AnnouncementDetailPage() {
   const id = params?.id as string;
 
   const [data, setData] = useState<any>(null);
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
     // Simulasi loading fetch data
@@ -118,7 +119,9 @@ export default function AnnouncementDetailPage() {
           {t("announcement_detail")}
         </h1>
         <button
-          onClick={() => toast.success(t("announcement_copied"))}
+          type="button"
+          onClick={() => setShareOpen(true)}
+          aria-label={t("announcement_share")}
           className="w-10 h-10 rounded-full bg-slate-50 hover:bg-slate-100 active:scale-95 flex items-center justify-center text-slate-600 transition-all cursor-pointer border border-slate-100"
         >
           <Share2 className="w-4 h-4" />
@@ -173,6 +176,12 @@ export default function AnnouncementDetailPage() {
       </div>
 
       <MobileDock />
+
+      <AnnouncementShareSheet
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        title={data.title}
+      />
     </div>
   );
 }
