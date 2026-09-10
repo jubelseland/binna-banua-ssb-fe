@@ -105,6 +105,50 @@ export default function TeacherAccountPage() {
     reader.readAsDataURL(file);
   };
 
+  // Menggabungkan data: API server adalah prioritas UTAMA
+  const mergedProfile: Record<string, any> = useMemo(() => {
+    return {
+      ...(user?.profiles?.coach as Record<string, any> || {}),
+      ...(user?.profiles?.employee as Record<string, any> || {}),
+      ...((apiProfile as Record<string, any>) || {}),
+      ...(editedProfile || {}),
+    };
+  }, [user, apiProfile, editedProfile]);
+
+  const birthDateDisplay = useMemo(() => {
+    const raw =
+      mergedProfile?.birth_date ||
+      mergedProfile?.birthdate ||
+      mergedProfile?.tanggal_lahir ||
+      editedProfile?.birthDate ||
+      "";
+    if (!raw) return "-";
+    const d = new Date(raw);
+    if (!isNaN(d.getTime())) {
+      return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+    }
+    return raw;
+  }, [mergedProfile, editedProfile]);
+
+  const ageDisplay = useMemo(() => {
+    const raw =
+      mergedProfile?.birth_date ||
+      mergedProfile?.birthdate ||
+      mergedProfile?.tanggal_lahir ||
+      editedProfile?.birthDate ||
+      "";
+    if (!raw) return "-";
+    const d = new Date(raw);
+    if (!isNaN(d.getTime())) {
+      const today = new Date();
+      let age = today.getFullYear() - d.getFullYear();
+      const m = today.getMonth() - d.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < d.getDate())) age--;
+      if (age >= 0 && age < 120) return `${age} tahun`;
+    }
+    return "-";
+  }, [mergedProfile, editedProfile]);
+
   const handleSaveProfile = async (data: CoachProfileFormData) => {
     setEditedProfile(data);
 
@@ -202,50 +246,6 @@ export default function TeacherAccountPage() {
       toast.error(errorMsg);
     }
   };
-
-  // Menggabungkan data: API server adalah prioritas UTAMA
-  const mergedProfile: Record<string, any> = useMemo(() => {
-    return {
-      ...(user?.profiles?.coach as Record<string, any> || {}),
-      ...(user?.profiles?.employee as Record<string, any> || {}),
-      ...((apiProfile as Record<string, any>) || {}),
-      ...(editedProfile || {}),
-    };
-  }, [user, apiProfile, editedProfile]);
-
-  const birthDateDisplay = useMemo(() => {
-    const raw =
-      mergedProfile?.birth_date ||
-      mergedProfile?.birthdate ||
-      mergedProfile?.tanggal_lahir ||
-      editedProfile?.birthDate ||
-      "";
-    if (!raw) return "-";
-    const d = new Date(raw);
-    if (!isNaN(d.getTime())) {
-      return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
-    }
-    return raw;
-  }, [mergedProfile, editedProfile]);
-
-  const ageDisplay = useMemo(() => {
-    const raw =
-      mergedProfile?.birth_date ||
-      mergedProfile?.birthdate ||
-      mergedProfile?.tanggal_lahir ||
-      editedProfile?.birthDate ||
-      "";
-    if (!raw) return "-";
-    const d = new Date(raw);
-    if (!isNaN(d.getTime())) {
-      const today = new Date();
-      let age = today.getFullYear() - d.getFullYear();
-      const m = today.getMonth() - d.getMonth();
-      if (m < 0 || (m === 0 && today.getDate() < d.getDate())) age--;
-      if (age >= 0 && age < 120) return `${age} tahun`;
-    }
-    return "-";
-  }, [mergedProfile, editedProfile]);
 
   // Data Pelatih / Staf (Mengutamakan data API)
   const coachData = {
