@@ -14,11 +14,12 @@ import {
   normalizeOrderStatus,
 } from "@/lib/api/marketplace/marketplace.catalog";
 import { cn } from "@/lib/utils";
+import type { DictionaryKey } from "@/lib/i18n/dictionaries";
 import { OrderPhotoStack } from "../_components/order-photo-stack";
 
 function orderStatusLabel(
   phase: ReturnType<typeof normalizeOrderStatus>,
-  t: (key: string) => string,
+  t: (key: DictionaryKey) => string,
 ) {
   if (phase === "paid") return t("student_merch_orders_status_paid");
   if (phase === "cancelled") return t("student_merch_orders_status_cancelled");
