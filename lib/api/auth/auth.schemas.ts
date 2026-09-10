@@ -16,10 +16,12 @@ export const authUserSchema = z.object({
     employee: z.any().nullable().optional(),
     coach: z.object({
       id: z.string().optional(),
+      name: z.string().nullable().optional(),
+      full_name: z.string().nullable().optional(),
       phone: z.string().nullable().optional(),
       join_date: z.string().nullable().optional(),
       specialization: z.string().nullable().optional(),
-    }).nullable().optional(),
+    }).passthrough().nullable().optional(),
   }).optional(),
 });
 

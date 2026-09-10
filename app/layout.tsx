@@ -60,24 +60,20 @@ export default function RootLayout({
                   // This prevents Next.js's handleConsoleError from EVER being called for extension-injected attributes.
                   var _capturedConsoleError = console.error;
                   var _filterMessage = function(args) {
-                    var combined = "";
-                    for (var i = 0; i < args.length; i++) {
-                      var a = args[i];
-                      if (!a) continue;
-                      if (typeof a === 'string') {
-                        combined += " " + a;
-                      } else if (typeof a === 'object') {
-                        try {
-                          combined += " " + (a.message || "") + " " + (a.stack || "") + " " + (a.componentStack || "");
-                          if (a.digest) combined += " " + a.digest;
-                          if (a.cause) combined += " " + (a.cause.message || a.cause);
-                          combined += " " + JSON.stringify(a);
-                        } catch(e) {}
-                      } else {
-                        try { combined += " " + String(a); } catch(e) {}
+                    try {
+                      if (!args || !args.length) return false;
+                      for (var i = 0; i < args.length; i++) {
+                        var a = args[i];
+                        if (!a) continue;
+                        if (typeof a === 'string') {
+                          if (/bis_skin_checked|bis_register|bis_frame_id/i.test(a)) return true;
+                        } else if (typeof a === 'object') {
+                          var m = (a.message || "") + " " + (a.stack || "");
+                          if (/bis_skin_checked|bis_register|bis_frame_id/i.test(m)) return true;
+                        }
                       }
-                    }
-                    return /bis_skin_checked|bis_register|bis_frame_id/i.test(combined);
+                    } catch(e) {}
+                    return false;
                   };
 
                   try {

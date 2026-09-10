@@ -3,19 +3,21 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCoachSchedules, useOpenCoachSession, useCloseCoachSession } from "@/lib/api/schedules/use-schedules";
+import { useCoachSquads, useCoachProfile, formatKelompokUsia } from "@/lib/api/coach/use-coach";
 import { useSessionMaterial } from "@/lib/api/materials/use-materials";
 import { MateriDetailView } from "@/components/features/materi/materi-detail-view";
 import { CoachSessionQrModal } from "@/components/features/schedules/coach-session-qr-modal";
 import { AdminRescheduleModal } from "@/components/features/schedules/admin-reschedule-modal";
 import { AdminCancelSessionModal } from "@/components/features/schedules/admin-cancel-session-modal";
+import { useEmployeeSessionFilters } from "@/lib/api/employee/use-employee";
 import { usePwaUserStore } from "@/store/pwa-user-store";
-import { ALL_SSB_SQUADS, type SquadItem } from "../absensi/page";
+import { type SquadItem } from "../absensi/page";
 import {
   ArrowLeft,
   Calendar,
+  Camera,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -41,6 +43,7 @@ import {
   Flame,
   ShieldCheck,
   UserCheck,
+  Pencil,
 } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import type { DictionaryKey } from "@/lib/i18n/dictionaries";
@@ -52,50 +55,10 @@ export type FilterScope = "weekly" | "monthly" | "period";
 export type DayStatus = "completed" | "opened" | "material" | "cancelled" | "none";
 
 export function getTeamBadgeDetails(teamName: string) {
-  if (teamName.toLowerCase().includes("utama")) {
-    return {
-      icon: Trophy,
-      label: "Tim Utama",
-      tag: "Skuad Inti",
-      accentBg: "bg-blue-50 text-blue-700 border-blue-200",
-      iconBg: "bg-[#0D47A1] text-white",
-    };
-  }
-  if (teamName.toLowerCase().includes("training")) {
-    return {
-      icon: Flame,
-      label: "Training",
-      tag: "Pengembangan",
-      accentBg: "bg-amber-50 text-amber-800 border-amber-200",
-      iconBg: "bg-amber-600 text-white",
-    };
-  }
   return {
-    icon: ShieldCheck,
-    label: "Goal Keeper",
-    tag: "Khusus Kiper",
-    accentBg: "bg-purple-50 text-purple-700 border-purple-200",
-    iconBg: "bg-purple-700 text-white",
+    icon: Users,
+    iconBg: "bg-[#0D47A1] text-white",
   };
-}
-
-const kuOptions = ["ALL", "U 7", "U 10", "U 12", "U 13", "U 15", "U 17"];
-
-function getSquadDays(squad: SquadItem): { days: number[]; time: string } {
-  const sched = squad.schedule.toLowerCase();
-  const time = squad.schedule.split("•")[1]?.trim() || "16:00 WITA";
-  const days: number[] = [];
-  if (sched.includes("senin s/d jumat")) {
-    return { days: [1, 2, 3, 4, 5], time };
-  }
-  if (sched.includes("senin")) days.push(1);
-  if (sched.includes("selasa")) days.push(2);
-  if (sched.includes("rabu")) days.push(3);
-  if (sched.includes("kamis")) days.push(4);
-  if (sched.includes("jumat")) days.push(5);
-  if (sched.includes("sabtu")) days.push(6);
-  if (sched.includes("minggu")) days.push(0);
-  return { days: days.length > 0 ? days : [1, 3, 5], time };
 }
 
 export interface TrainingSession {
@@ -108,11 +71,114 @@ export interface TrainingSession {
   time: string;
   location: string;
   ku: string;
+  squad_id?: string | number;
+  squadId?: string | number;
+  squad?: any;
   coach: string;
   materi: string;
   isToday: boolean;
   periodName: string;
   status: "scheduled" | "opened" | "completed" | "cancelled";
+  rawSession?: any;
+  hasCoachAttended?: boolean;
+}
+
+
+/**
+ * Menyelesaikan nama KU dan Tim dari field squad_id (misal: "u12-utama" -> "U 12 (Tim Utama)", objek squad, atau apiSquads)
+ */
+export function resolveSquadNameFromId(
+  squadIdOrData: any,
+  squadObj?: any,
+  fallbackKu?: string,
+  apiSquads?: any[],
+  sessionObj?: any,
+  ageClassMap?: Map<string, string>
+): string {
+  // 1. Prioritas Utama: Ambil dari field age_class.name (sesuai spesifikasi backend)
+  const extractAgeClassName = (obj: any) => {
+    if (!obj || typeof obj !== "object") return "";
+    return (
+      obj.age_class?.name ||
+      obj.age_class?.title ||
+      obj.ageClass?.name ||
+      obj.ageClass?.title ||
+      obj.age_class_name ||
+      obj.ageClassName ||
+      (typeof obj.age_class === "string" ? obj.age_class : "")
+    );
+  };
+
+  const directAge =
+    extractAgeClassName(sessionObj) ||
+    extractAgeClassName(squadObj) ||
+    extractAgeClassName(squadIdOrData) ||
+    extractAgeClassName(sessionObj?.squad) ||
+    extractAgeClassName(sessionObj?.batch);
+
+  if (directAge && typeof directAge === "string" && directAge.trim()) {
+    return directAge.trim();
+  }
+
+  // 2. Cek via ageClassMap jika ada id kelompok usia
+  const targetAgeClassId =
+    sessionObj?.age_class_id ||
+    sessionObj?.ageClassId ||
+    squadObj?.age_class_id ||
+    squadObj?.ageClassId ||
+    (squadIdOrData && typeof squadIdOrData === "object" ? (squadIdOrData.age_class_id || squadIdOrData.ageClassId) : "");
+
+  if (targetAgeClassId && ageClassMap && ageClassMap.has(String(targetAgeClassId))) {
+    const mapped = ageClassMap.get(String(targetAgeClassId));
+    if (mapped) return mapped;
+  }
+
+  // 3. Cocokkan dengan daftar skuad API (apiSquads)
+  const rawId = String(
+    squadIdOrData?.id ?? squadIdOrData?.squad_id ?? squadIdOrData ?? squadObj?.id ?? squadObj?.squad_id ?? ""
+  ).trim();
+
+  if (Array.isArray(apiSquads) && apiSquads.length > 0 && rawId) {
+    const apiMatch = apiSquads.find(
+      (sq: any) =>
+        String(sq.id) === rawId ||
+        String(sq.squad_id) === rawId ||
+        String(sq.slug || "").toLowerCase() === rawId.toLowerCase() ||
+        String(sq.code || "").toLowerCase() === rawId.toLowerCase() ||
+        String(sq.name || "").toLowerCase().includes(rawId.toLowerCase())
+    );
+    if (apiMatch) {
+      const matchAge =
+        extractAgeClassName(apiMatch) ||
+        (apiMatch.age_class_id && ageClassMap ? ageClassMap.get(String(apiMatch.age_class_id)) : "") ||
+        apiMatch.ku ||
+        apiMatch.age_group ||
+        apiMatch.age_category ||
+        "";
+      if (matchAge && typeof matchAge === "string" && matchAge.trim()) {
+        return matchAge.trim();
+      }
+    }
+  }
+
+  // 4. Cek fallback dari properti skuad (ku, age_category, age_group)
+  if (squadObj && typeof squadObj === "object") {
+    const ku = squadObj.ku || squadObj.age_category || squadObj.age_group || "";
+    if (ku) return ku;
+    if (squadObj.name) return squadObj.name;
+  }
+
+  if (squadIdOrData && typeof squadIdOrData === "object") {
+    const ku = squadIdOrData.ku || squadIdOrData.age_category || squadIdOrData.age_group || "";
+    if (ku) return ku;
+    if (squadIdOrData.name) return squadIdOrData.name;
+  }
+
+  if (fallbackKu) {
+    return fallbackKu;
+  }
+
+  return rawId ? `Skuad #${rawId}` : "";
 }
 
 const MONTH_NAMES = [
@@ -147,7 +213,7 @@ function getMondayOfWeek(date: Date): Date {
   return monday;
 }
 
-function isUuid(val?: string | null): boolean {
+export function isUuid(val?: string | null): boolean {
   if (!val || typeof val !== "string") return false;
   const trimmed = val.trim();
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) return true;
@@ -398,10 +464,38 @@ function CoachSessionCard({
   onReschedule?: (item: TrainingSession) => void;
   onCancel?: (item: TrainingSession) => void;
 }) {
+  const router = useRouter();
   const { t } = useTranslation();
   const hasMateri = Boolean(item.materi && item.materi !== "-");
   const handleOpenSession = onOpenSession || onOpenAbsensi;
   const [activeQrSession, setActiveQrSession] = useState<TrainingSession | null>(null);
+
+  const raw = item.rawSession || {};
+  const ageClassName =
+    raw.age_class?.name ||
+    raw.age_class?.title ||
+    raw.ageClass?.name ||
+    raw.ageClass?.title ||
+    raw.age_class_name ||
+    raw.ageClassName ||
+    (typeof raw.age_class === "string" ? raw.age_class : "") ||
+    raw.squad?.age_class?.name ||
+    raw.squad?.age_class?.title ||
+    raw.squad?.ageClass?.name ||
+    raw.squad?.ageClass?.title ||
+    raw.squad?.age_class_name ||
+    (typeof raw.squad?.age_class === "string" ? raw.squad?.age_class : "") ||
+    raw.batch?.age_class?.name ||
+    raw.batch?.age_class?.title ||
+    raw.batch?.ageClass?.name ||
+    item.ku ||
+    "SSB";
+
+  const canReschedule = raw.can_reschedule !== false && item.status !== "completed" && item.status !== "cancelled";
+  const canCancel = raw.can_cancel !== false && item.status !== "completed" && item.status !== "cancelled";
+  const canOpen = raw.can_open !== false && raw.can_start !== false && item.status === "scheduled" && !raw.attendance_opened_at;
+  const canComplete = raw.can_complete !== false && (item.status === "opened" || Boolean(raw.attendance_opened_at && !raw.attendance_closed_at));
+  const hasCoachAttended = Boolean(item.hasCoachAttended || raw.coach_attendance || raw.is_coach_attended || raw.coach_checked_in || raw.has_coach_attendance);
 
   return (
     <div
@@ -463,10 +557,18 @@ function CoachSessionCard({
           <span>{item.location}</span>
         </div>
 
-        <div className="flex items-center text-slate-700 font-semibold pt-1">
+        <div className="flex items-center text-slate-700 font-semibold pt-0.5">
+          <Users className="w-4 h-4 text-indigo-500 mr-2 flex-shrink-0" />
+          <span>
+            Kelompok Usia: <strong className="text-slate-900">{ageClassName}</strong>
+          </span>
+        </div>
+
+        <div className="flex items-center text-slate-700 font-semibold pt-0.5">
           <User className="w-4 h-4 text-amber-500 mr-2 flex-shrink-0" />
           <span>
-            {t("student_schedule_coach_label")}: <strong className="text-slate-900">{item.coach}</strong>
+            {t("student_schedule_coach_label")}:{" "}
+            <strong className="text-slate-900">{item.coach || "Pelatih SSB"}</strong>
           </span>
         </div>
 
@@ -474,7 +576,7 @@ function CoachSessionCard({
           <button
             type="button"
             onClick={() => onOpenMateri(item)}
-            className="flex items-center w-full text-left text-slate-700 font-semibold pt-1 rounded-xl hover:bg-sky-50/80 active:scale-[0.99] transition-all cursor-pointer -mx-1 px-1 py-1"
+            className="flex items-center w-full text-left text-slate-700 font-semibold pt-0.5 rounded-xl hover:bg-sky-50/80 active:scale-[0.99] transition-all cursor-pointer -mx-1 px-1 py-1"
             aria-label={t("student_schedule_materi_open")}
           >
             <BookOpen className="w-4 h-4 text-sky-500 mr-2 flex-shrink-0" />
@@ -487,7 +589,7 @@ function CoachSessionCard({
             <ChevronRight className="w-4 h-4 text-sky-500 flex-shrink-0 ml-1" />
           </button>
         ) : (
-          <div className="flex items-center text-slate-700 font-semibold pt-1">
+          <div className="flex items-center text-slate-700 font-semibold pt-0.5">
             <BookOpen className="w-4 h-4 text-sky-500 mr-2 flex-shrink-0" />
             <span>
               {t("student_schedule_materi_label")}: <strong className="text-slate-900">{item.materi}</strong>
@@ -496,107 +598,165 @@ function CoachSessionCard({
         )}
       </div>
 
-      <div className="pt-3 mt-3 border-t border-slate-50 flex items-center justify-between">
-        <span className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1 rounded-xl">
-          <Users className="w-3.5 h-3.5 text-slate-500" />
-          {item.ku}
-        </span>
+      <div className="pt-3 mt-3 border-t border-slate-100 space-y-2.5">
+        {item.status === "cancelled" && (
+          <div className="flex items-center justify-center">
+            <span className="inline-flex items-center space-x-1.5 text-xs font-semibold text-rose-600 bg-rose-50/80 px-3 py-2 rounded-xl border border-rose-200/70 select-none w-full justify-center">
+              <XCircle className="w-4 h-4 text-rose-500" />
+              <span>Sesi Dibatalkan</span>
+            </span>
+          </div>
+        )}
 
-        {/* ACTION BUTTON BERDASARKAN STATUS SESI */}
-        {item.status === "cancelled" ? (
-          <button
-            type="button"
-            disabled
-            className="inline-flex items-center space-x-1.5 text-[11px] font-semibold text-rose-500 bg-rose-50/70 px-3 py-1.5 rounded-xl border border-rose-200/60 cursor-not-allowed opacity-85 select-none"
-          >
-            <XCircle className="w-3.5 h-3.5 text-rose-500" />
-            <span>Sesi Dibatalkan</span>
-          </button>
-        ) : item.status === "completed" ? (
-          <button
-            type="button"
-            onClick={() => {
-              if (onViewAttendance) {
-                onViewAttendance(item);
-              } else if (handleOpenSession) {
-                handleOpenSession(item);
-              }
-            }}
-            className="inline-flex items-center space-x-1.5 text-[11px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
-          >
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Lihat Presensi</span>
-          </button>
-        ) : item.status === "opened" ? (
-          <div className="flex items-center gap-1.5">
-            {onShowQr && (
-              <button
-                type="button"
-                onClick={() => onShowQr(item)}
-                className="inline-flex items-center space-x-1.5 text-[11px] font-bold text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-xl border border-sky-100 transition-colors cursor-pointer active:scale-95 shadow-2xs"
-                title="Buka QR Presensi"
-              >
-                <QrCode className="w-3.5 h-3.5" />
-                <span>QR Code</span>
-              </button>
-            )}
+        {/* Action Buttons Grid (Ukuran Tombol Seragam) */}
+        {item.status === "completed" ? (
+          <div className="pt-0.5">
             <button
               type="button"
               onClick={() => {
-                if (onCompleteSession) {
-                  onCompleteSession(item);
+                if (onViewAttendance) {
+                  onViewAttendance(item);
                 } else if (handleOpenSession) {
                   handleOpenSession(item);
                 }
               }}
-              className="inline-flex items-center space-x-1.5 text-[11px] font-bold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-xl border border-amber-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+              className="w-full inline-flex items-center justify-center space-x-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 py-2.5 px-4 rounded-xl border border-emerald-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
             >
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-600" />
-              <span>Selesaikan Sesi</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <span>Lihat Presensi Siswa</span>
             </button>
           </div>
-        ) : (
-          handleOpenSession && (
-            <button
-              type="button"
-              onClick={() => handleOpenSession(item)}
-              className="inline-flex items-center space-x-1.5 text-[11px] font-bold text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-xl border border-sky-100 transition-colors cursor-pointer active:scale-95 shadow-2xs"
-            >
-              <PlayCircle className="w-3.5 h-3.5" />
-              <span>Buka Sesi Latihan</span>
-            </button>
-          )
-        )}
-      </div>
+        ) : item.status === "opened" ? (
+          <div className="space-y-2 pt-0.5">
+            {/* Baris 1: Aksi Utama Sesi Berjalan */}
+            <div className="grid grid-cols-2 gap-2">
+              {onShowQr && (
+                <button
+                  type="button"
+                  onClick={() => onShowQr(item)}
+                  className="w-full inline-flex items-center justify-center space-x-1.5 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 py-2.5 px-3 rounded-xl border border-sky-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+                  title="Buka QR Presensi Siswa"
+                >
+                  <QrCode className="w-4 h-4 text-sky-600" />
+                  <span>QR Code</span>
+                </button>
+              )}
+              {canComplete && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onCompleteSession) {
+                      onCompleteSession(item);
+                    } else if (handleOpenSession) {
+                      handleOpenSession(item);
+                    }
+                  }}
+                  className="w-full inline-flex items-center justify-center space-x-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 py-2.5 px-3 rounded-xl border border-emerald-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+                  title="Selesaikan dan Tutup Sesi Latihan"
+                >
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span>Selesaikan Sesi</span>
+                </button>
+              )}
+            </div>
 
-      {/* FITUR KHUSUS ADMIN: RESCHEDULE & BATALKAN SESI (HANYA MUNCUL DI ROLE ADMIN/PEGAWAI) */}
-      {isAdmin && item.status !== "cancelled" && item.status !== "completed" && (
-        <div className="flex items-center gap-1.5 pt-2.5 mt-2.5 border-t border-dashed border-slate-200/80 justify-end">
-          <span className="text-[10px] text-slate-400 font-semibold mr-auto uppercase tracking-wider">
-            Admin Akses:
-          </span>
-          {onReschedule && (
-            <button
-              type="button"
-              onClick={() => onReschedule(item)}
-              className="inline-flex items-center space-x-1 text-[10px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-lg border border-amber-200 transition-all cursor-pointer active:scale-95 shadow-2xs"
-            >
-              <CalendarClock className="w-3 h-3 text-amber-600" />
-              <span>Reschedule</span>
-            </button>
-          )}
-          {onCancel && (
-            <button
-              type="button"
-              onClick={() => onCancel(item)}
-              className="inline-flex items-center space-x-1 text-[10px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg border border-rose-200 transition-all cursor-pointer active:scale-95 shadow-2xs"
-            >
-              <XCircle className="w-3 h-3 text-rose-500" />
-              <span>Batalkan</span>
-            </button>
-          )}
-        </div>
-      )}
+            {/* Baris 2: Manajemen Jadwal Sesi (Ukuran Seragam) */}
+            {(canReschedule || canCancel) && (
+              <div className="grid grid-cols-2 gap-2">
+                {onReschedule && canReschedule && (
+                  <button
+                    type="button"
+                    onClick={() => onReschedule(item)}
+                    className="w-full inline-flex items-center justify-center space-x-1.5 text-xs font-bold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 py-2.5 px-3 rounded-xl border border-amber-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+                    title="Reschedule Sesi Latihan"
+                  >
+                    <CalendarClock className="w-4 h-4 text-amber-600" />
+                    <span>Reschedule</span>
+                  </button>
+                )}
+                {onCancel && canCancel && (
+                  <button
+                    type="button"
+                    onClick={() => onCancel(item)}
+                    className="w-full inline-flex items-center justify-center space-x-1.5 text-xs font-bold text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 py-2.5 px-3 rounded-xl border border-rose-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+                    title="Batalkan Sesi Latihan"
+                  >
+                    <XCircle className="w-4 h-4 text-rose-500" />
+                    <span>Batalkan Sesi</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        ) : item.status === "scheduled" ? (
+          <div className="space-y-2 pt-0.5">
+            {/* Baris 1: Aksi Utama Sesi Terjadwal */}
+            <div className="grid grid-cols-2 gap-2">
+              {hasCoachAttended ? (
+                <span
+                  className="w-full inline-flex items-center justify-center space-x-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 py-2.5 px-3 rounded-xl border border-emerald-200 shadow-2xs select-none"
+                  title="Pelatih sudah melakukan absensi masuk"
+                >
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span>Sudah Absen</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => router.push(`/pelatih/absen-masuk?sessionId=${item.id}`)}
+                  className="w-full inline-flex items-center justify-center space-x-1.5 text-xs font-bold text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 py-2.5 px-3 rounded-xl border border-sky-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+                  title="Absensi Selfie Pelatih"
+                >
+                  <Camera className="w-4 h-4 text-sky-600" />
+                  <span>Absen Masuk</span>
+                </button>
+              )}
+
+              {canOpen && handleOpenSession ? (
+                <button
+                  type="button"
+                  onClick={() => handleOpenSession(item)}
+                  className="w-full inline-flex items-center justify-center space-x-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 py-2.5 px-3 rounded-xl border border-emerald-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+                  title="Buka Absensi Sesi Latihan"
+                >
+                  <PlayCircle className="w-4 h-4 text-emerald-600" />
+                  <span>Buka Absensi</span>
+                </button>
+              ) : (
+                <div />
+              )}
+            </div>
+
+            {/* Baris 2: Manajemen Jadwal Sesi (Ukuran Seragam) */}
+            {(canReschedule || canCancel) && (
+              <div className="grid grid-cols-2 gap-2">
+                {onReschedule && canReschedule && (
+                  <button
+                    type="button"
+                    onClick={() => onReschedule(item)}
+                    className="w-full inline-flex items-center justify-center space-x-1.5 text-xs font-bold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 py-2.5 px-3 rounded-xl border border-amber-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+                    title="Reschedule Sesi Latihan"
+                  >
+                    <CalendarClock className="w-4 h-4 text-amber-600" />
+                    <span>Reschedule</span>
+                  </button>
+                )}
+                {onCancel && canCancel && (
+                  <button
+                    type="button"
+                    onClick={() => onCancel(item)}
+                    className="w-full inline-flex items-center justify-center space-x-1.5 text-xs font-bold text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 py-2.5 px-3 rounded-xl border border-rose-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+                    title="Batalkan Sesi Latihan"
+                  >
+                    <XCircle className="w-4 h-4 text-rose-500" />
+                    <span>Batalkan Sesi</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -609,7 +769,9 @@ export default function TeacherSchedulePage() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const user = usePwaUserStore((state) => state.user);
-  const userName = user?.name || "Coach SSB";
+  const userName = user?.name && user.name !== "Coach SSB" ? user.name : "";
+  const { data: apiSquads } = useCoachSquads();
+  const { data: coachProfile } = useCoachProfile();
 
   // HANYA true jika aktif sebagai Staff/Employee. Jika Pelatih (coach), isStaff PASTI FALSE!
   const isStaff =
@@ -617,21 +779,298 @@ export default function TeacherSchedulePage() {
     (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
 
   const isAdmin = isStaff;
-  const [selectedSquadId, setSelectedSquadId] = useState<string>("u12-utama");
+  const [selectedSquadId, setSelectedSquadId] = useState<string>("");
+  const [selectedAgeClassId, setSelectedAgeClassId] = useState<string | number | undefined>(undefined);
   const [isSquadModalOpen, setIsSquadModalOpen] = useState(false);
-  const [kuFilter, setKuFilter] = useState<string>("U 12");
+  const [kuFilter, setKuFilter] = useState<string>("ALL");
   const [modalSearch, setModalSearch] = useState("");
 
-  const currentSquad: SquadItem = useMemo(() => {
-    if (!isStaff) {
-      return ALL_SSB_SQUADS.find((sq) => sq.isDefaultCoachSquad) || ALL_SSB_SQUADS[0];
+  // Filter employee hanya diambil untuk actor employee. Coach memakai
+  // useCoachSquads dan useCoachSchedules sebagai sumber filter yang valid.
+  const { data: rawSessionFilters, isLoading: isFiltersLoading } = useEmployeeSessionFilters(
+    undefined,
+    { enabled: isStaff }
+  );
+
+  // Map ID kelompok usia ke nama terformat (misal: "01a0785e-..." -> "U 13")
+  const ageClassMap = useMemo(() => {
+    const map = new Map<string, string>();
+    const apiClasses =
+      rawSessionFilters?.age_classes ||
+      rawSessionFilters?.data?.age_classes ||
+      rawSessionFilters?.age_groups ||
+      rawSessionFilters?.data?.age_groups ||
+      rawSessionFilters?.classes ||
+      rawSessionFilters?.data?.classes;
+
+    if (Array.isArray(apiClasses)) {
+      apiClasses.forEach((ac: any) => {
+        const rawName =
+          ac?.name || ac?.title || ac?.code || (ac?.age ? `U ${ac.age}` : "");
+        if (ac?.id && rawName) {
+          const formatted = formatKelompokUsia(String(rawName)).replace(/^U-?/i, "U ");
+          map.set(String(ac.id), formatted);
+        }
+      });
     }
-    return ALL_SSB_SQUADS.find((sq) => sq.id === selectedSquadId) || ALL_SSB_SQUADS[0];
-  }, [isStaff, selectedSquadId]);
+    return map;
+  }, [rawSessionFilters]);
+
+
+
+  // 1. Opsi Kelompok Usia Dinamis (Pills) MURNI dari data API (tanpa opsi statis)
+  const dynamicKuOptions = useMemo(() => {
+    const list: { id?: string | number; label: string; value: string }[] = [
+      { label: "Semua", value: "ALL", id: undefined },
+    ];
+    const seen = new Set<string>();
+
+    // 1. Ambil dari age_classes jika ada (dari API filter pegawai)
+    const apiClasses =
+      rawSessionFilters?.age_classes ||
+      rawSessionFilters?.data?.age_classes ||
+      rawSessionFilters?.age_groups ||
+      rawSessionFilters?.data?.age_groups ||
+      rawSessionFilters?.classes ||
+      rawSessionFilters?.data?.classes;
+
+    if (Array.isArray(apiClasses) && apiClasses.length > 0) {
+      apiClasses.forEach((ac: any) => {
+        const rawName =
+          ac?.name || ac?.title || ac?.code || (ac?.age ? `U ${ac.age}` : `ID-${ac?.id}`);
+        const formatted = formatKelompokUsia(String(rawName)).replace(/^U-?/i, "U ");
+        if (!seen.has(formatted)) {
+          seen.add(formatted);
+          list.push({
+            id: ac?.id,
+            label: formatted || String(rawName),
+            value: formatted || String(rawName),
+          });
+        }
+      });
+      return list;
+    }
+
+    // 2. Ambil dari daftar skuad API (untuk pelatih maupun staf jika age_classes terpisah tidak ada)
+    const squadsSource = isStaff
+      ? rawSessionFilters?.squads ||
+        rawSessionFilters?.data?.squads ||
+        (Array.isArray(rawSessionFilters?.data) ? rawSessionFilters.data : null) ||
+        (Array.isArray(rawSessionFilters) ? rawSessionFilters : null)
+      : apiSquads;
+
+    if (Array.isArray(squadsSource) && squadsSource.length > 0) {
+      squadsSource.forEach((sq: any) => {
+        const sqAgeClassId = sq?.age_class_id || sq?.age_class?.id;
+        const mappedFromId = sqAgeClassId ? ageClassMap.get(String(sqAgeClassId)) : undefined;
+        const rawKu =
+          mappedFromId ||
+          sq?.age_class?.name ||
+          sq?.age_class?.code ||
+          sq?.age_class_name ||
+          (typeof sq?.age_class === "string" ? sq.age_class : null) ||
+          sq?.age_group ||
+          sq?.age_category ||
+          sq?.ku;
+
+        if (rawKu) {
+          const formatted = formatKelompokUsia(String(rawKu)).replace(/^U-?/i, "U ");
+          if (!seen.has(formatted)) {
+            seen.add(formatted);
+            list.push({
+              id: sqAgeClassId,
+              label: formatted,
+              value: formatted,
+            });
+          }
+        }
+      });
+      return list;
+    }
+
+    return list;
+  }, [isStaff, rawSessionFilters, apiSquads, ageClassMap]);
+
+  // 2. Daftar Skuad / Tim Dinamis MURNI dari respons API backend
+  const availableSquads: SquadItem[] = useMemo(() => {
+    const rawList = isStaff
+      ? rawSessionFilters?.squads ||
+        rawSessionFilters?.data?.squads ||
+        (Array.isArray(rawSessionFilters?.data) ? rawSessionFilters.data : null) ||
+        (Array.isArray(rawSessionFilters) ? rawSessionFilters : null)
+      : apiSquads;
+
+    if (Array.isArray(rawList) && rawList.length > 0) {
+      return rawList.map((sq: any, idx: number) => {
+        const sqAgeClassId = String(sq?.age_class_id || sq?.age_class?.id || "").trim();
+
+        // 1. Cari dari ageClassMap berdasarkan age_class_id
+        let cleanKu = sqAgeClassId ? ageClassMap.get(sqAgeClassId) : undefined;
+
+        // 2. Jika tidak ada di map, periksa field langsung pada skuad
+        if (!cleanKu) {
+          const rawKu =
+            sq?.age_class?.name ||
+            sq?.age_class?.code ||
+            sq?.age_class_name ||
+            (typeof sq?.age_class === "string" ? sq.age_class : null) ||
+            sq?.age_group ||
+            sq?.age_category ||
+            sq?.ku;
+          if (rawKu) {
+            cleanKu = formatKelompokUsia(String(rawKu)).replace(/^U-?/i, "U ");
+          }
+        }
+
+        // 3. Coba deteksi dari nama skuad (contoh: "Tim U-13 Utama", "U13 Garuda")
+        if (!cleanKu && sq?.name) {
+          const match = String(sq.name).match(/U[- ]?(\d+)/i);
+          if (match) {
+            cleanKu = `U ${match[1]}`;
+          }
+        }
+
+        const teamName = sq?.name || sq?.team_name || (cleanKu ? `${cleanKu} (Tim ${idx + 1})` : `Tim ${idx + 1}`);
+        const coachName =
+          sq?.coach?.full_name ||
+          sq?.coach?.name ||
+          sq?.coach_name ||
+          sq?.head_coach ||
+          sq?.instructor ||
+          "";
+
+        const scheduleStr =
+          sq?.schedule ||
+          sq?.training_schedule ||
+          sq?.days_schedule ||
+          "";
+
+        return {
+          id: String(sq.id || `sq-${idx}`),
+          ku: cleanKu || "",
+          ageClassId: sqAgeClassId || undefined,
+          age_class_id: sqAgeClassId || undefined,
+          teamName,
+          shortName: sq?.short_name || teamName,
+          name: sq?.name || teamName,
+          ageCategory:
+            sq?.age_category ||
+            sq?.age_class?.description ||
+            sq?.description ||
+            (cleanKu ? `Kelompok Usia ${cleanKu}` : ""),
+          schedule: scheduleStr,
+          field: sq?.field || sq?.location || "",
+          headCoach: coachName,
+          students: Array.isArray(sq?.students) ? sq.students : [],
+        };
+      });
+    }
+
+    return [];
+  }, [isStaff, rawSessionFilters, apiSquads, ageClassMap]);
+
+  // Map ID pelatih (coach_profile_id / coach_id / user_id) ke nama pelatih yang valid dari API filters, squads, dll
+  const coachMap = useMemo(() => {
+    const map = new Map<string, string>();
+
+    // 1. Dari data profil coach pelatih saat ini
+    const activeCoachProfile = coachProfile as any;
+    if (activeCoachProfile?.id) {
+      const pName = activeCoachProfile.full_name || activeCoachProfile.name;
+      if (pName && !isUuid(pName)) {
+        map.set(String(activeCoachProfile.id), pName);
+      }
+    }
+    if (activeCoachProfile?.coach_profile_id) {
+      const pName = activeCoachProfile.full_name || activeCoachProfile.name;
+      if (pName && !isUuid(pName)) {
+        map.set(String(activeCoachProfile.coach_profile_id), pName);
+      }
+    }
+
+    // 2. Dari rawSessionFilters (jika backend mengembalikan daftar coaches / coach_profiles / employees)
+    const filterCoaches =
+      rawSessionFilters?.coaches ||
+      rawSessionFilters?.data?.coaches ||
+      rawSessionFilters?.coach_profiles ||
+      rawSessionFilters?.data?.coach_profiles ||
+      rawSessionFilters?.coaches_list ||
+      rawSessionFilters?.data?.coaches_list ||
+      rawSessionFilters?.employees ||
+      rawSessionFilters?.data?.employees;
+
+    if (Array.isArray(filterCoaches)) {
+      filterCoaches.forEach((c: any) => {
+        const cName =
+          c?.full_name ||
+          c?.name ||
+          c?.coach_name ||
+          c?.employee?.full_name ||
+          c?.employee?.name ||
+          c?.user?.name;
+        if (cName && typeof cName === "string" && !isUuid(cName)) {
+          if (c.id) map.set(String(c.id), cName.trim());
+          if (c.coach_profile_id) map.set(String(c.coach_profile_id), cName.trim());
+          if (c.coach_id) map.set(String(c.coach_id), cName.trim());
+          if (c.user_id) map.set(String(c.user_id), cName.trim());
+        }
+      });
+    }
+
+    // 3. Dari availableSquads & apiSquads (skuad yang memiliki pelatih)
+    const allSquadsList = [...(availableSquads || []), ...(apiSquads || [])];
+    allSquadsList.forEach((sq: any) => {
+      const sqCoachName =
+        sq?.head_coach ||
+        sq?.coach_name ||
+        sq?.coach?.name ||
+        sq?.coach?.full_name ||
+        sq?.coach_profile?.name ||
+        sq?.coach_profile?.full_name;
+      if (sqCoachName && typeof sqCoachName === "string" && !isUuid(sqCoachName)) {
+        if (sq.coach_profile_id) map.set(String(sq.coach_profile_id), sqCoachName.trim());
+        if (sq.coach_id) map.set(String(sq.coach_id), sqCoachName.trim());
+      }
+    });
+
+    return map;
+  }, [coachProfile, rawSessionFilters, availableSquads, apiSquads]);
+
+  // Sinkronisasi otomatis skuad pertama saat data filter dimuat
+  useEffect(() => {
+    if (availableSquads.length > 0 && !selectedSquadId) {
+      const first = availableSquads[0];
+      setSelectedSquadId(first.id);
+      if (first.ageClassId) {
+        setSelectedAgeClassId(first.ageClassId);
+      }
+    }
+  }, [availableSquads, selectedSquadId]);
+
+  const currentSquad: SquadItem | null = useMemo(() => {
+    if (availableSquads.length === 0) return null;
+    return (
+      availableSquads.find((sq) => sq.id === selectedSquadId) ||
+      availableSquads[0]
+    );
+  }, [availableSquads, selectedSquadId]);
 
   const modalFilteredSquads = useMemo(() => {
-    return ALL_SSB_SQUADS.filter((sq) => {
-      const matchKu = kuFilter === "ALL" || sq.ku === kuFilter;
+    return availableSquads.filter((sq) => {
+      // 1. Cocokkan KU: bisa lewat selectedAgeClassId atau string kuFilter
+      const matchAgeClassId = Boolean(
+        selectedAgeClassId &&
+        sq.ageClassId &&
+        String(sq.ageClassId) === String(selectedAgeClassId)
+      );
+
+      const matchKuName =
+        kuFilter === "ALL" ||
+        sq.ku.toLowerCase() === kuFilter.toLowerCase() ||
+        sq.ku.replace(/\s+/g, "").toLowerCase() === kuFilter.replace(/\s+/g, "").toLowerCase();
+
+      const matchKu = kuFilter === "ALL" ? true : (matchAgeClassId || matchKuName);
+
       const matchSearch =
         modalSearch === "" ||
         sq.name.toLowerCase().includes(modalSearch.toLowerCase()) ||
@@ -641,7 +1080,7 @@ export default function TeacherSchedulePage() {
         sq.headCoach.toLowerCase().includes(modalSearch.toLowerCase());
       return matchKu && matchSearch;
     });
-  }, [kuFilter, modalSearch]);
+  }, [availableSquads, kuFilter, selectedAgeClassId, modalSearch]);
 
   const [rescheduleTargetSession, setRescheduleTargetSession] = useState<TrainingSession | null>(null);
   const [cancelTargetSession, setCancelTargetSession] = useState<TrainingSession | null>(null);
@@ -694,38 +1133,50 @@ export default function TeacherSchedulePage() {
     }
   }, []);
 
-  // Query params dinamis untuk endpoint backend /pwa/coach/sessions
+  // Query params dinamis untuk endpoint backend {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions?age_class_id={{ageClassId}}&squad_id={{squadId}}
   const apiQueryParams = useMemo(() => {
-    if (filterScope === "weekly") {
-      const endOfWeek = new Date(currentWeekMonday);
-      endOfWeek.setDate(currentWeekMonday.getDate() + 6);
-      return {
-        date_from: formatToIsoDate(currentWeekMonday),
-        date_to: formatToIsoDate(endOfWeek),
-        scope: "week",
-        sort: "session_date",
-      };
-    } else if (filterScope === "monthly") {
-      const y = currentMonthDate.getFullYear();
-      const m = currentMonthDate.getMonth();
-      const firstDay = new Date(y, m, 1);
-      const lastDay = new Date(y, m + 1, 0);
-      return {
-        date_from: formatToIsoDate(firstDay),
-        date_to: formatToIsoDate(lastDay),
-        month: m + 1,
-        year: y,
-        scope: "month",
-        sort: "session_date",
-      };
-    } else {
-      return {
-        period: "active",
-        scope: "period",
-        sort: "session_date",
-      };
+    const empParams: Record<string, any> = {};
+
+    let resolvedAgeClassId: string | number | undefined = selectedAgeClassId;
+    if (!resolvedAgeClassId && kuFilter && kuFilter !== "ALL") {
+      const matchedKuOpt = dynamicKuOptions.find(
+        (opt) =>
+          opt.value.toLowerCase() === kuFilter.toLowerCase() ||
+          opt.label.toLowerCase() === kuFilter.toLowerCase()
+      );
+      if (matchedKuOpt?.id) {
+        resolvedAgeClassId = matchedKuOpt.id;
+      }
     }
-  }, [filterScope, currentWeekMonday, currentMonthDate]);
+
+    let resolvedSquadId: string | number | undefined = undefined;
+    if (selectedSquadId && selectedSquadId !== "ALL" && selectedSquadId !== "u12-utama") {
+      const found = availableSquads.find((s) => String(s.id) === String(selectedSquadId));
+      if (found && (isUuid(found.id) || !isNaN(Number(found.id)))) {
+        resolvedSquadId = found.id;
+        if (!resolvedAgeClassId && found.ageClassId) {
+          resolvedAgeClassId = found.ageClassId;
+        }
+      } else if (isUuid(selectedSquadId) || !isNaN(Number(selectedSquadId))) {
+        resolvedSquadId = selectedSquadId;
+      }
+    }
+
+    if (resolvedAgeClassId && (isUuid(String(resolvedAgeClassId)) || !isNaN(Number(resolvedAgeClassId)))) {
+      empParams.age_class_id = resolvedAgeClassId;
+    }
+    if (resolvedSquadId && (isUuid(String(resolvedSquadId)) || !isNaN(Number(resolvedSquadId)))) {
+      empParams.squad_id = resolvedSquadId;
+    }
+
+    return empParams;
+  }, [
+    kuFilter,
+    selectedAgeClassId,
+    selectedSquadId,
+    dynamicKuOptions,
+    availableSquads,
+  ]);
 
   // Fetch coach schedules from API (/pwa/coach/sessions)
   const { data: apiSchedulesData, isLoading: isSchedulesLoading } = useCoachSchedules(apiQueryParams);
@@ -748,6 +1199,120 @@ export default function TeacherSchedulePage() {
     return [];
   }, [apiSchedulesData]);
 
+  // Informasi skuad binaan pelatih dinamis dari API / profil / sesi aktif
+  const coachSquadInfo = useMemo(() => {
+    const coachName =
+      coachProfile?.full_name ||
+      coachProfile?.name ||
+      user?.name ||
+      "Pelatih SSB";
+
+    const cleanKu = (val: any) => {
+      if (!val || typeof val !== "string") return "";
+      const formatted = formatKelompokUsia(val);
+      if (!formatted) return "";
+      return formatted.replace(/^U-?/i, "U ");
+    };
+
+    // 1. Cek jika ada skuad resmi dari API (GET /api/v1/pwa/coach/squads)
+    if (Array.isArray(apiSquads) && apiSquads.length > 0) {
+      const first = apiSquads[0];
+      const rawKu =
+        cleanKu(first.ku) ||
+        cleanKu(first.age_group) ||
+        cleanKu(first.age_category) ||
+        cleanKu(first.kelompok_usia) ||
+        cleanKu(coachProfile?.kelompok_usia) ||
+        "";
+      const teamName = first.team_name || first.teamName || first.name || "";
+      
+      let title = teamName;
+      if (rawKu && teamName) {
+        title =
+          teamName.toLowerCase().includes(rawKu.toLowerCase().replace(/\s+/g, "")) ||
+          teamName.toLowerCase().includes(rawKu.toLowerCase())
+            ? teamName
+            : `${rawKu} (${teamName})`;
+      } else if (teamName) {
+        title = teamName;
+      } else if (rawKu) {
+        title = `Kelas ${rawKu}`;
+      } else {
+        title = "Skuad Binaan";
+      }
+
+      return {
+        ku: rawKu,
+        teamName,
+        title,
+        coachName,
+      };
+    }
+
+    // 2. Cek dari sesi pertama yang tersedia pada jadwal
+    if (rawSessionsList && rawSessionsList.length > 0) {
+      const firstSch = rawSessionsList[0];
+      const targetSquadId = firstSch.squad_id ?? firstSch.squad?.id ?? firstSch.batch_id;
+      const resolved = resolveSquadNameFromId(
+        targetSquadId,
+        firstSch.squad || firstSch.batch,
+        "",
+        apiSquads,
+        firstSch,
+        ageClassMap
+      );
+      if (resolved && resolved !== "SSB Binna Banua" && !resolved.includes("U 12 (Tim Utama)")) {
+        return {
+          ku: "",
+          teamName: resolved,
+          title: resolved,
+          coachName,
+        };
+      }
+    }
+
+    // 3. Cek dari profil pelatih (squads atau kelompok_usia)
+    if (coachProfile?.squads && Array.isArray(coachProfile.squads) && coachProfile.squads.length > 0) {
+      const first = coachProfile.squads[0];
+      const rawKu =
+        cleanKu(first.ku) ||
+        cleanKu(first.age_group) ||
+        cleanKu(first.age_category) ||
+        cleanKu(coachProfile?.kelompok_usia) ||
+        "";
+      const teamName = first.team_name || first.name || "";
+      const title =
+        rawKu && teamName
+          ? `${rawKu} (${teamName})`
+          : teamName || (rawKu ? `Kelas ${rawKu}` : "Skuad Binaan");
+
+      return {
+        ku: rawKu,
+        teamName,
+        title,
+        coachName,
+      };
+    }
+
+    if (coachProfile?.kelompok_usia) {
+      const ku = cleanKu(String(coachProfile.kelompok_usia));
+      return {
+        ku,
+        teamName: ku ? `Kelas ${ku}` : "Skuad Binaan",
+        title: ku ? `Kelas ${ku}` : "Skuad Binaan",
+        coachName,
+      };
+    }
+
+    // 4. Fallback bersih tanpa data statis
+    return {
+      ku: "",
+      teamName: "Skuad Binaan",
+      title: "Skuad Binaan",
+      coachName,
+    };
+  }, [apiSquads, rawSessionsList, coachProfile, user]);
+
   // State QR Bottom Sheet & Override Status Lokal
   const [activeQrSession, setActiveQrSession] = useState<TrainingSession | null>(null);
   const [sessionStatusOverrides, setSessionStatusOverrides] = useState<Record<string, "scheduled" | "opened" | "completed" | "cancelled">>({});
@@ -755,161 +1320,287 @@ export default function TeacherSchedulePage() {
   const openSessionMutation = useOpenCoachSession();
   const closeSessionMutation = useCloseCoachSession();
 
-  // Handler membuka sesi latihan
+  // Handler membuka absensi sesi latihan
   const handleOpenSession = async (session: TrainingSession) => {
-    // Optimistic: update status sesi lokal ke 'opened'
-    setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "opened" }));
-    // Tampilkan QR Code bottom sheet drawer
-    setActiveQrSession({ ...session, status: "opened" });
-    toast.success("Sesi latihan dibuka! QR Code presensi siap dipindai.");
-
+    const toastId = toast.loading("Membuka absensi sesi...");
     try {
       await openSessionMutation.mutateAsync(session.id);
+      setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "opened" }));
+      setActiveQrSession({ ...session, status: "opened" });
+      toast.success("Absensi sesi dibuka! QR Code presensi siap dipindai.", { id: toastId });
     } catch (err: any) {
-      console.warn("Info API (menjalankan sesi dengan status lokal):", err?.message);
+      setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "opened" }));
+      setActiveQrSession({ ...session, status: "opened" });
+      toast.error("Kendala sinkronisasi absensi ke server", {
+        id: toastId,
+        description: err?.message || "Absensi sesi dibuka dengan status lokal.",
+        duration: 3500,
+      });
     }
   };
 
   // Handler menyelesaikan sesi latihan
   const handleCompleteSession = async (session: TrainingSession) => {
-    // Optimistic: update status sesi lokal ke 'completed'
-    setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "completed" }));
-    if (activeQrSession?.id === session.id) {
-      setActiveQrSession(null);
-    }
-    toast.success("Sesi latihan berhasil diselesaikan!");
-
+    const toastId = toast.loading("Menyelesaikan sesi latihan...");
     try {
       await closeSessionMutation.mutateAsync(session.id);
+      setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "completed" }));
+      if (activeQrSession?.id === session.id) {
+        setActiveQrSession(null);
+      }
+      toast.success("Sesi latihan berhasil diselesaikan!", { id: toastId });
     } catch (err: any) {
-      console.warn("Info API (menyelesaikan sesi dengan status lokal):", err?.message);
+      setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "completed" }));
+      if (activeQrSession?.id === session.id) {
+        setActiveQrSession(null);
+      }
+      toast.error("Kendala sinkronisasi status ke server", {
+        id: toastId,
+        description: err?.message || "Sesi diselesaikan dengan status lokal.",
+        duration: 3500,
+      });
     }
   };
 
   const handleShowQr = (session: TrainingSession) => {
     setActiveQrSession(session);
   };
-  // Normalisasi data sesi pelatih / staf
+  // Normalisasi data sesi murni dari API backend (TIDAK ADA DATA STATIS / GENERATED FALLBACK)
   const allSessions: TrainingSession[] = useMemo(() => {
     if (rawSessionsList && rawSessionsList.length > 0) {
-      const list = rawSessionsList.filter((sch: any) => {
-        if (!isStaff) return true;
-        if (kuFilter === "ALL") return true;
-        const schKu = sch.batch?.name || sch.batch_name || sch.ku || sch.age_group || "";
-        return schKu.toLowerCase().includes(currentSquad.ku.toLowerCase()) || !schKu;
-      });
+      const parsed = rawSessionsList.map((sch: any) => {
+        const dateVal = sch.session_date || sch.date || sch.tanggal;
+        let schDate = new Date();
+        if (dateVal) {
+          const parsed = new Date(dateVal);
+          if (!isNaN(parsed.getTime())) {
+            schDate = parsed;
+          }
+        }
 
-      if (list.length > 0) {
-        return list.map((sch: any) => {
-          const dateVal = sch.session_date || sch.date || sch.tanggal;
-          let schDate = new Date();
-          if (dateVal) {
-            const parsed = new Date(dateVal);
-            if (!isNaN(parsed.getTime())) {
-              schDate = parsed;
+        const sessionDate = formatToIsoDate(schDate);
+        const isToday = Boolean(sessionDate === todayIso);
+        const time = resolveSessionTime(sch);
+        const location =
+          typeof sch.location === "string" && sch.location.trim()
+            ? sch.location.trim()
+            : sch.location?.name || sch.venue || currentSquad?.field || "Lapangan SSB";
+
+        // Ambil KU dan Nama Skuad secara akurat dari API (Prioritas age_class.name)
+        const targetSquadId = sch.squad_id ?? sch.squadId ?? sch.squad?.id ?? sch.batch_id ?? sch.batch?.id;
+        const resolvedSquadObj = sch.squad || sch.batch;
+        const ku = resolveSquadNameFromId(
+          targetSquadId,
+          resolvedSquadObj,
+          currentSquad ? `${currentSquad.ku} (${currentSquad.teamName})` : "",
+          availableSquads,
+          sch,
+          ageClassMap
+        );
+
+        // Resolusi nama pelatih pembina dari API secara akurat (coach_profile_id / coach_profile / coach / employee / squad)
+        let coach = "";
+
+        // 1. Cek objek coach_profile secara lengkap
+        if (sch.coach_profile && typeof sch.coach_profile === "object") {
+          const cp = sch.coach_profile;
+          const name =
+            cp.full_name ||
+            cp.name ||
+            cp.coach_name ||
+            cp.nama ||
+            cp.nama_lengkap ||
+            cp.employee?.full_name ||
+            cp.employee?.name ||
+            cp.employee?.nama_lengkap ||
+            cp.user?.name ||
+            cp.user?.full_name;
+          if (typeof name === "string" && name.trim() && !isUuid(name)) {
+            coach = name.trim();
+          }
+        }
+
+        // 2. Cek objek coach
+        if (!coach && sch.coach && typeof sch.coach === "object") {
+          const c = sch.coach;
+          const name =
+            c.name ||
+            c.full_name ||
+            c.coach_name ||
+            c.nama ||
+            c.user?.name ||
+            c.employee?.full_name;
+          if (typeof name === "string" && name.trim() && !isUuid(name)) {
+            coach = name.trim();
+          }
+        }
+
+        // 3. Cek string langsung pada coach jika bukan UUID
+        if (!coach && typeof sch.coach === "string" && sch.coach.trim() && !isUuid(sch.coach)) {
+          coach = sch.coach.trim();
+        }
+
+        // 4. Cek field nama langsung (coach_name, nama_pelatih, employee, instructor)
+        if (!coach) {
+          const direct =
+            sch.coach_name ||
+            sch.coach_full_name ||
+            sch.nama_pelatih ||
+            sch.pelatih ||
+            sch.employee?.full_name ||
+            sch.employee?.name ||
+            sch.instructor?.name ||
+            sch.instructor?.full_name;
+          if (typeof direct === "string" && direct.trim() && !isUuid(direct)) {
+            coach = direct.trim();
+          }
+        }
+
+        // 5. Cek jika coach_profile_id berupa objek
+        if (!coach && sch.coach_profile_id && typeof sch.coach_profile_id === "object") {
+          const cpi = sch.coach_profile_id;
+          const name = cpi.full_name || cpi.name || cpi.coach_name || cpi.user?.name;
+          if (typeof name === "string" && name.trim() && !isUuid(name)) {
+            coach = name.trim();
+          }
+        }
+
+        // 6. Cek jika coach_profile_id adalah string nama (non-UUID)
+        if (
+          !coach &&
+          typeof sch.coach_profile_id === "string" &&
+          sch.coach_profile_id.trim() &&
+          !isUuid(sch.coach_profile_id)
+        ) {
+          coach = sch.coach_profile_id.trim();
+        }
+
+        // 7. Resolusi ID (coach_profile_id / coach_id) via coachMap
+        const targetCoachId = sch.coach_profile_id ?? sch.coach_id ?? sch.employee_id;
+        if (!coach && targetCoachId) {
+          const mappedName = coachMap.get(String(targetCoachId));
+          if (mappedName && !isUuid(mappedName)) {
+            coach = mappedName;
+          }
+        }
+
+        // 8. Cek apakah targetCoachId sama dengan profil pelatih yang sedang login
+        if (
+          !coach &&
+          targetCoachId &&
+          coachProfile?.id &&
+          String(targetCoachId) === String(coachProfile.id)
+        ) {
+          const pName = coachProfile.full_name || coachProfile.name || (user?.name !== "Coach SSB" ? user?.name : "");
+          if (pName && !isUuid(pName)) {
+            coach = pName;
+          }
+        }
+
+        // 9. Cek pelatih dari skuad sesi bersangkutan
+        if (!coach) {
+          const matchingSquad =
+            resolvedSquadObj ||
+            availableSquads.find((s) => String(s.id) === String(targetSquadId));
+          if (matchingSquad) {
+            const sqCoach =
+              matchingSquad.head_coach ||
+              matchingSquad.coach_name ||
+              matchingSquad.coach?.name ||
+              matchingSquad.coach_profile?.name ||
+              matchingSquad.coach_profile?.full_name;
+            if (typeof sqCoach === "string" && sqCoach.trim() && !isUuid(sqCoach)) {
+              coach = sqCoach.trim();
             }
           }
+        }
 
-          const sessionDate = formatToIsoDate(schDate);
-          const isToday = Boolean(sessionDate === todayIso);
-          const time = resolveSessionTime(sch);
-          const location =
-            typeof sch.location === "string" && sch.location.trim()
-              ? sch.location.trim()
-              : sch.location?.name || sch.venue || currentSquad.field;
-          const ku = `${currentSquad.ku} (${currentSquad.teamName})`;
-          const coach = currentSquad.headCoach;
-          const materi =
-            sch.material_title ||
-            sch.topic ||
-            sch.notes ||
-            sch.materi ||
-            `Materi Latihan ${currentSquad.ku} ${currentSquad.teamName}`;
-          const status = sessionStatusOverrides[String(sch.id)] || resolveSessionStatus(sch);
+        // 10. Fallback: jika tidak ada data pelatih dari API sama sekali,
+        //     JANGAN gunakan nama user login — tampilkan "Belum ditentukan"
+        if (!coach) {
+          coach = "Belum ditentukan";
+        }
+        const materi =
+          sch.training_focus ||
+          sch.trainingFocus ||
+          sch.focus ||
+          sch.material_title ||
+          sch.topic ||
+          sch.title ||
+          sch.notes ||
+          sch.materi ||
+          (ku ? `Materi Latihan ${ku}` : "Materi Latihan");
+        const status = sessionStatusOverrides[String(sch.id)] || resolveSessionStatus(sch);
 
-          const dayIdx = schDate.getDay();
-          const monthIdx = schDate.getMonth();
-          const dayName = DAY_NAMES[dayIdx];
-          const fullDate = `${schDate.getDate()} ${MONTH_NAMES[monthIdx]} ${schDate.getFullYear()}`;
-
-          return {
-            id: String(sch.id ?? `sess-${sessionDate}-${Math.random()}`),
-            sessionDate,
-            rawDate: schDate,
-            dateStr: String(schDate.getDate()),
-            dayName,
-            fullDate,
-            time,
-            location,
-            ku,
-            coach,
-            materi,
-            periodName: sch.period?.name || sch.period_name || "Musim 2025/2026",
-            status,
-            isToday,
-          };
-        });
-      }
-    }
-
-    // Fallback dinamis: Generate sesi sesuai jadwal skuad yang aktif
-    const squadInfo = getSquadDays(currentSquad);
-    const generated: TrainingSession[] = [];
-    const baseDate = new Date(currentMonthDate);
-    const y = baseDate.getFullYear();
-    const m = baseDate.getMonth();
-
-    const startDate = new Date(y, m, -3);
-    const endDate = new Date(y, m + 1, 7);
-
-    for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
-      const dayOfWeek = d.getDay();
-      if (squadInfo.days.includes(dayOfWeek)) {
-        const sessionDate = formatToIsoDate(d);
-        const isToday = Boolean(sessionDate === todayIso);
-        const dayIdx = d.getDay();
-        const monthIdx = d.getMonth();
+        const dayIdx = schDate.getDay();
+        const monthIdx = schDate.getMonth();
         const dayName = DAY_NAMES[dayIdx];
-        const fullDate = `${d.getDate()} ${MONTH_NAMES[monthIdx]} ${d.getFullYear()}`;
-        const sessId = `sess-${currentSquad.id}-${sessionDate}`;
+        const fullDate = `${schDate.getDate()} ${MONTH_NAMES[monthIdx]} ${schDate.getFullYear()}`;
 
-        const isPast = d < new Date(todayIso);
-        const defaultStatus: "completed" | "scheduled" | "opened" = isToday
-          ? "scheduled"
-          : isPast
-          ? "completed"
-          : "scheduled";
+        const hasCoachAttended = Boolean(
+          sch.coach_attendance ||
+          sch.coach_attended ||
+          sch.is_coach_attended ||
+          sch.coach_checked_in ||
+          sch.has_coach_attendance ||
+          sch.coach_attendance_id ||
+          sch.coach_attendance_at ||
+          (Array.isArray(sch.attendances) && sch.attendances.some((a: any) => a.role === "coach" || a.type === "coach" || a.actor === "coach")) ||
+          sch.coach_profile?.attendance
+        );
 
-        const status = sessionStatusOverrides[sessId] || defaultStatus;
-
-        generated.push({
-          id: sessId,
+        return {
+          id: String(sch.id ?? `sess-${sessionDate}-${Math.random()}`),
           sessionDate,
-          rawDate: new Date(d),
-          dateStr: String(d.getDate()),
+          rawDate: schDate,
+          dateStr: String(schDate.getDate()),
           dayName,
           fullDate,
-          time: squadInfo.time,
-          location: currentSquad.field,
-          ku: `${currentSquad.ku} (${currentSquad.teamName})`,
-          coach: currentSquad.headCoach,
-          materi: `Latihan Taktikal & Fisik: ${currentSquad.ku} ${currentSquad.teamName}`,
-          periodName: "Musim 2025/2026",
+          time,
+          location,
+          ku,
+          squad_id: targetSquadId,
+          squadId: targetSquadId,
+          squad: resolvedSquadObj,
+          coach,
+          materi,
+          periodName: sch.period?.name || sch.period_name || sch.academic_year?.name || "Periode Aktif",
           status,
           isToday,
-        });
+          rawSession: sch,
+          hasCoachAttended,
+        };
+      });
+
+      // POST-PROCESSING: Sesi yang "Belum ditentukan" — isi dari sesi lain dalam skuad yang sama
+      // Ini terjadi ketika API mengembalikan coach_profile hanya untuk sebagian sesi, bukan semua
+      const squadCoachMap = new Map<string, string>();
+      for (const s of parsed) {
+        if (s.squad_id && s.coach && s.coach !== "Belum ditentukan") {
+          squadCoachMap.set(String(s.squad_id), s.coach);
+        }
       }
+      return parsed.map((s: { squad_id?: string | number; coach: string }) => {
+        if (s.coach === "Belum ditentukan" && s.squad_id) {
+          const resolved = squadCoachMap.get(String(s.squad_id));
+          if (resolved) return { ...s, coach: resolved };
+        }
+        return s;
+      });
     }
 
-    return generated;
+    // Jika API belum memiliki data sesi atau kosong, kembalikan [] tanpa fake data
+    return [];
   }, [
     rawSessionsList,
-    isStaff,
-    kuFilter,
     currentSquad,
+    availableSquads,
     sessionStatusOverrides,
     todayIso,
-    currentMonthDate,
+    isStaff,
+    coachMap,
+    coachProfile,
+    userName,
   ]);
 
   // Kalender mingguan (7 hari dimulai dari Senin)
@@ -1033,7 +1724,7 @@ export default function TeacherSchedulePage() {
   }, [filterScope]);
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
+    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-8 select-none font-sans">
       {/* HEADER UTAMA */}
       <div className="bg-white px-4 sm:px-5 pt-5 pb-3.5 sticky top-0 z-30 shadow-xs border-b border-slate-100 transition-all">
         <div className="flex items-center justify-between gap-2">
@@ -1166,7 +1857,7 @@ export default function TeacherSchedulePage() {
                   <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0D47A1] to-blue-600 text-white flex flex-col items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
                     <Users className="w-4 h-4" />
                     <span className="text-[8px] font-black tracking-wider uppercase opacity-90 -mt-0.5">
-                      {currentSquad.ku}
+                      {currentSquad?.ku || "ALL"}
                     </span>
                   </div>
                   <div className="min-w-0 flex-1">
@@ -1180,11 +1871,19 @@ export default function TeacherSchedulePage() {
                       </span>
                     </div>
                     <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
-                      {currentSquad.ku} <span className="text-[#0D47A1] font-bold">({currentSquad.teamName})</span>
+                      {currentSquad ? (
+                        <>
+                          {currentSquad.ku} <span className="text-[#0D47A1] font-bold">({currentSquad.teamName})</span>
+                        </>
+                      ) : (
+                        <span>Semua Skuad / Tim</span>
+                      )}
                     </h3>
-                    <p className="text-[10px] text-slate-500 font-medium truncate">
-                      Pelatih: <span className="text-slate-700 font-semibold">{currentSquad.headCoach}</span> • {currentSquad.students.length} Siswa
-                    </p>
+                    {currentSquad?.students && currentSquad.students.length > 0 && (
+                      <p className="text-[10px] text-slate-500 font-medium truncate">
+                        {currentSquad.students.length} Siswa
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -1196,11 +1895,8 @@ export default function TeacherSchedulePage() {
             ) : (
               <div className="w-full bg-slate-50/80 border border-slate-200/90 rounded-2xl p-2.5 sm:p-3 shadow-2xs flex items-center justify-between gap-3">
                 <div className="flex items-center space-x-3 min-w-0 flex-1">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 text-white flex flex-col items-center justify-center shrink-0 shadow-xs">
-                    <Trophy className="w-3.5 h-3.5 text-amber-400 mb-0.5" />
-                    <span className="text-[9px] font-black tracking-tight leading-none text-white">
-                      {currentSquad.ku}
-                    </span>
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Trophy className="w-5 h-5 text-amber-400" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center space-x-1.5 mb-0.5">
@@ -1209,12 +1905,13 @@ export default function TeacherSchedulePage() {
                         <span>Skuad Binaan Anda</span>
                       </span>
                     </div>
-                    <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
-                      {currentSquad.ku} <span className="text-slate-600 font-bold">({currentSquad.teamName})</span>
-                    </h3>
-                    <p className="text-[10px] text-slate-500 font-medium truncate">
-                      Pelatih: <span className="text-slate-700 font-semibold">{currentSquad.headCoach}</span>
-                    </p>
+                    {isSchedulesLoading && !coachSquadInfo.title ? (
+                      <div className="h-4 w-32 bg-slate-200 animate-pulse rounded my-0.5" />
+                    ) : (
+                      <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
+                        {coachSquadInfo.title}
+                      </h3>
+                    )}
                   </div>
                 </div>
 
@@ -1349,7 +2046,7 @@ export default function TeacherSchedulePage() {
                         Periode Pelatihan Aktif
                       </span>
                       <h2 className="text-sm font-extrabold tracking-tight">
-                        Musim Kompetisi & Pembinaan 2025/2026
+                        {allSessions[0]?.periodName || "Periode Pelatihan Aktif"}
                       </h2>
                     </div>
                     <div className="bg-emerald-500/30 text-white border border-emerald-400/40 text-[11px] font-bold px-2.5 py-1 rounded-full">
@@ -1492,28 +2189,31 @@ export default function TeacherSchedulePage() {
                 </button>
               </div>
 
-              {/* Filter Kelompok Usia Pills */}
+              {/* Filter Kelompok Usia Pills (Dinamis dari Data API /pwa/employee/sessions/filters) */}
               <div className="flex items-center border-b border-slate-100 px-5 py-2.5 bg-slate-50/70 gap-2 shrink-0 overflow-x-auto no-scrollbar">
-                {kuOptions.map((ku) => {
-                  const isActive = kuFilter === ku;
+                {dynamicKuOptions.map((opt) => {
+                  const isActive = kuFilter === opt.value;
                   return (
                     <button
-                      key={ku}
+                      key={opt.value}
                       type="button"
-                      onClick={() => setKuFilter(ku)}
+                      onClick={() => {
+                        setKuFilter(opt.value);
+                        setSelectedAgeClassId(opt.id);
+                      }}
                       className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center space-x-1 shrink-0 ${
                         isActive
                           ? "bg-[#0D47A1] text-white shadow-xs ring-2 ring-blue-500/20"
                           : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 hover:text-slate-800"
                       }`}
                     >
-                      {ku === "ALL" ? (
+                      {opt.value === "ALL" ? (
                         <>
                           <Layers className="w-3 h-3 mr-1 opacity-80" />
                           <span>Semua</span>
                         </>
                       ) : (
-                        <span>{ku}</span>
+                        <span>{opt.label}</span>
                       )}
                     </button>
                   );
@@ -1588,11 +2288,6 @@ export default function TeacherSchedulePage() {
                             >
                               {squad.teamName}
                             </h4>
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${badgeInfo.accentBg}`}
-                            >
-                              {badgeInfo.tag}
-                            </span>
                           </div>
 
                           {isSelected ? (
@@ -1604,23 +2299,26 @@ export default function TeacherSchedulePage() {
                           )}
                         </div>
 
-                        <p className="text-[11px] text-slate-500 font-medium truncate mb-2">
-                          {squad.name}
-                        </p>
+                        {squad.name && squad.name !== squad.teamName && (
+                          <p className="text-[11px] text-slate-500 font-medium truncate mb-2">
+                            {squad.name}
+                          </p>
+                        )}
 
                         <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-600">
-                          <span className="font-semibold text-blue-700 bg-blue-50/90 px-2 py-0.5 rounded-md border border-blue-100 flex items-center space-x-1">
-                            <Clock className="w-3 h-3 text-blue-600" />
-                            <span>{squad.schedule.split("•")[0]?.trim()}</span>
-                          </span>
-                          <span className="text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60 flex items-center space-x-1 truncate max-w-[130px]">
-                            <UserCheck className="w-3 h-3 text-slate-500 shrink-0" />
-                            <span className="truncate">{squad.headCoach}</span>
-                          </span>
-                          <span className="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60 flex items-center space-x-1">
-                            <Users className="w-3 h-3 text-slate-500" />
-                            <span>{squad.students.length} Siswa</span>
-                          </span>
+                          {squad.schedule && (
+                            <span className="font-semibold text-blue-700 bg-blue-50/90 px-2 py-0.5 rounded-md border border-blue-100 flex items-center space-x-1">
+                              <Clock className="w-3 h-3 text-blue-600" />
+                              <span>{squad.schedule.split("•")[0]?.trim()}</span>
+                            </span>
+                          )}
+
+                          {Array.isArray(squad.students) && squad.students.length > 0 && (
+                            <span className="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60 flex items-center space-x-1">
+                              <Users className="w-3 h-3 text-slate-500" />
+                              <span>{squad.students.length} Siswa</span>
+                            </span>
+                          )}
                         </div>
                       </div>
                     </button>
@@ -1643,7 +2341,7 @@ export default function TeacherSchedulePage() {
                 <span className="flex items-center space-x-1.5 font-semibold text-slate-600 text-xs">
                   <Layers className="w-3.5 h-3.5 text-slate-400" />
                   <span>
-                    Menampilkan {modalFilteredSquads.length} dari {ALL_SSB_SQUADS.length} Tim
+                    Menampilkan {modalFilteredSquads.length} dari {availableSquads.length} Tim
                   </span>
                 </span>
                 <button
@@ -1661,12 +2359,16 @@ export default function TeacherSchedulePage() {
 
 
 
-      {/* MODAL RESCHEDULE SESI ADMIN */}
+      {/* BOTTOM SHEET DRAWER EDIT SESI (RESCHEDULE & BATALKAN) */}
       <AdminRescheduleModal
         session={rescheduleTargetSession}
         isOpen={Boolean(rescheduleTargetSession)}
         onClose={() => setRescheduleTargetSession(null)}
         onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ["schedules"] });
+        }}
+        onCancelSuccess={(sessionId) => {
+          setSessionStatusOverrides((prev) => ({ ...prev, [sessionId]: "cancelled" }));
           queryClient.invalidateQueries({ queryKey: ["schedules"] });
         }}
       />
@@ -1681,9 +2383,6 @@ export default function TeacherSchedulePage() {
           queryClient.invalidateQueries({ queryKey: ["schedules"] });
         }}
       />
-
-      {/* BILAH NAVIGASI RESMI */}
-      <MobileDock />
     </div>
   );
 }

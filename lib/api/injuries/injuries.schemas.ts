@@ -81,6 +81,7 @@ export const injuryStatusSchema = z.enum([
   "reviewed",
   "recovering",
   "recovered",
+  "rejected",
 ]);
 
 export const injuryReferralSchema = z.object({

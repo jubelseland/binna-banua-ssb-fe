@@ -63,6 +63,7 @@ export const INJURY_STATUS_STYLES: Record<InjuryStatus, string> = {
   reviewed: "bg-sky-50 text-sky-800 border-sky-200/60",
   recovering: "bg-orange-50 text-orange-800 border-orange-200/60",
   recovered: "bg-emerald-50 text-emerald-800 border-emerald-200/60",
+  rejected: "bg-rose-50 text-rose-800 border-rose-200/60",
 };
 
 export function todayIsoDate() {

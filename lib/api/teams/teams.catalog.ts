@@ -82,7 +82,20 @@ function staffKey(assignment: CoachAssignment, name: string) {
 
 function staffFromAssignment(assignment: CoachAssignment): TeamStaff | null {
   const profile = assignment.coach_profile;
-  const name = profile?.employee?.full_name?.trim();
+  const profileData = profile as (typeof profile & Record<string, any>) | null | undefined;
+  const employee = profileData?.employee as Record<string, any> | null | undefined;
+  const employeeUser = employee?.user as Record<string, any> | null | undefined;
+  const rawName =
+    profileData?.full_name ||
+    profileData?.name ||
+    profileData?.coach_name ||
+    profileData?.nama_lengkap ||
+    employee?.full_name ||
+    employee?.name ||
+    employee?.coach_name ||
+    employeeUser?.full_name ||
+    employeeUser?.name;
+  const name = typeof rawName === "string" ? rawName.trim() : "";
   if (!name) return null;
 
   return {
