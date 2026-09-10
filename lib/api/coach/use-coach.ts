@@ -37,7 +37,13 @@ export function formatCoachTeams(teamsOrSquads?: any[] | null): string {
   if (!Array.isArray(teamsOrSquads) || teamsOrSquads.length === 0) return "-";
   const names = teamsOrSquads
     .map((item: any) => {
-      const raw =
+      const ageClassName =
+        typeof item?.age_class === "object"
+          ? item?.age_class?.name || item?.age_class?.title
+          : typeof item?.age_class === "string"
+          ? item?.age_class
+          : "";
+      const teamName =
         item?.name ||
         item?.nama ||
         item?.code ||
@@ -45,7 +51,19 @@ export function formatCoachTeams(teamsOrSquads?: any[] | null): string {
         item?.age_group ||
         item?.title ||
         (typeof item === "string" ? item : "");
-      return formatKelompokUsia(raw);
+
+      const formattedAge = ageClassName ? formatKelompokUsia(String(ageClassName).trim()) : "";
+      const formattedTeam = teamName ? String(teamName).trim() : "";
+
+      if (formattedTeam && formattedAge) {
+        if (formattedTeam.toLowerCase() === formattedAge.toLowerCase()) {
+          return formattedAge;
+        }
+        return `${formattedTeam} (${formattedAge})`;
+      }
+      if (formattedAge) return formattedAge;
+      if (formattedTeam) return formatKelompokUsia(formattedTeam);
+      return "";
     })
     .filter(Boolean);
 
@@ -68,6 +86,9 @@ function extractProfileData(response: any): Record<string, any> | null {
   if ("coach" in target && target.coach && typeof target.coach === "object") {
     target = { ...target, ...target.coach };
   }
+  if ("employee" in target && target.employee && typeof target.employee === "object") {
+    target = { ...target, ...target.employee };
+  }
 
   // Struktur resmi CoachProfileResource dari Bruno:
   // { id, license_number, coaching_notes, photo_path, teams, employee: { full_name, phone, address, ... } }
@@ -80,24 +101,41 @@ function extractProfileData(response: any): Record<string, any> | null {
       ? target.user
       : {};
 
+  const isEmail = (val?: any) => typeof val === "string" && val.includes("@");
+
   const resolvedFullName =
-    employeeData.full_name || target.name || target.full_name || userData.name;
-  const firstName = resolvedFullName ? resolvedFullName.split(" ")[0] : "Coach";
+    (!isEmail(target.full_name) && target.full_name ? target.full_name : null) ||
+    (!isEmail(employeeData.full_name) && employeeData.full_name ? employeeData.full_name : null) ||
+    (!isEmail(target.employee?.full_name) && target.employee?.full_name ? target.employee.full_name : null) ||
+    (!isEmail(target.coach?.full_name) && target.coach?.full_name ? target.coach.full_name : null) ||
+    (!isEmail(userData.full_name) && userData.full_name ? userData.full_name : null) ||
+    (!isEmail(target.nama_lengkap) && target.nama_lengkap ? target.nama_lengkap : null) ||
+    (!isEmail(target.name) && target.name ? target.name : null) ||
+    (!isEmail(userData.name) && userData.name ? userData.name : null) ||
+    target.full_name ||
+    employeeData.full_name ||
+    (target.name ? (isEmail(target.name) ? target.name.split("@")[0].replace(/[-_.]/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()) : target.name) : null) ||
+    "Pelatih SSB";
+
+  const firstName = resolvedFullName ? resolvedFullName.split(" ")[0] : "Staf";
   const resolvedNickname = target.nickname || employeeData.nickname || firstName;
 
   return {
     ...userData,
     ...employeeData,
     ...target,
-    name: resolvedFullName || "Pelatih SSB",
-    full_name: resolvedFullName || "Pelatih SSB",
+    name: resolvedFullName || "Staf SSB",
+    full_name: resolvedFullName || "Staf SSB",
     nickname: resolvedNickname,
-    phone: employeeData.phone || target.phone || userData.phone,
-    address: employeeData.address || target.address,
-    birth_date: employeeData.birth_date || target.birth_date,
-    join_date: employeeData.join_date || target.join_date,
+    phone: target.phone || employeeData.phone || userData.phone,
+    address: target.address || employeeData.address,
+    birth_date: target.birth_date || employeeData.birth_date,
+    join_date: target.join_date || employeeData.join_date,
     license: target.license_number || target.license || target.lisensi,
     license_number: target.license_number || target.license,
+    position: target.position || employeeData.position || target.role_name || "Staf SSB",
+    nip: target.nip || employeeData.nip || target.employee_number || employeeData.employee_number,
+    department: target.department || employeeData.department,
     photo_url: target.photo_path || employeeData.photo_path || target.photo_url || target.avatar_url,
     teams:
       target.teams ||
@@ -123,7 +161,7 @@ function extractProfileData(response: any): Record<string, any> | null {
       target.age_class ||
       target.kelas ||
       null,
-    employee_number: employeeData.employee_number || target.employee_number,
+    employee_number: target.employee_number || employeeData.employee_number || target.nip,
   };
 }
 

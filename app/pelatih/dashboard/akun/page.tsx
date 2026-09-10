@@ -54,11 +54,11 @@ export default function TeacherAccountPage() {
     user?.active_actor === "employee" ||
     (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
 
-  // Query profil langsung dari API coach/me
+  // Query profil langsung dari API coach/me atau employee/me
   const { data: coachApiProfile, isLoading: isCoachLoading } = useCoachProfile();
   const { data: staffApiProfile, isLoading: isStaffLoading } = useStaffOrCoachProfile();
-  const apiProfile = coachApiProfile || staffApiProfile;
-  const isProfileLoading = isCoachLoading || isStaffLoading;
+  const apiProfile = isStaff ? (staffApiProfile || coachApiProfile) : (coachApiProfile || staffApiProfile);
+  const isProfileLoading = isStaff ? isStaffLoading : isCoachLoading;
 
   // State Edit Modal
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -91,7 +91,7 @@ export default function TeacherAccountPage() {
         formData.append("photo", file);
         formData.append("avatar", file);
         if (isStaff) {
-          await employeeService.updateProfile(formData);
+          await employeeService.uploadPhoto(file);
         } else {
           await coachService.updateProfile(formData);
         }
@@ -108,36 +108,99 @@ export default function TeacherAccountPage() {
   const handleSaveProfile = async (data: CoachProfileFormData) => {
     setEditedProfile(data);
 
-    const payload = {
-      name: data.fullName,
-      full_name: data.fullName,
-      nickname: data.nickname,
-      phone: data.phone,
-      email: data.email,
-      gender: data.gender === "Perempuan" || data.gender === "female" ? "female" : "male",
-      birth_place: data.birthPlace,
-      birth_date: data.birthDate,
-      religion: data.religion,
-      nik: data.nik,
-      address: data.address,
-      license: data.license,
-      specialization: data.specialization,
+    // Deteksi format gender yang sesuai (L/P, male/female, atau Laki-laki/Perempuan)
+    const resolveGenderVal = (selected: string, existing?: string) => {
+      const isFemale =
+        selected === "Perempuan" ||
+        selected === "female" ||
+        selected === "P" ||
+        selected?.toLowerCase() === "perempuan";
+
+      const ex = (existing || "").toString().trim().toLowerCase();
+      if (ex === "p" || ex === "l") {
+        return isFemale ? "P" : "L";
+      }
+      if (ex === "female" || ex === "male") {
+        return isFemale ? "female" : "male";
+      }
+      if (ex.includes("perempuan") || ex.includes("laki")) {
+        return isFemale ? "Perempuan" : "Laki-laki";
+      }
+      // Jika form memilih Laki-laki/Perempuan langsung, kirimkan format yang dipilih jika backend Indonesia
+      if (selected === "Laki-laki" || selected === "Perempuan") {
+        return selected;
+      }
+      return isFemale ? "Perempuan" : "Laki-laki";
     };
+
+    const genderVal = resolveGenderVal(data.gender, mergedProfile?.gender);
+
+    const sanitizeVal = (val?: string) => {
+      if (!val || val.trim() === "-" || val.trim() === "null" || val.trim() === "undefined") return "";
+      return val.trim();
+    };
+
+    const normalizeReligion = (val?: string) => {
+      const raw = (val || "").trim().toLowerCase();
+      if (!raw || raw === "-") return "islam";
+      if (raw.includes("kristen")) return "kristen";
+      if (raw.includes("katolik")) return "katolik";
+      if (raw.includes("hindu")) return "hindu";
+      if (raw.includes("buddha") || raw.includes("budha")) return "buddha";
+      if (raw.includes("konghucu") || raw.includes("khonghucu")) return "konghucu";
+      if (raw.includes("islam")) return "islam";
+      return raw;
+    };
+
+    const religionVal = normalizeReligion(data.religion);
 
     try {
       if (isStaff) {
-        await employeeService.updateProfile(payload);
+        // Payload spesifik employee: full_name, phone, address, birth_place, gender, religion
+        const employeePayload = {
+          full_name: sanitizeVal(data.fullName),
+          phone: sanitizeVal(data.phone),
+          address: sanitizeVal(data.address),
+          birth_place: sanitizeVal(data.birthPlace),
+          gender: genderVal,
+          religion: religionVal,
+        };
+        await employeeService.updateProfile(employeePayload);
       } else {
-        await coachService.updateProfile(payload);
+        const coachPayload = {
+          name: data.fullName,
+          full_name: data.fullName,
+          nickname: data.nickname,
+          phone: data.phone,
+          email: data.email,
+          gender: genderVal,
+          birth_place: data.birthPlace,
+          birth_date: data.birthDate,
+          religion: religionVal,
+          nik: data.nik,
+          address: data.address,
+          license: data.license,
+          specialization: data.specialization,
+        };
+        await coachService.updateProfile(coachPayload);
       }
+
+      // Sync nama di store user
+      const store = usePwaUserStore.getState();
+      if (store.user && store.user.name !== data.fullName) {
+        store.updateUser({ name: data.fullName });
+      }
+
       queryClient.invalidateQueries({ queryKey: ["coach", "me"] });
       queryClient.invalidateQueries({ queryKey: ["employee", "me"] });
       queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
-    } catch (err) {
-      console.warn("Update profile API warning:", err);
-    }
 
-    toast.success(isStaff ? "Profil staf berhasil disimpan!" : "Profil pelatih berhasil disimpan!");
+      toast.success(isStaff ? "Profil pegawai berhasil disimpan!" : "Profil pelatih berhasil disimpan!");
+    } catch (err: any) {
+      const errorMsg = typeof err?.message === "string" ? err.message : "Gagal memperbarui profil.";
+      console.warn("Update profile API warning:", errorMsg);
+      toast.error(errorMsg);
+    }
   };
 
   // Menggabungkan data: API server adalah prioritas UTAMA
@@ -186,12 +249,22 @@ export default function TeacherAccountPage() {
 
   // Data Pelatih / Staf (Mengutamakan data API)
   const coachData = {
-    fullName:
-      mergedProfile?.full_name ||
-      mergedProfile?.name ||
-      mergedProfile?.nama ||
-      user?.name ||
-      (isStaff ? "Staff SSB" : "Pelatih SSB"),
+    fullName: (() => {
+      const isEmail = (val?: string) => typeof val === "string" && val.includes("@");
+      return (
+        (!isEmail(mergedProfile?.full_name) && mergedProfile?.full_name ? mergedProfile.full_name : null) ||
+        (!isEmail(mergedProfile?.employee?.full_name) && mergedProfile?.employee?.full_name ? mergedProfile.employee.full_name : null) ||
+        (!isEmail(mergedProfile?.coach?.full_name) && mergedProfile?.coach?.full_name ? mergedProfile.coach.full_name : null) ||
+        (!isEmail((user as any)?.full_name) && (user as any)?.full_name ? (user as any).full_name : null) ||
+        (!isEmail((user?.profiles?.coach as any)?.full_name) && (user?.profiles?.coach as any)?.full_name ? (user?.profiles?.coach as any).full_name : null) ||
+        (!isEmail((user?.profiles?.employee as any)?.full_name) && (user?.profiles?.employee as any)?.full_name ? (user?.profiles?.employee as any).full_name : null) ||
+        mergedProfile?.full_name ||
+        (!isEmail(mergedProfile?.name) && mergedProfile?.name ? mergedProfile.name : null) ||
+        (!isEmail(user?.name) && user?.name ? user.name : null) ||
+        (user?.name && isEmail(user.name) ? user.name.split("@")[0].replace(/[-_.]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : null) ||
+        (isStaff ? "Staff SSB" : "Pelatih SSB")
+      );
+    })(),
     email:
       mergedProfile?.email ||
       user?.email ||
@@ -253,10 +326,11 @@ export default function TeacherAccountPage() {
       mergedProfile?.gender === "female" || mergedProfile?.gender === "P" || mergedProfile?.gender === "Perempuan"
         ? "Perempuan"
         : "Laki-laki",
-    religion:
-      mergedProfile?.religion ||
-      mergedProfile?.agama ||
-      "-",
+    religion: (() => {
+      const r = mergedProfile?.religion || mergedProfile?.agama;
+      if (!r || r === "-") return "-";
+      return r.charAt(0).toUpperCase() + r.slice(1).toLowerCase();
+    })(),
     nik:
       mergedProfile?.nik ||
       mergedProfile?.no_ktp ||
@@ -343,7 +417,7 @@ export default function TeacherAccountPage() {
             </span>
             <span>•</span>
             <span className="bg-sky-900/40 px-2 py-0.5 rounded text-[10px] text-yellow-300 border border-sky-400/30">
-              Pelatih
+              {isStaff ? "Pegawai" : "Pelatih"}
             </span>
           </span>
         </div>
@@ -352,59 +426,61 @@ export default function TeacherAccountPage() {
       {/* CONTENT BODY - CLEAN CARD-BASED MODULAR LAYOUT */}
       <div className="p-5 max-w-md mx-auto w-full space-y-5">
         
-        {/* KARTU 1: DATA KARIR PELATIH */}
-        <div className="bg-white rounded-[24px] border border-slate-100 p-5 shadow-[0_4px_18px_rgba(0,0,0,0.04)] hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-            <div className="flex items-center space-x-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100/80 shadow-xs flex-shrink-0">
-                <Briefcase className="w-5 h-5" />
+        {/* KARTU 1: DATA KARIR PELATIH (Hanya untuk Pelatih, disembunyikan untuk Employee) */}
+        {!isStaff && (
+          <div className="bg-white rounded-[24px] border border-slate-100 p-5 shadow-[0_4px_18px_rgba(0,0,0,0.04)] hover:shadow-md transition-shadow">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+              <div className="flex items-center space-x-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100/80 shadow-xs flex-shrink-0">
+                  <Briefcase className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-800 tracking-tight">
+                    {t("coach_profile_career")}
+                  </h3>
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    {t("coach_profile_accredited")}
+                  </span>
+                </div>
               </div>
-              <div>
-                <h3 className="text-sm font-black text-slate-800 tracking-tight">
-                  {t("coach_profile_career")}
-                </h3>
-                <span className="text-[10px] font-semibold text-slate-400">
-                  {t("coach_profile_accredited")}
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 text-xs">
+              <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
+                <span className="text-[11px] font-semibold text-slate-400 block mb-1">
+                  {t("coach_profile_griis")}
+                </span>
+                <span className="font-extrabold text-slate-800 text-sm tracking-tight font-mono">
+                  {coachData.griisId}
+                </span>
+              </div>
+              <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
+                <span className="text-[11px] font-semibold text-slate-400 block mb-1">
+                  {t("coach_profile_specialization") || "Pelatih Tim"}
+                </span>
+                <span className="font-extrabold text-slate-800 text-sm tracking-tight">
+                  {coachData.kelas}
+                </span>
+              </div>
+              <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
+                <span className="text-[11px] font-semibold text-slate-400 block mb-1">
+                  {t("coach_profile_license")}
+                </span>
+                <span className="font-extrabold text-slate-800 text-xs">
+                  {coachData.license}
+                </span>
+              </div>
+              <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
+                <span className="text-[11px] font-semibold text-slate-400 block mb-1">
+                  {t("coach_profile_join_date")}
+                </span>
+                <span className="font-extrabold text-slate-800 text-xs font-mono">
+                  {coachData.joinDate}
                 </span>
               </div>
             </div>
           </div>
-
-          <div className="grid grid-cols-2 gap-4 text-xs">
-            <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
-              <span className="text-[11px] font-semibold text-slate-400 block mb-1">
-                {t("coach_profile_griis")}
-              </span>
-              <span className="font-extrabold text-slate-800 text-sm tracking-tight font-mono">
-                {coachData.griisId}
-              </span>
-            </div>
-            <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
-              <span className="text-[11px] font-semibold text-slate-400 block mb-1">
-                {t("coach_profile_specialization") || "Pelatih Tim"}
-              </span>
-              <span className="font-extrabold text-slate-800 text-sm tracking-tight">
-                {coachData.kelas}
-              </span>
-            </div>
-            <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
-              <span className="text-[11px] font-semibold text-slate-400 block mb-1">
-                {t("coach_profile_license")}
-              </span>
-              <span className="font-extrabold text-slate-800 text-xs">
-                {coachData.license}
-              </span>
-            </div>
-            <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
-              <span className="text-[11px] font-semibold text-slate-400 block mb-1">
-                {t("coach_profile_join_date")}
-              </span>
-              <span className="font-extrabold text-slate-800 text-xs font-mono">
-                {coachData.joinDate}
-              </span>
-            </div>
-          </div>
-        </div>
+        )}
 
         {/* KARTU 2: BIODATA DAN DATA DIRI */}
         <div className="bg-white rounded-[24px] border border-slate-100 p-5 shadow-[0_4px_18px_rgba(0,0,0,0.04)] hover:shadow-md transition-shadow">
@@ -433,30 +509,54 @@ export default function TeacherAccountPage() {
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-y-3.5 gap-x-4 text-xs">
-            <div>
-              <span className="text-[11px] font-medium text-slate-400 block">{t("profile_nickname")}</span>
-              <span className="font-extrabold text-slate-800 text-sm">{coachData.nickname}</span>
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 text-xs">
+            <div className="bg-slate-50/75 p-3 rounded-xl border border-slate-100/90 flex flex-col justify-center">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-slate-400 block mb-0.5">
+                {t("profile_nickname")}
+              </span>
+              <span className="font-extrabold text-slate-800 text-xs sm:text-sm tracking-tight truncate">
+                {coachData.nickname}
+              </span>
             </div>
-            <div>
-              <span className="text-[11px] font-medium text-slate-400 block">{t("profile_gender")}</span>
-              <span className="font-bold text-slate-800">{coachData.gender}</span>
+            <div className="bg-slate-50/75 p-3 rounded-xl border border-slate-100/90 flex flex-col justify-center">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-slate-400 block mb-0.5">
+                {t("profile_gender")}
+              </span>
+              <span className="font-extrabold text-slate-800 text-xs sm:text-sm tracking-tight">
+                {coachData.gender}
+              </span>
             </div>
-            <div>
-              <span className="text-[11px] font-medium text-slate-400 block">{t("profile_birthplace")}</span>
-              <span className="font-bold text-slate-800">{coachData.birthPlace}</span>
+            <div className="bg-slate-50/75 p-3 rounded-xl border border-slate-100/90 flex flex-col justify-center">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-slate-400 block mb-0.5">
+                {t("profile_birthplace")}
+              </span>
+              <span className="font-extrabold text-slate-800 text-xs sm:text-sm tracking-tight truncate">
+                {coachData.birthPlace}
+              </span>
             </div>
-            <div>
-              <span className="text-[11px] font-medium text-slate-400 block">{t("profile_birthdate")}</span>
-              <span className="font-bold text-slate-800 font-mono">{coachData.birthDate}</span>
+            <div className="bg-slate-50/75 p-3 rounded-xl border border-slate-100/90 flex flex-col justify-center">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-slate-400 block mb-0.5">
+                {t("profile_birthdate")}
+              </span>
+              <span className="font-extrabold text-slate-800 text-xs sm:text-sm tracking-tight">
+                {coachData.birthDate}
+              </span>
             </div>
-            <div>
-              <span className="text-[11px] font-medium text-slate-400 block">{t("profile_age")}</span>
-              <span className="font-bold text-slate-800">{coachData.age}</span>
+            <div className="bg-slate-50/75 p-3 rounded-xl border border-slate-100/90 flex flex-col justify-center">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-slate-400 block mb-0.5">
+                {t("profile_age")}
+              </span>
+              <span className="font-extrabold text-slate-800 text-xs sm:text-sm tracking-tight">
+                {coachData.age}
+              </span>
             </div>
-            <div>
-              <span className="text-[11px] font-medium text-slate-400 block">{t("profile_religion")}</span>
-              <span className="font-bold text-slate-800">{coachData.religion}</span>
+            <div className="bg-slate-50/75 p-3 rounded-xl border border-slate-100/90 flex flex-col justify-center">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-slate-400 block mb-0.5">
+                {t("profile_religion")}
+              </span>
+              <span className="font-extrabold text-slate-800 text-xs sm:text-sm tracking-tight">
+                {coachData.religion}
+              </span>
             </div>
           </div>
         </div>
@@ -489,6 +589,18 @@ export default function TeacherAccountPage() {
           </div>
 
           <div className="space-y-3.5 text-xs">
+            {isStaff && coachData.griisId && coachData.griisId !== "-" && (
+              <div className="bg-slate-50/60 p-2.5 rounded-lg border border-slate-100">
+                <span className="text-[10px] font-semibold text-slate-400 block">ID Pegawai / NIP</span>
+                <span className="font-bold text-slate-800 font-mono text-xs">{coachData.griisId}</span>
+              </div>
+            )}
+            {isStaff && coachData.joinDate && coachData.joinDate !== "-" && (
+              <div className="bg-slate-50/60 p-2.5 rounded-lg border border-slate-100">
+                <span className="text-[10px] font-semibold text-slate-400 block">Tanggal Bergabung</span>
+                <span className="font-bold text-slate-800 font-mono text-xs">{coachData.joinDate}</span>
+              </div>
+            )}
             <div className="bg-slate-50/60 p-2.5 rounded-lg border border-slate-100">
               <span className="text-[10px] font-semibold text-slate-400 block">{t("profile_nik")}</span>
               <span className="font-bold text-slate-800 font-mono text-xs">{coachData.nik}</span>

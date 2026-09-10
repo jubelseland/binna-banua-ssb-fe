@@ -30,21 +30,37 @@ export interface EmployeeLeavePayload {
   attachment?: File | string;
 }
 
+export interface UpdateEmployeeProfilePayload {
+  full_name?: string;
+  phone?: string;
+  address?: string;
+  birth_place?: string;
+  gender?: string;
+  religion?: string;
+  [key: string]: any;
+}
+
 export const employeeService = {
   // ==================== 00 - PROFILE ====================
   /**
-   * Mengambil profil lengkap employee/staf (/api/v1/pwa/employee/me).
+   * Mengambil profil lengkap employee/staf
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/me
    */
   getProfile: async () => {
     try {
       return await fetchApi<any>("/api/v1/pwa/employee/me", {
         method: "GET",
+        headers: { "X-Active-Actor": "employee" },
         requireAuth: true,
       });
     } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
       try {
-        return await fetchApi<any>("/pwa/employee/me", {
+        return await fetchApi<any>("/api/v1/employee/me", {
           method: "GET",
+          headers: { "X-Active-Actor": "employee" },
           requireAuth: true,
         });
       } catch {
@@ -54,37 +70,79 @@ export const employeeService = {
   },
 
   /**
-   * Memperbarui profil employee/staf (/api/v1/pwa/employee/me).
+   * Memperbarui profil employee/staf
+   * PATCH {{baseUrl}}{{apiBasePath}}/pwa/employee/me
+   * Allowed methods on server: GET, HEAD, PATCH
+   * Payload: { full_name, phone, address, birth_place, gender, religion }
    */
-  updateProfile: async (data: Record<string, any> | FormData) => {
+  updateProfile: async (data: UpdateEmployeeProfilePayload | Record<string, any> | FormData) => {
     const isFormData = typeof FormData !== "undefined" && data instanceof FormData;
     const body = isFormData ? data : JSON.stringify(data);
 
     try {
+      // 1. Primary method: PATCH /api/v1/pwa/employee/me
       return await fetchApi<any>("/api/v1/pwa/employee/me", {
         method: "PATCH",
         body,
+        headers: { "X-Active-Actor": "employee" },
         requireAuth: true,
       });
     } catch (err: any) {
+      // Jika error adalah validasi (422), unauthorized (401), forbidden (403), atau bad request (400),
+      // JANGAN fallback karena route sudah valid dan server memberikan pesan error validasi spesifik!
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+
+      // 2. Jika 405 Method Not Allowed pada PATCH, coba PUT
+      if (err?.status === 405) {
+        try {
+          return await fetchApi<any>("/api/v1/pwa/employee/me", {
+            method: "PUT",
+            body,
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch (putErr: any) {
+          if (putErr?.status && putErr.status !== 404 && putErr.status !== 405) {
+            throw putErr;
+          }
+        }
+      }
+
+      // 3. Fallback jika 404
       try {
-        return await fetchApi<any>("/api/v1/pwa/employee/me", {
-          method: "PUT",
+        return await fetchApi<any>("/api/v1/employee/me", {
+          method: "PATCH",
           body,
+          headers: { "X-Active-Actor": "employee" },
           requireAuth: true,
         });
       } catch {
-        try {
-          return await fetchApi<any>("/pwa/employee/me", {
-            method: "PATCH",
-            body,
-            requireAuth: true,
-          });
-        } catch {
-          throw err;
-        }
+        throw err;
       }
     }
+  },
+
+  /**
+   * Mengunggah foto profil employee/staf
+   * POST {{baseUrl}}{{apiBasePath}}/pwa/employee/me/photo
+   */
+  uploadPhoto: async (file: File | FormData) => {
+    let body: FormData;
+    if (file instanceof FormData) {
+      body = file;
+    } else {
+      body = new FormData();
+      body.append("photo", file);
+    }
+
+    return await fetchApi<any>("/api/v1/pwa/employee/me/photo", {
+      method: "POST",
+      body,
+      headers: { "X-Active-Actor": "employee" },
+      requireAuth: true,
+    });
   },
 
   // ==================== 01 - SESSIONS ====================

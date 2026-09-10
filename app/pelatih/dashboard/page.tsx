@@ -51,15 +51,34 @@ export default function TeacherDashboardPage() {
 
   const { data: coachProfileData } = useCoachProfile();
   const { data: staffProfileData } = useStaffOrCoachProfile();
-  const profile = (coachProfileData || staffProfileData) as Record<string, any> | undefined;
+  const profile = (isStaff ? (staffProfileData || coachProfileData) : (coachProfileData || staffProfileData)) as Record<string, any> | undefined;
 
-  const displayName =
+  const isEmail = (val?: string) => typeof val === "string" && val.includes("@");
+
+  // Ambil field full_name secara spesifik untuk coach dan employee
+  const resolvedFullName =
+    (!isEmail(profile?.full_name) && profile?.full_name ? profile.full_name : null) ||
+    (!isEmail(profile?.employee?.full_name) && profile?.employee?.full_name ? profile.employee.full_name : null) ||
+    (!isEmail(profile?.coach?.full_name) && profile?.coach?.full_name ? profile.coach.full_name : null) ||
+    (!isEmail((user as any)?.full_name) && (user as any)?.full_name ? (user as any).full_name : null) ||
+    (!isEmail((user?.profiles?.coach as any)?.full_name) && (user?.profiles?.coach as any)?.full_name ? (user?.profiles?.coach as any).full_name : null) ||
+    (!isEmail((user?.profiles?.employee as any)?.full_name) && (user?.profiles?.employee as any)?.full_name ? (user?.profiles?.employee as any).full_name : null) ||
     profile?.full_name ||
-    profile?.name ||
-    profile?.nama ||
-    user?.name ||
-    user?.email ||
-    (isStaff ? "Staff SSB" : "Pelatih SSB");
+    profile?.employee?.full_name ||
+    (!isEmail(profile?.name) && profile?.name ? profile.name : null) ||
+    (!isEmail(profile?.nama) && profile?.nama ? profile.nama : null) ||
+    (!isEmail(user?.name) && user?.name ? user.name : null);
+
+  const cleanFallback = (str?: string) => {
+    if (!str) return isStaff ? "Staff SSB" : "Pelatih SSB";
+    if (isEmail(str)) {
+      const prefix = str.split("@")[0];
+      return prefix.replace(/[-_.]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+    return str;
+  };
+
+  const displayName = resolvedFullName || cleanFallback(user?.name || user?.email);
 
   const userName = displayName;
 
@@ -89,6 +108,41 @@ export default function TeacherDashboardPage() {
 
     return "-";
   }, [profile, isStaff]);
+
+  // Ambil badge spesifik dari data profil coach di field "teams": [{ name, age_class: { name } }]
+  const coachTeamBadges = useMemo(() => {
+    const rawTeams = (profile?.teams || (user as any)?.teams || profile?.coach?.teams || []) as any[];
+    if (!Array.isArray(rawTeams) || rawTeams.length === 0) return [];
+
+    const badges: string[] = [];
+    rawTeams.forEach((team) => {
+      const teamName = team?.name ? String(team.name).trim() : "";
+      const ageClassName =
+        typeof team?.age_class === "object"
+          ? team?.age_class?.name ? String(team.age_class.name).trim() : ""
+          : typeof team?.age_class === "string"
+          ? String(team.age_class).trim()
+          : "";
+
+      const formattedAge = ageClassName ? formatKelompokUsia(ageClassName) : "";
+      const formattedTeam = teamName ? formatKelompokUsia(teamName) : "";
+
+      if (formattedTeam && formattedAge) {
+        if (formattedTeam.toLowerCase() === formattedAge.toLowerCase()) {
+          badges.push(formattedAge);
+        } else {
+          badges.push(formattedTeam);
+          badges.push(formattedAge);
+        }
+      } else if (formattedTeam) {
+        badges.push(formattedTeam);
+      } else if (formattedAge) {
+        badges.push(formattedAge);
+      }
+    });
+
+    return Array.from(new Set(badges.filter(Boolean)));
+  }, [profile, user]);
 
   // State untuk melihat detail materi latihan
   const [selectedMateriSchedule, setSelectedMateriSchedule] = useState<any | null>(null);
@@ -227,8 +281,8 @@ export default function TeacherDashboardPage() {
               <p className="text-blue-100 text-xs font-medium mb-0.5">{t("coach_dash_morning")}</p>
               <h1 className="text-white text-lg sm:text-xl font-extrabold tracking-tight truncate drop-shadow-xs">
                 {isStaff 
-                  ? (displayName.startsWith('Staff') ? displayName : `Staff ${displayName}`)
-                  : (displayName.startsWith('Coach') ? displayName : `Coach ${displayName}`)}
+                  ? (displayName.toLowerCase().startsWith('staff') ? displayName : `Staff ${displayName}`)
+                  : (displayName.toLowerCase().startsWith('coach') ? displayName : `Coach ${displayName}`)}
               </h1>
             </div>
           </div>
@@ -253,9 +307,9 @@ export default function TeacherDashboardPage() {
           <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/20 flex flex-col shadow-inner">
             <div className="flex items-center text-blue-100 text-xs font-medium space-x-2 mb-2">
               <BookOpen className="w-4 h-4 text-blue-200" />
-              <span>{isStaff ? "Bidang Operasional" : t("coach_dash_spec")}</span>
+              <span>{isStaff ? "Bidang Operasional" : (coachTeamBadges.length > 0 ? "Tim & Kelas Binaan" : t("coach_dash_spec"))}</span>
             </div>
-            <div className="flex space-x-2 mb-3">
+            <div className="flex flex-wrap gap-2 mb-3">
               {isStaff ? (
                 <>
                   <span className="bg-blue-600/70 px-3.5 py-1 rounded-full text-xs font-bold text-white border border-blue-400/40 shadow-xs">
@@ -265,6 +319,15 @@ export default function TeacherDashboardPage() {
                     Operasional
                   </span>
                 </>
+              ) : coachTeamBadges.length > 0 ? (
+                coachTeamBadges.map((badge, idx) => (
+                  <span
+                    key={idx}
+                    className="bg-blue-600/70 px-3.5 py-1 rounded-full text-xs font-bold text-white border border-blue-400/40 shadow-xs"
+                  >
+                    {badge}
+                  </span>
+                ))
               ) : (
                 <>
                   <span className="bg-blue-600/70 px-3.5 py-1 rounded-full text-xs font-bold text-white border border-blue-400/40 shadow-xs">

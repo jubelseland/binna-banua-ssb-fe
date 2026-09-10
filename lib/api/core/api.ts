@@ -52,9 +52,15 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
   try {
     errorData = await response.json();
     
-    if (errorData.errors && typeof errorData.errors === 'object') {
+    // Log error response untuk memudahkan debugging validasi
+    if (response.status === 422) {
+      console.warn("[API 422 Validation Error]:", errorData);
+    }
+
+    const rawErrors = errorData.errors || errorData.data?.errors || (typeof errorData.data === 'object' ? errorData.data : null);
+    if (rawErrors && typeof rawErrors === 'object') {
       const allMsgs: string[] = [];
-      Object.entries(errorData.errors).forEach(([field, val]) => {
+      Object.entries(rawErrors).forEach(([field, val]) => {
         if (Array.isArray(val)) {
           allMsgs.push(`${field}: ${val.join(", ")}`);
         } else if (typeof val === 'string') {

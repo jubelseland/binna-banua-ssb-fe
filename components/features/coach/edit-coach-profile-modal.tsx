@@ -15,6 +15,7 @@ import {
   Phone,
   CreditCard,
   Mail,
+  ChevronDown,
 } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 
@@ -102,21 +103,29 @@ export function EditCoachProfileModal({
         }
       }
 
+      const sanitizeInit = (val?: string) => {
+        if (!val || val.trim() === "-" || val.trim() === "null" || val.trim() === "undefined") return "";
+        return val.trim();
+      };
+
+      const initReligion = sanitizeInit(initialData.religion);
+      const validReligion = RELIGIONS.includes(initReligion) ? initReligion : "Islam";
+
       setFormData({
-        fullName: initialData.fullName || "",
-        nickname: initialData.nickname || "",
+        fullName: sanitizeInit(initialData.fullName),
+        nickname: sanitizeInit(initialData.nickname),
         gender: normGender,
-        birthPlace: initialData.birthPlace || "",
+        birthPlace: sanitizeInit(initialData.birthPlace),
         birthDate: dateVal,
-        religion: initialData.religion || "Islam",
-        nik: initialData.nik || "",
-        phone: initialData.phone || "",
-        email: initialData.email || "",
-        address: initialData.address || "",
+        religion: validReligion,
+        nik: sanitizeInit(initialData.nik),
+        phone: sanitizeInit(initialData.phone),
+        email: sanitizeInit(initialData.email),
+        address: sanitizeInit(initialData.address),
         specialization: initialData.specialization === "Tidak Aktif" ? "Tidak Aktif" : "Aktif",
-        license: initialData.license || "Lisensi C AFC",
-        griisId: initialData.griisId || "",
-        joinDate: initialData.joinDate || "",
+        license: sanitizeInit(initialData.license) || "Lisensi C AFC",
+        griisId: sanitizeInit(initialData.griisId),
+        joinDate: sanitizeInit(initialData.joinDate),
       });
     }
   }, [isOpen, initialData]);
@@ -146,8 +155,8 @@ export function EditCoachProfileModal({
     try {
       await onSave(formData);
       onClose();
-    } catch (error) {
-      console.error("Gagal menyimpan profil pelatih:", error);
+    } catch (error: any) {
+      console.warn("Gagal menyimpan profil:", error?.message || String(error));
     } finally {
       setIsLoading(false);
     }
@@ -314,17 +323,22 @@ export function EditCoachProfileModal({
                   <Heart className="w-3.5 h-3.5 text-red-500" />
                   <span>Agama</span>
                 </label>
-                <select
-                  value={formData.religion}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, religion: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden cursor-pointer"
-                >
-                  {RELIGIONS.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={formData.religion}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, religion: e.target.value }))}
+                    className="w-full appearance-none px-3.5 py-2.5 pr-10 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition-all outline-hidden cursor-pointer"
+                  >
+                    {RELIGIONS.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                    <ChevronDown className="w-4 h-4" />
+                  </div>
+                </div>
               </div>
 
               {/* NIK (KTP) */}

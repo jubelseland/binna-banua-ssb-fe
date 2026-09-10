@@ -63,24 +63,54 @@ function toAuthError(error: unknown, fallback: string) {
 }
 
 function resolveUserName(rawUser: any, data: any, fallbackUsername?: string): string {
-  return (
-    rawUser?.name ||
+  const isEmail = (val?: any) => typeof val === "string" && val.includes("@");
+
+  // Prioritas 1: Ambil full_name eksplisit dari rawUser, employee, coach, atau profiles
+  const fullNameCandidate =
     rawUser?.full_name ||
-    rawUser?.nama ||
-    rawUser?.nama_lengkap ||
-    data?.name ||
     data?.full_name ||
-    data?.nama ||
-    data?.profiles?.student?.name ||
-    data?.profiles?.student?.nama ||
+    rawUser?.employee?.full_name ||
+    data?.employee?.full_name ||
+    rawUser?.coach?.full_name ||
+    data?.coach?.full_name ||
+    rawUser?.profiles?.coach?.full_name ||
+    data?.profiles?.coach?.full_name ||
+    rawUser?.profiles?.employee?.full_name ||
+    data?.profiles?.employee?.full_name ||
+    rawUser?.profiles?.student?.full_name ||
+    data?.profiles?.student?.full_name ||
+    rawUser?.nama_lengkap ||
+    data?.nama_lengkap;
+
+  if (fullNameCandidate && typeof fullNameCandidate === "string" && fullNameCandidate.trim()) {
+    return fullNameCandidate.trim();
+  }
+
+  // Prioritas 2: Ambil name/nama yang BUKAN email
+  const nameCandidate =
+    (!isEmail(rawUser?.name) ? rawUser?.name : null) ||
+    (!isEmail(data?.name) ? data?.name : null) ||
+    (!isEmail(rawUser?.nama) ? rawUser?.nama : null) ||
+    (!isEmail(data?.nama) ? data?.nama : null) ||
     data?.profiles?.coach?.name ||
-    data?.profiles?.coach?.nama ||
     data?.profiles?.employee?.name ||
-    data?.profiles?.parent?.name ||
-    rawUser?.username ||
-    fallbackUsername ||
-    "Pengguna"
-  );
+    data?.profiles?.student?.name;
+
+  if (nameCandidate && typeof nameCandidate === "string" && nameCandidate.trim()) {
+    return nameCandidate.trim();
+  }
+
+  // Fallback: Jika berupa email, format menjadi nama panggilan yang bersih
+  const rawFallback = rawUser?.name || data?.name || rawUser?.username || fallbackUsername;
+  if (rawFallback && typeof rawFallback === "string") {
+    if (isEmail(rawFallback)) {
+      const clean = rawFallback.split("@")[0].replace(/[-_.]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      if (clean) return clean;
+    }
+    return rawFallback;
+  }
+
+  return "Pengguna";
 }
 
 function resolveUserRole(roles: string[], rawUser: any): "teacher" | "student" | "parent" | "admin" | "employee" | undefined {
