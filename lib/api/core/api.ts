@@ -43,7 +43,13 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
 
   // Jika sukses, kembalikan json
   if (response.ok) {
-    return response.json();
+    const text = await response.text();
+    if (!text.trim()) return {} as T;
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      return {} as T;
+    }
   }
 
   // Jika gagal, tangkap pesan error

@@ -1,121 +1,103 @@
 import React from "react";
-import { Clock, CheckCircle2, Stethoscope, Ban, Activity } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronRight, Clock } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
-import type { InjuryReport } from "@/lib/api/injuries/injuries.schemas";
+import type { StudentInjury } from "@/lib/api/injuries/injuries.schemas";
 import {
   formatIdDate,
-  getInjuryCategory,
-  INJURY_SEVERITY_STYLES,
-  INJURY_STATUS_STYLES,
+  getInjuryCategoryByValue,
+  isStudentInjuryActive,
 } from "@/lib/api/injuries/injuries.catalog";
-import { HospitalCard, type HospitalRecord } from "@/components/cards/CideraCard";
 
 interface CideraReportCardProps {
-  data: InjuryReport;
+  data: StudentInjury;
   expanded?: boolean;
-  onContact?: (hospital: HospitalRecord) => void;
+  onOpen?: (id: string) => void;
 }
 
-export function CideraReportCard({ data, expanded = false, onContact }: CideraReportCardProps) {
+const KNOWN_STATUSES = ["pending", "reviewed", "recovering", "recovered"] as const;
+
+function isKnownStatus(status: string): status is (typeof KNOWN_STATUSES)[number] {
+  return KNOWN_STATUSES.includes(status as (typeof KNOWN_STATUSES)[number]);
+}
+
+function sentenceCase(value: string) {
+  const normalized = value.replaceAll("_", " ").trim();
+  return normalized ? normalized.charAt(0).toLocaleUpperCase("id-ID") + normalized.slice(1) : "";
+}
+
+export function CideraReportCard({ data, expanded = false, onOpen }: CideraReportCardProps) {
   const { t } = useTranslation();
-  const category = getInjuryCategory(data.category_id);
-  const referrals = data.recommendation?.referrals ?? [];
+  const category = getInjuryCategoryByValue(data.category);
+  const statusCode = data.status_code ?? data.status;
+  const normalizedStatus = statusCode?.toLocaleLowerCase("id-ID") ?? "";
+  const isActive = isStudentInjuryActive(statusCode);
+  const statusLabel = isKnownStatus(normalizedStatus)
+    ? data.status?.trim() || t(`student_injury_status_${normalizedStatus}`)
+    : sentenceCase(data.status ?? statusCode ?? "");
+  const submittedOn = data.created_at?.slice(0, 10);
 
   return (
-    <div className="bg-white rounded-2xl p-4 sm:p-4.5 shadow-2xs border border-slate-100/90 transition-all hover:shadow-sm">
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <div className="flex items-center gap-3 min-w-0">
+    <article className="rounded-2xl border border-slate-100/90 bg-white p-4 shadow-2xs transition-shadow hover:shadow-sm sm:p-4.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <div
-            className={`w-12 h-12 rounded-full flex items-center justify-center text-xl border ${category.color} shrink-0`}
+            className={`flex size-12 shrink-0 items-center justify-center rounded-full border text-xl ${category.color}`}
+            aria-hidden="true"
           >
             {category.icon}
           </div>
           <div className="min-w-0">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
               {t("student_injury_type_label")}
             </span>
-            <h4 className="text-sm font-bold text-slate-900 tracking-tight truncate">
+            <h4 className="truncate text-sm font-bold tracking-tight text-slate-900">
               {t(category.labelKey)}
             </h4>
-            <p className="text-[11px] text-slate-500 font-medium">
-              {formatIdDate(data.occurred_on)}
-            </p>
           </div>
         </div>
-        <span
-          className={`text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-lg border shrink-0 ${INJURY_SEVERITY_STYLES[data.severity]}`}
-        >
-          {t(`student_injury_sev_${data.severity}`)}
-        </span>
+
+        {statusLabel ? (
+          <span
+            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[9px] font-black uppercase tracking-wider ${
+              isActive
+                ? "border-amber-200/60 bg-amber-50 text-amber-800"
+                : "border-emerald-200/60 bg-emerald-50 text-emerald-800"
+            }`}
+          >
+            {isActive ? <Clock className="size-3" /> : <CheckCircle2 className="size-3" />}
+            {statusLabel}
+          </span>
+        ) : null}
       </div>
 
-      <p className={`text-xs text-slate-600 leading-relaxed ${expanded ? "" : "line-clamp-2"}`}>
-        {data.description}
+      <p
+        className={`mt-3 text-xs leading-relaxed text-slate-600 ${expanded ? "" : "line-clamp-3"}`}
+      >
+        {data.detail || t("student_injury_detail_empty")}
       </p>
 
-      <div className="mt-3 flex items-center gap-2">
-        <span
-          className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-lg border ${
-            data.can_train
-              ? "bg-emerald-50 text-emerald-700 border-emerald-100"
-              : "bg-rose-50 text-rose-700 border-rose-100"
-          }`}
-        >
-          {data.can_train ? <Activity className="w-3 h-3" /> : <Ban className="w-3 h-3" />}
-          {data.can_train ? t("student_injury_can_train") : t("student_injury_cannot_train")}
-        </span>
-      </div>
-
-      <div className="mt-3 pt-2.5 border-t border-slate-100">
-        <div
-          className={`w-full px-3 py-1.5 rounded-lg flex items-center space-x-2 font-medium text-[11px] border ${INJURY_STATUS_STYLES[data.status]}`}
-        >
-          {data.status === "recovered" ? (
-            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+      {submittedOn || onOpen ? (
+        <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-2.5 text-[11px] font-medium text-slate-400">
+          {submittedOn ? (
+            <span className="flex items-center gap-1.5">
+              <CalendarDays className="size-3.5" />
+              {formatIdDate(submittedOn)}
+            </span>
           ) : (
-            <Clock className="w-3.5 h-3.5 shrink-0" />
+            <span />
           )}
-          <span>{t(`student_injury_status_${data.status}`)}</span>
+          {onOpen ? (
+            <button
+              type="button"
+              onClick={() => onOpen(data.id)}
+              className="inline-flex cursor-pointer items-center gap-0.5 rounded-md font-bold text-sky-700 outline-none transition-colors hover:text-sky-900 focus-visible:ring-3 focus-visible:ring-sky-500/25"
+            >
+              {t("student_injury_view_detail")}
+              <ChevronRight className="size-3.5" />
+            </button>
+          ) : null}
         </div>
-      </div>
-
-      {expanded && (
-        <div className="mt-4 space-y-3">
-          <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
-            <div className="flex items-center gap-2 mb-1.5">
-              <Stethoscope className="w-3.5 h-3.5 text-emerald-600" />
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                {t("student_injury_rec_title")}
-              </span>
-            </div>
-            {data.recommendation?.note ? (
-              <p className="text-xs text-slate-700 leading-relaxed">{data.recommendation.note}</p>
-            ) : (
-              <p className="text-xs text-slate-400 leading-relaxed">{t("student_injury_rec_empty")}</p>
-            )}
-          </div>
-
-          {referrals.length > 0 && onContact && (
-            <div className="space-y-3">
-              {referrals.map((referral) => (
-                <HospitalCard
-                  key={referral.id}
-                  hospital={{
-                    id: referral.id,
-                    name: referral.name,
-                    type: referral.type,
-                    distance: referral.distance || "",
-                    address: referral.address || "",
-                    phone: referral.phone || "-",
-                    specialty: referral.specialty || t("student_injury_rec_title"),
-                  }}
-                  onContact={onContact}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+      ) : null}
+    </article>
   );
 }

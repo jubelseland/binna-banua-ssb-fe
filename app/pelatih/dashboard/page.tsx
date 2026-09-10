@@ -12,6 +12,7 @@ import {
   useStaffOrCoachProfile,
   useCoachStudentLeaves,
 } from "@/lib/api/coach/use-coach";
+import { useNotificationUnreadCount } from "@/lib/api/notifications/use-notifications";
 import { useTranslation } from "@/store/i18n-store";
 import { DashboardHeader } from "@/components/features/coach/dashboard/dashboard-header";
 import { QuickActions } from "@/components/features/coach/dashboard/quick-actions";
@@ -33,6 +34,7 @@ export default function TeacherDashboardPage() {
   const router = useRouter();
   const user = usePwaUserStore((state) => state.user) as DashboardRecord | undefined;
   const { t } = useTranslation();
+  const { data: unreadCount = 0 } = useNotificationUnreadCount();
   const isStaff =
     user?.active_actor === "employee" ||
     (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
@@ -103,6 +105,7 @@ export default function TeacherDashboardPage() {
         avatarUrl={profile?.photo_url || profile?.avatar_url || user?.avatar_url}
         coachAgeGroups={coachAgeGroups}
         coachTeamBadges={coachTeamBadges}
+        unreadCount={unreadCount}
         onOpenNotifications={() => router.push("/pelatih/notifikasi")}
       />
 

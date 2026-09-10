@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { getDockTabs, isDockTabActive, shouldShowMobileDock } from "@/lib/nav/role-nav";
 import { ScanFace, QrCode } from "lucide-react";
+import { useNotificationUnreadCount } from "@/lib/api/notifications/use-notifications";
 import { useTranslation } from "@/store/i18n-store";
 
 export function MobileDock() {
@@ -14,6 +15,7 @@ export function MobileDock() {
   const role = user?.role ?? "student";
   const tabs = getDockTabs(role);
   const { t } = useTranslation();
+  const { data: unreadCount = 0 } = useNotificationUnreadCount();
 
   if (!shouldShowMobileDock(pathname, role)) {
     return null;
@@ -80,8 +82,10 @@ export function MobileDock() {
                       : "text-slate-400 group-hover:text-slate-600"
                   }`}
                 />
-                {tab.hasBadge && (
-                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-sky-500 rounded-full ring-2 ring-white animate-pulse" />
+                {tab.hasBadge && unreadCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2 min-w-4 h-4 px-1 bg-sky-500 rounded-full ring-2 ring-white text-[9px] font-bold text-white flex items-center justify-center">
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </span>
                 )}
               </div>
               <span

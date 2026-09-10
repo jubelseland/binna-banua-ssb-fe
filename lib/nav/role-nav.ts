@@ -16,12 +16,18 @@ import {
 } from "lucide-react";
 import type { AuthUser, UserRole } from "@/lib/api/auth/auth.schemas";
 
-export function homePathForUser(user: Pick<AuthUser, "role">) {
-  if (user.role === "parent") return `/orang-tua/dashboard`;
-  if (user.role === "teacher" || user.role === "pelatih" || user.role === "admin" || user.role === "employee") {
-    return `/pelatih/dashboard`;
+export type RolePathPrefix = "/siswa" | "/pelatih" | "/orang-tua";
+
+export function rolePathPrefix(role?: UserRole | null): RolePathPrefix {
+  if (role === "parent") return "/orang-tua";
+  if (role === "teacher" || role === "pelatih" || role === "admin" || role === "employee") {
+    return "/pelatih";
   }
-  return `/siswa/dashboard`;
+  return "/siswa";
+}
+
+export function homePathForUser(user: Pick<AuthUser, "role">) {
+  return `${rolePathPrefix(user.role)}/dashboard`;
 }
 
 export function isRoleHomePath(pathname: string) {
@@ -38,7 +44,7 @@ export interface DockTab {
 
 export function getDockTabs(role: UserRole): DockTab[] {
   const home = homePathForUser({ role });
-  const roleBase = role === "parent" ? "orang-tua" : (role === "teacher" || role === "pelatih" || role === "admin" || role === "employee") ? "pelatih" : "siswa";
+  const roleBase = rolePathPrefix(role).slice(1);
 
   if (role === "parent") {
     return [
@@ -134,7 +140,7 @@ export function getHomeMenu(role: UserRole): RoleMenuItem[] {
 }
 
 export function pathForMenuLabel(role: UserRole, label: string) {
-  const roleBase = role === "parent" ? "orang-tua" : (role === "teacher" || role === "pelatih" || role === "admin" || role === "employee") ? "pelatih" : "siswa";
+  const roleBase = rolePathPrefix(role).slice(1);
   if (label.includes("Raport") || label.includes("Evaluasi") || label.includes("Nilai")) {
     return `/${roleBase}/raport`;
   }

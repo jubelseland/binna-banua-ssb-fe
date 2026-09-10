@@ -8,7 +8,16 @@ export const commonDict = {
     
     announcement_loading: "Memuat pengumuman...",
     announcement_detail: "Detail Pengumuman",
+    announcement_share: "Bagikan",
+    announcement_share_title: "Bagikan pengumuman",
+    announcement_share_hint: "Kirim ke grup latihan atau salin tautannya.",
+    announcement_share_whatsapp: "WhatsApp",
+    announcement_share_instagram: "Instagram",
+    announcement_share_copy: "Salin",
     announcement_copied: "Tautan pengumuman disalin!",
+    announcement_share_instagram_ready: "Teks disalin. Tempel di Instagram.",
+    announcement_share_failed: "Gagal membagikan. Coba salin tautannya.",
+    announcement_share_lead: "Pengumuman SSB Binna Banua",
     announcement_published: "Diterbitkan",
 
     class_routine: "Rutin",
@@ -40,7 +49,16 @@ export const commonDict = {
 
     announcement_loading: "Loading announcement...",
     announcement_detail: "Announcement Detail",
+    announcement_share: "Share",
+    announcement_share_title: "Share announcement",
+    announcement_share_hint: "Send it to a training group or copy the link.",
+    announcement_share_whatsapp: "WhatsApp",
+    announcement_share_instagram: "Instagram",
+    announcement_share_copy: "Copy",
     announcement_copied: "Announcement link copied!",
+    announcement_share_instagram_ready: "Text copied. Paste it in Instagram.",
+    announcement_share_failed: "Could not share. Try copying the link.",
+    announcement_share_lead: "SSB Binna Banua announcement",
     announcement_published: "Published",
 
     class_routine: "Routine",

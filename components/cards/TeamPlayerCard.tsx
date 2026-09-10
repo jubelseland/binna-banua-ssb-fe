@@ -38,7 +38,7 @@ export function TeamPlayerCard({
     >
       <div
         className={cn(
-          "w-12 h-12 rounded-xl flex items-center justify-center shrink-0 border relative overflow-hidden transition-colors",
+          "w-12 h-12 rounded-full flex items-center justify-center shrink-0 border relative overflow-hidden transition-colors",
           isCurrent
             ? "bg-amber-100 border-amber-200 text-amber-600"
             : "bg-amber-50 border-amber-100 text-amber-500 group-hover:bg-amber-100"
@@ -66,7 +66,7 @@ export function TeamPlayerCard({
       </div>
 
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 mb-0.5">
           <h4 className="text-sm font-bold text-slate-800 truncate">{player.name}</h4>
           {showCaptain && player.is_captain && (
             <span className="text-[9px] font-black bg-red-500 text-white px-1.5 py-0.5 rounded uppercase tracking-wider">

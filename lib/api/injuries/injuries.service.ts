@@ -6,11 +6,19 @@ import {
   updateMockInjuryStatus,
 } from "./injuries.mock";
 import {
+  studentInjuryDetailResponseSchema,
+  studentInjuryListResponseSchema,
+  submitInjuryPayloadSchema,
+  submitInjuryResponseSchema,
   type CreateInjuryPayload,
   type InjuryListResponse,
   type InjuryMutationResponse,
   type InjuryStatus,
   type RecommendInjuryPayload,
+  type SubmitInjuryPayload,
+  type StudentInjury,
+  type StudentInjuryDetailResponse,
+  type StudentInjuryListResponse,
 } from "./injuries.schemas";
 
 /**
@@ -31,6 +39,48 @@ function wait<T>(value: T, ms = 160): Promise<T> {
   return new Promise((resolve) => {
     setTimeout(() => resolve(value), ms);
   });
+}
+
+const studentCategoryLabels: Record<string, string> = {
+  lutut: "Cedera lutut / ACL",
+  engkel: "Cedera kaki",
+  paha: "Cedera paha / hamstring",
+  kepala: "Cedera kepala / benturan",
+  bahu: "Cedera bahu / tangan",
+  lainnya: "Cedera lainnya",
+};
+
+function normalizeStudentInjury(item: any): StudentInjury {
+  const category = String(item?.category || item?.category_id || "lainnya").toLowerCase();
+  return {
+    id: String(item?.id || ""),
+    student_id: item?.student_id ? String(item.student_id) : null,
+    category: studentCategoryLabels[category] || String(item?.category || "Cedera lainnya"),
+    detail: String(item?.detail || item?.description || item?.notes || ""),
+    status: item?.status ? String(item.status) : null,
+    status_code: item?.status_code ? String(item.status_code) : null,
+    reviewed_by: item?.reviewed_by ?? null,
+    reviewed_at: item?.reviewed_at ? String(item.reviewed_at) : null,
+    review_note: item?.review_note ? String(item.review_note) : null,
+    created_at: item?.created_at ? String(item.created_at) : null,
+    updated_at: item?.updated_at ? String(item.updated_at) : null,
+  };
+}
+
+function asStudentList(items: any[], message = "OK"): StudentInjuryListResponse {
+  return {
+    success: true,
+    message,
+    data: items.map(normalizeStudentInjury),
+  };
+}
+
+function asStudentDetail(item: any, message = "OK"): StudentInjuryDetailResponse {
+  return {
+    success: true,
+    message,
+    data: item ? normalizeStudentInjury(item) : null,
+  };
 }
 
 export function normalizeInjuryReport(item: any) {
@@ -130,9 +180,9 @@ export function normalizeInjuryReport(item: any) {
 }
 
 export const injuriesService = {
-  listMine: async (studentId: string) => {
+  listMine: async (studentId?: string): Promise<StudentInjuryListResponse> => {
     if (!INJURY_API_ENABLED) {
-      return wait(asList(listMockInjuries(studentId)));
+      return wait(asStudentList(listMockInjuries(studentId)));
     }
 
     try {
@@ -159,15 +209,48 @@ export const injuriesService = {
         ? res.injuries
         : null;
 
-      if (list && list.length > 0) {
-        return asList(list.map(normalizeInjuryReport));
+      const studentResponse = studentInjuryListResponseSchema.safeParse(res);
+      if (studentResponse.success && !studentId) {
+        return studentResponse.data;
       }
-      if (list && list.length === 0) {
-        return asList([]);
+
+      if (list) {
+        const filteredList = studentId
+          ? list.filter((item: any) => String(item?.student_id || "") === String(studentId))
+          : list;
+        return asStudentList(filteredList);
       }
-      return wait(asList(listMockInjuries(studentId)));
+
+      return wait(asStudentList(listMockInjuries(studentId)));
     } catch {
-      return wait(asList(listMockInjuries(studentId)));
+      return wait(asStudentList(listMockInjuries(studentId)));
+    }
+  },
+
+  getMineById: async (id: string): Promise<StudentInjuryDetailResponse> => {
+    try {
+      let res: any;
+      try {
+        res = await fetchApi<any>(`/api/v1/pwa/student/injuries/${encodeURIComponent(id)}`, {
+          method: "GET",
+          requireAuth: true,
+        });
+      } catch {
+        res = await fetchApi<any>(`/pwa/student/injuries/${encodeURIComponent(id)}`, {
+          method: "GET",
+          requireAuth: true,
+        });
+      }
+
+      const studentResponse = studentInjuryDetailResponseSchema.safeParse(res);
+      if (studentResponse.success) return studentResponse.data;
+
+      const item = res?.data ?? res;
+      return asStudentDetail(item);
+    } catch (error) {
+      const local = listMockInjuries().find((item) => String(item.id) === String(id));
+      if (local) return wait(asStudentDetail(local));
+      throw error;
     }
   },
 
@@ -346,7 +429,26 @@ export const injuriesService = {
     }
   },
 
-  create: async (payload: CreateInjuryPayload) => {
+  create: async (payload: CreateInjuryPayload | SubmitInjuryPayload) => {
+    if ("category" in payload) {
+      const body = submitInjuryPayloadSchema.parse(payload);
+      let response: unknown;
+      try {
+        response = await fetchApi<unknown>("/api/v1/pwa/student/injuries", {
+          method: "POST",
+          body: JSON.stringify(body),
+          requireAuth: true,
+        });
+      } catch {
+        response = await fetchApi<unknown>("/pwa/student/injuries", {
+          method: "POST",
+          body: JSON.stringify(body),
+          requireAuth: true,
+        });
+      }
+      return submitInjuryResponseSchema.parse(response);
+    }
+
     try {
       let res: any;
       try {
