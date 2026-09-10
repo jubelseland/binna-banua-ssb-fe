@@ -119,25 +119,35 @@ export default function TeacherAccountPage() {
     const raw =
       mergedProfile?.birth_date ||
       mergedProfile?.birthdate ||
+      mergedProfile?.date_of_birth ||
+      mergedProfile?.dob ||
       mergedProfile?.tanggal_lahir ||
+      mergedProfile?.tgl_lahir ||
+      user?.profiles?.coach?.birth_date ||
+      user?.profiles?.employee?.birth_date ||
       editedProfile?.birthDate ||
       "";
-    if (!raw) return "-";
+    if (!raw || raw === "-") return "-";
     const d = new Date(raw);
     if (!isNaN(d.getTime())) {
       return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
     }
     return raw;
-  }, [mergedProfile, editedProfile]);
+  }, [mergedProfile, user, editedProfile]);
 
   const ageDisplay = useMemo(() => {
     const raw =
       mergedProfile?.birth_date ||
       mergedProfile?.birthdate ||
+      mergedProfile?.date_of_birth ||
+      mergedProfile?.dob ||
       mergedProfile?.tanggal_lahir ||
+      mergedProfile?.tgl_lahir ||
+      user?.profiles?.coach?.birth_date ||
+      user?.profiles?.employee?.birth_date ||
       editedProfile?.birthDate ||
       "";
-    if (!raw) return "-";
+    if (!raw || raw === "-") return "-";
     const d = new Date(raw);
     if (!isNaN(d.getTime())) {
       const today = new Date();
@@ -147,7 +157,7 @@ export default function TeacherAccountPage() {
       if (age >= 0 && age < 120) return `${age} tahun`;
     }
     return "-";
-  }, [mergedProfile, editedProfile]);
+  }, [mergedProfile, user, editedProfile]);
 
   const handleSaveProfile = async (data: CoachProfileFormData) => {
     setEditedProfile(data);
@@ -200,12 +210,14 @@ export default function TeacherAccountPage() {
 
     try {
       if (isStaff) {
-        // Payload spesifik employee: full_name, phone, address, birth_place, gender, religion
+        // Payload spesifik employee: full_name, phone, address, birth_place, birth_date, join_date, gender, religion
         const employeePayload = {
           full_name: sanitizeVal(data.fullName),
           phone: sanitizeVal(data.phone),
           address: sanitizeVal(data.address),
           birth_place: sanitizeVal(data.birthPlace),
+          birth_date: sanitizeVal(data.birthDate),
+          join_date: sanitizeVal(data.joinDate),
           gender: genderVal,
           religion: religionVal,
         };
@@ -220,6 +232,7 @@ export default function TeacherAccountPage() {
           gender: genderVal,
           birth_place: data.birthPlace,
           birth_date: data.birthDate,
+          join_date: data.joinDate,
           religion: religionVal,
           nik: data.nik,
           address: data.address,
@@ -275,11 +288,30 @@ export default function TeacherAccountPage() {
       mergedProfile?.telepon ||
       user?.profiles?.coach?.phone ||
       "-",
-    joinDate:
-      mergedProfile?.join_date ||
-      mergedProfile?.tgl_bergabung ||
-      user?.profiles?.coach?.join_date ||
-      "-",
+    joinDate: (() => {
+      const raw =
+        mergedProfile?.join_date ||
+        mergedProfile?.joined_at ||
+        mergedProfile?.hire_date ||
+        mergedProfile?.hired_at ||
+        mergedProfile?.start_date ||
+        mergedProfile?.started_at ||
+        mergedProfile?.tanggal_masuk ||
+        mergedProfile?.tgl_masuk ||
+        mergedProfile?.tanggal_bergabung ||
+        mergedProfile?.tgl_bergabung ||
+        mergedProfile?.created_at ||
+        user?.profiles?.coach?.join_date ||
+        user?.profiles?.employee?.join_date ||
+        editedProfile?.joinDate ||
+        "";
+      if (!raw || raw === "-") return "-";
+      const d = new Date(raw);
+      if (!isNaN(d.getTime())) {
+        return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+      }
+      return raw;
+    })(),
     kelas: (() => {
       const rawTeams =
         mergedProfile?.teams ||
@@ -687,7 +719,12 @@ export default function TeacherAccountPage() {
             editedProfile?.birthDate ||
             mergedProfile?.birth_date ||
             mergedProfile?.birthdate ||
+            mergedProfile?.date_of_birth ||
+            mergedProfile?.dob ||
             mergedProfile?.tanggal_lahir ||
+            mergedProfile?.tgl_lahir ||
+            user?.profiles?.coach?.birth_date ||
+            user?.profiles?.employee?.birth_date ||
             "1990-04-12",
           religion: coachData.religion,
           nik: coachData.nik,
@@ -697,7 +734,20 @@ export default function TeacherAccountPage() {
           specialization: coachData.specialization,
           license: coachData.license,
           griisId: coachData.griisId,
-          joinDate: coachData.joinDate,
+          joinDate:
+            editedProfile?.joinDate ||
+            mergedProfile?.join_date ||
+            mergedProfile?.joined_at ||
+            mergedProfile?.hire_date ||
+            mergedProfile?.hired_at ||
+            mergedProfile?.start_date ||
+            mergedProfile?.tanggal_masuk ||
+            mergedProfile?.tgl_masuk ||
+            mergedProfile?.tanggal_bergabung ||
+            mergedProfile?.tgl_bergabung ||
+            user?.profiles?.coach?.join_date ||
+            user?.profiles?.employee?.join_date ||
+            "2023-01-15",
         }}
         onSave={handleSaveProfile}
       />

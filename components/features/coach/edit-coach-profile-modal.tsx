@@ -103,6 +103,20 @@ export function EditCoachProfileModal({
         }
       }
 
+      // Normalisasi format tanggal masuk / bergabung
+      let joinVal = "";
+      if (initialData.joinDate && initialData.joinDate !== "-") {
+        const d = new Date(initialData.joinDate);
+        if (!isNaN(d.getTime())) {
+          joinVal = d.toISOString().split("T")[0];
+        } else {
+          const match = initialData.joinDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+          if (match) {
+            joinVal = initialData.joinDate;
+          }
+        }
+      }
+
       const sanitizeInit = (val?: string) => {
         if (!val || val.trim() === "-" || val.trim() === "null" || val.trim() === "undefined") return "";
         return val.trim();
@@ -125,7 +139,7 @@ export function EditCoachProfileModal({
         specialization: initialData.specialization === "Tidak Aktif" ? "Tidak Aktif" : "Aktif",
         license: sanitizeInit(initialData.license) || "Lisensi C AFC",
         griisId: sanitizeInit(initialData.griisId),
-        joinDate: sanitizeInit(initialData.joinDate),
+        joinDate: joinVal,
       });
     }
   }, [isOpen, initialData]);
@@ -316,6 +330,20 @@ export function EditCoachProfileModal({
                   </span>
                 </div>
               )}
+
+              {/* Tanggal Masuk (Bergabung) */}
+              <div>
+                <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-sky-500" />
+                  <span>Tanggal Masuk (Bergabung)</span>
+                </label>
+                <input
+                  type="date"
+                  value={formData.joinDate}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, joinDate: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden cursor-pointer"
+                />
+              </div>
 
               {/* Pilihan Agama */}
               <div>

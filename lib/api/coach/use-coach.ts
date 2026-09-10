@@ -129,8 +129,50 @@ function extractProfileData(response: any): Record<string, any> | null {
     nickname: resolvedNickname,
     phone: target.phone || employeeData.phone || userData.phone,
     address: target.address || employeeData.address,
-    birth_date: target.birth_date || employeeData.birth_date,
-    join_date: target.join_date || employeeData.join_date,
+    birth_date:
+      target.birth_date ||
+      employeeData.birth_date ||
+      target.birthdate ||
+      employeeData.birthdate ||
+      target.date_of_birth ||
+      employeeData.date_of_birth ||
+      target.dob ||
+      employeeData.dob ||
+      target.tanggal_lahir ||
+      employeeData.tanggal_lahir ||
+      target.tgl_lahir ||
+      employeeData.tgl_lahir ||
+      null,
+    birth_place:
+      target.birth_place ||
+      employeeData.birth_place ||
+      target.birthplace ||
+      employeeData.birthplace ||
+      target.tempat_lahir ||
+      employeeData.tempat_lahir ||
+      null,
+    join_date:
+      target.join_date ||
+      employeeData.join_date ||
+      target.joined_at ||
+      employeeData.joined_at ||
+      target.hire_date ||
+      employeeData.hire_date ||
+      target.hired_at ||
+      employeeData.hired_at ||
+      target.start_date ||
+      employeeData.start_date ||
+      target.tanggal_masuk ||
+      employeeData.tanggal_masuk ||
+      target.tgl_masuk ||
+      employeeData.tgl_masuk ||
+      target.tanggal_bergabung ||
+      employeeData.tanggal_bergabung ||
+      target.tgl_bergabung ||
+      employeeData.tgl_bergabung ||
+      target.created_at ||
+      employeeData.created_at ||
+      null,
     license: target.license_number || target.license || target.lisensi,
     license_number: target.license_number || target.license,
     position: target.position || employeeData.position || target.role_name || "Staf SSB",

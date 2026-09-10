@@ -23,6 +23,10 @@ export function useEmployeeProfile() {
             data = { ...data, ...data.employee };
           }
 
+          data.birth_date = data.birth_date || data.birthdate || data.date_of_birth || data.dob || data.tanggal_lahir || data.tgl_lahir || null;
+          data.birth_place = data.birth_place || data.birthplace || data.tempat_lahir || null;
+          data.join_date = data.join_date || data.joined_at || data.hire_date || data.hired_at || data.start_date || data.tanggal_masuk || data.tgl_masuk || data.tanggal_bergabung || data.tgl_bergabung || data.created_at || null;
+
           const resolvedName = data.full_name || data.name || data.user?.name;
           if (resolvedName) {
             const store = usePwaUserStore.getState();
