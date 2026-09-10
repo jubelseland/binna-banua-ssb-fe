@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -9,13 +9,21 @@ import {
   FileDown,
   FileText,
   RefreshCw,
+  SlidersHorizontal,
 } from "lucide-react";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { ReportDetailSheet } from "./_components/report-detail-sheet";
+import { ReportFilterSheet } from "./_components/report-filter-sheet";
 import { resolveAvatarUrl } from "@/lib/auth/config";
 import { useStudentProfile } from "@/lib/api/students/use-students";
-import { getReportPeriodLabel, getReportTitle } from "@/lib/api/reports/reports.catalog";
+import {
+  getReportPeriodId,
+  getReportPeriodLabel,
+  getReportPeriodOptions,
+  getReportTitle,
+} from "@/lib/api/reports/reports.catalog";
 import { useStudentReports } from "@/lib/api/reports/use-reports";
+import { cn } from "@/lib/utils";
 import { useTranslation } from "@/store/i18n-store";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { useReportUiStore } from "@/store/report-ui-store";
@@ -110,6 +118,9 @@ export default function StudentReportCardPage() {
   const selectedReportId = useReportUiStore((state) => state.selectedReportId);
   const openReportDetail = useReportUiStore((state) => state.openReportDetail);
   const closeReportDetail = useReportUiStore((state) => state.closeReportDetail);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [periodId, setPeriodId] = useState<string | null>(null);
+  const [draftPeriodId, setDraftPeriodId] = useState<string | null>(null);
 
   useEffect(() => () => closeReportDetail(), [closeReportDetail]);
 
@@ -145,22 +156,75 @@ export default function StudentReportCardPage() {
     storedUser?.avatar_url,
   );
   const avatarUrl = resolveAvatarUrl(avatarSource);
+  const periodOptions = useMemo(
+    () => getReportPeriodOptions(reports, lang),
+    [lang, reports],
+  );
+  const appliedPeriodId = periodOptions.some((period) => period.id === periodId)
+    ? periodId
+    : null;
+  const visibleReports = useMemo(
+    () =>
+      appliedPeriodId
+        ? reports.filter((report) => getReportPeriodId(report) === appliedPeriodId)
+        : reports,
+    [appliedPeriodId, reports],
+  );
   const selectedReport = reports.find((report) => report.id === selectedReportId);
+  const filterActive = Boolean(appliedPeriodId);
+
+  const openFilter = () => {
+    setDraftPeriodId(appliedPeriodId);
+    setFilterOpen(true);
+  };
+
+  const closeFilter = () => setFilterOpen(false);
+
+  const resetFilter = () => {
+    setDraftPeriodId(null);
+    setPeriodId(null);
+    setFilterOpen(false);
+  };
+
+  const applyFilter = () => {
+    setPeriodId(draftPeriodId);
+    setFilterOpen(false);
+  };
 
   return (
     <div className="flex min-h-dvh select-none flex-col bg-slate-50 pb-28 font-sans text-slate-800">
-      <header className="sticky top-0 z-30 flex items-center border-b border-slate-100 bg-white px-5 pt-7 pb-4 shadow-xs">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-100 bg-white px-5 pt-7 pb-4 shadow-xs">
+        <div className="flex min-w-0 items-center">
+          <button
+            type="button"
+            onClick={() => router.push("/siswa/dashboard")}
+            className="flex size-10 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-700 shadow-xs transition-all hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30 active:scale-95"
+            aria-label="Kembali ke Dashboard"
+          >
+            <ArrowLeft className="size-5" aria-hidden="true" />
+          </button>
+          <h1 className="ml-3.5 truncate text-lg font-bold text-slate-900">
+            {t("student_raport_title")}
+          </h1>
+        </div>
         <button
           type="button"
-          onClick={() => router.push("/siswa/dashboard")}
-          className="flex size-10 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-700 shadow-xs transition-all hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30 active:scale-95"
-          aria-label="Kembali ke Dashboard"
+          onClick={openFilter}
+          aria-label={t("student_raport_filter_open")}
+          aria-pressed={filterActive}
+          aria-haspopup="dialog"
+          className={cn(
+            "relative flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full shadow-xs transition-all focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30 active:scale-95",
+            filterActive
+              ? "bg-sky-500 text-white hover:bg-sky-600"
+              : "bg-slate-100 text-slate-700 hover:bg-slate-200",
+          )}
         >
-          <ArrowLeft className="size-5" aria-hidden="true" />
+          <SlidersHorizontal className="size-5" aria-hidden="true" />
+          {filterActive ? (
+            <span className="absolute top-1.5 right-1.5 size-2 rounded-full border border-white bg-amber-300" />
+          ) : null}
         </button>
-        <h1 className="ml-3.5 text-lg font-bold text-slate-900">
-          {t("student_raport_title")}
-        </h1>
       </header>
 
       <main className="mx-auto w-full max-w-lg space-y-5 p-5">
@@ -203,7 +267,7 @@ export default function StudentReportCardPage() {
             </h2>
             {!isLoading && !isError ? (
               <span className="text-[11px] font-medium text-slate-400">
-                {reports.length}
+                {visibleReports.length}
               </span>
             ) : null}
           </div>
@@ -242,9 +306,26 @@ export default function StudentReportCardPage() {
                 {t("student_raport_empty_desc")}
               </p>
             </div>
+          ) : visibleReports.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-100 bg-white p-8 text-center shadow-xs">
+              <SlidersHorizontal className="mb-3 size-10 text-slate-300" aria-hidden="true" />
+              <p className="text-sm font-semibold text-slate-700">
+                {t("student_raport_filter_empty_title")}
+              </p>
+              <p className="mt-1 text-xs text-slate-400">
+                {t("student_raport_filter_empty_desc")}
+              </p>
+              <button
+                type="button"
+                onClick={resetFilter}
+                className="mt-3 inline-flex cursor-pointer items-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30"
+              >
+                {t("student_raport_filter_reset")}
+              </button>
+            </div>
           ) : (
             <ul className="space-y-3">
-              {reports.map((report) => {
+              {visibleReports.map((report) => {
                 const reportTitle = getReportTitle(report, lang);
 
                 return (
@@ -289,6 +370,16 @@ export default function StudentReportCardPage() {
         reportId={selectedReportId}
         summaryReport={selectedReport}
         onClose={closeReportDetail}
+      />
+
+      <ReportFilterSheet
+        open={filterOpen}
+        periods={periodOptions}
+        value={draftPeriodId}
+        onChange={setDraftPeriodId}
+        onClose={closeFilter}
+        onReset={resetFilter}
+        onApply={applyFilter}
       />
     </div>
   );

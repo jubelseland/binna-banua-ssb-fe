@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, CalendarRange, IdCard } from "lucide-react";
+import { CalendarRange, IdCard } from "lucide-react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { formatAssignmentPeriod } from "@/lib/api/teams/teams.catalog";
 import type { TeamStaff } from "@/lib/api/teams/teams.schemas";
@@ -62,20 +62,6 @@ export function StaffDetailSheet({ open, staff, onClose }: StaffDetailSheetProps
                 </dt>
                 <dd className="mt-0.5 text-sm font-semibold text-slate-800">
                   {period || t("student_class_period_unknown")}
-                </dd>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-3.5 py-3">
-              <BadgeCheck className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden="true" />
-              <div className="min-w-0">
-                <dt className="text-[11px] font-semibold text-slate-400">
-                  {t("student_class_status")}
-                </dt>
-                <dd className="mt-0.5 text-sm font-semibold text-slate-800">
-                  {staff.isActive
-                    ? t("student_class_active_badge")
-                    : t("student_class_inactive_badge")}
                 </dd>
               </div>
             </div>
