@@ -1,0 +1,159 @@
+# Leaves — Technical Handoff
+
+**Terakhir diperbarui:** 10 September 2026  
+**Scope:** PWA siswa `/siswa/izin`  
+**Status integrasi:** live API untuk list, detail attachment, dan submit multipart.
+
+## Ringkasan
+
+Alur siswa saat ini:
+
+1. Dashboard → Izin & Ketidakhadiran → `/siswa/izin`.
+2. Halaman mengambil riwayat dari `GET /api/v1/pwa/student/leaves`.
+3. Kartu riwayat menampilkan kategori, durasi inklusif, rentang tanggal, alasan, dan status.
+4. Tombol **Lihat Bukti / Foto Surat** membuka bottom sheet dan mengambil detail via endpoint detail.
+5. Form memakai date picker shadcn-style, validasi Zod, dan upload multipart.
+6. Kategori **Sakit** wajib attachment; kategori **Izin** tidak menampilkan attachment dan tidak mengirim field `attachment`.
+
+## Route dan file utama
+
+```text
+app/siswa/izin/page.tsx
+app/siswa/izin/_components/leave-attachment-sheet.tsx
+components/cards/IzinCard.tsx
+components/ui/date-picker.tsx
+components/ui/bottom-sheet.tsx
+store/leave-form-store.ts
+lib/api/leaves/leaves.schemas.ts
+lib/api/leaves/leaves.catalog.ts
+lib/api/leaves/leaves.service.ts
+lib/api/leaves/use-leaves.ts
+lib/i18n/dictionaries/student/izin.ts
+```
+
+## Kontrak API
+
+```text
+GET  /api/v1/pwa/student/leaves
+GET  /api/v1/pwa/student/leaves/{leaveId}
+POST /api/v1/pwa/student/leaves
+
+Authorization: Bearer <token>
+```
+
+Submit menggunakan `multipart/form-data`:
+
+```text
+start_date: YYYY-MM-DD
+end_date: YYYY-MM-DD
+reason: string
+attachment: File (hanya kategori Sakit)
+```
+
+Service sengaja tidak menetapkan `Content-Type` manual untuk FormData supaya browser membuat boundary multipart dengan benar.
+
+### Response list/detail
+
+Envelope yang diharapkan:
+
+```json
+{
+  "success": true,
+  "message": "Berhasil",
+  "data": [],
+  "meta": null
+}
+```
+
+Field model yang dipakai:
+
+```text
+id, start_date, end_date, reason
+type / category / leave_type
+status / status_code
+attachment / attachment_url / attachment_path
+attachment_name / original_name / mime_type
+approver / coach_name / reviewed_by
+created_at, updated_at
+```
+
+Schema `.passthrough()` agar field tambahan dari Laravel tidak mematahkan UI. URL attachment dapat berupa absolute URL, storage path, atau object `{ url, path, name, original_name, mime_type }`.
+
+## Data dan state
+
+### TanStack Query
+
+`lib/api/leaves/use-leaves.ts` menyediakan:
+
+```ts
+leaveQueryKeys = {
+  all: ["student-leaves"],
+  mine: (studentScope) => ["student-leaves", "mine", studentScope],
+  detail: (leaveId) => ["student-leaves", "detail", leaveId],
+}
+
+useStudentLeaves(user?.id)
+useStudentLeave(leaveId)
+useCreateLeave()
+```
+
+Submit berhasil meng-invalidate seluruh query `student-leaves`, sehingga riwayat mengambil data terbaru tanpa state lokal palsu.
+
+### Zustand
+
+`store/leave-form-store.ts` menyimpan:
+
+- `view`: `list | form`
+- `kind`: `SAKIT | IZIN`
+- `startDate`, `endDate`, `reason`
+- `attachment: File | null`
+- error field dan `previewLeaveId`
+
+Draft form tidak dipersist ke localStorage karena `File` tidak aman untuk dipersist.
+
+### Zod
+
+- `studentLeaveSchema`: normalisasi response list/detail.
+- `leaveFormSchema`: tanggal, alasan 10–500 karakter, urutan tanggal, dan attachment conditional.
+- `leaveAttachmentFileSchema`: JPG/PNG/PDF, maksimal 2 MB.
+- `submitLeavePayloadSchema`: payload multipart sebelum service mengirim request.
+
+## Aturan attachment
+
+- Attachment wajib hanya jika `kind === "SAKIT"`.
+- Saat user memilih `IZIN`, attachment dihapus dari Zustand dan input file di-reset.
+- Gambar lebih besar dari sekitar 1,8 MB dioptimalkan ke JPEG sebelum submit (maksimum dimensi 1920 px), agar aman terhadap limit upload PHP/Laravel sekitar 2 MB.
+- PDF tidak dikompres; jika melebihi 2 MB, submit dihentikan di klien.
+- Jika server tetap mengembalikan `The attachment failed to upload`, UI menampilkan pesan lokal yang mengarahkan user untuk memilih ulang file.
+
+## UI dan interaksi
+
+- Date picker memakai `components/ui/date-picker.tsx` dan tampil satu kolom penuh (`w-full`) agar popover tidak menimpa field alasan.
+- Kartu kategori Sakit menggunakan aksen rose/pink; kategori Izin memakai aksen sky.
+- Preview attachment bukan modal tengah. `LeaveAttachmentSheet` memakai `BottomSheet` dengan:
+  - lazy GET detail;
+  - preview gambar native atau PDF iframe;
+  - loading, error, retry, dan unavailable state;
+  - tautan simpan/unduh bila URL tersedia.
+- Status list dipetakan ke `pending`, `approved`, atau `rejected` dari `status/status_code`.
+
+## QA minimum
+
+1. Login siswa → `/siswa/izin`.
+2. Pastikan GET list terpanggil dengan Bearer token.
+3. List kosong menampilkan empty state, bukan data dummy.
+4. Klik **Ajukan Ketidakhadiran** → form tampil.
+5. Pastikan date picker penuh dan tanggal selesai tidak bisa sebelum tanggal mulai.
+6. Pilih **Izin** → attachment hilang dan submit tidak mengirim `attachment`.
+7. Pilih **Sakit** → attachment tampil dan wajib.
+8. Upload JPG/PNG besar → ukuran dioptimalkan; upload >2 MB yang tidak dapat dikompres ditolak di klien.
+9. Klik **Lihat Bukti / Foto Surat** → detail GET dan bottom sheet tampil.
+10. Uji attachment gambar, PDF, URL kosong, dan error detail.
+11. Submit sukses → toast muncul, form kembali ke list, dan query list ter-invalidate.
+
+## Catatan / TODO
+
+- Kontrak backend saat ini tidak memiliki field kategori pada contoh POST Bruno; `kind` dipakai untuk aturan UI/attachment, sedangkan payload tetap mengikuti kontrak `start_date`, `end_date`, `reason`, dan attachment opsional.
+- Jika backend memiliki limit upload berbeda, sesuaikan `leaveAttachmentFileSchema` dan `IMAGE_TARGET_BYTES` secara bersamaan.
+- Preview URL relative diasumsikan berada di `/storage/`; bila backend mengembalikan path khusus, perbarui `getLeaveAttachmentUrl()`.
+- Production build repo masih memiliki error lama di modul QR (`qrcode` tidak ter-resolve) dan fetch Google Font saat network dibatasi; bukan berasal dari modul leaves.

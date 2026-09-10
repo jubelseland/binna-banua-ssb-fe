@@ -29,12 +29,14 @@ import { MobileDock } from "@/components/layouts/mobile-dock";
 import { toast } from "sonner";
 import { useTranslation } from "@/store/i18n-store";
 import { useStaffOrCoachProfile } from "@/lib/api/coach/use-coach";
+import { useNotificationUnreadCount } from "@/lib/api/notifications/use-notifications";
 import { resolveAvatarUrl } from "@/lib/auth/config";
 
 export default function TeacherDashboardPage() {
   const router = useRouter();
   const user = usePwaUserStore((state) => state.user);
   const { t } = useTranslation();
+  const { data: unreadCount = 0 } = useNotificationUnreadCount();
 
   const isStaff =
     user?.active_actor === "employee" ||
@@ -182,9 +184,11 @@ export default function TeacherDashboardPage() {
             >
               <Bell className="w-5 h-5" />
             </button>
-            <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full border-2 border-[#1546a0] flex items-center justify-center text-[8px] font-black text-white shadow-xs">
-              3
-            </span>
+            {unreadCount > 0 ? (
+              <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-red-500 rounded-full border-2 border-[#1546a0] flex items-center justify-center text-[8px] font-black text-white shadow-xs">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            ) : null}
           </div>
         </div>
 

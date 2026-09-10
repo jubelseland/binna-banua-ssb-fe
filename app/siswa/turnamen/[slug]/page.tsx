@@ -24,12 +24,15 @@ import {
   useAchievementCertificate,
   useStudentAchievement,
 } from "@/lib/api/achievements/use-achievements";
-import { toAchievementCardItem, pickCertificateSource } from "@/lib/api/achievements/achievements.catalog";
+import {
+  toAchievementCardItem,
+  pickCertificateSource,
+} from "@/lib/api/achievements/achievements.catalog";
 import { getAchievementLabelKey } from "@/lib/api/tournaments/tournaments.catalog";
 import { useSquadStudents } from "@/lib/api/squads/use-squads";
 import { getSquadStudentPhoto } from "@/lib/api/squads/squads.catalog";
 import type { SquadStudent } from "@/lib/api/squads/squads.schemas";
-import { GlassBottomSheet } from "@/components/ui/glass-bottom-sheet";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 
 function CertificatePreview({
   src,
@@ -63,7 +66,9 @@ function CertificatePreview({
   }
 
   if (loading) {
-    return <div className="mb-4 h-52 w-full rounded-2xl bg-slate-200/70 animate-pulse" />;
+    return (
+      <div className="mb-4 h-52 w-full rounded-2xl bg-slate-200/70 animate-pulse" />
+    );
   }
 
   if (!src || broken) {
@@ -88,7 +93,12 @@ function CertificatePreview({
       onClick={onOpen}
       className="relative mb-4 w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 text-left"
     >
-      <img src={src} alt={alt} className="mx-auto block max-h-72 w-full object-contain" onError={() => setBroken(true)} />
+      <img
+        src={src}
+        alt={alt}
+        className="mx-auto block max-h-72 w-full object-contain"
+        onError={() => setBroken(true)}
+      />
       <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white">
         <Expand className="h-3 w-3" aria-hidden />
         {enlargeLabel}
@@ -119,7 +129,10 @@ function SquadStudentRow({
   yearsLabel: string;
 }) {
   const photo = getSquadStudentPhoto(student);
-  const meta = [student.age != null ? `${student.age} ${yearsLabel}` : null, student.gender]
+  const meta = [
+    student.age != null ? `${student.age} ${yearsLabel}` : null,
+    student.gender,
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -133,7 +146,9 @@ function SquadStudentRow({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-slate-800 truncate">{student.name}</p>
+        <p className="text-sm font-semibold text-slate-800 truncate">
+          {student.name}
+        </p>
         {meta ? <p className="text-xs text-slate-500 mt-0.5">{meta}</p> : null}
       </div>
       {student.player_status ? (
@@ -151,7 +166,12 @@ export default function StudentTournamentDetailPage() {
   const { t, lang } = useTranslation();
   const slug = typeof params.slug === "string" ? params.slug : "";
 
-  const { data: achievement, isLoading, isError, refetch } = useStudentAchievement(slug);
+  const {
+    data: achievement,
+    isLoading,
+    isError,
+    refetch,
+  } = useStudentAchievement(slug);
   const selectedTournament = useMemo(
     () => (achievement ? toAchievementCardItem(achievement, lang) : null),
     [achievement, lang],
@@ -159,10 +179,8 @@ export default function StudentTournamentDetailPage() {
 
   const certificateKey = pickCertificateSource(achievement ?? {});
   const hasCertificate = Boolean(certificateKey);
-  const { data: certificateSrc, isLoading: isCertificateLoading } = useAchievementCertificate(
-    certificateKey,
-    slug,
-  );
+  const { data: certificateSrc, isLoading: isCertificateLoading } =
+    useAchievementCertificate(certificateKey, slug);
   const {
     data: squadStudents = [],
     isLoading: isSquadLoading,
@@ -171,7 +189,8 @@ export default function StudentTournamentDetailPage() {
   } = useSquadStudents(Boolean(selectedTournament));
   const [certOpen, setCertOpen] = useState(false);
 
-  const previewSrc = certificateSrc ?? selectedTournament?.certificateUrl ?? null;
+  const previewSrc =
+    certificateSrc ?? selectedTournament?.certificateUrl ?? null;
 
   const handleDownloadCertificate = async () => {
     if (!previewSrc || !selectedTournament) return;
@@ -196,7 +215,9 @@ export default function StudentTournamentDetailPage() {
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-lg font-bold text-slate-900">{t("student_tourney_title_detail")}</h1>
+          <h1 className="text-lg font-bold text-slate-900">
+            {t("student_tourney_title_detail")}
+          </h1>
         </div>
       </div>
 
@@ -240,7 +261,11 @@ export default function StudentTournamentDetailPage() {
               <div className="mt-2">
                 <span className="inline-block bg-amber-50 text-amber-800 font-semibold text-xs sm:text-sm px-4 py-1.5 rounded-full border border-amber-200/80">
                   {selectedTournament.rankLabel ||
-                    t(getAchievementLabelKey(selectedTournament.achievementType))}
+                    t(
+                      getAchievementLabelKey(
+                        selectedTournament.achievementType,
+                      ),
+                    )}
                 </span>
               </div>
 
@@ -279,7 +304,9 @@ export default function StudentTournamentDetailPage() {
                     </span>
                     <span className="text-sm font-semibold text-slate-800 mt-0.5 block">
                       {selectedTournament.level}
-                      {selectedTournament.typeLabel ? ` · ${selectedTournament.typeLabel}` : ""}
+                      {selectedTournament.typeLabel
+                        ? ` · ${selectedTournament.typeLabel}`
+                        : ""}
                     </span>
                   </div>
                 </div>
@@ -358,7 +385,7 @@ export default function StudentTournamentDetailPage() {
               ) : null}
             </div>
 
-            <div className="space-y-2.5">
+            {/* <div className="space-y-2.5">
                 <div className="text-xs font-medium text-slate-400 px-1">
                   {t("student_tourney_team_list")}
                 </div>
@@ -392,30 +419,35 @@ export default function StudentTournamentDetailPage() {
 
             <div className="text-[11px] text-center text-slate-400 pt-2">
               {t("student_tourney_back_hint")}
-            </div>
+            </div> */}
           </div>
         )}
       </div>
 
       <MobileDock />
 
-      <GlassBottomSheet
+      <BottomSheet
         open={certOpen && hasCertificate}
         onClose={() => setCertOpen(false)}
         labelledBy="achievement-certificate-title"
       >
-        <div className="space-y-4 text-white">
-          <h2 id="achievement-certificate-title" className="pr-8 text-base font-bold">
+        <div className="space-y-4 text-black">
+          <h2
+            id="achievement-certificate-title"
+            className="pr-8 text-base font-bold"
+          >
             {t("student_tourney_cert_view")}
           </h2>
           {previewSrc ? (
             <img
               src={previewSrc}
               alt={t("student_tourney_cert_alt")}
-              className="w-full rounded-2xl bg-white object-contain"
+              className="w-full rounded-2xl bg-white/45 object-contain"
             />
           ) : (
-            <p className="text-sm text-white/70">{t("student_tourney_cert_unavailable")}</p>
+            <p className="text-sm text-white/70">
+              {t("student_tourney_cert_unavailable")}
+            </p>
           )}
           {previewSrc ? (
             <button
@@ -428,7 +460,7 @@ export default function StudentTournamentDetailPage() {
             </button>
           ) : null}
         </div>
-      </GlassBottomSheet>
+      </BottomSheet>
     </div>
   );
 }

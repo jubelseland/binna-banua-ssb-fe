@@ -1,17 +1,20 @@
 "use client";
 
 import { Search, SlidersHorizontal, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export function SearchBar({
   value,
   onChange,
   onFilterClick,
   placeholder,
+  filterActive = false,
 }: {
   value: string;
   onChange: (v: string) => void;
   onFilterClick?: () => void;
   placeholder?: string;
+  filterActive?: boolean;
 }) {
   return (
     <div className="flex items-center gap-2.5">
@@ -34,10 +37,19 @@ export function SearchBar({
       </div>
       <button
         onClick={onFilterClick}
-        className="w-11 h-11 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-600 shadow-sm active:scale-95 transition hover:bg-slate-50 shrink-0"
+        className={cn(
+          "relative w-11 h-11 rounded-full border flex items-center justify-center shadow-sm active:scale-95 transition shrink-0",
+          filterActive
+            ? "bg-[#4f46e5] border-[#4f46e5] text-white hover:bg-[#4338ca]"
+            : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50",
+        )}
         aria-label="filter"
+        aria-pressed={filterActive}
       >
-        <SlidersHorizontal className="w-4.5 h-4.5" />
+        <SlidersHorizontal className="w-[18px] h-[18px]" />
+        {filterActive && (
+          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-300 border border-white" />
+        )}
       </button>
     </div>
   );

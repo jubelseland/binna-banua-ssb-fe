@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isWaitingOrder } from "./marketplace.catalog";
+import { isWaitingOrder, resolveMarketplaceMediaUrl } from "./marketplace.catalog";
 import { marketplaceService } from "./marketplace.service";
 import type {
+  AddMarketplaceCartItemPayload,
   CreateMarketplaceOrderPayload,
   MarketplaceProduct,
   MarketplaceProductListParams,
@@ -14,8 +15,12 @@ export const marketplaceQueryKeys = {
   products: (params?: MarketplaceProductListParams) =>
     ["marketplace", "products", params?.q ?? "", params?.categoryId ?? ""] as const,
   product: (id: string) => ["marketplace", "products", "detail", id] as const,
+  image: (path: string) => ["marketplace", "image", path] as const,
   orders: ["marketplace", "orders"] as const,
   order: (id: string) => ["marketplace", "orders", id] as const,
+  favorites: ["marketplace", "favorites"] as const,
+  cart: ["marketplace", "cart"] as const,
+  qris: ["marketplace", "qris"] as const,
 };
 
 export function useMarketplaceCategories() {
@@ -34,6 +39,19 @@ export function useMarketplaceProducts(params?: MarketplaceProductListParams) {
     queryFn: async () => {
       const response = await marketplaceService.listProducts(params);
       return (response.data ?? []).filter((item) => item.is_active !== false);
+    },
+  });
+}
+
+export function useMarketplaceProductImage(path?: string | null) {
+  const resolved = resolveMarketplaceMediaUrl(path) || null;
+  return useQuery({
+    queryKey: marketplaceQueryKeys.image(resolved || "none"),
+    enabled: Boolean(resolved),
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      if (!resolved) return null;
+      return marketplaceService.loadProductImage(resolved);
     },
   });
 }
@@ -64,6 +82,16 @@ export function useMarketplaceProduct(productId?: string | null) {
   });
 }
 
+export function useMarketplaceOrders() {
+  return useQuery({
+    queryKey: marketplaceQueryKeys.orders,
+    queryFn: async () => {
+      const response = await marketplaceService.listOrders();
+      return response.data ?? [];
+    },
+  });
+}
+
 export function useCreateMarketplaceOrder() {
   const queryClient = useQueryClient();
 
@@ -73,6 +101,7 @@ export function useCreateMarketplaceOrder() {
     },
     onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.orders });
+      queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.cart });
       if (response.data?.id) {
         queryClient.setQueryData(marketplaceQueryKeys.order(response.data.id), response.data);
       }
@@ -104,6 +133,111 @@ export function useCancelMarketplaceOrder() {
     onSuccess: (response, orderId) => {
       queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.orders });
       queryClient.setQueryData(marketplaceQueryKeys.order(orderId), response.data ?? null);
+    },
+  });
+}
+
+export function useMarketplaceFavorites() {
+  return useQuery({
+    queryKey: marketplaceQueryKeys.favorites,
+    queryFn: () => marketplaceService.listFavorites(),
+  });
+}
+
+export function useToggleMarketplaceFavorite() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ productId, favorite }: { productId: string; favorite: boolean }) => {
+      if (favorite) {
+        await marketplaceService.removeFavorite(productId);
+        return { productId, favorite: false };
+      }
+      await marketplaceService.addFavorite(productId);
+      return { productId, favorite: true };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.favorites });
+      queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.catalog });
+      queryClient.invalidateQueries({ queryKey: ["marketplace", "products"] });
+    },
+  });
+}
+
+export function useMarketplaceCart() {
+  return useQuery({
+    queryKey: marketplaceQueryKeys.cart,
+    queryFn: async () => {
+      const response = await marketplaceService.getCart();
+      return response.data ?? { items: [] };
+    },
+  });
+}
+
+export function useAddMarketplaceCartItem() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: AddMarketplaceCartItemPayload) => {
+      return marketplaceService.addCartItem(payload);
+    },
+    onSuccess: (response) => {
+      if (response.data) {
+        queryClient.setQueryData(marketplaceQueryKeys.cart, response.data);
+      }
+      queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.cart });
+    },
+  });
+}
+
+export function useUpdateMarketplaceCartItem() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ cartItemId, quantity }: { cartItemId: string; quantity: number }) => {
+      if (quantity <= 0) {
+        return marketplaceService.removeCartItem(cartItemId);
+      }
+      return marketplaceService.updateCartItem(cartItemId, quantity);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.cart });
+    },
+  });
+}
+
+export function useRemoveMarketplaceCartItem() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (cartItemId: string) => marketplaceService.removeCartItem(cartItemId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.cart });
+    },
+  });
+}
+
+export function useClearMarketplaceCart() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => marketplaceService.clearCart(),
+    onSuccess: () => {
+      queryClient.setQueryData(marketplaceQueryKeys.cart, { items: [] });
+      queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.cart });
+    },
+  });
+}
+
+export function useMarketplaceQris(enabled = true) {
+  return useQuery({
+    queryKey: marketplaceQueryKeys.qris,
+    enabled,
+    staleTime: 7 * 60 * 1000,
+    refetchInterval: enabled ? 8 * 60 * 1000 : false,
+    queryFn: async () => {
+      const response = await marketplaceService.getQris();
+      return response.data ?? null;
     },
   });
 }

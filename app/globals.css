@@ -70,6 +70,26 @@
   50% { opacity: 0.95; transform: scale(0.99); }
 }
 
+@keyframes merch-order-stack-sway {
+  0%, 100% {
+    transform: translate(-50%, -50%) translate(var(--stack-x), var(--stack-y)) rotate(var(--stack-rot));
+  }
+  50% {
+    transform: translate(-50%, -50%) translate(var(--stack-x), calc(var(--stack-y) - 3px)) rotate(calc(var(--stack-rot) + 4deg));
+  }
+}
+
+.merch-order-stack-card {
+  transform: translate(-50%, -50%) translate(var(--stack-x), var(--stack-y)) rotate(var(--stack-rot));
+  animation: merch-order-stack-sway 3.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .merch-order-stack-card {
+    animation: none;
+  }
+}
+
 .materi-richtext :where(p, ul, ol, blockquote, table, h1, h2, h3, h4) {
   margin-bottom: 0.75rem;
 }

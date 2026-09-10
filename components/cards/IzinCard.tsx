@@ -1,97 +1,86 @@
-import React from "react";
-import { Clock, CheckCircle2, Image as ImageIcon } from "lucide-react";
+import { CheckCircle2, Clock3, FileImage, XCircle } from "lucide-react";
+import {
+  formatLeaveRange,
+  getLeaveApprover,
+  getLeaveDuration,
+  getLeaveKind,
+  getLeaveStatus,
+} from "@/lib/api/leaves/leaves.catalog";
+import type { StudentLeave } from "@/lib/api/leaves/leaves.schemas";
 import { useTranslation } from "@/store/i18n-store";
 
-export interface IzinRecord {
-  id: string;
-  type: string;
-  duration: number;
-  dateStr: string;
-  reason: string;
-  attachmentName?: string;
-  imageUrl?: string;
-  status: "pending" | "approved" | "rejected";
-  approver?: string;
-}
-
 interface IzinCardProps {
-  data: IzinRecord;
-  onPreviewImage: (title: string, image: string) => void;
+  data: StudentLeave;
+  onPreviewImage: (leaveId: string) => void;
 }
 
 export function IzinCard({ data, onPreviewImage }: IzinCardProps) {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
+  const kind = getLeaveKind(data);
+  const status = getLeaveStatus(data);
+  const approver = getLeaveApprover(data);
+  const duration = getLeaveDuration(data);
 
   return (
-    <div className="bg-white rounded-2xl p-4 sm:p-4.5 shadow-2xs border border-slate-100/90 transition-all hover:shadow-sm">
-      {/* Top Tag & Duration */}
-      <div className="flex items-center justify-between text-xs mb-1.5">
-        <div className="flex items-center space-x-2">
-          <span
-            className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
-              data.type === "SAKIT"
-                ? "bg-sky-50 text-sky-700 border border-sky-100"
-                : "bg-amber-50 text-amber-800 border border-amber-100"
-            }`}
-          >
-            {data.type === "SAKIT" ? t("leave_type_sick") : t("leave_type_permit")}
-          </span>
-          <span className="text-slate-300 font-bold">•</span>
-          <span className="text-[11px] text-slate-600 font-semibold">
-            {data.duration} {t("leave_days")}
-          </span>
+    <article className="overflow-hidden rounded-[22px] border border-slate-200/80 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_12px_34px_rgba(15,23,42,0.08)]">
+      <div className="p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`rounded-full border px-2.5 py-1 text-[10px] font-black tracking-[0.12em] ${
+                kind === "SAKIT"
+                  ? "border-rose-100 bg-rose-50 text-rose-700"
+                  : "border-amber-200/70 bg-amber-50 text-amber-800"
+              }`}
+            >
+              {kind === "SAKIT" ? t("leave_type_sick") : t("leave_type_permit")}
+            </span>
+            <span className="size-1 rounded-full bg-slate-300" aria-hidden="true" />
+            <span className="text-[11px] font-bold text-slate-500">
+              {duration} {t("leave_days")}
+            </span>
+          </div>
+          <Clock3 className="mt-1 size-4 shrink-0 text-slate-400" aria-hidden="true" />
         </div>
-        <div className="text-slate-400">
-          <Clock className="w-3.5 h-3.5" />
-        </div>
-      </div>
 
-      {/* Date Range - Font UKURAN PAS */}
-      <h4 className="text-sm font-bold text-slate-900 tracking-tight">
-        {data.dateStr}
-      </h4>
+        <h3 className="mt-3 text-[15px] font-black tracking-tight text-slate-900">
+          {formatLeaveRange(data, lang)}
+        </h3>
+        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">
+          {data.reason || t("student_leave_reason_unavailable")}
+        </p>
 
-      {/* Alasan */}
-      <p className="text-xs text-slate-600 mt-1 font-normal line-clamp-2 leading-relaxed">
-        {data.reason}
-      </p>
-
-      {/* Tautan Lihat Bukti / Foto Asli */}
-      <div className="mt-3">
         <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onPreviewImage(
-              data.attachmentName || "Foto Surat Bukti",
-              data.imageUrl || (data.type === "SAKIT" ? "/surat_dokter.png" : "/surat_izin.png")
-            );
-          }}
-          className="inline-flex items-center space-x-1.5 text-[11px] font-semibold text-sky-600 hover:text-sky-700 active:scale-95 transition-transform bg-sky-50/80 hover:bg-sky-100 px-2.5 py-1.5 rounded-lg border border-sky-100 cursor-pointer"
+          type="button"
+          onClick={() => onPreviewImage(data.id)}
+          className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-sky-100 bg-sky-50 px-3 py-2 text-[11px] font-bold text-sky-700 transition-colors hover:border-sky-200 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30"
         >
-          <ImageIcon className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-          <span>{t("leave_card_view_doc")}</span>
+          <FileImage className="size-4" aria-hidden="true" />
+          {t("leave_card_view_doc")}
         </button>
       </div>
 
-      {/* Bottom Status Ribbon - RINGKAS */}
-      <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center text-[11px]">
-        {data.status === "pending" && (
-          <div className="w-full bg-amber-50 text-amber-900 border border-amber-200/60 px-3 py-1.5 rounded-lg flex items-center space-x-2 font-medium">
-            <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0 animate-pulse" />
+      <div className="border-t border-slate-100 px-4 py-3 sm:px-5">
+        {status === "approved" ? (
+          <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200/70 bg-emerald-50 px-3 py-2.5 text-[11px] leading-relaxed text-emerald-900">
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden="true" />
             <span>
-              {t("leave_card_status_pending")} <strong className="font-bold">Coach Budi</strong>
+              {t("leave_status_approved")}
+              {approver ? <strong className="font-bold"> {approver}</strong> : null}
             </span>
           </div>
-        )}
-        {data.status === "approved" && (
-          <div className="w-full bg-emerald-50 text-emerald-900 border border-emerald-200/60 px-3 py-1.5 rounded-lg flex items-center space-x-2 font-medium">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            <span>
-              {t("leave_status_approved")} <strong className="font-bold">{data.approver}</strong>
-            </span>
+        ) : status === "rejected" ? (
+          <div className="flex items-start gap-2.5 rounded-xl border border-rose-200/70 bg-rose-50 px-3 py-2.5 text-[11px] leading-relaxed text-rose-900">
+            <XCircle className="mt-0.5 size-4 shrink-0 text-rose-600" aria-hidden="true" />
+            <span>{t("student_leave_status_rejected")}</span>
+          </div>
+        ) : (
+          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200/70 bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-900">
+            <Clock3 className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden="true" />
+            <span>{t("leave_card_status_pending")}</span>
           </div>
         )}
       </div>
-    </div>
+    </article>
   );
 }

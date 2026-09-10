@@ -67,7 +67,12 @@ export function GlassBottomSheet({
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 32, stiffness: 360, mass: 0.85 }}
+              transition={{
+                type: "spring",
+                damping: 32,
+                stiffness: 360,
+                mass: 0.85,
+              }}
               className="relative z-10"
             >
               <motion.section
@@ -82,7 +87,10 @@ export function GlassBottomSheet({
                 dragMomentum={false}
                 style={{ y }}
                 onDragEnd={(_, info) => {
-                  if (info.offset.y > DISMISS_OFFSET || info.velocity.y > DISMISS_VELOCITY) {
+                  if (
+                    info.offset.y > DISMISS_OFFSET ||
+                    info.velocity.y > DISMISS_VELOCITY
+                  ) {
                     onClose();
                     return;
                   }
