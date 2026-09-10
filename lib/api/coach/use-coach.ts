@@ -426,3 +426,179 @@ export function useCoachCheckOut() {
     },
   });
 }
+
+/**
+ * Hook untuk mengambil daftar pengajuan izin siswa untuk pelatih (GET /api/v1/pwa/coach/student-leaves).
+ */
+export function useCoachStudentLeaves(params?: Record<string, any>) {
+  return useQuery({
+    queryKey: ["coach", "student-leaves", params],
+    queryFn: async () => {
+      try {
+        const response: any = await coachService.getStudentLeaves(params);
+        if (!response) return [];
+        if (Array.isArray(response)) return response;
+        if (Array.isArray(response.data)) return response.data;
+        if (response.data && Array.isArray(response.data.data)) return response.data.data;
+        if (Array.isArray(response.student_leaves)) return response.student_leaves;
+        if (response.data && Array.isArray(response.data.student_leaves)) return response.data.student_leaves;
+        if (Array.isArray(response.leaves)) return response.leaves;
+        if (response.data && Array.isArray(response.data.leaves)) return response.data.leaves;
+        if (Array.isArray(response.items)) return response.items;
+        if (response.data && Array.isArray(response.data.items)) return response.data.items;
+        return response.data ?? response;
+      } catch (error) {
+        console.warn("Gagal mengambil data pengajuan izin siswa:", error);
+        return [];
+      }
+    },
+    staleTime: 30 * 1000,
+  });
+}
+
+/**
+ * Hook untuk mengambil detail 1 pengajuan izin siswa untuk pelatih
+ * GET {{baseUrl}}{{apiBasePath}}/pwa/coach/student-leaves/:id
+ */
+export function useCoachStudentLeaveDetail(id: string | number | null | undefined) {
+  return useQuery({
+    queryKey: ["coach", "student-leaves", id],
+    queryFn: async () => {
+      if (!id) return null;
+      try {
+        const response: any = await coachService.getStudentLeaveDetail(id);
+        if (!response) return null;
+        return response.data ?? response;
+      } catch (error) {
+        console.warn(`Gagal mengambil detail izin siswa #${id}:`, error);
+        return null;
+      }
+    },
+    enabled: Boolean(id),
+    staleTime: 30 * 1000,
+  });
+}
+
+/**
+ * Hook mutasi untuk menyetujui pengajuan izin siswa
+ * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/student-leaves/:id/approve
+ */
+export function useApproveStudentLeave() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: string | number | { id: string | number; notes?: string }) => {
+      const id = typeof args === "object" ? args.id : args;
+      const notes = typeof args === "object" ? args.notes : undefined;
+      return await coachService.approveStudentLeave(id, notes);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["coach", "student-leaves"] });
+    },
+  });
+}
+
+/**
+ * Hook mutasi untuk menolak pengajuan izin siswa
+ * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/student-leaves/:id/reject
+ */
+export function useRejectStudentLeave() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: string | number | { id: string | number; reason?: string; notes?: string }) => {
+      const id = typeof args === "object" ? args.id : args;
+      const reason = typeof args === "object" ? (args.reason || args.notes) : undefined;
+      return await coachService.rejectStudentLeave(id, reason);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["coach", "student-leaves"] });
+    },
+  });
+}
+
+/**
+ * Hook untuk mengambil daftar cedera siswa untuk pelatih
+ * GET {{baseUrl}}{{apiBasePath}}/pwa/coach/injuries
+ */
+export function useCoachInjuriesList(params?: Record<string, any>) {
+  return useQuery({
+    queryKey: ["coach", "injuries", params],
+    queryFn: async () => {
+      try {
+        const response: any = await coachService.getInjuries(params);
+        if (!response) return [];
+        if (Array.isArray(response)) return response;
+        if (Array.isArray(response.data)) return response.data;
+        if (response.data && Array.isArray(response.data.data)) return response.data.data;
+        if (Array.isArray(response.injuries)) return response.injuries;
+        return response.data ?? response;
+      } catch (error) {
+        console.warn("Gagal mengambil data laporan cedera pelatih:", error);
+        return [];
+      }
+    },
+    staleTime: 30 * 1000,
+  });
+}
+
+/**
+ * Hook untuk mengambil detail 1 laporan cedera pelatih
+ * GET {{baseUrl}}{{apiBasePath}}/pwa/coach/injuries/:id
+ */
+export function useCoachInjuryDetailView(id: string | number | null | undefined) {
+  return useQuery({
+    queryKey: ["coach", "injuries", id],
+    queryFn: async () => {
+      if (!id) return null;
+      try {
+        const response: any = await coachService.getInjuryDetail(id);
+        if (!response) return null;
+        return response.data ?? response;
+      } catch (error) {
+        console.warn(`Gagal mengambil detail cedera #${id}:`, error);
+        return null;
+      }
+    },
+    enabled: Boolean(id),
+    staleTime: 30 * 1000,
+  });
+}
+
+/**
+ * Hook mutasi untuk menyetujui laporan cedera oleh pelatih
+ * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/injuries/:id/approve
+ */
+export function useCoachApproveInjury() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: string | number | { id: string | number; note?: string; notes?: string }) => {
+      const id = typeof args === "object" ? args.id : args;
+      const note = typeof args === "object" ? (args.note || args.notes) : undefined;
+      return await coachService.approveInjury(id, note);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["coach", "injuries"] });
+      queryClient.invalidateQueries({ queryKey: ["injuries"] });
+    },
+  });
+}
+
+/**
+ * Hook mutasi untuk menolak laporan cedera oleh pelatih
+ * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/injuries/:id/reject
+ */
+export function useCoachRejectInjury() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: string | number | { id: string | number; reason?: string; note?: string; notes?: string }) => {
+      const id = typeof args === "object" ? args.id : args;
+      const reason = typeof args === "object" ? (args.reason || args.note || args.notes) : undefined;
+      return await coachService.rejectInjury(id, reason);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["coach", "injuries"] });
+      queryClient.invalidateQueries({ queryKey: ["injuries"] });
+    },
+  });
+}
+
+

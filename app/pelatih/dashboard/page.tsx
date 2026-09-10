@@ -19,7 +19,8 @@ import {
   ChevronRight, 
   BadgeCheck, 
   ShieldCheck, 
-  Pencil
+  Pencil,
+  Loader2
 } from "lucide-react";
 import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
 import { useSessionMaterial } from "@/lib/api/materials/use-materials";
@@ -30,6 +31,7 @@ import { toast } from "sonner";
 import {
   useCoachProfile,
   useStaffOrCoachProfile,
+  useCoachStudentLeaves,
   formatCoachTeams,
   formatKelompokUsia,
 } from "@/lib/api/coach/use-coach";
@@ -116,6 +118,26 @@ export default function TeacherDashboardPage() {
   const schedules = closestDate 
     ? (rawSchedules as any[]).filter(sch => sch.session_date === closestDate) 
     : [];
+
+  // Ambil data izin siswa untuk dashboard
+  const { data: rawStudentLeaves, isLoading: isStudentLeavesLoading } = useCoachStudentLeaves();
+
+  const studentLeaves = useMemo(() => {
+    if (!rawStudentLeaves) return [];
+    const list = Array.isArray(rawStudentLeaves)
+      ? rawStudentLeaves
+      : Array.isArray((rawStudentLeaves as any)?.data)
+      ? (rawStudentLeaves as any).data
+      : [];
+    return list;
+  }, [rawStudentLeaves]);
+
+  const pendingLeavesCount = useMemo(() => {
+    return studentLeaves.filter((l: any) => {
+      const s = String(l.status || "").toLowerCase().trim();
+      return !["approved", "disetujui", "accepted", "rejected", "ditolak"].includes(s);
+    }).length;
+  }, [studentLeaves]);
 
   // Teks judul untuk UI
   const isToday = closestDate === todayDate;
@@ -280,8 +302,13 @@ export default function TeacherDashboardPage() {
               <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_attendance")}</span>
             </button>
             <button className="flex flex-col items-center group cursor-pointer" onClick={() => router.push("/pelatih/izin")}>
-              <div className="w-12 h-12 rounded-2xl bg-orange-50 flex items-center justify-center text-orange-500 mb-2 group-hover:bg-orange-100 transition-colors">
+              <div className="w-12 h-12 rounded-2xl bg-orange-50 flex items-center justify-center text-orange-500 mb-2 group-hover:bg-orange-100 transition-colors relative">
                 <FileText className="w-5 h-5" />
+                {pendingLeavesCount > 0 && (
+                  <span className="absolute -top-1 -right-1 w-5 h-5 bg-amber-500 text-white rounded-full text-[10px] font-bold flex items-center justify-center border-2 border-white shadow-xs">
+                    {pendingLeavesCount > 9 ? "9+" : pendingLeavesCount}
+                  </span>
+                )}
               </div>
               <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_permit")}</span>
             </button>
@@ -464,16 +491,68 @@ export default function TeacherDashboardPage() {
             <button className="text-[11px] font-bold text-blue-600 hover:text-blue-800" onClick={() => router.push('/pelatih/izin')}>{t("dash_see_all")}</button>
           </div>
           <div className="space-y-3">
-            <div className="bg-gradient-to-r from-emerald-50 to-white rounded-[24px] p-4 border border-emerald-100 shadow-sm relative cursor-pointer" onClick={() => router.push('/pelatih/izin')}>
-              <span className="absolute top-4 right-4 bg-emerald-500 text-white text-[9px] font-bold px-2 py-1 rounded-md uppercase tracking-wider shadow-sm">
-                {t("coach_dash_approved")}
-              </span>
-              <h3 className="text-[13px] font-bold text-slate-800 mb-1">Andi Pratama (KU-15)</h3>
-              <p className="text-[11px] text-slate-600 mb-2.5 pr-16 leading-relaxed">Demam tinggi dan dianjurkan istirahat oleh dokter klinik.</p>
-              <p className="text-[10px] font-medium text-slate-400 flex items-center">
-                <CalendarDays className="w-3 h-3 mr-1.5 text-emerald-500" /> 28 Apr - 29 Apr 2026
-              </p>
-            </div>
+            {isStudentLeavesLoading ? (
+              <div className="bg-white rounded-[24px] p-5 border border-slate-100 flex items-center justify-center space-x-2 text-slate-400">
+                <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
+                <span className="text-xs font-medium">Memuat pengajuan izin siswa...</span>
+              </div>
+            ) : studentLeaves.length > 0 ? (
+              studentLeaves.slice(0, 2).map((item: any) => {
+                const s = item.student || item.user || {};
+                const name = s.user?.name || s.name || s.full_name || item.student_name || item.name || "Siswa";
+                const sq = item.squad || s.squad || {};
+                const squadName = sq.name || sq.nama || s.age_category || item.squad_name || item.ku || (item.squad_id ? `KU-${item.squad_id}` : "");
+                const rawStatus = String(item.status || "").toLowerCase().trim();
+                const isApproved = ["approved", "disetujui", "accepted"].includes(rawStatus);
+                const isRejected = ["rejected", "ditolak", "declined"].includes(rawStatus);
+                const isPending = !isApproved && !isRejected;
+
+                let dateText = "";
+                if (item.start_date && item.end_date) {
+                  dateText = `${new Date(item.start_date).toLocaleDateString("id-ID", { day: "numeric", month: "short" })} - ${new Date(item.end_date).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`;
+                } else if (item.date) {
+                  dateText = String(item.date);
+                } else if (item.created_at) {
+                  dateText = new Date(item.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+                }
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`bg-white rounded-[24px] p-4 border shadow-sm relative cursor-pointer transition-all hover:shadow-md ${
+                      isPending ? "border-amber-200" : isApproved ? "border-emerald-100" : "border-rose-100"
+                    }`}
+                    onClick={() => router.push('/pelatih/izin')}
+                  >
+                    <span
+                      className={`absolute top-4 right-4 text-white text-[9px] font-bold px-2 py-1 rounded-md uppercase tracking-wider shadow-sm ${
+                        isPending ? "bg-amber-500" : isApproved ? "bg-emerald-500" : "bg-rose-500"
+                      }`}
+                    >
+                      {isPending ? "Menunggu" : isApproved ? t("coach_dash_approved") || "Disetujui" : "Ditolak"}
+                    </span>
+                    <h3 className="text-[13px] font-bold text-slate-800 mb-1">
+                      {name} {squadName ? `(${squadName})` : ""}
+                    </h3>
+                    <p className="text-[11px] text-slate-600 mb-2.5 pr-20 leading-relaxed line-clamp-2">
+                      {item.reason || item.notes || item.keterangan || "Pengajuan izin tidak ada keterangan."}
+                    </p>
+                    <p className="text-[10px] font-medium text-slate-400 flex items-center">
+                      <CalendarDays className={`w-3 h-3 mr-1.5 ${isPending ? "text-amber-500" : isApproved ? "text-emerald-500" : "text-rose-500"}`} /> {dateText || "Hari ini"}
+                    </p>
+                  </div>
+                );
+              })
+            ) : (
+              <div
+                className="bg-white rounded-[24px] p-5 border border-dashed border-slate-200 text-center cursor-pointer hover:border-blue-200 transition-all"
+                onClick={() => router.push('/pelatih/izin')}
+              >
+                <FileText className="w-6 h-6 text-slate-300 mx-auto mb-1.5" />
+                <p className="text-xs font-semibold text-slate-500">Belum ada riwayat izin siswa</p>
+                <p className="text-[10px] text-slate-400 mt-0.5">Ketuk untuk membuka pusat perizinan</p>
+              </div>
+            )}
           </div>
         </div>
 

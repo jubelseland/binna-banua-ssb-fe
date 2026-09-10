@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
@@ -11,10 +11,22 @@ import {
   AlertTriangle,
   FileText,
   CalendarDays,
-  User,
-  Filter
+  Filter,
+  Loader2,
+  RefreshCw,
+  Search,
+  X,
+  ExternalLink,
+  Eye,
 } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
+import { getApiBaseUrl } from "@/lib/auth/config";
+import {
+  useCoachStudentLeaves,
+  useCoachStudentLeaveDetail,
+  useApproveStudentLeave,
+  useRejectStudentLeave,
+} from "@/lib/api/coach/use-coach";
 
 type IzinStatus = "pending" | "disetujui" | "ditolak";
 
@@ -27,118 +39,495 @@ interface IzinRequest {
   reason: string;
   date: string;
   status: IzinStatus;
+  documentUrl?: string | null;
+}
+
+function parseLeaveItem(item: any): IzinRequest {
+  const student = item.student || item.user || {};
+  const studentUser = student.user || {};
+  const studentName =
+    studentUser.name ||
+    student.name ||
+    student.full_name ||
+    student.nama ||
+    item.student_name ||
+    item.student_full_name ||
+    item.name ||
+    item.title ||
+    "Siswa";
+
+  const squad = item.squad || student.squad || {};
+  const squadName =
+    squad.name ||
+    squad.nama ||
+    student.age_category ||
+    student.ku ||
+    item.squad_name ||
+    item.age_category ||
+    item.ku ||
+    (item.squad_id ? `KU-${item.squad_id}` : "-");
+
+  const rawType = String(item.type || item.leave_type || item.category || "").toLowerCase();
+  const type = rawType.includes("sakit") || rawType.includes("sick") ? "Sakit" : "Izin";
+
+  const rawStatus = String(item.status || "").toLowerCase().trim();
+  let status: IzinStatus = "pending";
+  if (["approved", "disetujui", "accepted", "terima", "approved_by_coach"].includes(rawStatus)) {
+    status = "disetujui";
+  } else if (["rejected", "ditolak", "declined", "rejected_by_coach"].includes(rawStatus)) {
+    status = "ditolak";
+  }
+
+  let dateStr = "";
+  let durationStr = "1 Hari";
+
+  if (item.start_date && item.end_date) {
+    try {
+      const start = new Date(item.start_date);
+      const end = new Date(item.end_date);
+      const diffTime = Math.abs(end.getTime() - start.getTime());
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+      durationStr = `${diffDays} Hari`;
+      dateStr = `${start.toLocaleDateString("id-ID", { day: "numeric", month: "short" })} - ${end.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`;
+    } catch {
+      dateStr = `${item.start_date} - ${item.end_date}`;
+    }
+  } else if (item.date) {
+    dateStr = String(item.date);
+    durationStr = item.duration ? `${item.duration} Hari` : "1 Hari";
+  } else if (item.start_date) {
+    dateStr = String(item.start_date);
+    durationStr = item.duration ? `${item.duration} Hari` : "1 Hari";
+  } else if (item.created_at) {
+    try {
+      dateStr = new Date(item.created_at).toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+    } catch {
+      dateStr = String(item.created_at);
+    }
+  }
+
+  const rawDoc =
+    item.document_url ||
+    item.attachment_url ||
+    item.file_url ||
+    item.attachment ||
+    item.attachment_path ||
+    item.file_path ||
+    item.photo_url ||
+    item.letter_url ||
+    null;
+
+  let documentUrl: string | null = null;
+  if (rawDoc && typeof rawDoc === "string" && rawDoc.trim()) {
+    const trimmed = rawDoc.trim();
+    if (
+      trimmed.startsWith("http://") ||
+      trimmed.startsWith("https://") ||
+      trimmed.startsWith("blob:") ||
+      trimmed.startsWith("data:")
+    ) {
+      documentUrl = trimmed;
+    } else {
+      const baseUrl = getApiBaseUrl();
+      if (trimmed.startsWith("/storage/")) {
+        documentUrl = `${baseUrl}${trimmed}`;
+      } else if (trimmed.startsWith("storage/")) {
+        documentUrl = `${baseUrl}/${trimmed}`;
+      } else if (trimmed.startsWith("/")) {
+        documentUrl = `${baseUrl}/storage${trimmed}`;
+      } else {
+        documentUrl = `${baseUrl}/storage/${trimmed}`;
+      }
+    }
+  }
+
+  return {
+    id: String(item.id),
+    name: studentName,
+    ku: squadName,
+    type,
+    duration: item.duration || durationStr,
+    reason: item.reason || item.notes || item.keterangan || item.description || "Tidak ada keterangan tertulis.",
+    date: dateStr,
+    status,
+    documentUrl,
+  };
+}
+
+function StudentLeaveDetailModal({
+  leaveId,
+  onClose,
+  onApprove,
+  onReject,
+  isBusy,
+}: {
+  leaveId: string;
+  onClose: () => void;
+  onApprove: (id: string, name: string) => Promise<void>;
+  onReject: (id: string, name: string) => Promise<void>;
+  isBusy: boolean;
+}) {
+  const { data: rawDetail, isLoading } = useCoachStudentLeaveDetail(leaveId);
+
+  const detail: IzinRequest | null = useMemo(() => {
+    if (!rawDetail) return null;
+    return parseLeaveItem(rawDetail);
+  }, [rawDetail]);
+
+  const rawItem = rawDetail as any;
+  const student = rawItem?.student || rawItem?.user || {};
+  const nisn = student?.nisn || rawItem?.nisn || null;
+  const parentContact = student?.emergency_contact || student?.parent_phone || student?.phone || null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-100 max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* HEADER MODAL */}
+        <div className="bg-[#0D47A1] text-white px-5 py-4 flex items-center justify-between relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-xl pointer-events-none" />
+          <div className="flex items-center space-x-2.5 relative z-10">
+            <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center border border-white/20">
+              <FileText className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold tracking-tight">Detail Pengajuan Izin</h3>
+              <p className="text-[10px] text-blue-200 font-medium">ID #{leaveId}</p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* CONTENT */}
+        <div className="p-5 overflow-y-auto flex-1 space-y-4 text-slate-700">
+          {isLoading ? (
+            <div className="py-12 flex flex-col items-center justify-center text-slate-400 space-y-2">
+              <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+              <span className="text-xs font-medium">Memuat detail izin dari server...</span>
+            </div>
+          ) : detail ? (
+            <>
+              {/* STATUS & TIPE */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <span
+                    className={`px-3 py-1 rounded-xl text-xs font-bold border ${
+                      detail.type === "Sakit"
+                        ? "bg-orange-50 text-orange-600 border-orange-200"
+                        : "bg-blue-50 text-blue-600 border-blue-200"
+                    }`}
+                  >
+                    {detail.type}
+                  </span>
+                  <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200">
+                    {detail.duration}
+                  </span>
+                </div>
+                <span
+                  className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg border shadow-xs ${
+                    detail.status === "pending"
+                      ? "bg-amber-100 text-amber-700 border-amber-200"
+                      : detail.status === "disetujui"
+                      ? "bg-emerald-100 text-emerald-700 border-emerald-200"
+                      : "bg-rose-100 text-rose-700 border-rose-200"
+                  }`}
+                >
+                  {detail.status === "disetujui" ? "Disetujui" : detail.status === "ditolak" ? "Ditolak" : "Menunggu"}
+                </span>
+              </div>
+
+              {/* SISWA CARD */}
+              <div className="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 flex items-center space-x-3">
+                <div className="w-11 h-11 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-base border border-blue-200 shrink-0">
+                  {detail.name.charAt(0)}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h4 className="text-sm font-bold text-slate-800 truncate">{detail.name}</h4>
+                  <div className="flex items-center space-x-2 text-[11px] text-slate-500 mt-0.5">
+                    <span className="font-semibold text-blue-600">{detail.ku}</span>
+                    {nisn && (
+                      <>
+                        <span>•</span>
+                        <span>NISN: {nisn}</span>
+                      </>
+                    )}
+                  </div>
+                  {parentContact && (
+                    <p className="text-[10px] text-slate-400 mt-0.5">Kontak: {parentContact}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* TANGGAL */}
+              <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-1">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Periode Izin</span>
+                <p className="text-xs font-bold text-slate-800 flex items-center">
+                  <CalendarDays className="w-3.5 h-3.5 mr-1.5 text-blue-600" />
+                  {detail.date}
+                </p>
+              </div>
+
+              {/* ALASAN */}
+              <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-1">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Keterangan / Alasan</span>
+                <p className="text-xs text-slate-700 leading-relaxed font-medium bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                  &quot;{detail.reason}&quot;
+                </p>
+              </div>
+
+              {/* LAMPIRAN BERKAS / FOTO */}
+              {detail.documentUrl ? (
+                <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Bukti Dokumen / Surat</span>
+                    <a
+                      href={detail.documentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-bold text-blue-600 hover:text-blue-800 flex items-center"
+                    >
+                      <span>Buka File</span>
+                      <ExternalLink className="w-3 h-3 ml-1" />
+                    </a>
+                  </div>
+                  <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center p-1">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={detail.documentUrl}
+                      alt="Surat Izin"
+                      className="max-h-56 w-full object-contain rounded-lg cursor-pointer"
+                      onClick={() => window.open(detail.documentUrl!, "_blank")}
+                      onError={(e) => {
+                        (e.target as any).style.display = "none";
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-center">
+                  <p className="text-[11px] text-slate-400 font-medium">Tidak ada berkas lampiran yang diunggah.</p>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="py-8 text-center text-slate-400">
+              <p className="text-xs">Data detail izin tidak ditemukan.</p>
+            </div>
+          )}
+        </div>
+
+        {/* FOOTER ACTIONS */}
+        <div className="p-4 bg-slate-50 border-t border-slate-200/80 flex items-center space-x-2">
+          {detail?.status === "pending" ? (
+            <>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={async () => {
+                  await onReject(detail.id, detail.name);
+                  onClose();
+                }}
+                className="flex-1 py-2.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center space-x-1"
+              >
+                <XCircle className="w-4 h-4" />
+                <span>Tolak</span>
+              </button>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={async () => {
+                  await onApprove(detail.id, detail.name);
+                  onClose();
+                }}
+                className="flex-2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm cursor-pointer disabled:opacity-50 flex items-center justify-center space-x-1.5"
+              >
+                {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                <span>Setujui Izin</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+            >
+              Tutup
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function CoachIzinPage() {
   const router = useRouter();
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<"semua" | IzinStatus>("semua");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedLeaveId, setSelectedLeaveId] = useState<string | null>(null);
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
-  // DUMMY DATA INITIAL STATE
-  const initialIzinRequests: IzinRequest[] = [
-    {
-      id: "iz-1",
-      name: "Andi Pratama",
-      ku: "KU-15",
-      type: "Sakit",
-      duration: "2 Hari",
-      reason: "Sakit demam tinggi, anjuran istirahat dari dokter klinik.",
-      date: "28 Apr - 29 Apr 2026",
-      status: "pending",
-    },
-    {
-      id: "iz-2",
-      name: "Bima Arya",
-      ku: "KU-17",
-      type: "Izin",
-      duration: "1 Hari",
-      reason: "Acara keluarga (pernikahan kakak kandung) di luar kota.",
-      date: "30 Apr 2026",
-      status: "pending",
-    },
-    {
-      id: "iz-3",
-      name: "Kevin Sanjaya",
-      ku: "KU-15",
-      type: "Sakit",
-      duration: "3 Hari",
-      reason: "Cedera engkel saat bermain di sekolah, perlu pemulihan.",
-      date: "25 Apr - 27 Apr 2026",
-      status: "disetujui",
-    },
-    {
-      id: "iz-4",
-      name: "Rizky Ridho",
-      ku: "KU-12",
-      type: "Izin",
-      duration: "4 Hari",
-      reason: "Pulang kampung mengunjungi kakek nenek.",
-      date: "20 Apr - 23 Apr 2026",
-      status: "ditolak",
-    },
-  ];
+  // Ambil data pengajuan izin siswa real dari API (GET /pwa/coach/student-leaves)
+  const { data: rawLeaves, isLoading, refetch, isRefetching } = useCoachStudentLeaves();
+  const approveMutation = useApproveStudentLeave();
+  const rejectMutation = useRejectStudentLeave();
 
-  const [requests, setRequests] = useState<IzinRequest[]>(initialIzinRequests);
+  const requests: IzinRequest[] = useMemo(() => {
+    if (!rawLeaves) return [];
+    const list = Array.isArray(rawLeaves)
+      ? rawLeaves
+      : Array.isArray((rawLeaves as any)?.data)
+      ? (rawLeaves as any).data
+      : [];
 
-  const handleApprove = (id: string, name: string) => {
-    setRequests((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: "disetujui" as IzinStatus } : r))
-    );
-    toast.success(`Pengajuan izin ${name} berhasil disetujui.`);
+    return list.map(parseLeaveItem);
+  }, [rawLeaves]);
+
+  const handleApprove = async (id: string, name: string) => {
+    setProcessingId(id);
+    const toastId = toast.loading(`Menyetujui izin ${name}...`);
+    try {
+      await approveMutation.mutateAsync(id);
+      toast.success(`Pengajuan izin ${name} berhasil disetujui.`, { id: toastId });
+    } catch (err: any) {
+      toast.error(err?.message || `Gagal menyetujui izin ${name}.`, { id: toastId });
+    } finally {
+      setProcessingId(null);
+    }
   };
 
-  const handleReject = (id: string, name: string) => {
-    setRequests((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: "ditolak" as IzinStatus } : r))
-    );
-    toast.error(`Pengajuan izin ${name} ditolak.`);
+  const handleReject = async (id: string, name: string) => {
+    setProcessingId(id);
+    const toastId = toast.loading(`Menolak izin ${name}...`);
+    try {
+      await rejectMutation.mutateAsync({ id, reason: "Ditolak oleh Pelatih" });
+      toast.info(`Pengajuan izin ${name} ditolak.`, { id: toastId });
+    } catch (err: any) {
+      toast.error(err?.message || `Gagal menolak izin ${name}.`, { id: toastId });
+    } finally {
+      setProcessingId(null);
+    }
   };
 
-  const filteredRequests = activeTab === "semua" 
-    ? requests 
-    : requests.filter(req => req.status === activeTab);
+  const filteredRequests = useMemo(() => {
+    let list = requests;
+    if (activeTab !== "semua") {
+      list = list.filter((req) => req.status === activeTab);
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(
+        (req) =>
+          req.name.toLowerCase().includes(q) ||
+          req.ku.toLowerCase().includes(q) ||
+          req.reason.toLowerCase().includes(q) ||
+          req.type.toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [requests, activeTab, searchQuery]);
 
-  const pendingCount = requests.filter(r => r.status === "pending").length;
-  const approvedCount = requests.filter(r => r.status === "disetujui").length;
-  const rejectedCount = requests.filter(r => r.status === "ditolak").length;
+  const pendingCount = useMemo(() => requests.filter((r) => r.status === "pending").length, [requests]);
+  const approvedCount = useMemo(() => requests.filter((r) => r.status === "disetujui").length, [requests]);
+  const rejectedCount = useMemo(() => requests.filter((r) => r.status === "ditolak").length, [requests]);
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
-      
       {/* HEADER TACTICAL DARK */}
       <div className="relative bg-[#0D47A1] px-5 pt-8 pb-16 overflow-hidden shadow-md">
         <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-        
-        <div className="flex items-center space-x-3.5 relative z-10">
-          <button
-            onClick={() => router.push("/pelatih/dashboard")}
-            className="w-10 h-10 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 flex items-center justify-center text-white transition-all shadow-sm cursor-pointer"
-            aria-label="Kembali"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <h1 className="text-xl font-bold text-white tracking-tight">{t("coach_leave_management")}</h1>
-            <p className="text-[11px] text-blue-200 font-medium">{t("coach_leave_desc")}</p>
+
+        <div className="flex items-center justify-between relative z-10">
+          <div className="flex items-center space-x-3.5">
+            <button
+              onClick={() => router.push("/pelatih/dashboard")}
+              className="w-10 h-10 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 flex items-center justify-center text-white transition-all shadow-sm cursor-pointer"
+              aria-label="Kembali"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div>
+              <h1 className="text-xl font-bold text-white tracking-tight">
+                {t("coach_leave_management") || "Persetujuan Izin Siswa"}
+              </h1>
+              <p className="text-[11px] text-blue-200 font-medium">
+                {t("coach_leave_desc") || "Kelola permohonan izin & sakit siswa binaan"}
+              </p>
+            </div>
           </div>
+
+          <button
+            onClick={() => {
+              refetch();
+              toast.info("Memperbarui daftar izin siswa...");
+            }}
+            disabled={isRefetching}
+            className="w-10 h-10 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 flex items-center justify-center text-white transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+            title="Refresh Data"
+          >
+            <RefreshCw className={`w-4 h-4 ${isRefetching ? "animate-spin" : ""}`} />
+          </button>
         </div>
       </div>
 
       {/* SUMMARY STATS (OVERLAPPING HEADER) */}
-      <div className="px-5 -mt-10 relative z-20 mb-6">
+      <div className="px-5 -mt-10 relative z-20 mb-4">
         <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between">
           <div className="flex flex-col items-center flex-1 border-r border-slate-100">
             <span className="text-2xl font-black text-amber-500">{pendingCount}</span>
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">{t("coach_leave_queue")}</span>
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">
+              {t("coach_leave_queue") || "Menunggu"}
+            </span>
           </div>
           <div className="flex flex-col items-center flex-1 border-r border-slate-100">
             <span className="text-2xl font-black text-emerald-500">{approvedCount}</span>
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">{t("coach_leave_approved")}</span>
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">
+              {t("coach_leave_approved") || "Disetujui"}
+            </span>
           </div>
           <div className="flex flex-col items-center flex-1">
             <span className="text-2xl font-black text-rose-500">{rejectedCount}</span>
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">{t("coach_leave_rejected")}</span>
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">
+              {t("coach_leave_rejected") || "Ditolak"}
+            </span>
           </div>
+        </div>
+      </div>
+
+      {/* SEARCH BAR */}
+      <div className="px-5 mb-3">
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari nama siswa, kelompok usia, atau alasan..."
+            className="w-full pl-10 pr-8 py-2.5 bg-white border border-slate-200 rounded-2xl text-xs font-medium text-slate-700 placeholder-slate-400 shadow-xs focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+            >
+              ✕
+            </button>
+          )}
         </div>
       </div>
 
@@ -155,7 +544,17 @@ export default function CoachIzinPage() {
                   : "text-slate-500 hover:text-slate-700"
               }`}
             >
-              {t(`leave_tab_${tab === 'semua' ? 'all' : tab === 'disetujui' ? 'approved' : tab === 'ditolak' ? 'rejected' : tab}`)}
+              {t(
+                `leave_tab_${
+                  tab === "semua"
+                    ? "all"
+                    : tab === "disetujui"
+                    ? "approved"
+                    : tab === "ditolak"
+                    ? "rejected"
+                    : tab
+                }`
+              )}
             </button>
           ))}
         </div>
@@ -163,117 +562,211 @@ export default function CoachIzinPage() {
 
       {/* LIST OF REQUESTS */}
       <div className="px-5 space-y-4">
-        {filteredRequests.map((req) => {
-          const isPending = req.status === "pending";
-          const isApproved = req.status === "disetujui";
-          const isRejected = req.status === "ditolak";
+        {isLoading ? (
+          <div className="space-y-3 py-6 flex flex-col items-center justify-center text-slate-400">
+            <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-2" />
+            <p className="text-xs font-medium">Memuat pengajuan izin siswa...</p>
+          </div>
+        ) : filteredRequests.length > 0 ? (
+          filteredRequests.map((req) => {
+            const isPending = req.status === "pending";
+            const isApproved = req.status === "disetujui";
+            const isRejected = req.status === "ditolak";
+            const isBusy = processingId === req.id;
 
-          // Dynamic styles based on status (Clean & Professional)
-          let borderColor = "border-slate-200";
-          let badgeBg = "bg-slate-100";
-          let badgeText = "text-slate-600";
-          let Icon = AlertTriangle;
+            let borderColor = "border-slate-200";
+            let badgeBg = "bg-slate-100";
+            let badgeText = "text-slate-600";
+            let Icon = AlertTriangle;
 
-          if (isPending) {
-            borderColor = "border-amber-200";
-            badgeBg = "bg-amber-100";
-            badgeText = "text-amber-700";
-            Icon = AlertTriangle;
-          } else if (isApproved) {
-            borderColor = "border-emerald-200";
-            badgeBg = "bg-emerald-100";
-            badgeText = "text-emerald-700";
-            Icon = CheckCircle2;
-          } else if (isRejected) {
-            borderColor = "border-rose-200";
-            badgeBg = "bg-rose-100";
-            badgeText = "text-rose-700";
-            Icon = XCircle;
-          }
+            if (isPending) {
+              borderColor = "border-amber-200";
+              badgeBg = "bg-amber-100";
+              badgeText = "text-amber-700";
+              Icon = AlertTriangle;
+            } else if (isApproved) {
+              borderColor = "border-emerald-200";
+              badgeBg = "bg-emerald-100";
+              badgeText = "text-emerald-700";
+              Icon = CheckCircle2;
+            } else if (isRejected) {
+              borderColor = "border-rose-200";
+              badgeBg = "bg-rose-100";
+              badgeText = "text-rose-700";
+              Icon = XCircle;
+            }
 
-          return (
-            <div key={req.id} className={`bg-white rounded-[24px] p-4 border ${borderColor} shadow-sm relative overflow-hidden transition-all hover:shadow-md group`}>
-              {/* Subtle status indicator edge */}
-              <div className={`absolute left-0 top-0 bottom-0 w-1 ${
-                isPending ? "bg-amber-400" : isApproved ? "bg-emerald-400" : "bg-rose-400"
-              }`} />
+            return (
+              <div
+                key={req.id}
+                onClick={() => setSelectedLeaveId(req.id)}
+                className={`bg-white rounded-[24px] p-4 border ${borderColor} shadow-sm relative overflow-hidden transition-all hover:shadow-md cursor-pointer group`}
+              >
+                {/* Status bar */}
+                <div
+                  className={`absolute left-0 top-0 bottom-0 w-1 ${
+                    isPending ? "bg-amber-400" : isApproved ? "bg-emerald-400" : "bg-rose-400"
+                  }`}
+                />
 
-              <div className="flex justify-between items-start mb-3 pl-2">
-                <div className="flex items-center space-x-3">
-                  <div className={`w-10 h-10 rounded-[14px] flex items-center justify-center ${
-                    isPending ? "bg-amber-50 text-amber-500" : isApproved ? "bg-emerald-50 text-emerald-500" : "bg-rose-50 text-rose-500"
-                  }`}>
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-[14px] font-bold text-slate-800 flex items-center">
-                      {req.name} 
-                      <span className="ml-2 bg-slate-100 text-slate-500 text-[9px] font-bold px-2 py-0.5 rounded-full border border-slate-200">
-                        {req.ku}
-                      </span>
-                    </h3>
-                    <div className="flex items-center space-x-2 mt-0.5 text-[11px] font-medium text-slate-500">
-                      <span className={`px-2 py-0.5 rounded-md ${req.type === 'Sakit' ? 'bg-orange-50 text-orange-600 border border-orange-100' : 'bg-blue-50 text-blue-600 border border-blue-100'}`}>
-                        {req.type === 'Sakit' ? t("leave_type_sick") : t("leave_type_permit")}
-                      </span>
-                      <span>•</span>
-                      <span>{req.duration.split(" ")[0]} {t("leave_days")}</span>
+                <div className="flex justify-between items-start mb-3 pl-2">
+                  <div className="flex items-center space-x-3">
+                    <div
+                      className={`w-10 h-10 rounded-[14px] flex items-center justify-center ${
+                        isPending
+                          ? "bg-amber-50 text-amber-500"
+                          : isApproved
+                          ? "bg-emerald-50 text-emerald-500"
+                          : "bg-rose-50 text-rose-500"
+                      }`}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-[14px] font-bold text-slate-800 flex items-center">
+                        {req.name}
+                        <span className="ml-2 bg-slate-100 text-slate-500 text-[9px] font-bold px-2 py-0.5 rounded-full border border-slate-200">
+                          {req.ku}
+                        </span>
+                      </h3>
+                      <div className="flex items-center space-x-2 mt-0.5 text-[11px] font-medium text-slate-500">
+                        <span
+                          className={`px-2 py-0.5 rounded-md ${
+                            req.type === "Sakit"
+                              ? "bg-orange-50 text-orange-600 border border-orange-100"
+                              : "bg-blue-50 text-blue-600 border border-blue-100"
+                          }`}
+                        >
+                          {req.type === "Sakit"
+                            ? t("leave_type_sick") || "Sakit"
+                            : t("leave_type_permit") || "Izin"}
+                        </span>
+                        <span>•</span>
+                        <span>
+                          {req.duration.split(" ")[0]} {t("leave_days") || "Hari"}
+                        </span>
+                      </div>
                     </div>
                   </div>
+                  <span
+                    className={`${badgeBg} ${badgeText} text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg border border-white/50 shadow-sm`}
+                  >
+                    {t(
+                      `leave_status_${
+                        req.status === "disetujui"
+                          ? "approved"
+                          : req.status === "ditolak"
+                          ? "rejected"
+                          : "pending"
+                      }`
+                    )}
+                  </span>
                 </div>
-                <span className={`${badgeBg} ${badgeText} text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg border border-white/50 shadow-sm`}>
-                  {t(`leave_status_${req.status === 'disetujui' ? 'approved' : req.status === 'ditolak' ? 'rejected' : 'pending'}`)}
-                </span>
+
+                <div className="pl-2 pr-1 mb-3">
+                  <p className="text-[12px] text-slate-600 leading-relaxed font-medium bg-slate-50 p-3 rounded-2xl border border-slate-100 line-clamp-2">
+                    &quot;{req.reason}&quot;
+                  </p>
+                  <div className="flex items-center text-[10px] font-semibold text-slate-400 mt-2.5 ml-1">
+                    <CalendarDays className="w-3.5 h-3.5 mr-1.5 text-slate-300" /> {req.date}
+                  </div>
+                </div>
+
+                {isPending ? (
+                  <div className="pl-2 flex items-center space-x-2 pt-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedLeaveId(req.id);
+                      }}
+                      className="flex-1 bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-600 text-[12px] font-bold py-2.5 rounded-xl transition-colors flex items-center justify-center space-x-1.5 cursor-pointer"
+                    >
+                      <Eye className="w-4 h-4 text-slate-400" />
+                      <span>Detail</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleApprove(req.id, req.name);
+                      }}
+                      className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-bold py-2.5 rounded-xl transition-colors shadow-sm shadow-blue-600/20 cursor-pointer active:scale-95 disabled:opacity-50 flex items-center justify-center space-x-1.5"
+                    >
+                      {isBusy ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <span>{t("coach_leave_approve") || "Setujui"}</span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleReject(req.id, req.name);
+                      }}
+                      className="w-11 h-11 bg-rose-50 hover:bg-rose-100 border border-rose-100 rounded-xl flex items-center justify-center text-rose-600 transition-colors shrink-0 cursor-pointer active:scale-95 disabled:opacity-50"
+                      title={t("coach_leave_reject") || "Tolak Izin"}
+                    >
+                      <XCircle className="w-5 h-5" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="pl-2 pt-2.5 border-t border-slate-100 flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedLeaveId(req.id);
+                      }}
+                      className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center space-x-1 py-1 px-2.5 rounded-lg hover:bg-blue-50 transition-colors cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Lihat Detail</span>
+                    </button>
+                  </div>
+                )}
               </div>
-
-              <div className="pl-2 pr-1 mb-4">
-                <p className="text-[12px] text-slate-600 leading-relaxed font-medium bg-slate-50 p-3 rounded-2xl border border-slate-100">
-                  &quot;{req.reason}&quot;
-                </p>
-                <div className="flex items-center text-[10px] font-semibold text-slate-400 mt-2.5 ml-1">
-                  <CalendarDays className="w-3.5 h-3.5 mr-1.5 text-slate-300" /> {req.date}
-                </div>
-              </div>
-
-              {isPending && (
-                <div className="pl-2 flex items-center space-x-2 pt-3 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => toast.info(`Dokumen lampiran izin ${req.name} sedang dibuka.`)}
-                    className="flex-1 bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-600 text-[12px] font-bold py-2.5 rounded-xl transition-colors flex items-center justify-center space-x-1.5 cursor-pointer"
-                  >
-                    <FileText className="w-4 h-4 text-slate-400" />
-                    <span>{t("coach_leave_view_doc")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleApprove(req.id, req.name)}
-                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-bold py-2.5 rounded-xl transition-colors shadow-sm shadow-blue-600/20 cursor-pointer active:scale-95"
-                  >
-                    {t("coach_leave_approve")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleReject(req.id, req.name)}
-                    className="w-11 h-11 bg-rose-50 hover:bg-rose-100 border border-rose-100 rounded-xl flex items-center justify-center text-rose-600 transition-colors shrink-0 cursor-pointer active:scale-95"
-                    title={t("coach_leave_reject")}
-                  >
-                    <XCircle className="w-5 h-5" />
-                  </button>
-                </div>
-              )}
-            </div>
-          );
-        })}
-
-        {filteredRequests.length === 0 && (
-          <div className="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center text-center">
+            );
+          })
+        ) : (
+          <div className="bg-white border border-dashed border-slate-200 rounded-3xl p-8 flex flex-col items-center justify-center text-center shadow-xs">
             <Filter className="w-10 h-10 text-slate-300 mb-3" />
-            <h4 className="text-[13px] font-bold text-slate-600">{t("coach_leave_empty_title")}</h4>
-            <p className="text-[11px] text-slate-400 mt-1">{t("coach_leave_empty_desc")} &quot;{t(`leave_tab_${activeTab === 'semua' ? 'all' : activeTab === 'disetujui' ? 'approved' : activeTab === 'ditolak' ? 'rejected' : activeTab}`)}&quot;</p>
+            <h4 className="text-[13px] font-bold text-slate-600">
+              {t("coach_leave_empty_title") || "Tidak Ada Pengajuan"}
+            </h4>
+            <p className="text-[11px] text-slate-400 mt-1">
+              {t("coach_leave_empty_desc") || "Belum ada pengajuan izin dalam kategori"}{" "}
+              &quot;
+              {t(
+                `leave_tab_${
+                  activeTab === "semua"
+                    ? "all"
+                    : activeTab === "disetujui"
+                    ? "approved"
+                    : activeTab === "ditolak"
+                    ? "rejected"
+                    : activeTab
+                }`
+              )}
+              &quot;
+            </p>
           </div>
         )}
       </div>
+
+      {/* DETAIL MODAL */}
+      {selectedLeaveId && (
+        <StudentLeaveDetailModal
+          leaveId={selectedLeaveId}
+          onClose={() => setSelectedLeaveId(null)}
+          onApprove={handleApprove}
+          onReject={handleReject}
+          isBusy={Boolean(processingId)}
+        />
+      )}
 
       <MobileDock />
     </div>
