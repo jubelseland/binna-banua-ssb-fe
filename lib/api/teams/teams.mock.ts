@@ -74,14 +74,26 @@ export function getMockStudentTeam(currentUser?: {
   return studentTeamSchema.parse({
     id: "team-ku15",
     name: "Binna Banua KU-15",
-    age_class: "KU-15",
+    age_class: "U-15",
     description: "Skuad resmi kamu untuk latihan harian dan kompetisi SSB.",
+    is_active: true,
     coach: {
       id: "coach-budi",
       name: "Budi Santosa",
       role: "Pelatih Kepala",
     },
     coach_name: "Budi Santosa",
+    staff: [
+      {
+        id: "coach-budi",
+        profileId: "coach-budi",
+        name: "Budi Santosa",
+        role: "Pelatih Kepala",
+        roleCode: "head",
+        licenseNumber: "DEV-LIC-001",
+        isActive: true,
+      },
+    ],
     players,
   });
 }
