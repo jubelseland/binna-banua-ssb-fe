@@ -10,13 +10,22 @@ import { useTranslation } from "@/store/i18n-store";
 export function MobileDock() {
   const router = useRouter();
   const pathname = usePathname();
-  const role = usePwaUserStore((state) => state.user?.role) ?? "student";
+  const user = usePwaUserStore((state) => state.user);
+  const role = user?.role ?? "student";
   const tabs = getDockTabs(role);
   const { t } = useTranslation();
 
   if (!shouldShowMobileDock(pathname, role)) {
     return null;
   }
+
+  const isStaffOrCoachRole =
+    role === "teacher" ||
+    role === "pelatih" ||
+    role === "employee" ||
+    role === "admin" ||
+    user?.active_actor === "coach" ||
+    user?.active_actor === "employee";
 
   const getLabel = (id: string, defaultLabel: string) => {
     if (id === "beranda") return t("dock_home");
@@ -33,7 +42,7 @@ export function MobileDock() {
         {tabs.map((tab, index) => {
           const Icon = tab.icon;
           const isActive = isDockTabActive(tab, pathname);
-          const isTeacherCenter = role === "teacher" && index === 2;
+          const isTeacherCenter = isStaffOrCoachRole && index === 2;
           const isStudentCenter = role === "student" && index === 2;
 
           return (

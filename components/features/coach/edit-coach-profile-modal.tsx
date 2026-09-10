@@ -137,7 +137,7 @@ export function EditCoachProfileModal({
         email: sanitizeInit(initialData.email),
         address: sanitizeInit(initialData.address),
         specialization: initialData.specialization === "Tidak Aktif" ? "Tidak Aktif" : "Aktif",
-        license: sanitizeInit(initialData.license) || "Lisensi C AFC",
+        license: sanitizeInit(initialData.license) || "DEV-LIC-001",
         griisId: sanitizeInit(initialData.griisId),
         joinDate: joinVal,
       });

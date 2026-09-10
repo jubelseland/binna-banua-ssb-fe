@@ -80,6 +80,50 @@ export const coachService = {
   },
 
   /**
+   * Mengunggah foto profil pelatih (/api/v1/pwa/coach/me/photo).
+   * Method: POST
+   * Body: FormData dengan key 'photo'
+   */
+  uploadPhoto: async (file: File | FormData) => {
+    let body: FormData;
+    if (file instanceof FormData) {
+      body = file;
+    } else {
+      body = new FormData();
+      body.append("photo", file);
+    }
+
+    try {
+      return await fetchApi<any>("/api/v1/pwa/coach/me/photo", {
+        method: "POST",
+        body,
+        headers: { "X-Active-Actor": "coach" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      try {
+        return await fetchApi<any>("/api/v1/coach/me/photo", {
+          method: "POST",
+          body,
+          headers: { "X-Active-Actor": "coach" },
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>("/pwa/coach/me/photo", {
+            method: "POST",
+            body,
+            headers: { "X-Active-Actor": "coach" },
+            requireAuth: true,
+          });
+        } catch {
+          throw err;
+        }
+      }
+    }
+  },
+
+  /**
    * Mengambil daftar skuad yang ditugaskan ke pelatih (/api/v1/pwa/coach/squads).
    */
   getSquads: async () => {

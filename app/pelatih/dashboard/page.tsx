@@ -56,18 +56,22 @@ export default function TeacherDashboardPage() {
   const isEmail = (val?: string) => typeof val === "string" && val.includes("@");
 
   // Ambil field full_name secara spesifik untuk coach dan employee
-  const resolvedFullName =
-    (!isEmail(profile?.full_name) && profile?.full_name ? profile.full_name : null) ||
-    (!isEmail(profile?.employee?.full_name) && profile?.employee?.full_name ? profile.employee.full_name : null) ||
-    (!isEmail(profile?.coach?.full_name) && profile?.coach?.full_name ? profile.coach.full_name : null) ||
-    (!isEmail((user as any)?.full_name) && (user as any)?.full_name ? (user as any).full_name : null) ||
-    (!isEmail((user?.profiles?.coach as any)?.full_name) && (user?.profiles?.coach as any)?.full_name ? (user?.profiles?.coach as any).full_name : null) ||
-    (!isEmail((user?.profiles?.employee as any)?.full_name) && (user?.profiles?.employee as any)?.full_name ? (user?.profiles?.employee as any).full_name : null) ||
-    profile?.full_name ||
-    profile?.employee?.full_name ||
-    (!isEmail(profile?.name) && profile?.name ? profile.name : null) ||
-    (!isEmail(profile?.nama) && profile?.nama ? profile.nama : null) ||
-    (!isEmail(user?.name) && user?.name ? user.name : null);
+  const resolvedFullName = !isStaff
+    ? (!isEmail((user?.profiles?.coach as any)?.full_name) && (user?.profiles?.coach as any)?.full_name ? (user?.profiles?.coach as any).full_name : null) ||
+      (!isEmail((user?.profiles?.coach as any)?.name) && (user?.profiles?.coach as any)?.name ? (user?.profiles?.coach as any).name : null) ||
+      (!isEmail((user?.profiles?.coach as any)?.coach_name) && (user?.profiles?.coach as any)?.coach_name ? (user?.profiles?.coach as any).coach_name : null) ||
+      (!isEmail(profile?.full_name) && profile?.full_name ? profile.full_name : null) ||
+      (!isEmail(profile?.name) && profile?.name ? profile.name : null) ||
+      (!isEmail(profile?.coach?.full_name) && profile?.coach?.full_name ? profile.coach.full_name : null) ||
+      (!isEmail(profile?.coach?.name) && profile?.coach?.name ? profile.coach.name : null) ||
+      (!isEmail(user?.name) && user?.name ? user.name : null) ||
+      (!isEmail((user?.profiles?.coach as any)?.employee?.full_name) && (user?.profiles?.coach as any)?.employee?.full_name ? (user?.profiles?.coach as any).employee.full_name : null) ||
+      (!isEmail(profile?.employee?.full_name) && profile?.employee?.full_name ? profile.employee.full_name : null)
+    : (!isEmail(profile?.full_name) && profile?.full_name ? profile.full_name : null) ||
+      (!isEmail(profile?.employee?.full_name) && profile?.employee?.full_name ? profile.employee.full_name : null) ||
+      (!isEmail((user?.profiles?.employee as any)?.full_name) && (user?.profiles?.employee as any)?.full_name ? (user?.profiles?.employee as any).full_name : null) ||
+      (!isEmail(profile?.name) && profile?.name ? profile.name : null) ||
+      (!isEmail(user?.name) && user?.name ? user.name : null);
 
   const cleanFallback = (str?: string) => {
     if (!str) return isStaff ? "Staff SSB" : "Pelatih SSB";

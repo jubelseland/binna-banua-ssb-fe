@@ -488,9 +488,10 @@ export default function CoachMateriPage() {
             : sch.location?.name || sch.field || sch.venue;
 
         const coach =
-          sch.coach_profile?.employee?.full_name ||
           sch.coach_profile?.full_name ||
           sch.coach_profile?.name ||
+          sch.coach_profile?.coach_name ||
+          sch.coach_profile?.employee?.full_name ||
           sch.coach_profile?.user?.name ||
           sch.coach?.name ||
           sch.coach?.full_name ||
@@ -763,8 +764,10 @@ export default function CoachMateriPage() {
               "-",
             coach:
               selectedMaterial.coach ||
-              selectedMaterial.session?.coach_profile?.employee?.full_name ||
+              selectedMaterial.session?.coach_profile?.full_name ||
               selectedMaterial.session?.coach_profile?.name ||
+              selectedMaterial.session?.coach_profile?.coach_name ||
+              selectedMaterial.session?.coach_profile?.employee?.full_name ||
               selectedMaterial.session?.coach?.name ||
               currentCoachName,
             ku:

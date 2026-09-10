@@ -41,8 +41,10 @@ interface Student {
 
 export interface SquadItem {
   id: string;
-  ku: string; // "U 7" | "U 10" | "U 12" | "U 13" | "U 15" | "U 17"
-  teamName: string; // "Tim Pagi", "Tim Sore", "Tim Utama", etc.
+  ku: string; 
+  age_class_id?: string | number;
+  ageClassId?: string | number;
+  teamName: string; 
   shortName: string;
   name: string;
   ageCategory: string;

@@ -83,17 +83,17 @@ function extractProfileData(response: any): Record<string, any> | null {
   }
 
   // Handle nested coach/employee wrappers jika ada
-  if ("coach" in target && target.coach && typeof target.coach === "object") {
-    target = { ...target, ...target.coach };
-  }
-  if ("employee" in target && target.employee && typeof target.employee === "object") {
-    target = { ...target, ...target.employee };
-  }
+  const coachWrapper =
+    "coach" in target && target.coach && typeof target.coach === "object" ? target.coach : {};
+  const employeeWrapper =
+    "employee" in target && target.employee && typeof target.employee === "object" ? target.employee : {};
 
   // Struktur resmi CoachProfileResource dari Bruno:
   // { id, license_number, coaching_notes, photo_path, teams, employee: { full_name, phone, address, ... } }
-  const employeeData =
-    target.employee && typeof target.employee === "object" ? target.employee : {};
+  const employeeData = {
+    ...employeeWrapper,
+    ...(target.employee && typeof target.employee === "object" ? target.employee : {}),
+  };
   const userData =
     employeeData.user && typeof employeeData.user === "object"
       ? employeeData.user
@@ -103,38 +103,62 @@ function extractProfileData(response: any): Record<string, any> | null {
 
   const isEmail = (val?: any) => typeof val === "string" && val.includes("@");
 
-  const resolvedFullName =
+  // UTAMAKAN nama Pelatih (Coach), JANGAN ambil nama employee kecuali tidak ada nama coach sama sekali
+  const coachFullNameCandidate =
+    (!isEmail(coachWrapper.full_name) && coachWrapper.full_name ? coachWrapper.full_name : null) ||
     (!isEmail(target.full_name) && target.full_name ? target.full_name : null) ||
+    (!isEmail(target.coach?.full_name) && target.coach?.full_name ? target.coach.full_name : null) ||
+    (!isEmail(coachWrapper.name) && coachWrapper.name ? coachWrapper.name : null) ||
+    (!isEmail(target.name) && target.name ? target.name : null) ||
+    (!isEmail(target.coach?.name) && target.coach?.name ? target.coach.name : null) ||
+    (!isEmail(coachWrapper.coach_name) && coachWrapper.coach_name ? coachWrapper.coach_name : null) ||
+    (!isEmail(target.coach_name) && target.coach_name ? target.coach_name : null) ||
+    (!isEmail(coachWrapper.nama_lengkap) && coachWrapper.nama_lengkap ? coachWrapper.nama_lengkap : null) ||
+    (!isEmail(target.nama_lengkap) && target.nama_lengkap ? target.nama_lengkap : null) ||
+    (!isEmail(coachWrapper.nama) && coachWrapper.nama ? coachWrapper.nama : null) ||
+    (!isEmail(target.nama) && target.nama ? target.nama : null);
+
+  const fallbackEmployeeFullName =
     (!isEmail(employeeData.full_name) && employeeData.full_name ? employeeData.full_name : null) ||
     (!isEmail(target.employee?.full_name) && target.employee?.full_name ? target.employee.full_name : null) ||
-    (!isEmail(target.coach?.full_name) && target.coach?.full_name ? target.coach.full_name : null) ||
     (!isEmail(userData.full_name) && userData.full_name ? userData.full_name : null) ||
-    (!isEmail(target.nama_lengkap) && target.nama_lengkap ? target.nama_lengkap : null) ||
-    (!isEmail(target.name) && target.name ? target.name : null) ||
     (!isEmail(userData.name) && userData.name ? userData.name : null) ||
-    target.full_name ||
     employeeData.full_name ||
+    null;
+
+  const resolvedFullName =
+    coachFullNameCandidate ||
+    fallbackEmployeeFullName ||
     (target.name ? (isEmail(target.name) ? target.name.split("@")[0].replace(/[-_.]/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()) : target.name) : null) ||
     "Pelatih SSB";
 
-  const firstName = resolvedFullName ? resolvedFullName.split(" ")[0] : "Staf";
-  const resolvedNickname = target.nickname || employeeData.nickname || firstName;
+  const firstName = resolvedFullName ? resolvedFullName.split(" ")[0] : "Pelatih";
+  const resolvedNickname =
+    target.nickname ||
+    coachWrapper.nickname ||
+    (coachFullNameCandidate ? coachFullNameCandidate.split(" ")[0] : null) ||
+    employeeData.nickname ||
+    firstName;
 
   return {
     ...userData,
     ...employeeData,
     ...target,
-    name: resolvedFullName || "Staf SSB",
-    full_name: resolvedFullName || "Staf SSB",
+    ...coachWrapper,
+    name: resolvedFullName,
+    full_name: resolvedFullName,
     nickname: resolvedNickname,
-    phone: target.phone || employeeData.phone || userData.phone,
-    address: target.address || employeeData.address,
+    phone: target.phone || coachWrapper.phone || employeeData.phone || userData.phone,
+    address: target.address || coachWrapper.address || employeeData.address,
     birth_date:
       target.birth_date ||
+      coachWrapper.birth_date ||
       employeeData.birth_date ||
       target.birthdate ||
+      coachWrapper.birthdate ||
       employeeData.birthdate ||
       target.date_of_birth ||
+      coachWrapper.date_of_birth ||
       employeeData.date_of_birth ||
       target.dob ||
       employeeData.dob ||
@@ -213,13 +237,35 @@ export function useCoachProfile() {
     queryFn: async () => {
       try {
         const response = await coachService.getProfile();
-        const parsed = extractProfileData(response);
+        let parsed = extractProfileData(response);
 
-        // Update user store global jika ada full_name dari profil API
-        if (parsed?.full_name) {
-          const store = usePwaUserStore.getState();
-          if (store.user && store.user.name !== parsed.full_name) {
-            store.updateUser({ name: parsed.full_name });
+        // Jika response coach/me belum memiliki birth_date atau join_date,
+        // pinjam hanya field tanggal/biodata dari employee profile tanpa mengubah identitas coach
+        const store = usePwaUserStore.getState();
+        const empProfile = store.user?.profiles?.employee;
+        if (empProfile && (!parsed?.birth_date || !parsed?.join_date || !parsed?.birth_place)) {
+          parsed = {
+            ...parsed,
+            birth_date: parsed?.birth_date || empProfile.birth_date || null,
+            join_date: parsed?.join_date || empProfile.join_date || null,
+            birth_place: parsed?.birth_place || empProfile.birth_place || null,
+            gender: parsed?.gender || empProfile.gender || null,
+            religion: parsed?.religion || empProfile.religion || null,
+            phone: parsed?.phone || empProfile.phone || null,
+            address: parsed?.address || empProfile.address || null,
+          };
+        }
+
+        // Update user store global jika ada nama eksplisit dari profil coach
+        const coachName = parsed?.full_name || parsed?.name;
+        const isCoachContext =
+          store.user?.active_actor === "coach" ||
+          store.user?.role === "teacher" ||
+          !store.user?.active_actor ||
+          Boolean(store.user?.profiles?.coach);
+        if (coachName && isCoachContext) {
+          if (store.user && store.user.name !== coachName) {
+            store.updateUser({ name: coachName });
           }
         }
 
@@ -239,6 +285,18 @@ export function useUpdateCoachProfile() {
     mutationFn: (data: Record<string, any> | FormData) => coachService.updateProfile(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["coach", "me"] });
+      queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+    },
+  });
+}
+
+export function useUploadCoachPhoto() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File | FormData) => coachService.uploadPhoto(file),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["coach", "me"] });
+      queryClient.invalidateQueries({ queryKey: ["employee", "me"] });
       queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
     },
   });
@@ -510,7 +568,7 @@ export function useCoachCheckOut() {
 /**
  * Hook untuk mengambil daftar pengajuan izin siswa untuk pelatih (GET /api/v1/pwa/coach/student-leaves).
  */
-export function useCoachStudentLeaves(params?: Record<string, any>) {
+export function useCoachStudentLeaves(params?: Record<string, any>, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ["coach", "student-leaves", params],
     queryFn: async () => {
@@ -532,6 +590,7 @@ export function useCoachStudentLeaves(params?: Record<string, any>) {
         return [];
       }
     },
+    enabled: options?.enabled ?? true,
     staleTime: 30 * 1000,
   });
 }

@@ -47,77 +47,102 @@ export function AdminCancelSessionModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200 select-none">
-      <div className="relative w-full max-w-sm my-auto bg-white rounded-3xl p-5 shadow-2xl border border-slate-100 overflow-hidden animate-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
-              <AlertTriangle className="w-4 h-4" />
+    <div className="fixed inset-0 z-[80] flex justify-center pointer-events-auto select-none">
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+        onClick={onClose}
+      />
+
+      {/* PWA Shell Container: bottom sheet drawer */}
+      <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10">
+        <div
+          className="bg-white w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[90vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Drag Handle Bar */}
+          <div className="w-12 h-1.5 bg-slate-200 hover:bg-slate-300 rounded-full mx-auto mt-3 shrink-0" />
+
+          {/* Header */}
+          <div className="px-5 pt-3.5 pb-3.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center shrink-0 shadow-xs">
+                <AlertTriangle className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
+                  Batalkan Sesi Latihan
+                </h2>
+                <p className="text-xs text-slate-400 font-medium">
+                  Pembatalan sesi latihan terjadwal
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-sm font-extrabold text-slate-900">Batalkan Sesi Latihan</h3>
-              <p className="text-[10px] text-slate-400">Khusus Administrator SSB</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 transition-colors cursor-pointer"
-            aria-label="Tutup"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Current Info */}
-        <div className="bg-rose-50/60 border border-rose-100 rounded-2xl p-3 my-3 text-xs space-y-1">
-          <div className="flex items-center justify-between font-bold text-slate-800">
-            <span>{session.ku}</span>
-            <span className="text-slate-500 font-normal">{session.time}</span>
-          </div>
-          <div className="text-[11px] text-slate-600">
-            {session.dayName}, {session.fullDate} &bull; {session.location}
-          </div>
-        </div>
-
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="space-y-3 text-xs">
-          <div>
-            <label className="font-bold text-slate-700 block mb-1">Alasan Pembatalan</label>
-            <textarea
-              rows={3}
-              required
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="e.g. Hujan badai petir / Lapangan sedang tidak dapat digunakan..."
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-800 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500 resize-none"
-            />
-          </div>
-
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            Status sesi ini akan ditandai sebagai <strong>Dibatalkan</strong> dan akan tertera pada jadwal siswa.
-          </p>
-
-          {/* Buttons */}
-          <div className="pt-2 flex items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-all cursor-pointer"
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              aria-label="Tutup"
             >
-              Kembali
-            </button>
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl transition-all shadow-md cursor-pointer disabled:opacity-60 flex items-center justify-center gap-1.5"
-            >
-              <XCircle className="w-4 h-4" />
-              <span>{isLoading ? "Memproses..." : "Ya, Batalkan"}</span>
+              <X className="w-4 h-4" />
             </button>
           </div>
-        </form>
+
+          {/* Session Summary Card */}
+          <div className="px-5 pt-3 shrink-0">
+            <div className="bg-slate-50 border border-slate-100 rounded-2xl p-3 text-xs space-y-1">
+              <div className="flex items-center justify-between font-bold text-slate-800">
+                <span className="text-slate-900 font-extrabold">{session.ku}</span>
+                <span className="text-slate-600 font-semibold">{session.time}</span>
+              </div>
+              <div className="text-[11px] text-slate-500">
+                {session.dayName}, {session.fullDate} &bull; {session.location}
+              </div>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
+            <div className="overflow-y-auto px-5 py-3.5 space-y-3.5 flex-1 text-xs">
+              <div className="p-3 bg-rose-50 border border-rose-100 rounded-2xl flex items-start space-x-2 text-rose-800">
+                <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                <p className="text-[11px] leading-relaxed">
+                  Status sesi ini akan ditandai sebagai <strong>Dibatalkan</strong> dan akan tertera pada jadwal siswa.
+                </p>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Alasan Pembatalan</label>
+                <textarea
+                  rows={3}
+                  required
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="e.g. Hujan badai petir / Lapangan sedang tidak dapat digunakan..."
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-800 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500 resize-none"
+                />
+              </div>
+            </div>
+
+            {/* Actions Footer */}
+            <div className="p-4 border-t border-slate-100 bg-white flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-all cursor-pointer text-xs"
+              >
+                Kembali
+              </button>
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl transition-all shadow-md cursor-pointer disabled:opacity-60 text-xs inline-flex items-center justify-center space-x-1.5"
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>{isLoading ? "Membatalkan..." : "Ya, Batalkan"}</span>
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   );

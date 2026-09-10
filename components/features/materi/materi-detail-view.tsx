@@ -195,7 +195,7 @@ export function MateriDetailView({
               <span>{session.location}</span>
             </div>
           )}
-          {session.coach && (
+          {session.coach && session.coach !== "Coach SSB" && session.coach !== "-" && (
             <div className="flex items-center">
               <User className="w-4 h-4 text-amber-500 mr-2 flex-shrink-0" />
               <span>

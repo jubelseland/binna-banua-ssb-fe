@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { fetchApi } from "@/lib/api/core/api";
+import { tokenStore } from "@/lib/auth/token";
+import { getApiBaseUrl } from "@/lib/auth/config";
 
 export interface CreateSessionPayload {
   title?: string;
@@ -145,23 +147,48 @@ export const employeeService = {
     });
   },
 
-  // ==================== 01 - SESSIONS ====================
+  /**
+   * Mengambil daftar sesi / jadwal latihan untuk pegawai / staf
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions?age_class_id={{ageClassId}}&squad_id={{squadId}}
+   */
   getSessions: async (params?: Record<string, any>) => {
     let query = "";
     if (params && Object.keys(params).length > 0) {
       const search = new URLSearchParams();
-      Object.entries(params).forEach(([k, v]) => {
-        if (v !== undefined && v !== null && v !== "") {
-          search.append(k, String(v));
-        }
-      });
+      if (params.age_class_id) search.append("age_class_id", String(params.age_class_id));
+      if (params.squad_id) search.append("squad_id", String(params.squad_id));
       const qs = search.toString();
       if (qs) query = `?${qs}`;
     }
-    return fetchApi<any>(`/api/v1/pwa/employee/sessions${query}`, {
-      method: "GET",
-      requireAuth: true,
-    });
+
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/sessions${query}`, {
+        method: "GET",
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchApi<any>(`/pwa/employee/sessions${query}`, {
+          method: "GET",
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>(`/api/v1/employee/sessions${query}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          throw err;
+        }
+      }
+    }
   },
 
   getTodaySessions: async () => {
@@ -171,22 +198,60 @@ export const employeeService = {
     });
   },
 
-  getFilteredSessions: async (params?: Record<string, any>) => {
+  /**
+   * Mengambil filter sesi latihan pegawai / staf berdasarkan kelompok usia dan regu
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/filters?age_class_id={{ageClassId}}&squad_id={{squadId}}
+   */
+  getFilteredSessions: async (params?: {
+    age_class_id?: string | number;
+    squad_id?: string | number;
+    [key: string]: any;
+  }) => {
     let query = "";
     if (params && Object.keys(params).length > 0) {
       const search = new URLSearchParams();
-      Object.entries(params).forEach(([k, v]) => {
-        if (v !== undefined && v !== null && v !== "") {
-          search.append(k, String(v));
-        }
-      });
+      if (params.age_class_id) search.append("age_class_id", String(params.age_class_id));
+      if (params.squad_id) search.append("squad_id", String(params.squad_id));
       const qs = search.toString();
       if (qs) query = `?${qs}`;
     }
-    return fetchApi<any>(`/api/v1/pwa/employee/sessions/filter${query}`, {
-      method: "GET",
-      requireAuth: true,
-    });
+
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/sessions/filters${query}`, {
+        method: "GET",
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchApi<any>(`/pwa/employee/sessions/filters${query}`, {
+          method: "GET",
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>(`/api/v1/pwa/employee/sessions/filter${query}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          try {
+            return await fetchApi<any>(`/api/v1/employee/sessions/filters${query}`, {
+              method: "GET",
+              headers: { "X-Active-Actor": "employee" },
+              requireAuth: true,
+            });
+          } catch {
+            throw err;
+          }
+        }
+      }
+    }
   },
 
   getSessionDetail: async (id: string | number) => {
@@ -205,26 +270,117 @@ export const employeeService = {
   },
 
   rescheduleSession: async (id: string | number, payload: RescheduleSessionPayload) => {
-    return fetchApi<any>(`/api/v1/pwa/employee/sessions/${id}/reschedule`, {
-      method: "PATCH",
-      body: JSON.stringify(payload),
-      requireAuth: true,
-    });
+    const body = JSON.stringify(payload);
+    try {
+      // 1. Primary: PATCH /api/v1/pwa/employee/sessions/:id/reschedule
+      return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${id}/reschedule`, {
+        method: "PATCH",
+        headers: { "X-Active-Actor": "employee" },
+        body,
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+
+      // 2. Jika 405 Method Not Allowed pada PATCH, coba POST
+      if (err?.status === 405) {
+        try {
+          return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${id}/reschedule`, {
+            method: "POST",
+            headers: { "X-Active-Actor": "employee" },
+            body,
+            requireAuth: true,
+          });
+        } catch (postErr: any) {
+          if (postErr?.status && postErr.status !== 404 && postErr.status !== 405) {
+            throw postErr;
+          }
+        }
+      }
+
+      // 3. Fallback jika 404 pada /api/v1 prefix
+      try {
+        return await fetchApi<any>(`/pwa/employee/sessions/${id}/reschedule`, {
+          method: "PATCH",
+          headers: { "X-Active-Actor": "employee" },
+          body,
+          requireAuth: true,
+        });
+      } catch (fbErr: any) {
+        if (fbErr?.status === 405) {
+          return await fetchApi<any>(`/pwa/employee/sessions/${id}/reschedule`, {
+            method: "POST",
+            headers: { "X-Active-Actor": "employee" },
+            body,
+            requireAuth: true,
+          });
+        }
+        throw err;
+      }
+    }
   },
 
   cancelSession: async (id: string | number, reason?: string) => {
-    return fetchApi<any>(`/api/v1/pwa/employee/sessions/${id}/cancel`, {
-      method: "POST",
-      body: JSON.stringify({ reason: reason || "Dibatalkan oleh Admin" }),
-      requireAuth: true,
-    });
+    const body = JSON.stringify({ reason: reason || "Sesi latihan dibatalkan" });
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${id}/cancel`, {
+        method: "POST",
+        headers: { "X-Active-Actor": "employee" },
+        body,
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchApi<any>(`/pwa/employee/sessions/${id}/cancel`, {
+          method: "POST",
+          headers: { "X-Active-Actor": "employee" },
+          body,
+          requireAuth: true,
+        });
+      } catch {
+        throw err;
+      }
+    }
+  },
+
+  /**
+   * Membuka absensi sesi latihan
+   * POST {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/{{sessionId}}/attendance/open
+   */
+  openAttendance: async (id: string | number) => {
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${id}/attendance/open`, {
+        method: "POST",
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchApi<any>(`/pwa/employee/sessions/${id}/attendance/open`, {
+          method: "POST",
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${id}/open`, {
+          method: "POST",
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      }
+    }
   },
 
   openSession: async (id: string | number) => {
-    return fetchApi<any>(`/api/v1/pwa/employee/sessions/${id}/open`, {
-      method: "POST",
-      requireAuth: true,
-    });
+    return await employeeService.openAttendance(id);
   },
 
   closeSession: async (id: string | number) => {
@@ -232,6 +388,111 @@ export const employeeService = {
       method: "POST",
       requireAuth: true,
     });
+  },
+
+  /**
+   * Mengambil gambar & payload QR presensi siswa serta kode sesi absensi
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/{{sessionId}}/attendance/qr
+   */
+  getAttendanceQr: async (sessionId: string | number) => {
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}/attendance/qr`, {
+        method: "GET",
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      return await fetchApi<any>(`/pwa/employee/sessions/${sessionId}/attendance/qr`, {
+        method: "GET",
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    }
+  },
+
+  /**
+   * Mengunduh gambar QR code presensi sesi latihan dari backend
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/{{sessionId}}/attendance/qr/download
+   */
+  downloadAttendanceQr: async (
+    sessionId: string | number
+  ): Promise<Blob | { url?: string; download_url?: string; qr_image?: string } | null> => {
+    const baseUrl = getApiBaseUrl();
+    const token = tokenStore.get();
+    const primaryUrl = `${baseUrl}/api/v1/pwa/employee/sessions/${sessionId}/attendance/qr/download`;
+
+    const headers: Record<string, string> = {
+      "X-Active-Actor": "employee",
+      Accept: "image/*, application/json, application/octet-stream, */*",
+    };
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+
+    let response = await fetch(primaryUrl, {
+      method: "GET",
+      headers,
+    });
+
+    if (!response.ok && (response.status === 404 || response.status === 405)) {
+      const fallbackUrl = `${baseUrl}/pwa/employee/sessions/${sessionId}/attendance/qr/download`;
+      response = await fetch(fallbackUrl, {
+        method: "GET",
+        headers,
+      });
+    }
+
+    if (!response.ok) {
+      let errMsg = `Gagal mengunduh QR Code (HTTP ${response.status})`;
+      try {
+        const errJson = await response.json();
+        errMsg = errJson.message || errMsg;
+      } catch {
+        // ignore
+      }
+      throw new Error(errMsg);
+    }
+
+    const contentType = response.headers.get("Content-Type") || "";
+    if (contentType.includes("application/json")) {
+      return await response.json();
+    }
+
+    return await response.blob();
+  },
+
+  /**
+   * Menyelesaikan sesi latihan pegawai
+   * POST {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/{{sessionId}}/complete
+   */
+  completeSession: async (id: string | number) => {
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${id}/complete`, {
+        method: "POST",
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchApi<any>(`/pwa/employee/sessions/${id}/complete`, {
+          method: "POST",
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${id}/close`, {
+          method: "POST",
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      }
+    }
   },
 
   generateQr: async (id: string | number) => {
@@ -242,6 +503,159 @@ export const employeeService = {
   },
 
   // ==================== 02 - ATTENDANCE ====================
+  /**
+   * Check-in kehadiran pegawai / staf
+   * POST {{baseUrl}}{{apiBasePath}}/pwa/employee/attendance/check-in
+   */
+  checkInAttendance: async (payload: FormData | Record<string, any>) => {
+    const isFormData = typeof FormData !== "undefined" && payload instanceof FormData;
+    const body = isFormData ? payload : JSON.stringify(payload);
+
+    try {
+      return await fetchApi<any>("/api/v1/pwa/employee/attendance/check-in", {
+        method: "POST",
+        body,
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchApi<any>("/pwa/employee/attendance/check-in", {
+          method: "POST",
+          body,
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>("/api/v1/employee/attendance/check-in", {
+            method: "POST",
+            body,
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          throw err;
+        }
+      }
+    }
+  },
+
+  /**
+   * Check-out kehadiran pegawai / staf
+   * POST {{baseUrl}}{{apiBasePath}}/pwa/employee/attendance/check-out
+   */
+  checkOutAttendance: async (payload: FormData | Record<string, any>) => {
+    const isFormData = typeof FormData !== "undefined" && payload instanceof FormData;
+    const body = isFormData ? payload : JSON.stringify(payload);
+
+    try {
+      return await fetchApi<any>("/api/v1/pwa/employee/attendance/check-out", {
+        method: "POST",
+        body,
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchApi<any>("/pwa/employee/attendance/check-out", {
+          method: "POST",
+          body,
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        throw err;
+      }
+    }
+  },
+
+  /**
+   * Mengambil data presensi hari ini untuk pegawai / staf
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/attendance/today
+   */
+  getTodayAttendance: async () => {
+    try {
+      return await fetchApi<any>("/api/v1/pwa/employee/attendance/today", {
+        method: "GET",
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchApi<any>("/pwa/employee/attendance/today", {
+          method: "GET",
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>("/api/v1/employee/attendance/today", {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          throw err;
+        }
+      }
+    }
+  },
+
+  /**
+   * Mengambil riwayat / daftar presensi pegawai
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/attendance
+   */
+  getAttendanceHistory: async (params?: Record<string, any>) => {
+    let query = "";
+    if (params) {
+      const q = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null) q.append(k, String(v));
+      });
+      const qs = q.toString();
+      if (qs) query = `?${qs}`;
+    }
+
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/attendance${query}`, {
+        method: "GET",
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchApi<any>(`/pwa/employee/attendance${query}`, {
+          method: "GET",
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>(`/api/v1/employee/attendance${query}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          throw err;
+        }
+      }
+    }
+  },
+
   getAttendance: async (sessionId: string | number) => {
     return fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}/attendance`, {
       method: "GET",
@@ -266,19 +680,162 @@ export const employeeService = {
   },
 
   // ==================== 03 - LEAVES (CUTI) ====================
-  getEmployeeLeaves: async () => {
-    return fetchApi<any>(`/api/v1/pwa/employee/leaves`, {
-      method: "GET",
-      requireAuth: true,
-    });
+  /**
+   * Mengambil riwayat pengajuan cuti pegawai / staf
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/leaves
+   */
+  getEmployeeLeaves: async (params?: Record<string, any>) => {
+    let query = "";
+    if (params && Object.keys(params).length > 0) {
+      const search = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") {
+          search.append(k, String(v));
+        }
+      });
+      const qs = search.toString();
+      if (qs) query = `?${qs}`;
+    }
+
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/leaves${query}`, {
+        method: "GET",
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchApi<any>(`/pwa/employee/leaves${query}`, {
+          method: "GET",
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>(`/api/v1/employee/leaves${query}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          throw err;
+        }
+      }
+    }
   },
 
-  createEmployeeLeave: async (payload: EmployeeLeavePayload) => {
-    return fetchApi<any>(`/api/v1/pwa/employee/leaves`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-      requireAuth: true,
-    });
+  /**
+   * Mengambil detail pengajuan cuti pegawai / staf berdasarkan ID
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/leaves/{{employeeLeaveId}}
+   */
+  getEmployeeLeaveDetail: async (id: string | number) => {
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/leaves/${id}`, {
+        method: "GET",
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchApi<any>(`/pwa/employee/leaves/${id}`, {
+          method: "GET",
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>(`/api/v1/employee/leaves/${id}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          throw err;
+        }
+      }
+    }
+  },
+
+  /**
+   * Membatalkan / menghapus pengajuan cuti pegawai (jika status masih pending)
+   * DELETE {{baseUrl}}{{apiBasePath}}/pwa/employee/leaves/{{employeeLeaveId}}
+   */
+  cancelEmployeeLeave: async (id: string | number) => {
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/leaves/${id}`, {
+        method: "DELETE",
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchApi<any>(`/pwa/employee/leaves/${id}`, {
+          method: "DELETE",
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>(`/api/v1/employee/leaves/${id}`, {
+            method: "DELETE",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          throw err;
+        }
+      }
+    }
+  },
+
+  /**
+   * Mengajukan cuti / izin pegawai / staf
+   * POST {{baseUrl}}{{apiBasePath}}/pwa/employee/leaves
+   */
+  createEmployeeLeave: async (payload: EmployeeLeavePayload | FormData | Record<string, any>) => {
+    const isFormData = typeof FormData !== "undefined" && payload instanceof FormData;
+    const body = isFormData ? payload : JSON.stringify(payload);
+
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/leaves`, {
+        method: "POST",
+        body,
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchApi<any>(`/pwa/employee/leaves`, {
+          method: "POST",
+          body,
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>(`/api/v1/employee/leaves`, {
+            method: "POST",
+            body,
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          throw err;
+        }
+      }
+    }
   },
 
   getStudentLeaves: async (params?: Record<string, any>) => {

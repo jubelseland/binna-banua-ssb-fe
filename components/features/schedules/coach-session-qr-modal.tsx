@@ -194,7 +194,7 @@ export function CoachSessionQrModal({
     setFetchError(null);
 
     try {
-      // Contract resmi: GET {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/{{sessionId}}/attendance/qr
+      // Contract resmi: GET {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/{{sessionId}}/attendance/qr
       const res: any = await schedulesService.getAttendanceQr(session.id);
       const rawData = res?.data ?? res;
 
@@ -309,7 +309,7 @@ export function CoachSessionQrModal({
 
     try {
       // 1. Panggil endpoint resmi download QR:
-      // GET {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/{{sessionId}}/attendance/qr/download
+      // GET {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/{{sessionId}}/attendance/qr/download
       const downloadResult = await schedulesService.downloadAttendanceQr(session.id);
 
       if (downloadResult instanceof Blob) {

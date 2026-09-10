@@ -18,6 +18,9 @@ import {
   X,
   ExternalLink,
   Eye,
+  Plus,
+  Briefcase,
+  Trash2,
 } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import { getApiBaseUrl } from "@/lib/auth/config";
@@ -27,6 +30,13 @@ import {
   useApproveStudentLeave,
   useRejectStudentLeave,
 } from "@/lib/api/coach/use-coach";
+import {
+  useEmployeeLeaves,
+  useEmployeeLeaveDetail,
+  useCancelEmployeeLeave,
+} from "@/lib/api/employee/use-employee";
+import { usePwaUserStore } from "@/store/pwa-user-store";
+import { CreateEmployeeLeaveModal } from "@/components/features/employee/create-employee-leave-modal";
 
 type IzinStatus = "pending" | "disetujui" | "ditolak";
 
@@ -150,6 +160,94 @@ function parseLeaveItem(item: any): IzinRequest {
     name: studentName,
     ku: squadName,
     type,
+    duration: item.duration || durationStr,
+    reason: item.reason || item.notes || item.keterangan || item.description || "Tidak ada keterangan tertulis.",
+    date: dateStr,
+    status,
+    documentUrl,
+  };
+}
+
+function parseEmployeeLeaveItem(item: any): IzinRequest {
+  const rawType = String(item.leave_type || item.type || item.category || "Cuti Tahunan");
+  const rawStatus = String(item.status || "").toLowerCase().trim();
+  let status: IzinStatus = "pending";
+  if (["approved", "disetujui", "accepted", "terima"].includes(rawStatus)) {
+    status = "disetujui";
+  } else if (["rejected", "ditolak", "declined"].includes(rawStatus)) {
+    status = "ditolak";
+  }
+
+  let dateStr = "";
+  let durationStr = "1 Hari";
+
+  if (item.start_date && item.end_date) {
+    try {
+      const start = new Date(item.start_date);
+      const end = new Date(item.end_date);
+      const diffTime = Math.abs(end.getTime() - start.getTime());
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+      durationStr = `${diffDays} Hari`;
+      dateStr = `${start.toLocaleDateString("id-ID", { day: "numeric", month: "short" })} - ${end.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`;
+    } catch {
+      dateStr = `${item.start_date} - ${item.end_date}`;
+    }
+  } else if (item.date) {
+    dateStr = String(item.date);
+    durationStr = item.duration ? `${item.duration} Hari` : "1 Hari";
+  } else if (item.start_date) {
+    dateStr = String(item.start_date);
+    durationStr = item.duration ? `${item.duration} Hari` : "1 Hari";
+  } else if (item.created_at) {
+    try {
+      dateStr = new Date(item.created_at).toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+    } catch {
+      dateStr = String(item.created_at);
+    }
+  }
+
+  const rawDoc =
+    item.document_url ||
+    item.attachment_url ||
+    item.file_url ||
+    item.attachment ||
+    item.attachment_path ||
+    item.file_path ||
+    null;
+
+  let documentUrl: string | null = null;
+  if (rawDoc && typeof rawDoc === "string" && rawDoc.trim()) {
+    const trimmed = rawDoc.trim();
+    if (
+      trimmed.startsWith("http://") ||
+      trimmed.startsWith("https://") ||
+      trimmed.startsWith("blob:") ||
+      trimmed.startsWith("data:")
+    ) {
+      documentUrl = trimmed;
+    } else {
+      const baseUrl = getApiBaseUrl();
+      if (trimmed.startsWith("/storage/")) {
+        documentUrl = `${baseUrl}${trimmed}`;
+      } else if (trimmed.startsWith("storage/")) {
+        documentUrl = `${baseUrl}/${trimmed}`;
+      } else if (trimmed.startsWith("/")) {
+        documentUrl = `${baseUrl}/storage${trimmed}`;
+      } else {
+        documentUrl = `${baseUrl}/storage/${trimmed}`;
+      }
+    }
+  }
+
+  return {
+    id: String(item.id || Math.random()),
+    name: "Permohonan Cuti Pegawai",
+    ku: "Pegawai SSB",
+    type: rawType,
     duration: item.duration || durationStr,
     reason: item.reason || item.notes || item.keterangan || item.description || "Tidak ada keterangan tertulis.",
     date: dateStr,
@@ -374,20 +472,239 @@ function StudentLeaveDetailModal({
   );
 }
 
+function EmployeeLeaveDetailModal({
+  leaveId,
+  onClose,
+  onCanceled,
+}: {
+  leaveId: string;
+  onClose: () => void;
+  onCanceled: () => void;
+}) {
+  const { data: rawDetail, isLoading } = useEmployeeLeaveDetail(leaveId);
+  const cancelMutation = useCancelEmployeeLeave();
+  const [isCanceling, setIsCanceling] = useState(false);
+
+  const detail: IzinRequest | null = useMemo(() => {
+    if (!rawDetail) return null;
+    return parseEmployeeLeaveItem(rawDetail);
+  }, [rawDetail]);
+
+  const handleCancel = async () => {
+    if (!confirm("Apakah Anda yakin ingin membatalkan permohonan cuti ini?")) return;
+    setIsCanceling(true);
+    const toastId = toast.loading("Membatalkan pengajuan cuti...");
+    try {
+      await cancelMutation.mutateAsync(leaveId);
+      toast.success("Pengajuan cuti berhasil dibatalkan.", { id: toastId });
+      onCanceled();
+      onClose();
+    } catch (err: any) {
+      toast.error(err?.message || "Gagal membatalkan pengajuan cuti.", { id: toastId });
+    } finally {
+      setIsCanceling(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-100 max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* HEADER MODAL */}
+        <div className="bg-[#0D47A1] text-white px-5 py-4 flex items-center justify-between relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-xl pointer-events-none" />
+          <div className="flex items-center space-x-2.5 relative z-10">
+            <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center border border-white/20">
+              <Briefcase className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold tracking-tight">Detail Pengajuan Cuti Pegawai</h3>
+              <p className="text-[10px] text-blue-200 font-medium">ID #{leaveId}</p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* CONTENT */}
+        <div className="p-5 overflow-y-auto flex-1 space-y-4 text-slate-700">
+          {isLoading ? (
+            <div className="py-12 flex flex-col items-center justify-center text-slate-400 space-y-2">
+              <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+              <span className="text-xs font-medium">Memuat detail cuti dari server...</span>
+            </div>
+          ) : detail ? (
+            <>
+              {/* STATUS & TIPE */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <span className="text-xs font-bold text-slate-800 bg-slate-100 px-3 py-1 rounded-xl border border-slate-200">
+                    {detail.type}
+                  </span>
+                  <span className="text-xs font-semibold text-slate-500 bg-slate-100/70 px-2.5 py-1 rounded-xl">
+                    {detail.duration}
+                  </span>
+                </div>
+                <span
+                  className={`text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-xl border shadow-xs ${
+                    detail.status === "pending"
+                      ? "bg-amber-100 text-amber-800 border-amber-200"
+                      : detail.status === "disetujui"
+                      ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                      : "bg-rose-100 text-rose-800 border-rose-200"
+                  }`}
+                >
+                  {detail.status === "pending"
+                    ? "Menunggu"
+                    : detail.status === "disetujui"
+                    ? "Disetujui"
+                    : "Ditolak"}
+                </span>
+              </div>
+
+              {/* RENTANG WAKTU */}
+              <div className="bg-slate-50 rounded-2xl p-3.5 border border-slate-100 flex items-center space-x-3">
+                <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                  <CalendarDays className="w-4 h-4" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                    Periode Cuti / Izin
+                  </span>
+                  <span className="text-xs font-bold text-slate-800">{detail.date}</span>
+                </div>
+              </div>
+
+              {/* ALASAN / KETERANGAN */}
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Alasan / Keperluan
+                </span>
+                <p className="text-xs text-slate-700 leading-relaxed font-medium bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                  &quot;{detail.reason}&quot;
+                </p>
+              </div>
+
+              {/* LAMPIRAN BERKAS / SURAT */}
+              {detail.documentUrl ? (
+                <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      Bukti Dokumen / Surat
+                    </span>
+                    <a
+                      href={detail.documentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-bold text-blue-600 hover:text-blue-800 flex items-center"
+                    >
+                      <span>Buka File</span>
+                      <ExternalLink className="w-3 h-3 ml-1" />
+                    </a>
+                  </div>
+                  <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center p-1">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={detail.documentUrl}
+                      alt="Lampiran Cuti"
+                      className="max-h-56 w-full object-contain rounded-lg cursor-pointer"
+                      onClick={() => window.open(detail.documentUrl!, "_blank")}
+                      onError={(e) => {
+                        (e.target as any).style.display = "none";
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-center">
+                  <p className="text-[11px] text-slate-400 font-medium">Tidak ada berkas lampiran yang diunggah.</p>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="py-8 text-center text-slate-400">
+              <p className="text-xs">Data detail cuti tidak ditemukan.</p>
+            </div>
+          )}
+        </div>
+
+        {/* FOOTER ACTIONS */}
+        <div className="p-4 bg-slate-50 border-t border-slate-200/80 flex items-center space-x-2">
+          {detail?.status === "pending" && (
+            <button
+              type="button"
+              disabled={isCanceling}
+              onClick={handleCancel}
+              className="flex-1 py-2.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center space-x-1"
+            >
+              {isCanceling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+              <span>Batalkan Pengajuan</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className={`${
+              detail?.status === "pending" ? "flex-1" : "w-full"
+            } py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer`}
+          >
+            Tutup
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function CoachIzinPage() {
   const router = useRouter();
   const { t } = useTranslation();
+  const user = usePwaUserStore((state) => state.user);
+  const isEmployee =
+    user?.active_actor === "employee" ||
+    (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
+
+  // Mode tampilan: "siswa" (pelatih review izin siswa) atau "pegawai" (pegawai ajukan & riwayat cuti)
+  const [viewScope, setViewScope] = useState<"siswa" | "pegawai">(() =>
+    isEmployee ? "pegawai" : "siswa"
+  );
+  const [isCreateLeaveOpen, setIsCreateLeaveOpen] = useState(false);
+
   const [activeTab, setActiveTab] = useState<"semua" | IzinStatus>("semua");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedLeaveId, setSelectedLeaveId] = useState<string | null>(null);
+  const [selectedEmployeeLeaveId, setSelectedEmployeeLeaveId] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   // Ambil data pengajuan izin siswa real dari API (GET /pwa/coach/student-leaves)
-  const { data: rawLeaves, isLoading, refetch, isRefetching } = useCoachStudentLeaves();
+  const {
+    data: rawLeaves,
+    isLoading: isLoadingStudentLeaves,
+    refetch: refetchStudentLeaves,
+    isRefetching: isRefetchingStudentLeaves,
+  } = useCoachStudentLeaves(undefined, { enabled: viewScope === "siswa" });
+
+  // Ambil data cuti/izin pegawai real dari API (GET /pwa/employee/leaves)
+  const {
+    data: rawEmployeeLeaves,
+    isLoading: isLoadingEmpLeaves,
+    refetch: refetchEmpLeaves,
+    isRefetching: isRefetchingEmpLeaves,
+  } = useEmployeeLeaves(undefined, { enabled: viewScope === "pegawai" });
+
   const approveMutation = useApproveStudentLeave();
   const rejectMutation = useRejectStudentLeave();
 
-  const requests: IzinRequest[] = useMemo(() => {
+  const studentRequests: IzinRequest[] = useMemo(() => {
     if (!rawLeaves) return [];
     const list = Array.isArray(rawLeaves)
       ? rawLeaves
@@ -397,6 +714,31 @@ export default function CoachIzinPage() {
 
     return list.map(parseLeaveItem);
   }, [rawLeaves]);
+
+  const employeeRequests: IzinRequest[] = useMemo(() => {
+    if (!rawEmployeeLeaves) return [];
+    const list = Array.isArray(rawEmployeeLeaves)
+      ? rawEmployeeLeaves
+      : Array.isArray((rawEmployeeLeaves as any)?.data)
+      ? (rawEmployeeLeaves as any).data
+      : [];
+
+    return list.map(parseEmployeeLeaveItem);
+  }, [rawEmployeeLeaves]);
+
+  const currentRequests = viewScope === "siswa" ? studentRequests : employeeRequests;
+  const isLoading = viewScope === "siswa" ? isLoadingStudentLeaves : isLoadingEmpLeaves;
+  const isRefetching = viewScope === "siswa" ? isRefetchingStudentLeaves : isRefetchingEmpLeaves;
+
+  const handleRefresh = () => {
+    if (viewScope === "siswa") {
+      refetchStudentLeaves();
+      toast.info("Memperbarui daftar izin siswa...");
+    } else {
+      refetchEmpLeaves();
+      toast.info("Memperbarui daftar cuti pegawai...");
+    }
+  };
 
   const handleApprove = async (id: string, name: string) => {
     setProcessingId(id);
@@ -425,7 +767,7 @@ export default function CoachIzinPage() {
   };
 
   const filteredRequests = useMemo(() => {
-    let list = requests;
+    let list = currentRequests;
     if (activeTab !== "semua") {
       list = list.filter((req) => req.status === activeTab);
     }
@@ -440,11 +782,11 @@ export default function CoachIzinPage() {
       );
     }
     return list;
-  }, [requests, activeTab, searchQuery]);
+  }, [currentRequests, activeTab, searchQuery]);
 
-  const pendingCount = useMemo(() => requests.filter((r) => r.status === "pending").length, [requests]);
-  const approvedCount = useMemo(() => requests.filter((r) => r.status === "disetujui").length, [requests]);
-  const rejectedCount = useMemo(() => requests.filter((r) => r.status === "ditolak").length, [requests]);
+  const pendingCount = useMemo(() => currentRequests.filter((r) => r.status === "pending").length, [currentRequests]);
+  const approvedCount = useMemo(() => currentRequests.filter((r) => r.status === "disetujui").length, [currentRequests]);
+  const rejectedCount = useMemo(() => currentRequests.filter((r) => r.status === "ditolak").length, [currentRequests]);
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
@@ -455,7 +797,7 @@ export default function CoachIzinPage() {
         <div className="flex items-center justify-between relative z-10">
           <div className="flex items-center space-x-3.5">
             <button
-              onClick={() => router.push("/pelatih/dashboard")}
+              onClick={() => router.push(isEmployee ? "/pelatih/dashboard" : "/pelatih/dashboard")}
               className="w-10 h-10 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 flex items-center justify-center text-white transition-all shadow-sm cursor-pointer"
               aria-label="Kembali"
             >
@@ -463,24 +805,75 @@ export default function CoachIzinPage() {
             </button>
             <div>
               <h1 className="text-xl font-bold text-white tracking-tight">
-                {t("coach_leave_management") || "Persetujuan Izin Siswa"}
+                {viewScope === "pegawai"
+                  ? "Cuti & Izin Pegawai"
+                  : t("coach_leave_management") || "Persetujuan Izin Siswa"}
               </h1>
               <p className="text-[11px] text-blue-200 font-medium">
-                {t("coach_leave_desc") || "Kelola permohonan izin & sakit siswa binaan"}
+                {viewScope === "pegawai"
+                  ? "Kelola & ajukan permohonan izin/cuti kerja Anda"
+                  : t("coach_leave_desc") || "Kelola permohonan izin & sakit siswa binaan"}
               </p>
             </div>
           </div>
 
+          <div className="flex items-center space-x-2">
+            {viewScope === "pegawai" && (
+              <button
+                type="button"
+                onClick={() => setIsCreateLeaveOpen(true)}
+                className="h-10 px-3.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs flex items-center space-x-1.5 shadow-md shadow-emerald-900/20 active:scale-95 transition-all cursor-pointer border border-emerald-400/50"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Ajukan</span>
+              </button>
+            )}
+
+            <button
+              onClick={handleRefresh}
+              disabled={isRefetching}
+              className="w-10 h-10 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 flex items-center justify-center text-white transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+              title="Refresh Data"
+            >
+              <RefreshCw className={`w-4 h-4 ${isRefetching ? "animate-spin" : ""}`} />
+            </button>
+          </div>
+        </div>
+
+        {/* TOGGLE SCOPE PILL (IZIN SISWA VS CUTI PEGAWAI) */}
+        <div className="relative z-10 mt-5 flex p-1 bg-black/25 backdrop-blur-md rounded-2xl border border-white/15">
           <button
-            onClick={() => {
-              refetch();
-              toast.info("Memperbarui daftar izin siswa...");
-            }}
-            disabled={isRefetching}
-            className="w-10 h-10 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 flex items-center justify-center text-white transition-all cursor-pointer active:scale-95 disabled:opacity-50"
-            title="Refresh Data"
+            type="button"
+            onClick={() => setViewScope("siswa")}
+            className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center space-x-1.5 cursor-pointer ${
+              viewScope === "siswa"
+                ? "bg-white text-blue-900 shadow-md"
+                : "text-white/80 hover:text-white"
+            }`}
           >
-            <RefreshCw className={`w-4 h-4 ${isRefetching ? "animate-spin" : ""}`} />
+            <span>Izin Siswa</span>
+            {studentRequests.filter((r) => r.status === "pending").length > 0 && (
+              <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.2 rounded-full font-bold">
+                {studentRequests.filter((r) => r.status === "pending").length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewScope("pegawai")}
+            className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center space-x-1.5 cursor-pointer ${
+              viewScope === "pegawai"
+                ? "bg-white text-blue-900 shadow-md"
+                : "text-white/80 hover:text-white"
+            }`}
+          >
+            <Briefcase className="w-3.5 h-3.5" />
+            <span>Cuti Pegawai</span>
+            {employeeRequests.length > 0 && (
+              <span className="bg-blue-600 text-white text-[10px] px-1.5 py-0.2 rounded-full font-bold">
+                {employeeRequests.length}
+              </span>
+            )}
           </button>
         </div>
       </div>
@@ -517,7 +910,11 @@ export default function CoachIzinPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari nama siswa, kelompok usia, atau alasan..."
+            placeholder={
+              viewScope === "pegawai"
+                ? "Cari jenis cuti atau alasan permohonan..."
+                : "Cari nama siswa, kelompok usia, atau alasan..."
+            }
             className="w-full pl-10 pr-8 py-2.5 bg-white border border-slate-200 rounded-2xl text-xs font-medium text-slate-700 placeholder-slate-400 shadow-xs focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
           />
           {searchQuery && (
@@ -565,7 +962,11 @@ export default function CoachIzinPage() {
         {isLoading ? (
           <div className="space-y-3 py-6 flex flex-col items-center justify-center text-slate-400">
             <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-2" />
-            <p className="text-xs font-medium">Memuat pengajuan izin siswa...</p>
+            <p className="text-xs font-medium">
+              {viewScope === "pegawai"
+                ? "Memuat riwayat cuti pegawai..."
+                : "Memuat pengajuan izin siswa..."}
+            </p>
           </div>
         ) : filteredRequests.length > 0 ? (
           filteredRequests.map((req) => {
@@ -599,7 +1000,13 @@ export default function CoachIzinPage() {
             return (
               <div
                 key={req.id}
-                onClick={() => setSelectedLeaveId(req.id)}
+                onClick={() => {
+                  if (viewScope === "siswa") {
+                    setSelectedLeaveId(req.id);
+                  } else {
+                    setSelectedEmployeeLeaveId(req.id);
+                  }
+                }}
                 className={`bg-white rounded-[24px] p-4 border ${borderColor} shadow-sm relative overflow-hidden transition-all hover:shadow-md cursor-pointer group`}
               >
                 {/* Status bar */}
@@ -625,21 +1032,21 @@ export default function CoachIzinPage() {
                     <div>
                       <h3 className="text-[14px] font-bold text-slate-800 flex items-center">
                         {req.name}
-                        <span className="ml-2 bg-slate-100 text-slate-500 text-[9px] font-bold px-2 py-0.5 rounded-full border border-slate-200">
-                          {req.ku}
-                        </span>
+                        {req.ku && (
+                          <span className="ml-2 bg-slate-100 text-slate-500 text-[9px] font-bold px-2 py-0.5 rounded-full border border-slate-200">
+                            {req.ku}
+                          </span>
+                        )}
                       </h3>
                       <div className="flex items-center space-x-2 mt-0.5 text-[11px] font-medium text-slate-500">
                         <span
                           className={`px-2 py-0.5 rounded-md ${
-                            req.type === "Sakit"
+                            req.type.toLowerCase().includes("sakit")
                               ? "bg-orange-50 text-orange-600 border border-orange-100"
                               : "bg-blue-50 text-blue-600 border border-blue-100"
                           }`}
                         >
-                          {req.type === "Sakit"
-                            ? t("leave_type_sick") || "Sakit"
-                            : t("leave_type_permit") || "Izin"}
+                          {req.type}
                         </span>
                         <span>•</span>
                         <span>
@@ -667,59 +1074,96 @@ export default function CoachIzinPage() {
                   <p className="text-[12px] text-slate-600 leading-relaxed font-medium bg-slate-50 p-3 rounded-2xl border border-slate-100 line-clamp-2">
                     &quot;{req.reason}&quot;
                   </p>
-                  <div className="flex items-center text-[10px] font-semibold text-slate-400 mt-2.5 ml-1">
-                    <CalendarDays className="w-3.5 h-3.5 mr-1.5 text-slate-300" /> {req.date}
+                  <div className="flex items-center justify-between mt-2.5 ml-1">
+                    <div className="flex items-center text-[10px] font-semibold text-slate-400">
+                      <CalendarDays className="w-3.5 h-3.5 mr-1.5 text-slate-300" /> {req.date}
+                    </div>
+                    {req.documentUrl && (
+                      <a
+                        href={req.documentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-[11px] font-bold text-blue-600 hover:text-blue-800 flex items-center space-x-1"
+                      >
+                        <span>Lampiran</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
                   </div>
                 </div>
 
-                {isPending ? (
-                  <div className="pl-2 flex items-center space-x-2 pt-3 border-t border-slate-100">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedLeaveId(req.id);
-                      }}
-                      className="flex-1 bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-600 text-[12px] font-bold py-2.5 rounded-xl transition-colors flex items-center justify-center space-x-1.5 cursor-pointer"
-                    >
-                      <Eye className="w-4 h-4 text-slate-400" />
-                      <span>Detail</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleApprove(req.id, req.name);
-                      }}
-                      className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-bold py-2.5 rounded-xl transition-colors shadow-sm shadow-blue-600/20 cursor-pointer active:scale-95 disabled:opacity-50 flex items-center justify-center space-x-1.5"
-                    >
-                      {isBusy ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <span>{t("coach_leave_approve") || "Setujui"}</span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleReject(req.id, req.name);
-                      }}
-                      className="w-11 h-11 bg-rose-50 hover:bg-rose-100 border border-rose-100 rounded-xl flex items-center justify-center text-rose-600 transition-colors shrink-0 cursor-pointer active:scale-95 disabled:opacity-50"
-                      title={t("coach_leave_reject") || "Tolak Izin"}
-                    >
-                      <XCircle className="w-5 h-5" />
-                    </button>
-                  </div>
+                {viewScope === "siswa" ? (
+                  isPending ? (
+                    <div className="pl-2 flex items-center space-x-2 pt-3 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedLeaveId(req.id);
+                        }}
+                        className="flex-1 bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-600 text-[12px] font-bold py-2.5 rounded-xl transition-colors flex items-center justify-center space-x-1.5 cursor-pointer"
+                      >
+                        <Eye className="w-4 h-4 text-slate-400" />
+                        <span>Detail</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleApprove(req.id, req.name);
+                        }}
+                        className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-bold py-2.5 rounded-xl transition-colors shadow-sm shadow-blue-600/20 cursor-pointer active:scale-95 disabled:opacity-50 flex items-center justify-center space-x-1.5"
+                      >
+                        {isBusy ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <span>{t("coach_leave_approve") || "Setujui"}</span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleReject(req.id, req.name);
+                        }}
+                        className="w-11 h-11 bg-rose-50 hover:bg-rose-100 border border-rose-100 rounded-xl flex items-center justify-center text-rose-600 transition-colors shrink-0 cursor-pointer active:scale-95 disabled:opacity-50"
+                        title={t("coach_leave_reject") || "Tolak Izin"}
+                      >
+                        <XCircle className="w-5 h-5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="pl-2 pt-2.5 border-t border-slate-100 flex items-center justify-end">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedLeaveId(req.id);
+                        }}
+                        className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center space-x-1 py-1 px-2.5 rounded-lg hover:bg-blue-50 transition-colors cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Lihat Detail</span>
+                      </button>
+                    </div>
+                  )
                 ) : (
-                  <div className="pl-2 pt-2.5 border-t border-slate-100 flex items-center justify-end">
+                  <div className="pl-2 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                    <span className="font-semibold">
+                      {isPending
+                        ? "Menunggu peninjauan Manajemen"
+                        : isApproved
+                        ? "Disetujui oleh Manajemen"
+                        : "Permohonan Ditolak"}
+                    </span>
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setSelectedLeaveId(req.id);
+                        setSelectedEmployeeLeaveId(req.id);
                       }}
                       className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center space-x-1 py-1 px-2.5 rounded-lg hover:bg-blue-50 transition-colors cursor-pointer"
                     >
@@ -735,29 +1179,28 @@ export default function CoachIzinPage() {
           <div className="bg-white border border-dashed border-slate-200 rounded-3xl p-8 flex flex-col items-center justify-center text-center shadow-xs">
             <Filter className="w-10 h-10 text-slate-300 mb-3" />
             <h4 className="text-[13px] font-bold text-slate-600">
-              {t("coach_leave_empty_title") || "Tidak Ada Pengajuan"}
+              {viewScope === "pegawai" ? "Belum Ada Permohonan Cuti" : t("coach_leave_empty_title") || "Tidak Ada Pengajuan"}
             </h4>
-            <p className="text-[11px] text-slate-400 mt-1">
-              {t("coach_leave_empty_desc") || "Belum ada pengajuan izin dalam kategori"}{" "}
-              &quot;
-              {t(
-                `leave_tab_${
-                  activeTab === "semua"
-                    ? "all"
-                    : activeTab === "disetujui"
-                    ? "approved"
-                    : activeTab === "ditolak"
-                    ? "rejected"
-                    : activeTab
-                }`
-              )}
-              &quot;
+            <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
+              {viewScope === "pegawai"
+                ? "Anda belum memiliki riwayat pengajuan cuti atau izin kerja."
+                : `${t("coach_leave_empty_desc") || "Belum ada pengajuan izin dalam kategori"} "${activeTab}"`}
             </p>
+            {viewScope === "pegawai" && (
+              <button
+                type="button"
+                onClick={() => setIsCreateLeaveOpen(true)}
+                className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center space-x-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Ajukan Cuti Sekarang</span>
+              </button>
+            )}
           </div>
         )}
       </div>
 
-      {/* DETAIL MODAL */}
+      {/* DETAIL MODAL (UNTUK PELATIH MENINJAU IZIN SISWA) */}
       {selectedLeaveId && (
         <StudentLeaveDetailModal
           leaveId={selectedLeaveId}
@@ -767,6 +1210,22 @@ export default function CoachIzinPage() {
           isBusy={Boolean(processingId)}
         />
       )}
+
+      {/* DETAIL MODAL (DETAIL CUTI PEGAWAI DARI GET /pwa/employee/leaves/:id) */}
+      {selectedEmployeeLeaveId && (
+        <EmployeeLeaveDetailModal
+          leaveId={selectedEmployeeLeaveId}
+          onClose={() => setSelectedEmployeeLeaveId(null)}
+          onCanceled={() => refetchEmpLeaves()}
+        />
+      )}
+
+      {/* MODAL PENGAJUAN CUTI PEGAWAI */}
+      <CreateEmployeeLeaveModal
+        isOpen={isCreateLeaveOpen}
+        onClose={() => setIsCreateLeaveOpen(false)}
+        onSuccess={() => refetchEmpLeaves()}
+      />
 
       <MobileDock />
     </div>

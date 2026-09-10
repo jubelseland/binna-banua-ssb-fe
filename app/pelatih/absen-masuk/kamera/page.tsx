@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { ArrowLeft, Camera, CheckCircle2, ScanFace, MapPin, Loader2, AlertCircle } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import { useCoachSessions, useCoachCheckIn, useCoachCheckOut } from "@/lib/api/coach/use-coach";
+import { useEmployeeCheckIn, useEmployeeCheckOut } from "@/lib/api/employee/use-employee";
+import { usePwaUserStore } from "@/store/pwa-user-store";
 
 function CameraScannerContent() {
   const router = useRouter();
@@ -15,6 +17,11 @@ function CameraScannerContent() {
   const isCheckOut = attendanceType === "check-out";
 
   const { t } = useTranslation();
+  const storedUser = usePwaUserStore((state) => state.user);
+  const isEmployee =
+    storedUser?.active_actor === "employee" ||
+    (storedUser?.active_actor !== "coach" && (storedUser?.role === "employee" || storedUser?.role === "admin"));
+
   const [isVerifyingGPS, setIsVerifyingGPS] = useState(true);
   const [gpsVerified, setGpsVerified] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
@@ -22,8 +29,10 @@ function CameraScannerContent() {
   const [coordinates, setCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
-  const checkInMutation = useCoachCheckIn();
-  const checkOutMutation = useCoachCheckOut();
+  const coachCheckInMutation = useCoachCheckIn();
+  const coachCheckOutMutation = useCoachCheckOut();
+  const employeeCheckInMutation = useEmployeeCheckIn();
+  const employeeCheckOutMutation = useEmployeeCheckOut();
 
   // Ambil sesi pelatih jika sessionId tidak diberikan di URL
   const { data: rawSessions } = useCoachSessions();
@@ -133,7 +142,7 @@ function CameraScannerContent() {
     }
 
     const sessionId = targetSession?.id;
-    if (!sessionId) {
+    if (!isEmployee && !sessionId) {
       toast.error("Sesi Latihan Tidak Ditemukan", {
         description: "Silakan pilih sesi jadwal latihan terlebih dahulu untuk melakukan absensi.",
       });
@@ -210,84 +219,131 @@ function CameraScannerContent() {
       let response: any = null;
 
       if (isCheckOut) {
-        try {
-          response = await checkOutMutation.mutateAsync({
-            sessionId,
-            payload: formData,
-          });
-        } catch (formDataError: any) {
-          // Fallback JSON payload
-          const jsonPayload: Record<string, any> = {
-            latitude: lat,
-            longitude: lng,
-            lat: lat,
-            lng: lng,
-            notes: "Check-out Kehadiran Pelatih via PWA",
-          };
-          if (photoDataUrl) {
-            jsonPayload.selfie = photoDataUrl;
-            jsonPayload.photo = photoDataUrl;
-            jsonPayload.image = photoDataUrl;
-            jsonPayload.foto = photoDataUrl;
+        if (isEmployee) {
+          try {
+            response = await employeeCheckOutMutation.mutateAsync(formData);
+          } catch (formDataError: any) {
+            const jsonPayload: Record<string, any> = {
+              latitude: lat,
+              longitude: lng,
+              lat: lat,
+              lng: lng,
+              notes: "Check-out Kehadiran Pegawai via PWA",
+            };
+            if (photoDataUrl) {
+              jsonPayload.selfie = photoDataUrl;
+              jsonPayload.photo = photoDataUrl;
+              jsonPayload.image = photoDataUrl;
+              jsonPayload.foto = photoDataUrl;
+            }
+            response = await employeeCheckOutMutation.mutateAsync(jsonPayload);
           }
+        } else {
+          try {
+            response = await coachCheckOutMutation.mutateAsync({
+              sessionId,
+              payload: formData,
+            });
+          } catch (formDataError: any) {
+            // Fallback JSON payload
+            const jsonPayload: Record<string, any> = {
+              latitude: lat,
+              longitude: lng,
+              lat: lat,
+              lng: lng,
+              notes: "Check-out Kehadiran Pelatih via PWA",
+            };
+            if (photoDataUrl) {
+              jsonPayload.selfie = photoDataUrl;
+              jsonPayload.photo = photoDataUrl;
+              jsonPayload.image = photoDataUrl;
+              jsonPayload.foto = photoDataUrl;
+            }
 
-          response = await checkOutMutation.mutateAsync({
-            sessionId,
-            payload: jsonPayload,
-          });
+            response = await coachCheckOutMutation.mutateAsync({
+              sessionId,
+              payload: jsonPayload,
+            });
+          }
         }
 
         try {
-          const raw = localStorage.getItem("ssb_coach_checked_out_sessions");
+          const raw = localStorage.getItem(isEmployee ? "ssb_employee_checked_out" : "ssb_coach_checked_out_sessions");
           const list = raw ? JSON.parse(raw) : [];
-          if (!list.includes(String(sessionId))) {
-            list.push(String(sessionId));
-            localStorage.setItem("ssb_coach_checked_out_sessions", JSON.stringify(list));
+          const recordKey = isEmployee ? new Date().toISOString().slice(0, 10) : String(sessionId);
+          if (!list.includes(recordKey)) {
+            list.push(recordKey);
+            localStorage.setItem(isEmployee ? "ssb_employee_checked_out" : "ssb_coach_checked_out_sessions", JSON.stringify(list));
           }
         } catch {}
 
         toast.success("Tutup Absensi Berhasil!", {
           description:
             response?.message ||
-            "Presensi sesi latihan hari ini telah selesai ditutup.",
+            "Presensi hari ini telah selesai ditutup.",
           duration: 3000,
         });
 
-        router.push(`/pelatih/absen-masuk?sessionId=${sessionId}&checkedOut=${sessionId}`);
+        router.push(isEmployee ? "/pelatih/absen-masuk?checkedOut=today" : `/pelatih/absen-masuk?sessionId=${sessionId}&checkedOut=${sessionId}`);
       } else {
-        try {
-          response = await checkInMutation.mutateAsync({
-            sessionId,
-            payload: formData,
-          });
-        } catch (formDataError: any) {
-          // 2. Jika FormData ditolak validator, coba kirim JSON payload
-          const jsonPayload: Record<string, any> = {
-            latitude: lat,
-            longitude: lng,
-            lat: lat,
-            lng: lng,
-            notes: "Absensi Mandiri Pelatih via PWA",
-          };
-          if (photoDataUrl) {
-            jsonPayload.selfie = photoDataUrl;
-            jsonPayload.photo = photoDataUrl;
-            jsonPayload.image = photoDataUrl;
-            jsonPayload.foto = photoDataUrl;
+        // CHECK-IN
+        if (isEmployee) {
+          // Employee Attendance Check-in: POST {{baseUrl}}{{apiBasePath}}/pwa/employee/attendance/check-in
+          try {
+            response = await employeeCheckInMutation.mutateAsync(formData);
+          } catch (formDataError: any) {
+            const jsonPayload: Record<string, any> = {
+              latitude: lat,
+              longitude: lng,
+              lat: lat,
+              lng: lng,
+              notes: "Absensi Mandiri Pegawai via PWA",
+            };
+            if (photoDataUrl) {
+              jsonPayload.selfie = photoDataUrl;
+              jsonPayload.photo = photoDataUrl;
+              jsonPayload.image = photoDataUrl;
+              jsonPayload.foto = photoDataUrl;
+            }
+            response = await employeeCheckInMutation.mutateAsync(jsonPayload);
           }
+        } else {
+          // Coach Session Check-in: POST {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/:sessionId/check-in
+          try {
+            response = await coachCheckInMutation.mutateAsync({
+              sessionId,
+              payload: formData,
+            });
+          } catch (formDataError: any) {
+            // 2. Jika FormData ditolak validator, coba kirim JSON payload
+            const jsonPayload: Record<string, any> = {
+              latitude: lat,
+              longitude: lng,
+              lat: lat,
+              lng: lng,
+              notes: "Absensi Mandiri Pelatih via PWA",
+            };
+            if (photoDataUrl) {
+              jsonPayload.selfie = photoDataUrl;
+              jsonPayload.photo = photoDataUrl;
+              jsonPayload.image = photoDataUrl;
+              jsonPayload.foto = photoDataUrl;
+            }
 
-          response = await checkInMutation.mutateAsync({
-            sessionId,
-            payload: jsonPayload,
-          });
+            response = await coachCheckInMutation.mutateAsync({
+              sessionId,
+              payload: jsonPayload,
+            });
+          }
         }
 
         try {
-          const raw = localStorage.getItem("ssb_coach_checked_in_sessions");
+          const raw = localStorage.getItem(isEmployee ? "ssb_employee_checked_in" : "ssb_coach_checked_in_sessions");
           const list = raw ? JSON.parse(raw) : [];
-          if (!list.includes(String(sessionId))) {
-            list.push(String(sessionId));
-            localStorage.setItem("ssb_coach_checked_in_sessions", JSON.stringify(list));
+          const recordKey = isEmployee ? new Date().toISOString().slice(0, 10) : String(sessionId);
+          if (!list.includes(recordKey)) {
+            list.push(recordKey);
+            localStorage.setItem(isEmployee ? "ssb_employee_checked_in" : "ssb_coach_checked_in_sessions", JSON.stringify(list));
           }
         } catch {}
 
@@ -299,7 +355,7 @@ function CameraScannerContent() {
           duration: 3000,
         });
 
-        router.push(`/pelatih/absen-masuk?sessionId=${sessionId}&checkedIn=${sessionId}`);
+        router.push(isEmployee ? "/pelatih/absen-masuk?checkedIn=today" : `/pelatih/absen-masuk?sessionId=${sessionId}&checkedIn=${sessionId}`);
       }
     } catch (error: any) {
       const msg = error?.message || "Terjadi kendala saat menghubungi server. Silakan coba lagi.";
