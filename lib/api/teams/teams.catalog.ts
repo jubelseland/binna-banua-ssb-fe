@@ -1,5 +1,8 @@
 import { resolveMediaUrl } from "@/lib/api/achievements/achievements.catalog";
-import { getSquadStudentKey, getSquadStudentPhoto } from "@/lib/api/squads/squads.catalog";
+import {
+  getSquadStudentKey,
+  getSquadStudentPhoto,
+} from "@/lib/api/squads/squads.catalog";
 import type { SquadStudent } from "@/lib/api/squads/squads.schemas";
 import type { LanguageCode } from "@/lib/i18n/dictionaries";
 import {
@@ -45,7 +48,9 @@ function todayIsoDate() {
 }
 
 function isUuidLike(value: string) {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    value.trim(),
+  );
 }
 
 function readableLabel(value?: string | null) {
@@ -54,7 +59,10 @@ function readableLabel(value?: string | null) {
   return trimmed;
 }
 
-export function isAssignmentActive(assignment: CoachAssignment, day = todayIsoDate()) {
+export function isAssignmentActive(
+  assignment: CoachAssignment,
+  day = todayIsoDate(),
+) {
   const start = assignment.starts_at?.trim();
   const end = assignment.ends_at?.trim();
   if (!start && !end) return true;
@@ -84,7 +92,9 @@ function staffFromAssignment(assignment: CoachAssignment): TeamStaff | null {
     name,
     role: assignment.assignment_type?.trim() || "Pelatih",
     roleCode: assignment.assignment_type_code?.trim() || null,
-    photoUrl: resolveMediaUrl(profile?.photo_path ?? profile?.employee?.photo_path),
+    photoUrl: resolveMediaUrl(
+      profile?.photo_path ?? profile?.employee?.photo_path,
+    ),
     licenseNumber: profile?.license_number?.trim() || null,
     startsAt: assignment.starts_at ?? null,
     endsAt: assignment.ends_at ?? null,
@@ -99,7 +109,9 @@ function preferAssignment(current: CoachAssignment, next: CoachAssignment) {
   return (next.starts_at || "") > (current.starts_at || "") ? next : current;
 }
 
-export function getTeamStaffFromAssignments(assignments: CoachAssignment[]): TeamStaff[] {
+export function getTeamStaffFromAssignments(
+  assignments: CoachAssignment[],
+): TeamStaff[] {
   const unique = new Map<string, CoachAssignment>();
 
   for (const assignment of assignments) {
@@ -107,7 +119,10 @@ export function getTeamStaffFromAssignments(assignments: CoachAssignment[]): Tea
     if (!staff) continue;
 
     const existing = unique.get(staff.id);
-    unique.set(staff.id, existing ? preferAssignment(existing, assignment) : assignment);
+    unique.set(
+      staff.id,
+      existing ? preferAssignment(existing, assignment) : assignment,
+    );
   }
 
   return [...unique.values()]
@@ -130,7 +145,9 @@ function coachFromStaff(staff: TeamStaff): TeamCoach {
   };
 }
 
-function pickCoachFromAssignments(assignments: CoachAssignment[]): TeamCoach | null {
+function pickCoachFromAssignments(
+  assignments: CoachAssignment[],
+): TeamCoach | null {
   const staff = getTeamStaffFromAssignments(assignments);
   if (!staff.length) return null;
 
@@ -181,7 +198,12 @@ export function getAgeClassKit(ageClass?: string | null) {
   if (!label) return null;
 
   const match = label.match(/^U-(\d{1,2})$/i);
-  if (!match) return { label, prefix: null as string | null, number: null as string | null };
+  if (!match)
+    return {
+      label,
+      prefix: null as string | null,
+      number: null as string | null,
+    };
   return { label, prefix: "U", number: match[1] };
 }
 
@@ -190,14 +212,15 @@ export function pickTeamCoach(raw: StudentTeamApi): TeamCoach | null {
   const fromAssignments = pickCoachFromAssignments(raw.coach_assignments ?? []);
   if (fromAssignments) return fromAssignments;
   const fallback = raw.coach_name?.trim();
-  return fallback ? { name: fallback } : null;
+  return fallback ? { id: raw.id, name: fallback } : null;
 }
 
 export function normalizeStudentTeam(raw: unknown): StudentTeam | null {
   if (raw == null) return null;
   const parsed = studentTeamApiSchema.parse(raw);
   const staff = getTeamStaffFromAssignments(parsed.coach_assignments ?? []);
-  const coach = pickTeamCoach(parsed) ?? (staff[0] ? coachFromStaff(staff[0]) : null);
+  const coach =
+    pickTeamCoach(parsed) ?? (staff[0] ? coachFromStaff(staff[0]) : null);
 
   return studentTeamSchema.parse({
     id: parsed.id,
@@ -212,7 +235,10 @@ export function normalizeStudentTeam(raw: unknown): StudentTeam | null {
   });
 }
 
-export function toTeamPlayerFromSquad(student: SquadStudent, index: number): TeamPlayer {
+export function toTeamPlayerFromSquad(
+  student: SquadStudent,
+  index: number,
+): TeamPlayer {
   return {
     id: getSquadStudentKey(student, index),
     student_id: student.id,
@@ -280,9 +306,12 @@ export function formatAssignmentPeriod(
   if (start && end) {
     if (startsAt === endsAt) return formatDay(start);
     const sameMonth =
-      start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
+      start.getMonth() === end.getMonth() &&
+      start.getFullYear() === end.getFullYear();
     if (sameMonth) {
-      const day = new Intl.DateTimeFormat(locale, { day: "numeric" }).format(start);
+      const day = new Intl.DateTimeFormat(locale, { day: "numeric" }).format(
+        start,
+      );
       return `${day}–${formatDay(end)}`;
     }
     return `${formatDay(start)} – ${formatDay(end)}`;
@@ -291,12 +320,18 @@ export function formatAssignmentPeriod(
   return formatDay((start || end)!);
 }
 
-export function isCurrentTeamPlayer(player: TeamPlayer, current?: TeamCurrentUser | null) {
+export function isCurrentTeamPlayer(
+  player: TeamPlayer,
+  current?: TeamCurrentUser | null,
+) {
   if (player.is_me) return true;
   if (!current) return false;
 
   const ids = [current.id, current.studentId].filter(Boolean).map(String);
-  if (ids.includes(player.id) || (player.student_id && ids.includes(player.student_id))) {
+  if (
+    ids.includes(player.id) ||
+    (player.student_id && ids.includes(player.student_id))
+  ) {
     return true;
   }
 
