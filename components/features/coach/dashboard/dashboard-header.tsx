@@ -13,6 +13,7 @@ type DashboardHeaderProps = {
   avatarUrl?: string;
   coachAgeGroups: string;
   coachTeamBadges: string[];
+  unreadCount?: number;
   onOpenNotifications: () => void;
 };
 
@@ -23,6 +24,7 @@ export function DashboardHeader({
   avatarUrl,
   coachAgeGroups,
   coachTeamBadges,
+  unreadCount = 0,
   onOpenNotifications,
 }: DashboardHeaderProps) {
   const { t } = useTranslation();
@@ -56,15 +58,15 @@ export function DashboardHeader({
 
       <div className="relative z-10 flex items-center justify-between">
         <div className="flex items-center space-x-3.5 min-w-0">
-          <div className="relative w-14 h-14 rounded-full border-2 border-white/80 p-0.5 shadow-md flex-shrink-0 bg-white/10">
-            <div className="w-full h-full rounded-full overflow-hidden bg-slate-200">
+          <div className="relative w-14 h-14 rounded-full border-2 border-white/80 p-0.5 shadow-md flex-shrink-0 bg-white/10 overflow-hidden">
+            <div className="relative w-full h-full rounded-full overflow-hidden bg-slate-200">
               <Image
                 fill
                 unoptimized
                 src={resolveAvatarUrl(avatarUrl)}
                 alt={isStaff ? "Avatar Admin" : "Avatar Pelatih"}
                 sizes="56px"
-                className="object-cover"
+                className="object-cover rounded-full"
                 onError={(event) => {
                   event.currentTarget.src = "/agim.png";
                 }}
@@ -88,9 +90,11 @@ export function DashboardHeader({
           >
             <Bell className="w-5 h-5" />
           </button>
-          <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full border-2 border-[#1546a0] flex items-center justify-center text-[8px] font-black text-white shadow-xs">
-            3
-          </span>
+          {unreadCount > 0 ? (
+            <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-red-500 rounded-full border-2 border-[#1546a0] flex items-center justify-center text-[8px] font-black text-white shadow-xs">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          ) : null}
         </div>
       </div>
 

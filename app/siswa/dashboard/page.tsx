@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { usePwaUserStore } from "@/store/pwa-user-store";
@@ -30,11 +30,46 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { MobileDock } from "@/components/layouts/mobile-dock";
+import { useStudentSessions } from "@/lib/api/students/use-students";
+import { useStudentTeam } from "@/lib/api/teams/use-teams";
+import {
+  createStudentCoachNameMap,
+  getStudentSessionTimestamp,
+  resolveStudentSessionCoach,
+  resolveStudentSessionLocation,
+  resolveStudentSessionTime,
+  resolveStudentSessionTitle,
+  unwrapStudentSessions,
+} from "@/lib/api/students/student-session.utils";
 
 export default function StudentDashboardPage() {
   const router = useRouter();
   const user = usePwaUserStore((state) => state.user);
   const { t } = useTranslation();
+  const { data: studentSessionsResponse } = useStudentSessions();
+  const { data: studentTeam } = useStudentTeam({
+    id: user?.id,
+    name: user?.name,
+  });
+  const coachNamesById = useMemo(
+    () => createStudentCoachNameMap(studentTeam),
+    [studentTeam],
+  );
+
+  const dashboardSessions = useMemo(() => {
+    const sessions = unwrapStudentSessions(studentSessionsResponse);
+    if (sessions.length === 0) return [];
+
+    const now = Date.now();
+    const upcoming = sessions
+      .filter((session) => getStudentSessionTimestamp(session) >= now)
+      .sort(
+        (left, right) =>
+          getStudentSessionTimestamp(left) - getStudentSessionTimestamp(right),
+      );
+
+    return (upcoming.length > 0 ? upcoming : sessions).slice(0, 2);
+  }, [studentSessionsResponse]);
 
   const handleItemClick = (title: string, customPath?: string) => {
     const path = customPath || pathForMenuLabel("student", title);
@@ -297,61 +332,49 @@ export default function StudentDashboardPage() {
         </div>
 
         <div className="space-y-3">
-          {/* Card Jadwal 1 */}
-          <div
-            onClick={() => router.push(`/siswa/jadwal`)}
-            className="bg-white border border-slate-100 p-4 rounded-2xl flex items-center gap-4 shadow-sm hover:border-sky-200 transition-colors cursor-pointer group"
-          >
-            <div className="bg-sky-50 text-sky-700 w-14 flex flex-col items-center justify-center py-2.5 rounded-xl border border-sky-100 flex-shrink-0 group-hover:bg-sky-100 transition-colors">
-              <span className="text-sm font-bold leading-none">15:30</span>
-              <span className="text-[9px] font-semibold uppercase tracking-wide mt-1">
-                WIB
-              </span>
-            </div>
-            <div className="flex flex-col min-w-0">
-              <span className="text-sm font-bold text-slate-800 truncate mb-1 group-hover:text-sky-700 transition-colors">
-                Latihan Teknikal (KU-12)
-              </span>
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  Coach Indra Sjafri
-                </span>
-                <span className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                  <MapPin className="w-3 h-3 text-slate-300" />
-                  Lapangan Utama A
-                </span>
-              </div>
-            </div>
-          </div>
+          {dashboardSessions.length > 0 ? (
+            dashboardSessions.map((session, index) => {
+              const time = resolveStudentSessionTime(session);
+              const coach = resolveStudentSessionCoach(session, coachNamesById);
+              const location = resolveStudentSessionLocation(session);
 
-          {/* Card Jadwal 2 */}
-          <div
-            onClick={() => router.push(`/siswa/jadwal`)}
-            className="bg-white border border-slate-100 p-4 rounded-2xl flex items-center gap-4 shadow-sm hover:border-sky-200 transition-colors cursor-pointer group"
-          >
-            <div className="bg-emerald-50 text-emerald-700 w-14 flex flex-col items-center justify-center py-2.5 rounded-xl border border-emerald-100 flex-shrink-0 group-hover:bg-emerald-100 transition-colors">
-              <span className="text-sm font-bold leading-none">16:45</span>
-              <span className="text-[9px] font-semibold uppercase tracking-wide mt-1">
-                WIB
-              </span>
+              return (
+                <div
+                  key={String(session.id || `session-${index}`)}
+                  onClick={() => router.push(`/siswa/jadwal`)}
+                  className="bg-white border border-slate-100 p-4 rounded-2xl flex items-center gap-4 shadow-sm hover:border-sky-200 transition-colors cursor-pointer group"
+                >
+                  <div className="bg-sky-50 text-sky-700 w-14 flex flex-col items-center justify-center py-2.5 rounded-xl border border-sky-100 flex-shrink-0 group-hover:bg-sky-100 transition-colors">
+                    <span className="text-sm font-bold leading-none">
+                      {time.split(" - ")[0]}
+                    </span>
+                    <span className="text-[9px] font-semibold uppercase tracking-wide mt-1">
+                      WIB
+                    </span>
+                  </div>
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-sm font-bold text-slate-800 truncate mb-1 group-hover:text-sky-700 transition-colors">
+                      {resolveStudentSessionTitle(session)}
+                    </span>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5 truncate">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
+                        {coach === "-" ? "Pelatih belum ditentukan" : coach}
+                      </span>
+                      <span className="text-[10px] text-slate-400 flex items-center gap-1.5 truncate">
+                        <MapPin className="w-3 h-3 text-slate-300 flex-shrink-0" />
+                        {location}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-400">
+              Belum ada jadwal latihan.
             </div>
-            <div className="flex flex-col min-w-0">
-              <span className="text-sm font-bold text-slate-800 truncate mb-1 group-hover:text-sky-700 transition-colors">
-                Taktikal Squad
-              </span>
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  Coach Shin Tae-yong
-                </span>
-                <span className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                  <MapPin className="w-3 h-3 text-slate-300" />
-                  Lapangan Indoor
-                </span>
-              </div>
-            </div>
-          </div>
+          )}
         </div>
       </div>
       <MobileDock />

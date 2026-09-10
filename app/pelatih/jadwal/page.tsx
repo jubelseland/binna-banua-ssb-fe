@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCoachSchedules, useOpenCoachSession, useCloseCoachSession } from "@/lib/api/schedules/use-schedules";
 import { useCoachSquads, useCoachProfile, formatKelompokUsia } from "@/lib/api/coach/use-coach";
@@ -1725,7 +1724,7 @@ export default function TeacherSchedulePage() {
   }, [filterScope]);
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
+    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-8 select-none font-sans">
       {/* HEADER UTAMA */}
       <div className="bg-white px-4 sm:px-5 pt-5 pb-3.5 sticky top-0 z-30 shadow-xs border-b border-slate-100 transition-all">
         <div className="flex items-center justify-between gap-2">
@@ -2384,9 +2383,6 @@ export default function TeacherSchedulePage() {
           queryClient.invalidateQueries({ queryKey: ["schedules"] });
         }}
       />
-
-      {/* BILAH NAVIGASI RESMI */}
-      <MobileDock />
     </div>
   );
 }

@@ -2,7 +2,9 @@
 
 import React, { useState, useRef, useMemo } from "react";
 import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   User,
   Pencil,
   ShieldCheck,
@@ -25,7 +27,6 @@ import {
 } from "lucide-react";
 import { useMe, useLogout } from "@/lib/auth/use-me";
 import { usePwaUserStore } from "@/store/pwa-user-store";
-import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useTranslation } from "@/store/i18n-store";
 import { resolveAvatarUrl } from "@/lib/auth/config";
 import {
@@ -44,6 +45,7 @@ import {
 } from "@/components/features/coach/edit-coach-profile-modal";
 
 export default function TeacherAccountPage() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const logout = useLogout();
   const { data: me } = useMe();
@@ -584,12 +586,23 @@ export default function TeacherAccountPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
+    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-8 select-none font-sans">
       {/* VIBES EQUIVALENT TO DASHBOARD: SKY-BLUE GRADIENT HEADER WITH ARCHED CORNERS */}
       <div className="relative bg-gradient-to-b from-sky-500 via-sky-400 to-sky-300 pt-8 px-5 pb-8 text-white overflow-hidden rounded-b-[32px] shadow-[0_8px_24px_rgba(2,132,199,0.18)]">
         {/* Decorative Background Glowing Orbs */}
         <div className="absolute -top-10 -right-10 w-44 h-44 bg-white/15 rounded-full blur-2xl pointer-events-none" />
         <div className="absolute -left-12 -bottom-12 w-40 h-40 bg-blue-600/15 rounded-full blur-xl pointer-events-none" />
+
+        <div className="relative z-10 mb-5 flex items-center justify-between">
+          <button
+            onClick={() => router.push("/pelatih/dashboard")}
+            className="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 active:scale-95 flex items-center justify-center text-white transition-all cursor-pointer border border-white/30"
+            aria-label="Kembali ke dashboard pelatih"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <span className="w-10" aria-hidden="true" />
+        </div>
 
         <div className="relative z-10 flex flex-col items-center text-center">
           {/* Hidden File Input untuk Ganti Foto */}
@@ -603,12 +616,17 @@ export default function TeacherAccountPage() {
 
           {/* AVATAR PICTURE WITH HIGH-END GLOW & BADGE */}
           <div className="relative mb-3.5">
-            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-tr from-sky-100 to-white p-1 shadow-[0_8px_25px_rgba(0,0,0,0.15)] flex items-center justify-center relative">
-              <div className="w-full h-full rounded-full bg-slate-100 flex items-center justify-center overflow-hidden">
+            <div className="w-24 h-24 sm:w-28 sm:h-28 aspect-square rounded-full bg-gradient-to-tr from-sky-100 to-white p-1 shadow-[0_8px_25px_rgba(0,0,0,0.15)] flex items-center justify-center relative overflow-hidden">
+              <div className="w-full h-full aspect-square rounded-full bg-slate-100 flex items-center justify-center overflow-hidden">
                 <img
                   src={avatarSrc}
                   alt="Foto Profil Pelatih"
-                  className="w-full h-full object-cover select-none"
+                  className="block w-full h-full aspect-square rounded-full object-cover select-none"
+                  onError={(event) => {
+                    if (!event.currentTarget.src.endsWith("/agim.png")) {
+                      event.currentTarget.src = "/agim.png";
+                    }
+                  }}
                 />
               </div>
             </div>
@@ -942,7 +960,6 @@ export default function TeacherAccountPage() {
         onSave={handleSaveProfile}
       />
 
-      <MobileDock />
     </div>
   );
 }

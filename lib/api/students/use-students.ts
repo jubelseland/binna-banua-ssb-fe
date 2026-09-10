@@ -31,9 +31,6 @@ export function useStudentSessions(params?: Record<string, any>) {
     queryFn: async () => {
       try {
         const response = await studentsService.getStudentSessions(params);
-        if (typeof window !== "undefined") {
-          console.log("[DEBUG Student Sessions API Response]:", response);
-        }
         return response ?? null;
       } catch (error) {
         if (isAxiosError(error)) {
