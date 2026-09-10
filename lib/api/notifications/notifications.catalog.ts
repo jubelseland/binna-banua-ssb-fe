@@ -11,6 +11,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import type { RolePathPrefix } from "@/lib/nav/role-nav";
 import type { PwaNotification } from "./notifications.schemas";
 
 export type NotificationKind =
@@ -297,7 +298,22 @@ function relatedId(notification: PwaNotification, keys: string[]) {
   return null;
 }
 
-function hrefFromKind(notification: PwaNotification) {
+function coerceRoleHref(path: string, prefix: RolePathPrefix) {
+  if (prefix !== "/pelatih") return path;
+  if (path.startsWith("/pelatih/cidera/")) return "/pelatih/cidera";
+  if (path === "/pelatih/turnamen" || path.startsWith("/pelatih/turnamen/")) return "/pelatih/dashboard";
+  if (path === "/pelatih/pembayaran" || path.startsWith("/pelatih/pembayaran/")) return "/pelatih/dashboard";
+  if (path === "/pelatih/raport" || path.startsWith("/pelatih/raport/")) return "/pelatih/kelas";
+  if (path === "/pelatih/tim" || path.startsWith("/pelatih/tim/")) return "/pelatih/kelas";
+  return path;
+}
+
+function remapRoleHref(path: string, prefix: RolePathPrefix) {
+  if (!/^\/(siswa|pelatih|orang-tua)(\/|$)/.test(path)) return path;
+  return coerceRoleHref(path.replace(/^\/(siswa|pelatih|orang-tua)/, prefix), prefix);
+}
+
+function hrefFromKind(notification: PwaNotification, prefix: RolePathPrefix) {
   const kind = getNotificationKind(notification);
   const slug = relatedId(notification, ["slug", "tournament_slug", "achievement_slug"]);
   const id = relatedId(notification, [
@@ -316,30 +332,37 @@ function hrefFromKind(notification: PwaNotification) {
 
   switch (kind) {
     case "tournament":
-      return slug ? `/siswa/turnamen/${slug}` : id ? `/siswa/turnamen/${id}` : "/siswa/turnamen";
+      if (prefix === "/pelatih") return `${prefix}/dashboard`;
+      return slug ? `${prefix}/turnamen/${slug}` : id ? `${prefix}/turnamen/${id}` : `${prefix}/turnamen`;
     case "payment":
-      return "/siswa/pembayaran";
+      return prefix === "/pelatih" ? `${prefix}/dashboard` : `${prefix}/pembayaran`;
     case "schedule":
-      return "/siswa/jadwal";
+      return `${prefix}/jadwal`;
     case "report":
-      return "/siswa/raport";
+      return prefix === "/pelatih" ? `${prefix}/kelas` : `${prefix}/raport`;
     case "announcement":
-      return `/siswa/pengumuman/${id || notification.id}`;
+      return `${prefix}/pengumuman/${id || notification.id}`;
     case "injury":
-      return id ? `/siswa/cidera/${id}` : "/siswa/cidera";
+      if (prefix === "/pelatih") return `${prefix}/cidera`;
+      return id ? `${prefix}/cidera/${id}` : `${prefix}/cidera`;
     case "leave":
-      return "/siswa/izin";
+      return `${prefix}/izin`;
     case "class":
-      return "/siswa/kelas";
+      return `${prefix}/kelas`;
     case "team":
-      return "/siswa/tim";
+      return prefix === "/pelatih" ? `${prefix}/kelas` : `${prefix}/tim`;
     default:
       return null;
   }
 }
 
-export function getNotificationHref(notification: PwaNotification) {
-  return normalizeNotificationHref(getRawNotificationLink(notification)) || hrefFromKind(notification);
+export function getNotificationHref(
+  notification: PwaNotification,
+  prefix: RolePathPrefix = "/siswa",
+) {
+  const raw = normalizeNotificationHref(getRawNotificationLink(notification));
+  if (raw) return remapRoleHref(raw, prefix);
+  return hrefFromKind(notification, prefix);
 }
 
 export function getNotificationActionLabel(

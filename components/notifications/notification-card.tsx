@@ -19,12 +19,14 @@ import {
   isNotificationUnread,
 } from "@/lib/api/notifications/notifications.catalog";
 import type { PwaNotification } from "@/lib/api/notifications/notifications.schemas";
+import type { RolePathPrefix } from "@/lib/nav/role-nav";
 import { useTranslation } from "@/store/i18n-store";
 
 type ExitIntent = "read" | "delete" | null;
 
 interface NotificationCardProps {
   notification: PwaNotification;
+  rolePrefix?: RolePathPrefix;
   peek?: boolean;
   exitKind?: ExitIntent;
   onOpen: (notification: PwaNotification) => void;
@@ -38,6 +40,7 @@ const FLICK_VELOCITY = 680;
 
 export function NotificationCard({
   notification,
+  rolePrefix = "/siswa",
   peek = false,
   exitKind = null,
   onOpen,
@@ -52,7 +55,7 @@ export function NotificationCard({
   const unread = isNotificationUnread(notification);
   const visual = getNotificationVisual(notification);
   const Icon = visual.icon;
-  const href = getNotificationHref(notification);
+  const href = getNotificationHref(notification, rolePrefix);
   const title = getNotificationTitle(notification, t("student_notif_untitled"), lang);
   const body = getNotificationBody(notification, lang);
   const actionLabel = href ? getNotificationActionLabel(notification, t("student_notif_open"), lang) : null;
