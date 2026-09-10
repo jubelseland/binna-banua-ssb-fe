@@ -46,7 +46,7 @@ function getTeammatesCaption({
 function ClassPageSkeleton() {
   return (
     <div className="space-y-5" aria-hidden="true">
-      <div className="h-44 animate-pulse rounded-[28px] bg-slate-200/80" />
+      <div className="h-36 animate-pulse rounded-2xl bg-slate-200/80" />
       <div className="space-y-3">
         <div className="h-4 w-32 animate-pulse rounded-full bg-slate-200" />
         <div className="h-20 animate-pulse rounded-[22px] bg-white" />

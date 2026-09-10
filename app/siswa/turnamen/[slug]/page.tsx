@@ -32,7 +32,7 @@ import { getAchievementLabelKey } from "@/lib/api/tournaments/tournaments.catalo
 import { useSquadStudents } from "@/lib/api/squads/use-squads";
 import { getSquadStudentPhoto } from "@/lib/api/squads/squads.catalog";
 import type { SquadStudent } from "@/lib/api/squads/squads.schemas";
-import { GlassBottomSheet } from "@/components/ui/glass-bottom-sheet";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 
 function CertificatePreview({
   src,
@@ -426,12 +426,12 @@ export default function StudentTournamentDetailPage() {
 
       <MobileDock />
 
-      <GlassBottomSheet
+      <BottomSheet
         open={certOpen && hasCertificate}
         onClose={() => setCertOpen(false)}
         labelledBy="achievement-certificate-title"
       >
-        <div className="space-y-4 text-white">
+        <div className="space-y-4 text-black">
           <h2
             id="achievement-certificate-title"
             className="pr-8 text-base font-bold"
@@ -442,7 +442,7 @@ export default function StudentTournamentDetailPage() {
             <img
               src={previewSrc}
               alt={t("student_tourney_cert_alt")}
-              className="w-full rounded-2xl bg-white object-contain"
+              className="w-full rounded-2xl bg-white/45 object-contain"
             />
           ) : (
             <p className="text-sm text-white/70">
@@ -460,7 +460,7 @@ export default function StudentTournamentDetailPage() {
             </button>
           ) : null}
         </div>
-      </GlassBottomSheet>
+      </BottomSheet>
     </div>
   );
 }
