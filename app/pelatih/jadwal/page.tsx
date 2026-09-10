@@ -1369,7 +1369,7 @@ export default function TeacherSchedulePage() {
   // Normalisasi data sesi murni dari API backend (TIDAK ADA DATA STATIS / GENERATED FALLBACK)
   const allSessions: TrainingSession[] = useMemo(() => {
     if (rawSessionsList && rawSessionsList.length > 0) {
-      return rawSessionsList.map((sch: any) => {
+      const parsed = rawSessionsList.map((sch: any) => {
         const dateVal = sch.session_date || sch.date || sch.tanggal;
         let schDate = new Date();
         if (dateVal) {
@@ -1516,14 +1516,10 @@ export default function TeacherSchedulePage() {
           }
         }
 
-        // 10. Jika belum terisi dari data sesi atau relasi ID, gunakan profil pelatih
+        // 10. Fallback: jika tidak ada data pelatih dari API sama sekali,
+        //     JANGAN gunakan nama user login — tampilkan "Belum ditentukan"
         if (!coach) {
-          coach =
-            coachProfile?.full_name ||
-            coachProfile?.name ||
-            coachSquadInfo?.coachName ||
-            userName ||
-            "Pelatih SSB";
+          coach = "Belum ditentukan";
         }
         const materi =
           sch.training_focus ||
@@ -1575,6 +1571,22 @@ export default function TeacherSchedulePage() {
           rawSession: sch,
           hasCoachAttended,
         };
+      });
+
+      // POST-PROCESSING: Sesi yang "Belum ditentukan" — isi dari sesi lain dalam skuad yang sama
+      // Ini terjadi ketika API mengembalikan coach_profile hanya untuk sebagian sesi, bukan semua
+      const squadCoachMap = new Map<string, string>();
+      for (const s of parsed) {
+        if (s.squad_id && s.coach && s.coach !== "Belum ditentukan") {
+          squadCoachMap.set(String(s.squad_id), s.coach);
+        }
+      }
+      return parsed.map((s) => {
+        if (s.coach === "Belum ditentukan" && s.squad_id) {
+          const resolved = squadCoachMap.get(String(s.squad_id));
+          if (resolved) return { ...s, coach: resolved };
+        }
+        return s;
       });
     }
 

@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { MobileDock } from "@/components/layouts/mobile-dock";
+
 import {
   ArrowLeft,
   CheckCircle2,
@@ -282,190 +282,201 @@ function StudentLeaveDetailModal({
   const parentContact = student?.emergency_contact || student?.parent_phone || student?.phone || null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-[80] flex justify-center pointer-events-auto">
+      {/* Backdrop */}
       <div
-        className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-100 max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* HEADER MODAL */}
-        <div className="bg-[#0D47A1] text-white px-5 py-4 flex items-center justify-between relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-xl pointer-events-none" />
-          <div className="flex items-center space-x-2.5 relative z-10">
-            <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center border border-white/20">
-              <FileText className="w-4 h-4 text-white" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold tracking-tight">Detail Pengajuan Izin</h3>
-              <p className="text-[10px] text-blue-200 font-medium">ID #{leaveId}</p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+        onClick={onClose}
+      />
 
-        {/* CONTENT */}
-        <div className="p-5 overflow-y-auto flex-1 space-y-4 text-slate-700">
-          {isLoading ? (
-            <div className="py-12 flex flex-col items-center justify-center text-slate-400 space-y-2">
-              <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-              <span className="text-xs font-medium">Memuat detail izin dari server...</span>
+      {/* PWA Shell Container: aligns perfectly with max-w-md bottom sheet drawer */}
+      <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10">
+        <div
+          className="bg-white w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[90vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Drag Handle Bar */}
+          <div className="w-12 h-1.5 bg-slate-200 hover:bg-slate-300 rounded-full mx-auto mt-3 shrink-0" />
+
+          {/* Header */}
+          <div className="px-5 pt-3.5 pb-3.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shrink-0 shadow-xs">
+                <FileText className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
+                  Detail Pengajuan Izin Siswa
+                </h2>
+                <p className="text-xs text-slate-400 font-medium">ID #{leaveId}</p>
+              </div>
             </div>
-          ) : detail ? (
-            <>
-              {/* STATUS & TIPE */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
+            <button
+              onClick={onClose}
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              aria-label="Tutup"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* CONTENT */}
+          <div className="p-5 overflow-y-auto flex-1 space-y-4 text-slate-700">
+            {isLoading ? (
+              <div className="py-12 flex flex-col items-center justify-center text-slate-400 space-y-2">
+                <Loader2 className="w-8 h-8 animate-spin text-sky-600" />
+                <span className="text-xs font-medium">Memuat detail izin dari server...</span>
+              </div>
+            ) : detail ? (
+              <>
+                {/* STATUS & TIPE */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <span
+                      className={`px-3 py-1 rounded-xl text-xs font-bold border ${
+                        detail.type === "Sakit"
+                          ? "bg-orange-50 text-orange-600 border-orange-200"
+                          : "bg-sky-50 text-sky-600 border-sky-200"
+                      }`}
+                    >
+                      {detail.type}
+                    </span>
+                    <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200">
+                      {detail.duration}
+                    </span>
+                  </div>
                   <span
-                    className={`px-3 py-1 rounded-xl text-xs font-bold border ${
-                      detail.type === "Sakit"
-                        ? "bg-orange-50 text-orange-600 border-orange-200"
-                        : "bg-blue-50 text-blue-600 border-blue-200"
+                    className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg border shadow-xs ${
+                      detail.status === "pending"
+                        ? "bg-amber-100 text-amber-700 border-amber-200"
+                        : detail.status === "disetujui"
+                        ? "bg-emerald-100 text-emerald-700 border-emerald-200"
+                        : "bg-rose-100 text-rose-700 border-rose-200"
                     }`}
                   >
-                    {detail.type}
-                  </span>
-                  <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200">
-                    {detail.duration}
+                    {detail.status === "disetujui" ? "Disetujui" : detail.status === "ditolak" ? "Ditolak" : "Menunggu"}
                   </span>
                 </div>
-                <span
-                  className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg border shadow-xs ${
-                    detail.status === "pending"
-                      ? "bg-amber-100 text-amber-700 border-amber-200"
-                      : detail.status === "disetujui"
-                      ? "bg-emerald-100 text-emerald-700 border-emerald-200"
-                      : "bg-rose-100 text-rose-700 border-rose-200"
-                  }`}
-                >
-                  {detail.status === "disetujui" ? "Disetujui" : detail.status === "ditolak" ? "Ditolak" : "Menunggu"}
-                </span>
-              </div>
 
-              {/* SISWA CARD */}
-              <div className="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 flex items-center space-x-3">
-                <div className="w-11 h-11 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-base border border-blue-200 shrink-0">
-                  {detail.name.charAt(0)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h4 className="text-sm font-bold text-slate-800 truncate">{detail.name}</h4>
-                  <div className="flex items-center space-x-2 text-[11px] text-slate-500 mt-0.5">
-                    <span className="font-semibold text-blue-600">{detail.ku}</span>
-                    {nisn && (
-                      <>
-                        <span>•</span>
-                        <span>NISN: {nisn}</span>
-                      </>
+                {/* SISWA CARD */}
+                <div className="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 flex items-center space-x-3">
+                  <div className="w-11 h-11 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold text-base border border-sky-200 shrink-0">
+                    {detail.name.charAt(0)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h4 className="text-sm font-bold text-slate-800 truncate">{detail.name}</h4>
+                    <div className="flex items-center space-x-2 text-[11px] text-slate-500 mt-0.5">
+                      <span className="font-semibold text-sky-600">{detail.ku}</span>
+                      {nisn && (
+                        <>
+                          <span>•</span>
+                          <span>NISN: {nisn}</span>
+                        </>
+                      )}
+                    </div>
+                    {parentContact && (
+                      <p className="text-[10px] text-slate-400 mt-0.5">Kontak: {parentContact}</p>
                     )}
                   </div>
-                  {parentContact && (
-                    <p className="text-[10px] text-slate-400 mt-0.5">Kontak: {parentContact}</p>
-                  )}
                 </div>
-              </div>
 
-              {/* TANGGAL */}
-              <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Periode Izin</span>
-                <p className="text-xs font-bold text-slate-800 flex items-center">
-                  <CalendarDays className="w-3.5 h-3.5 mr-1.5 text-blue-600" />
-                  {detail.date}
-                </p>
-              </div>
+                {/* TANGGAL */}
+                <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-1">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Periode Izin</span>
+                  <p className="text-xs font-bold text-slate-800 flex items-center">
+                    <CalendarDays className="w-3.5 h-3.5 mr-1.5 text-sky-600" />
+                    {detail.date}
+                  </p>
+                </div>
 
-              {/* ALASAN */}
-              <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Keterangan / Alasan</span>
-                <p className="text-xs text-slate-700 leading-relaxed font-medium bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                  &quot;{detail.reason}&quot;
-                </p>
-              </div>
+                {/* ALASAN */}
+                <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-1">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Keterangan / Alasan</span>
+                  <p className="text-xs text-slate-700 leading-relaxed font-medium bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    &quot;{detail.reason}&quot;
+                  </p>
+                </div>
 
-              {/* LAMPIRAN BERKAS / FOTO */}
-              {detail.documentUrl ? (
-                <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Bukti Dokumen / Surat</span>
-                    <a
-                      href={detail.documentUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] font-bold text-blue-600 hover:text-blue-800 flex items-center"
-                    >
-                      <span>Buka File</span>
-                      <ExternalLink className="w-3 h-3 ml-1" />
-                    </a>
+                {/* LAMPIRAN BERKAS / FOTO */}
+                {detail.documentUrl ? (
+                  <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Bukti Dokumen / Surat</span>
+                      <a
+                        href={detail.documentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] font-bold text-sky-600 hover:text-sky-800 flex items-center"
+                      >
+                        <span>Buka File</span>
+                        <ExternalLink className="w-3 h-3 ml-1" />
+                      </a>
+                    </div>
+                    <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center p-1">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={detail.documentUrl}
+                        alt="Surat Izin"
+                        className="max-h-56 w-full object-contain rounded-lg cursor-pointer"
+                        onClick={() => window.open(detail.documentUrl!, "_blank")}
+                        onError={(e) => {
+                          (e.target as any).style.display = "none";
+                        }}
+                      />
+                    </div>
                   </div>
-                  <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center p-1">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={detail.documentUrl}
-                      alt="Surat Izin"
-                      className="max-h-56 w-full object-contain rounded-lg cursor-pointer"
-                      onClick={() => window.open(detail.documentUrl!, "_blank")}
-                      onError={(e) => {
-                        (e.target as any).style.display = "none";
-                      }}
-                    />
+                ) : (
+                  <div className="p-3 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-center">
+                    <p className="text-[11px] text-slate-400 font-medium">Tidak ada berkas lampiran yang diunggah.</p>
                   </div>
-                </div>
-              ) : (
-                <div className="p-3 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-center">
-                  <p className="text-[11px] text-slate-400 font-medium">Tidak ada berkas lampiran yang diunggah.</p>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="py-8 text-center text-slate-400">
-              <p className="text-xs">Data detail izin tidak ditemukan.</p>
-            </div>
-          )}
-        </div>
+                )}
+              </>
+            ) : (
+              <div className="py-8 text-center text-slate-400">
+                <p className="text-xs">Data detail izin tidak ditemukan.</p>
+              </div>
+            )}
+          </div>
 
-        {/* FOOTER ACTIONS */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200/80 flex items-center space-x-2">
-          {detail?.status === "pending" ? (
-            <>
+          {/* FOOTER ACTIONS */}
+          <div className="p-4 sm:p-5 pb-6 sm:pb-5 border-t border-slate-100 bg-slate-50/80 flex items-center space-x-3 shrink-0">
+            {detail?.status === "pending" ? (
+              <>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={async () => {
+                    await onReject(detail.id, detail.name);
+                    onClose();
+                  }}
+                  className="flex-1 py-2.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center space-x-1"
+                >
+                  <XCircle className="w-4 h-4" />
+                  <span>Tolak</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={async () => {
+                    await onApprove(detail.id, detail.name);
+                    onClose();
+                  }}
+                  className="flex-2 py-2.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm cursor-pointer disabled:opacity-50 flex items-center justify-center space-x-1.5"
+                >
+                  {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                  <span>Setujui Izin</span>
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
-                disabled={isBusy}
-                onClick={async () => {
-                  await onReject(detail.id, detail.name);
-                  onClose();
-                }}
-                className="flex-1 py-2.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center space-x-1"
+                onClick={onClose}
+                className="w-full py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
               >
-                <XCircle className="w-4 h-4" />
-                <span>Tolak</span>
+                Tutup
               </button>
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={async () => {
-                  await onApprove(detail.id, detail.name);
-                  onClose();
-                }}
-                className="flex-2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm cursor-pointer disabled:opacity-50 flex items-center justify-center space-x-1.5"
-              >
-                {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                <span>Setujui Izin</span>
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-full py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
-            >
-              Tutup
-            </button>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -507,158 +518,169 @@ function EmployeeLeaveDetailModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-[80] flex justify-center pointer-events-auto">
+      {/* Backdrop */}
       <div
-        className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-100 max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* HEADER MODAL */}
-        <div className="bg-[#0D47A1] text-white px-5 py-4 flex items-center justify-between relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-xl pointer-events-none" />
-          <div className="flex items-center space-x-2.5 relative z-10">
-            <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center border border-white/20">
-              <Briefcase className="w-4 h-4 text-white" />
+        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+        onClick={onClose}
+      />
+
+      {/* PWA Shell Container: aligns perfectly with max-w-md bottom sheet drawer */}
+      <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10">
+        <div
+          className="bg-white w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[90vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Drag Handle Bar */}
+          <div className="w-12 h-1.5 bg-slate-200 hover:bg-slate-300 rounded-full mx-auto mt-3 shrink-0" />
+
+          {/* Header */}
+          <div className="px-5 pt-3.5 pb-3.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shrink-0 shadow-xs">
+                <Briefcase className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
+                  Detail Pengajuan Cuti
+                </h2>
+                <p className="text-xs text-slate-400 font-medium">ID #{leaveId}</p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-sm font-bold tracking-tight">Detail Pengajuan Cuti Pegawai</h3>
-              <p className="text-[10px] text-blue-200 font-medium">ID #{leaveId}</p>
-            </div>
+            <button
+              onClick={onClose}
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              aria-label="Tutup"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
 
-        {/* CONTENT */}
-        <div className="p-5 overflow-y-auto flex-1 space-y-4 text-slate-700">
-          {isLoading ? (
-            <div className="py-12 flex flex-col items-center justify-center text-slate-400 space-y-2">
-              <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-              <span className="text-xs font-medium">Memuat detail cuti dari server...</span>
-            </div>
-          ) : detail ? (
-            <>
-              {/* STATUS & TIPE */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <span className="text-xs font-bold text-slate-800 bg-slate-100 px-3 py-1 rounded-xl border border-slate-200">
-                    {detail.type}
-                  </span>
-                  <span className="text-xs font-semibold text-slate-500 bg-slate-100/70 px-2.5 py-1 rounded-xl">
-                    {detail.duration}
-                  </span>
-                </div>
-                <span
-                  className={`text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-xl border shadow-xs ${
-                    detail.status === "pending"
-                      ? "bg-amber-100 text-amber-800 border-amber-200"
-                      : detail.status === "disetujui"
-                      ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                      : "bg-rose-100 text-rose-800 border-rose-200"
-                  }`}
-                >
-                  {detail.status === "pending"
-                    ? "Menunggu"
-                    : detail.status === "disetujui"
-                    ? "Disetujui"
-                    : "Ditolak"}
-                </span>
+          {/* CONTENT */}
+          <div className="p-5 overflow-y-auto flex-1 space-y-4 text-slate-700">
+            {isLoading ? (
+              <div className="py-12 flex flex-col items-center justify-center text-slate-400 space-y-2">
+                <Loader2 className="w-8 h-8 animate-spin text-sky-600" />
+                <span className="text-xs font-medium">Memuat detail cuti dari server...</span>
               </div>
-
-              {/* RENTANG WAKTU */}
-              <div className="bg-slate-50 rounded-2xl p-3.5 border border-slate-100 flex items-center space-x-3">
-                <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
-                  <CalendarDays className="w-4 h-4" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                    Periode Cuti / Izin
-                  </span>
-                  <span className="text-xs font-bold text-slate-800">{detail.date}</span>
-                </div>
-              </div>
-
-              {/* ALASAN / KETERANGAN */}
-              <div className="space-y-1.5">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  Alasan / Keperluan
-                </span>
-                <p className="text-xs text-slate-700 leading-relaxed font-medium bg-slate-50 p-3 rounded-2xl border border-slate-100">
-                  &quot;{detail.reason}&quot;
-                </p>
-              </div>
-
-              {/* LAMPIRAN BERKAS / SURAT */}
-              {detail.documentUrl ? (
-                <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                      Bukti Dokumen / Surat
+            ) : detail ? (
+              <>
+                {/* STATUS & TIPE */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <span className="text-xs font-bold text-slate-800 bg-slate-100 px-3 py-1 rounded-xl border border-slate-200">
+                      {detail.type}
                     </span>
-                    <a
-                      href={detail.documentUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] font-bold text-blue-600 hover:text-blue-800 flex items-center"
-                    >
-                      <span>Buka File</span>
-                      <ExternalLink className="w-3 h-3 ml-1" />
-                    </a>
+                    <span className="text-xs font-semibold text-slate-500 bg-slate-100/70 px-2.5 py-1 rounded-xl">
+                      {detail.duration}
+                    </span>
                   </div>
-                  <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center p-1">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={detail.documentUrl}
-                      alt="Lampiran Cuti"
-                      className="max-h-56 w-full object-contain rounded-lg cursor-pointer"
-                      onClick={() => window.open(detail.documentUrl!, "_blank")}
-                      onError={(e) => {
-                        (e.target as any).style.display = "none";
-                      }}
-                    />
-                  </div>
+                  <span
+                    className={`text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-xl border shadow-xs ${
+                      detail.status === "pending"
+                        ? "bg-amber-100 text-amber-800 border-amber-200"
+                        : detail.status === "disetujui"
+                        ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                        : "bg-rose-100 text-rose-800 border-rose-200"
+                    }`}
+                  >
+                    {detail.status === "pending"
+                      ? "Menunggu"
+                      : detail.status === "disetujui"
+                      ? "Disetujui"
+                      : "Ditolak"}
+                  </span>
                 </div>
-              ) : (
-                <div className="p-3 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-center">
-                  <p className="text-[11px] text-slate-400 font-medium">Tidak ada berkas lampiran yang diunggah.</p>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="py-8 text-center text-slate-400">
-              <p className="text-xs">Data detail cuti tidak ditemukan.</p>
-            </div>
-          )}
-        </div>
 
-        {/* FOOTER ACTIONS */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200/80 flex items-center space-x-2">
-          {detail?.status === "pending" && (
+                {/* RENTANG WAKTU */}
+                <div className="bg-slate-50 rounded-2xl p-3.5 border border-slate-100 flex items-center space-x-3">
+                  <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+                    <CalendarDays className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      Periode Cuti / Izin
+                    </span>
+                    <span className="text-xs font-bold text-slate-800">{detail.date}</span>
+                  </div>
+                </div>
+
+                {/* ALASAN / KETERANGAN */}
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    Alasan / Keperluan
+                  </span>
+                  <p className="text-xs text-slate-700 leading-relaxed font-medium bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                    &quot;{detail.reason}&quot;
+                  </p>
+                </div>
+
+                {/* LAMPIRAN BERKAS / SURAT */}
+                {detail.documentUrl ? (
+                  <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                        Bukti Dokumen / Surat
+                      </span>
+                      <a
+                        href={detail.documentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] font-bold text-sky-600 hover:text-sky-800 flex items-center"
+                      >
+                        <span>Buka File</span>
+                        <ExternalLink className="w-3 h-3 ml-1" />
+                      </a>
+                    </div>
+                    <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center p-1">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={detail.documentUrl}
+                        alt="Lampiran Cuti"
+                        className="max-h-56 w-full object-contain rounded-lg cursor-pointer"
+                        onClick={() => window.open(detail.documentUrl!, "_blank")}
+                        onError={(e) => {
+                          (e.target as any).style.display = "none";
+                        }}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-3 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-center">
+                    <p className="text-[11px] text-slate-400 font-medium">Tidak ada berkas lampiran yang diunggah.</p>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="py-8 text-center text-slate-400">
+                <p className="text-xs">Data detail cuti tidak ditemukan.</p>
+              </div>
+            )}
+          </div>
+
+          {/* FOOTER ACTIONS */}
+          <div className="p-4 sm:p-5 pb-6 sm:pb-5 border-t border-slate-100 bg-slate-50/80 flex items-center space-x-3 shrink-0">
+            {detail?.status === "pending" && (
+              <button
+                type="button"
+                disabled={isCanceling}
+                onClick={handleCancel}
+                className="flex-1 py-2.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center space-x-1"
+              >
+                {isCanceling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                <span>Batalkan Pengajuan</span>
+              </button>
+            )}
             <button
               type="button"
-              disabled={isCanceling}
-              onClick={handleCancel}
-              className="flex-1 py-2.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center space-x-1"
+              onClick={onClose}
+              className={`${
+                detail?.status === "pending" ? "flex-1" : "w-full"
+              } py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer`}
             >
-              {isCanceling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-              <span>Batalkan Pengajuan</span>
+              Tutup
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            className={`${
-              detail?.status === "pending" ? "flex-1" : "w-full"
-            } py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer`}
-          >
-            Tutup
-          </button>
+          </div>
         </div>
       </div>
     </div>
@@ -794,22 +816,22 @@ export default function CoachIzinPage() {
       <div className="relative bg-[#0D47A1] px-5 pt-8 pb-16 overflow-hidden shadow-md">
         <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none" />
 
-        <div className="flex items-center justify-between relative z-10">
-          <div className="flex items-center space-x-3.5">
+        <div className="flex items-start justify-between relative z-10">
+          <div className="flex items-start space-x-3 flex-1 min-w-0">
             <button
-              onClick={() => router.push(isEmployee ? "/pelatih/dashboard" : "/pelatih/dashboard")}
-              className="w-10 h-10 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 flex items-center justify-center text-white transition-all shadow-sm cursor-pointer"
+              onClick={() => router.push("/pelatih/dashboard")}
+              className="w-10 h-10 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 flex items-center justify-center text-white transition-all shadow-sm cursor-pointer flex-shrink-0 mt-0.5"
               aria-label="Kembali"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <div>
-              <h1 className="text-xl font-bold text-white tracking-tight">
+            <div className="min-w-0">
+              <h1 className="text-lg font-bold text-white tracking-tight leading-tight">
                 {viewScope === "pegawai"
                   ? "Cuti & Izin Pegawai"
                   : t("coach_leave_management") || "Persetujuan Izin Siswa"}
               </h1>
-              <p className="text-[11px] text-blue-200 font-medium">
+              <p className="text-[11px] text-blue-200 font-medium mt-0.5 leading-snug">
                 {viewScope === "pegawai"
                   ? "Kelola & ajukan permohonan izin/cuti kerja Anda"
                   : t("coach_leave_desc") || "Kelola permohonan izin & sakit siswa binaan"}
@@ -817,7 +839,7 @@ export default function CoachIzinPage() {
             </div>
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-2 flex-shrink-0 ml-3">
             {viewScope === "pegawai" && (
               <button
                 type="button"
@@ -839,6 +861,7 @@ export default function CoachIzinPage() {
             </button>
           </div>
         </div>
+
 
         {/* TOGGLE SCOPE PILL (IZIN SISWA VS CUTI PEGAWAI) */}
         <div className="relative z-10 mt-5 flex p-1 bg-black/25 backdrop-blur-md rounded-2xl border border-white/15">
@@ -1227,7 +1250,7 @@ export default function CoachIzinPage() {
         onSuccess={() => refetchEmpLeaves()}
       />
 
-      <MobileDock />
+
     </div>
   );
 }

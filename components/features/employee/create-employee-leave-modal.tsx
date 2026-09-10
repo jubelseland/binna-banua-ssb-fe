@@ -133,168 +133,197 @@ export function CreateEmployeeLeaveModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-[80] flex justify-center pointer-events-auto">
+      {/* Backdrop */}
       <div
-        className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-100 max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* HEADER */}
-        <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-sky-600 text-white px-5 py-4 flex items-center justify-between relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-xl pointer-events-none" />
-          <div className="flex items-center space-x-2.5 relative z-10">
-            <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center border border-white/20">
-              <Briefcase className="w-4 h-4 text-white" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold tracking-tight">Ajukan Cuti / Izin Pegawai</h3>
-              <p className="text-[10px] text-blue-100 font-medium">Formulir Permohonan Cuti Staf</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+        onClick={onClose}
+      />
 
-        {/* FORM BODY */}
-        <form onSubmit={handleSubmit} className="p-5 overflow-y-auto flex-1 space-y-4 text-slate-700">
-          {/* TIPE CUTI */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Jenis Permohonan <span className="text-rose-500">*</span>
-            </label>
-            <select
-              value={leaveType}
-              onChange={(e) => setLeaveType(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-500 focus:bg-white transition-all cursor-pointer"
-            >
-              {LEAVE_TYPES.map((lt) => (
-                <option key={lt.value} value={lt.value}>
-                  {lt.label}
-                </option>
-              ))}
-            </select>
-          </div>
+      {/* PWA Shell Container: aligns perfectly with max-w-md bottom sheet drawer */}
+      <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10">
+        <div
+          className="bg-white w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[90vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Drag Handle Bar */}
+          <div className="w-12 h-1.5 bg-slate-200 hover:bg-slate-300 rounded-full mx-auto mt-3 shrink-0" />
 
-          {/* DATE RANGE */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Mulai Dari <span className="text-rose-500">*</span>
-              </label>
-              <div className="relative">
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-500 focus:bg-white transition-all"
-                  required
-                />
+          {/* Header */}
+          <div className="px-5 pt-3.5 pb-3.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shrink-0 shadow-xs">
+                <Briefcase className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
+                  Ajukan Cuti / Izin Pegawai
+                </h2>
+                <p className="text-xs text-slate-400 font-medium">
+                  Formulir permohonan izin atau cuti kerja Anda
+                </p>
               </div>
             </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Hingga <span className="text-rose-500">*</span>
-              </label>
-              <div className="relative">
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-500 focus:bg-white transition-all"
-                  required
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* ALASAN */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Alasan / Keterangan <span className="text-rose-500">*</span>
-            </label>
-            <textarea
-              rows={3}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="Contoh: Mengambil cuti tahunan untuk keperluan keluarga..."
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition-all resize-none"
-              required
-            />
-          </div>
-
-          {/* DOKUMEN LAMPIRAN */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Dokumen Pendukung <span className="text-[10px] text-slate-400 font-normal lowercase">(opsional, cth: surat dokter/PDF/Foto)</span>
-            </label>
-            <div className="border-2 border-dashed border-slate-200 rounded-2xl p-4 text-center hover:border-blue-400 transition-colors bg-slate-50/50 relative">
-              <input
-                type="file"
-                accept="image/*,.pdf,.doc,.docx"
-                onChange={handleFileChange}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-              />
-              <div className="flex flex-col items-center justify-center space-y-1">
-                <UploadCloud className="w-7 h-7 text-blue-500" />
-                <span className="text-xs font-bold text-slate-700">
-                  {file ? file.name : "Klik untuk memilih file dokumen"}
-                </span>
-                <span className="text-[10px] text-slate-400">
-                  Format gambar JPG, PNG, atau PDF (maks. 5MB)
-                </span>
-              </div>
-            </div>
-
-            {filePreview && (
-              <div className="mt-2.5 relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200 shadow-2xs">
-                <img src={filePreview} alt="Preview" className="w-full h-full object-cover" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFile(null);
-                    setFilePreview(null);
-                  }}
-                  className="absolute top-1 right-1 w-5 h-5 bg-rose-600 text-white rounded-full flex items-center justify-center text-[10px] font-bold shadow-xs cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* FOOTER ACTIONS */}
-          <div className="pt-3 border-t border-slate-100 flex items-center space-x-2">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-3 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              aria-label="Tutup"
             >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={createLeaveMutation.isPending}
-              className="flex-1 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 active:scale-95 transition-all flex items-center justify-center space-x-1.5 cursor-pointer disabled:opacity-60"
-            >
-              {createLeaveMutation.isPending ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Mengirim...</span>
-                </>
-              ) : (
-                <span>Kirim Permohonan</span>
-              )}
+              <X className="w-4 h-4" />
             </button>
           </div>
-        </form>
+
+          {/* Form Content */}
+          <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
+            <div className="overflow-y-auto px-5 py-4 space-y-3.5 flex-1">
+              {/* Jenis Permohonan */}
+              <div>
+                <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
+                  <Briefcase className="w-3.5 h-3.5 text-sky-500" />
+                  <span>Jenis Permohonan</span>
+                  <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={leaveType}
+                  onChange={(e) => setLeaveType(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden cursor-pointer"
+                >
+                  {LEAVE_TYPES.map((lt) => (
+                    <option key={lt.value} value={lt.value}>
+                      {lt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Tanggal Mulai & Hingga */}
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                <div>
+                  <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-sky-500" />
+                    <span>Mulai Dari</span>
+                    <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-sky-500" />
+                    <span>Hingga</span>
+                    <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden"
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Alasan / Keterangan */}
+              <div>
+                <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
+                  <FileText className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Alasan / Keterangan</span>
+                  <span className="text-red-500">*</span>
+                </label>
+                <textarea
+                  rows={3}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Contoh: Mengambil cuti tahunan untuk keperluan keluarga..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-medium placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden resize-none"
+                  required
+                />
+              </div>
+
+              {/* Dokumen Lampiran */}
+              <div>
+                <label className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
+                  <span className="flex items-center space-x-1.5">
+                    <Paperclip className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>Dokumen Pendukung</span>
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-normal">
+                    (opsional, maks. 5MB)
+                  </span>
+                </label>
+                <div className="border-2 border-dashed border-slate-200 hover:border-sky-400 rounded-2xl p-4 text-center transition-colors bg-slate-50/60 relative">
+                  <input
+                    type="file"
+                    accept="image/*,.pdf,.doc,.docx"
+                    onChange={handleFileChange}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                  <div className="flex flex-col items-center justify-center space-y-1">
+                    <UploadCloud className="w-6 h-6 text-sky-500" />
+                    <span className="text-xs font-bold text-slate-700">
+                      {file ? file.name : "Klik untuk memilih file dokumen"}
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      Format JPG, PNG, atau PDF (maks. 5MB)
+                    </span>
+                  </div>
+                </div>
+
+                {filePreview && (
+                  <div className="mt-2.5 relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200 shadow-2xs">
+                    <img src={filePreview} alt="Preview" className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFile(null);
+                        setFilePreview(null);
+                      }}
+                      className="absolute top-1 right-1 w-5 h-5 bg-rose-600 text-white rounded-full flex items-center justify-center text-[10px] font-bold shadow-xs cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Bottom Action Buttons */}
+            <div className="p-4 sm:p-5 pb-6 sm:pb-5 border-t border-slate-100 bg-slate-50/80 flex items-center justify-end space-x-3 shrink-0">
+              <button
+                type="button"
+                disabled={createLeaveMutation.isPending}
+                onClick={onClose}
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-800 hover:bg-slate-200/70 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={createLeaveMutation.isPending}
+                className="bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 active:scale-[0.98] text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-md shadow-sky-500/20 transition-all flex items-center space-x-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {createLeaveMutation.isPending ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Mengirim...</span>
+                  </>
+                ) : (
+                  <>
+                    <Briefcase className="w-3.5 h-3.5" />
+                    <span>Kirim Permohonan</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   );

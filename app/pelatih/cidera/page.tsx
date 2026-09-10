@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { MobileDock } from "@/components/layouts/mobile-dock";
+
 import { useTranslation } from "@/store/i18n-store";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import {
@@ -399,7 +399,7 @@ export default function CoachInjuryPage() {
         )}
       </div>
 
-      <MobileDock />
+
     </div>
   );
 }

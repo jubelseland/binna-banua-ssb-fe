@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "@/store/i18n-store";
-import { MobileDock } from "@/components/layouts/mobile-dock";
+
 import {
   useCoachSessions,
   useCoachCheckOut,
@@ -1151,7 +1151,7 @@ function CoachAttendanceDashboardContent() {
         </div>
       </div>
 
-      <MobileDock />
+
     </div>
   );
 }
