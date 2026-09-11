@@ -19,9 +19,11 @@ import type { MarketplaceProduct } from "@/lib/api/marketplace/marketplace.schem
 import { ProductGrid } from "../_components/product-grid";
 import { AddToCartSheet } from "../_components/add-to-cart-sheet";
 import { toCardProduct } from "../_utils/product-view";
+import { useSectionBack } from "@/lib/nav/use-section-back";
 
 export default function WishlistPage() {
   const router = useRouter();
+  const { goBack } = useSectionBack();
   const { t, lang } = useTranslation();
   const queryClient = useQueryClient();
   const [cartProduct, setCartProduct] = useState<MarketplaceProduct | null>(null);
@@ -71,7 +73,7 @@ export default function WishlistPage() {
     <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-8">
       <div className="bg-white/80 backdrop-blur-xl px-4 py-3.5 sticky top-0 z-30 border-b border-slate-100/80 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <button onClick={() => router.back()} className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 active:scale-[0.96] transition-colors">
+          <button onClick={goBack} className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 active:scale-[0.96] transition-colors">
             <ArrowLeft className="w-[18px] h-[18px] stroke-[2.2]" />
           </button>
           <div>

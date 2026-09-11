@@ -16,6 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { DictionaryKey } from "@/lib/i18n/dictionaries";
 import { OrderPhotoStack } from "../_components/order-photo-stack";
+import { useSectionBack } from "@/lib/nav/use-section-back";
 
 function orderStatusLabel(
   phase: ReturnType<typeof normalizeOrderStatus>,
@@ -28,6 +29,7 @@ function orderStatusLabel(
 
 export default function MerchandiseOrdersPage() {
   const router = useRouter();
+  const { goBack } = useSectionBack();
   const { t, lang } = useTranslation();
   const { data: orders = [], isLoading } = useMarketplaceOrders();
 
@@ -35,7 +37,7 @@ export default function MerchandiseOrdersPage() {
     <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-8">
       <div className="bg-white/80 backdrop-blur-xl px-4 py-3.5 sticky top-0 z-30 border-b border-slate-100/80 flex items-center justify-between">
         <button
-          onClick={() => router.back()}
+          onClick={goBack}
           className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 active:scale-[0.96]"
         >
           <ArrowLeft className="w-[18px] h-[18px] stroke-[2.2]" />

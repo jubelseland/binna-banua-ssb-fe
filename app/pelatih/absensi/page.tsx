@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 
 import {
   ArrowLeft,
@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "@/store/i18n-store";
+import { useSectionBack } from "@/lib/nav/use-section-back";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import {
   useCoachSessionAttendance,
@@ -501,7 +502,7 @@ export const ALL_SSB_SQUADS: SquadItem[] = [
 ];
 
 function AttendanceContent() {
-  const router = useRouter();
+  const { goBack } = useSectionBack();
   const searchParams = useSearchParams();
   const { t } = useTranslation();
   const requestedSessionId = searchParams.get("session_id") || searchParams.get("sessionId");
@@ -751,7 +752,7 @@ function AttendanceContent() {
 
         <div className="flex items-center space-x-3.5 relative z-10 mb-6">
           <button
-            onClick={() => router.back()}
+            onClick={goBack}
             className="w-10 h-10 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 flex items-center justify-center text-white transition-all shadow-sm cursor-pointer"
             aria-label="Kembali"
           >

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useScanAttendanceQr } from "@/lib/api/students/use-students";
 import { GlassBottomSheet } from "@/components/ui/glass-bottom-sheet";
+import { useSectionBack } from "@/lib/nav/use-section-back";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 
 function createScanAudio() {
@@ -164,6 +165,7 @@ function openAppCameraSettings() {
 
 export default function StudentQrScannerPage() {
   const router = useRouter();
+  const { goBack } = useSectionBack();
   const scanMutation = useScanAttendanceQr();
 
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -586,7 +588,7 @@ export default function StudentQrScannerPage() {
       {/* SCANNER OVERLAY / HEADER */}
       <div className="absolute top-0 inset-x-0 p-5 z-20 flex justify-between items-center bg-gradient-to-b from-black/80 via-black/40 to-transparent pt-8">
         <button
-          onClick={() => router.back()}
+          onClick={goBack}
           className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md hover:bg-black/60 active:scale-95 flex items-center justify-center text-white transition-all cursor-pointer border border-white/10"
         >
           <ArrowLeft className="w-5 h-5" />

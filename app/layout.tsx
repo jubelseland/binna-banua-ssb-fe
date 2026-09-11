@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
-import { Toaster } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import { PwaInstallSheet } from "@/components/pwa/pwa-install-sheet";
 import { QueryProvider } from "@/lib/query-provider";
@@ -182,7 +182,7 @@ export default function RootLayout({
         </div>
         <PwaInstallSheet />
         <ServiceWorkerRegister />
-        <Toaster position="top-center" richColors />
+        <Toaster />
       </body>
     </html>
   );

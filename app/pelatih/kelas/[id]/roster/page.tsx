@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   Shield,
@@ -19,6 +19,7 @@ import {
   useStaffOrCoachProfile,
 } from "@/lib/api/coach/use-coach";
 import type { TeamPlayer } from "@/lib/api/teams/teams.schemas";
+import { useSectionBack } from "@/lib/nav/use-section-back";
 
 interface PresetPlayer {
   id: string;
@@ -116,7 +117,7 @@ const PRESET_CLASSES: Record<
 
 export default function CoachClassRosterPage() {
   const params = useParams();
-  const router = useRouter();
+  const { goBack } = useSectionBack();
   const { t } = useTranslation();
 
   const rawId = typeof params?.id === "string" ? params.id : Array.isArray(params?.id) ? params.id[0] : "ku-7";
@@ -206,7 +207,7 @@ export default function CoachClassRosterPage() {
       <div className="bg-white px-4 sm:px-5 pt-6 pb-4 sticky top-0 z-30 shadow-xs border-b border-slate-100 flex items-center">
         <div className="flex items-center space-x-3 min-w-0 flex-1">
           <button
-            onClick={() => router.back()}
+            onClick={goBack}
             className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all cursor-pointer shrink-0 shadow-2xs"
             aria-label="Kembali"
           >

@@ -8,9 +8,11 @@ import { useTranslation } from "@/store/i18n-store";
 import { useCoachSessions, useCoachCheckIn, useCoachCheckOut } from "@/lib/api/coach/use-coach";
 import { useEmployeeCheckIn, useEmployeeCheckOut } from "@/lib/api/employee/use-employee";
 import { usePwaUserStore } from "@/store/pwa-user-store";
+import { useSectionBack } from "@/lib/nav/use-section-back";
 
 function CameraScannerContent() {
   const router = useRouter();
+  const { goBack } = useSectionBack();
   const searchParams = useSearchParams();
   const urlSessionId = searchParams.get("sessionId");
   const attendanceType = searchParams.get("type") || "check-in";
@@ -374,7 +376,7 @@ function CameraScannerContent() {
       {/* HEADER */}
       <div className="absolute top-0 inset-x-0 p-5 z-20 flex justify-between items-center bg-gradient-to-b from-black/70 to-transparent pt-8">
         <button
-          onClick={() => router.back()}
+          onClick={goBack}
           className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md hover:bg-black/60 active:scale-95 flex items-center justify-center text-white transition-all cursor-pointer border border-white/10"
         >
           <ArrowLeft className="w-5 h-5" />

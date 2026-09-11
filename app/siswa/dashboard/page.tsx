@@ -1,11 +1,9 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { useParams, useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { useTranslation } from "@/store/i18n-store";
-import { pathForMenuLabel } from "@/lib/nav/role-nav";
 import {
   ClipboardCheck,
   CreditCard,
@@ -71,19 +69,8 @@ export default function StudentDashboardPage() {
     return (upcoming.length > 0 ? upcoming : sessions).slice(0, 2);
   }, [studentSessionsResponse]);
 
-  const handleItemClick = (title: string, customPath?: string) => {
-    const path = customPath || pathForMenuLabel("student", title);
-    if (path) {
-      toast.success(`Membuka ${title}...`, { duration: 1000 });
-      router.push(path);
-      return;
-    }
-
-    toast.success(`Menu "${title}" Ditekan!`, {
-      description:
-        "Untuk saat ini berfokus pada eksplorasi antarmuka Beranda, Pembayaran, Akun, dan Absensi.",
-      duration: 2500,
-    });
+  const handleItemClick = (path: string) => {
+    router.push(path);
   };
 
   return (
@@ -122,9 +109,7 @@ export default function StudentDashboardPage() {
                 {user?.name ?? "Pemain"}
               </span>
               <button
-                onClick={() =>
-                  handleItemClick("Membership Premium", "/siswa/premium")
-                }
+                onClick={() => handleItemClick("/siswa/premium")}
                 className="mt-0.5 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center shadow-sm transition-all whitespace-nowrap"
               >
                 <span>Utama &gt;</span>
@@ -160,9 +145,7 @@ export default function StudentDashboardPage() {
         <div className="w-full bg-white rounded-2xl p-4 shadow-[0_8px_30px_rgb(0,0,0,0.08)] border border-slate-100 flex items-center justify-between">
           {/* Tingkat Kehadiran */}
           <div
-            onClick={() =>
-              handleItemClick(t("dash_attendance"), "/siswa/absensi")
-            }
+            onClick={() => handleItemClick("/siswa/absensi")}
             className="flex items-center space-x-3 flex-1 pl-1 cursor-pointer group"
           >
             <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl shadow-sm border border-sky-100 group-hover:scale-105 transition-transform">
@@ -186,9 +169,7 @@ export default function StudentDashboardPage() {
 
           {/* Tunggakan SPP */}
           <div
-            onClick={() =>
-              handleItemClick(t("dash_spp_arrears"), "/siswa/pembayaran")
-            }
+            onClick={() => handleItemClick("/siswa/pembayaran")}
             className="flex items-center space-x-3 flex-1 pr-1 cursor-pointer group"
           >
             <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl shadow-sm border border-sky-100 group-hover:scale-105 transition-transform">
@@ -269,7 +250,7 @@ export default function StudentDashboardPage() {
             return (
               <div
                 key={idx}
-                onClick={() => handleItemClick(item.label, item.path)}
+                onClick={() => handleItemClick(item.path)}
                 className="flex flex-col items-center group cursor-pointer"
               >
                 <div className="w-13 h-13 sm:w-14 sm:h-14 bg-sky-50/90 hover:bg-sky-100/80 active:scale-95 transition-all duration-150 rounded-[20px] flex items-center justify-center shadow-[0_2px_8px_rgba(2,132,199,0.06)] border border-sky-100 mb-1.5">
