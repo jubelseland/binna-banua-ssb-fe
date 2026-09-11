@@ -62,42 +62,128 @@ function toAuthError(error: unknown, fallback: string) {
   return new AuthError(fallback);
 }
 
-function resolveUserName(rawUser: any, data: any, fallbackUsername?: string): string {
-  return (
-    rawUser?.name ||
+function resolveUserName(rawUser: any, data: any, fallbackUsername?: string, activeActor?: string): string {
+  const isEmail = (val?: any) => typeof val === "string" && val.includes("@");
+  const actor = String(activeActor || rawUser?.active_actor || data?.active_actor || "").toLowerCase();
+  const isCoach =
+    actor === "coach" ||
+    actor === "pelatih" ||
+    actor === "teacher" ||
+    Boolean(rawUser?.profiles?.coach || data?.profiles?.coach);
+
+  // Jika konteks Coach / Pelatih, UTAMAKAN nama profil coach murni (bukan employee)
+  if (isCoach) {
+    const coachCandidates = [
+      rawUser?.profiles?.coach?.full_name,
+      data?.profiles?.coach?.full_name,
+      rawUser?.profiles?.coach?.name,
+      data?.profiles?.coach?.name,
+      rawUser?.coach?.full_name,
+      data?.coach?.full_name,
+      rawUser?.coach?.name,
+      data?.coach?.name,
+      rawUser?.profiles?.coach?.coach_name,
+      data?.profiles?.coach?.coach_name,
+      rawUser?.coach_name,
+      data?.coach_name,
+      rawUser?.profiles?.coach?.nama_lengkap,
+      data?.profiles?.coach?.nama_lengkap,
+      rawUser?.profiles?.coach?.nama,
+      data?.profiles?.coach?.nama,
+    ];
+
+    for (const cand of coachCandidates) {
+      if (cand && typeof cand === "string" && cand.trim() && !isEmail(cand)) {
+        return cand.trim();
+      }
+    }
+  }
+
+  // Prioritas 1: Ambil full_name eksplisit (Prioritaskan coach daripada employee)
+  const fullNameCandidate =
+    rawUser?.profiles?.coach?.full_name ||
+    data?.profiles?.coach?.full_name ||
+    rawUser?.coach?.full_name ||
+    data?.coach?.full_name ||
     rawUser?.full_name ||
-    rawUser?.nama ||
-    rawUser?.nama_lengkap ||
-    data?.name ||
     data?.full_name ||
-    data?.nama ||
-    data?.profiles?.student?.name ||
-    data?.profiles?.student?.nama ||
+    rawUser?.profiles?.employee?.full_name ||
+    data?.profiles?.employee?.full_name ||
+    rawUser?.employee?.full_name ||
+    data?.employee?.full_name ||
+    rawUser?.profiles?.student?.full_name ||
+    data?.profiles?.student?.full_name ||
+    rawUser?.profiles?.coach?.employee?.full_name ||
+    data?.profiles?.coach?.employee?.full_name ||
+    rawUser?.nama_lengkap ||
+    data?.nama_lengkap;
+
+  if (fullNameCandidate && typeof fullNameCandidate === "string" && fullNameCandidate.trim()) {
+    return fullNameCandidate.trim();
+  }
+
+  // Prioritas 2: Ambil name/nama yang BUKAN email
+  const nameCandidate =
     data?.profiles?.coach?.name ||
-    data?.profiles?.coach?.nama ||
+    rawUser?.profiles?.coach?.name ||
+    (!isEmail(rawUser?.name) ? rawUser?.name : null) ||
+    (!isEmail(data?.name) ? data?.name : null) ||
+    (!isEmail(rawUser?.nama) ? rawUser?.nama : null) ||
+    (!isEmail(data?.nama) ? data?.nama : null) ||
     data?.profiles?.employee?.name ||
-    data?.profiles?.parent?.name ||
-    rawUser?.username ||
-    fallbackUsername ||
-    "Pengguna"
-  );
+    rawUser?.profiles?.employee?.name ||
+    data?.profiles?.student?.name ||
+    rawUser?.profiles?.student?.name ||
+    rawUser?.profiles?.coach?.employee?.name ||
+    data?.profiles?.coach?.employee?.name;
+
+  if (nameCandidate && typeof nameCandidate === "string" && nameCandidate.trim()) {
+    return nameCandidate.trim();
+  }
+
+  // Fallback: Jika berupa email, format menjadi nama panggilan yang bersih
+  const rawFallback = rawUser?.name || data?.name || rawUser?.username || fallbackUsername;
+  if (rawFallback && typeof rawFallback === "string") {
+    if (isEmail(rawFallback)) {
+      const clean = rawFallback.split("@")[0].replace(/[-_.]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      if (clean) return clean;
+    }
+    return rawFallback;
+  }
+
+  return "Pengguna";
 }
 
-function resolveUserRole(roles: string[], rawUser: any): "teacher" | "student" | "parent" | undefined {
-  if (roles.includes("pelatih") || roles.includes("teacher") || roles.includes("coach")) {
-    return "teacher";
-  }
-  if (roles.includes("siswa") || roles.includes("student") || roles.includes("pemain")) {
-    return "student";
-  }
-  if (roles.includes("parent") || roles.includes("orangtua")) {
-    return "parent";
-  }
+function resolveUserRole(roles: string[], rawUser: any): "teacher" | "student" | "parent" | "admin" | "employee" | undefined {
+  // 1. Cek jika active_actor diset
+  const actor = String(rawUser?.active_actor || "").toLowerCase();
+  if (actor === "coach" || actor === "pelatih" || actor === "teacher") return "teacher";
+  if (actor === "employee" || actor === "admin") return "employee";
+  if (actor === "student" || actor === "siswa" || actor === "pemain") return "student";
+  if (actor === "parent" || actor === "orangtua") return "parent";
+
+  // 2. Cek roles array - PRIORITASKAN PELATIH daripada employee
+  if (roles.some((r) => /pelatih|teacher|coach/i.test(r))) return "teacher";
+  if (roles.some((r) => /admin|superadmin|administrator/i.test(r))) return "admin";
+  if (roles.some((r) => /employee|pegawai|staff/i.test(r))) return "employee";
+  if (roles.some((r) => /siswa|student|pemain/i.test(r))) return "student";
+  if (roles.some((r) => /parent|orangtua|wali/i.test(r))) return "parent";
+
+  // 3. Cek rawUser.role
   if (rawUser?.role) {
-    if (rawUser.role === "pelatih" || rawUser.role === "teacher" || rawUser.role === "coach") return "teacher";
-    if (rawUser.role === "siswa" || rawUser.role === "student" || rawUser.role === "pemain") return "student";
-    if (rawUser.role === "parent" || rawUser.role === "orangtua") return "parent";
+    const r = String(rawUser.role).toLowerCase();
+    if (r === "pelatih" || r === "teacher" || r === "coach") return "teacher";
+    if (r === "admin" || r === "superadmin") return "admin";
+    if (r === "employee" || r === "pegawai" || r === "staff") return "employee";
+    if (r === "siswa" || r === "student" || r === "pemain") return "student";
+    if (r === "parent" || r === "orangtua") return "parent";
   }
+
+  // 4. Cek profil - Di backend setiap Coach punya profil Employee, jadi Coach HARUS dicek duluan!
+  if (rawUser?.profiles?.coach) return "teacher";
+  if (rawUser?.profiles?.employee) return "employee";
+  if (rawUser?.profiles?.student) return "student";
+
   return undefined;
 }
 
@@ -105,7 +191,44 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
   const parsed = loginInputSchema.parse(input);
 
   try {
-    const response = await authService.login(parsed);
+    let response;
+    let effectiveActor = parsed.active_actor;
+
+    try {
+      response = await authService.login(parsed);
+    } catch (firstErr: any) {
+      // Jika login tanpa active_actor gagal, otomatis coba coach lalu employee
+      if (!parsed.active_actor) {
+        try {
+          response = await authService.login({ ...parsed, active_actor: "coach" });
+          effectiveActor = "coach";
+        } catch {
+          try {
+            response = await authService.login({ ...parsed, active_actor: "employee" });
+            effectiveActor = "employee";
+          } catch {
+            throw firstErr;
+          }
+        }
+      } else if (parsed.active_actor === "coach") {
+        try {
+          response = await authService.login({ ...parsed, active_actor: "employee" });
+          effectiveActor = "employee";
+        } catch {
+          throw firstErr;
+        }
+      } else if (parsed.active_actor === "employee") {
+        try {
+          response = await authService.login({ ...parsed, active_actor: "coach" });
+          effectiveActor = "coach";
+        } catch {
+          throw firstErr;
+        }
+      } else {
+        throw firstErr;
+      }
+    }
+
     const data = (response && typeof response === "object" && "data" in response)
       ? (response as any).data
       : response;
@@ -117,8 +240,16 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
       ? rawUser.roles
       : [];
 
-    const mappedRole = resolveUserRole(roles, rawUser);
-    const resolvedName = resolveUserName(rawUser, data, parsed.username);
+    const mappedRole = resolveUserRole(roles, { ...rawUser, active_actor: effectiveActor, profiles: data?.profiles ?? rawUser?.profiles });
+    const resolvedActor =
+      effectiveActor ||
+      data?.active_actor ||
+      rawUser?.active_actor ||
+      (mappedRole === "teacher" || Boolean(data?.profiles?.coach || rawUser?.profiles?.coach) ? "coach" : mappedRole === "employee" || mappedRole === "admin" ? "employee" : "student");
+    const resolvedName = resolveUserName(rawUser, data, parsed.username, resolvedActor);
+
+    // Otomatis tentukan active_actor jika tidak ditentukan sebelumnya
+    const autoDetectedActor = resolvedActor;
 
     const token = data?.token || data?.access_token || (response as any)?.token || (response as any)?.access_token;
     if (!token) {
@@ -133,8 +264,9 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
       email: rawUser?.email ?? data?.email ?? "",
       avatar_url: extractAvatarUrl(rawUser, data),
       role: mappedRole,
-      roles: data.roles,
-      profiles: data.profiles
+      roles: data.roles || rawUser?.roles,
+      active_actor: autoDetectedActor,
+      profiles: data.profiles || rawUser?.profiles,
     };
 
     return loginResponseSchema.parse({
@@ -165,8 +297,12 @@ export async function meRequest(): Promise<AuthUser> {
       ? rawUser.roles
       : [];
 
-    const mappedRole = resolveUserRole(roles, rawUser);
-    const resolvedName = resolveUserName(rawUser, data);
+    const mappedRole = resolveUserRole(roles, { ...rawUser, profiles: data?.profiles ?? rawUser?.profiles });
+    const activeActor =
+      data?.active_actor ||
+      rawUser?.active_actor ||
+      (mappedRole === "teacher" || Boolean(data?.profiles?.coach || rawUser?.profiles?.coach) ? "coach" : undefined);
+    const resolvedName = resolveUserName(rawUser, data, undefined, activeActor);
 
     const userPayload = {
       ...rawUser,
@@ -175,8 +311,9 @@ export async function meRequest(): Promise<AuthUser> {
       email: rawUser?.email ?? data?.email ?? "",
       avatar_url: extractAvatarUrl(rawUser, data),
       role: mappedRole,
-      roles: data.roles,
-      profiles: data.profiles
+      roles: data.roles || rawUser?.roles,
+      active_actor: data?.active_actor || rawUser?.active_actor,
+      profiles: data.profiles || rawUser?.profiles,
     };
 
     return authUserSchema.parse(userPayload);

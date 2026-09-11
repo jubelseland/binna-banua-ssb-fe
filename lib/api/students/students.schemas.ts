@@ -50,3 +50,39 @@ export const studentProfileResponseSchema = z
   .passthrough();
 
 export type StudentProfileResponse = z.infer<typeof studentProfileResponseSchema>;
+
+export const studentAttendanceItemSchema = z
+  .object({
+    id: z.union([z.string(), z.number()]).optional().transform((v) => (v != null ? String(v) : undefined)),
+    session_id: z.union([z.string(), z.number()]).optional().transform((v) => (v != null ? String(v) : undefined)),
+    training_session_id: z.union([z.string(), z.number()]).optional().transform((v) => (v != null ? String(v) : undefined)),
+    student_id: z.union([z.string(), z.number()]).optional().transform((v) => (v != null ? String(v) : undefined)),
+    date: z.union([z.string(), z.number()]).optional(),
+    attendance_date: z.string().optional(),
+    checked_at: z.string().nullable().optional(),
+    status: z.string().optional(),
+    status_code: z.string().optional(),
+    notes: z.string().nullable().optional(),
+    note: z.string().nullable().optional(),
+    session_title: z.string().nullable().optional(),
+    session_name: z.string().nullable().optional(),
+    coach_name: z.string().nullable().optional(),
+    time: z.string().nullable().optional(),
+    training_session: z.any().optional(),
+    session: z.any().optional(),
+  })
+  .passthrough();
+
+export type StudentAttendanceItem = z.infer<typeof studentAttendanceItemSchema>;
+
+
+export const studentAttendanceSummarySchema = z
+  .object({
+    hadir: z.number().optional().default(0),
+    izin: z.number().optional().default(0),
+    sakit: z.number().optional().default(0),
+    alpa: z.number().optional().default(0),
+  })
+  .passthrough();
+
+export type StudentAttendanceSummary = z.infer<typeof studentAttendanceSummarySchema>;

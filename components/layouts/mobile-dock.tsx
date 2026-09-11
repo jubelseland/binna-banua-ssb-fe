@@ -3,16 +3,31 @@
 import React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { usePwaUserStore } from "@/store/pwa-user-store";
-import { getDockTabs, isDockTabActive } from "@/lib/nav/role-nav";
+import { getDockTabs, isDockTabActive, shouldShowMobileDock } from "@/lib/nav/role-nav";
 import { ScanFace, QrCode } from "lucide-react";
+import { useNotificationUnreadCount } from "@/lib/api/notifications/use-notifications";
 import { useTranslation } from "@/store/i18n-store";
 
 export function MobileDock() {
   const router = useRouter();
   const pathname = usePathname();
-  const role = usePwaUserStore((state) => state.user?.role) ?? "student";
+  const user = usePwaUserStore((state) => state.user);
+  const role = user?.role ?? "student";
   const tabs = getDockTabs(role);
   const { t } = useTranslation();
+  const { data: unreadCount = 0 } = useNotificationUnreadCount();
+
+  if (!shouldShowMobileDock(pathname, role)) {
+    return null;
+  }
+
+  const isStaffOrCoachRole =
+    role === "teacher" ||
+    role === "pelatih" ||
+    role === "employee" ||
+    role === "admin" ||
+    user?.active_actor === "coach" ||
+    user?.active_actor === "employee";
 
   const getLabel = (id: string, defaultLabel: string) => {
     if (id === "beranda") return t("dock_home");
@@ -29,7 +44,7 @@ export function MobileDock() {
         {tabs.map((tab, index) => {
           const Icon = tab.icon;
           const isActive = isDockTabActive(tab, pathname);
-          const isTeacherCenter = role === "teacher" && index === 2;
+          const isTeacherCenter = isStaffOrCoachRole && index === 2;
           const isStudentCenter = role === "student" && index === 2;
 
           return (
@@ -67,8 +82,10 @@ export function MobileDock() {
                       : "text-slate-400 group-hover:text-slate-600"
                   }`}
                 />
-                {tab.hasBadge && (
-                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-sky-500 rounded-full ring-2 ring-white animate-pulse" />
+                {tab.hasBadge && unreadCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2 min-w-4 h-4 px-1 bg-sky-500 rounded-full ring-2 ring-white text-[9px] font-bold text-white flex items-center justify-center">
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </span>
                 )}
               </div>
               <span

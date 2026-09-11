@@ -7,7 +7,8 @@ export interface MerchProduct {
   price: number;
   originalPrice?: number;
   image: string;
-  category: Exclude<MerchCategory, "all">;
+  imagePath?: string | null;
+  category: string;
   rating: number;
   reviews: number;
   sizes: string[];
@@ -15,6 +16,9 @@ export interface MerchProduct {
   description: string;
   badge?: string;
   inStock: boolean;
+  stockQuantity?: number;
+  hasVariants?: boolean;
+  variantCount?: number;
 }
 
 export const MERCH_CATEGORIES: { id: MerchCategory; label: string; labelId: string }[] = [

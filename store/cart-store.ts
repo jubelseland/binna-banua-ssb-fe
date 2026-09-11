@@ -1,16 +1,26 @@
-import { create } from 'zustand';
+import { create } from "zustand";
+import type { CreateMarketplaceOrderItem } from "@/lib/api/marketplace/marketplace.schemas";
 
-export interface CartItem {
-  id: string;
+export type CartItemInput = {
+  productId: string;
+  variantId?: string | null;
+  variantSizeId?: string | null;
   name: string;
+  variantName?: string | null;
+  size?: string | null;
   price: number;
-  image: string;
+  imagePath?: string | null;
+  quantity?: number;
+};
+
+export interface CartItem extends Omit<CartItemInput, "quantity"> {
+  id: string;
   quantity: number;
 }
 
 interface CartStore {
   items: CartItem[];
-  addItem: (item: Omit<CartItem, 'quantity'>) => void;
+  addItem: (item: CartItemInput) => void;
   removeItem: (id: string) => void;
   updateQty: (id: string, qty: number) => void;
   clearCart: () => void;
@@ -18,33 +28,57 @@ interface CartStore {
   getTotalItems: () => number;
 }
 
+export function cartLineId(item: Pick<CartItemInput, "productId" | "variantId" | "variantSizeId">) {
+  return [item.productId, item.variantId || "default", item.variantSizeId || "default"].join(":");
+}
+
+export function toCheckoutItems(items: CartItem[]): CreateMarketplaceOrderItem[] {
+  return items.map((item) => ({
+    product_id: item.productId,
+    quantity: item.quantity,
+    ...(item.variantId ? { variant_id: item.variantId } : {}),
+    ...(item.variantSizeId ? { variant_size_id: item.variantSizeId } : {}),
+  }));
+}
+
 export const useCartStore = create<CartStore>((set, get) => ({
   items: [],
   addItem: (newItem) => {
+    const id = cartLineId(newItem);
+    const quantity = Math.max(1, newItem.quantity ?? 1);
     set((state) => {
-      const existingItem = state.items.find((i) => i.id === newItem.id);
+      const existingItem = state.items.find((item) => item.id === id);
       if (existingItem) {
         return {
-          items: state.items.map((i) =>
-            i.id === newItem.id ? { ...i, quantity: i.quantity + 1 } : i
+          items: state.items.map((item) =>
+            item.id === id ? { ...item, quantity: item.quantity + quantity } : item,
           ),
         };
       }
-      return { items: [...state.items, { ...newItem, quantity: 1 }] };
+      return {
+        items: [
+          ...state.items,
+          {
+            ...newItem,
+            id,
+            quantity,
+          },
+        ],
+      };
     });
   },
   removeItem: (id) => {
     set((state) => ({
-      items: state.items.filter((i) => i.id !== id),
+      items: state.items.filter((item) => item.id !== id),
     }));
   },
   updateQty: (id, qty) => {
     if (qty <= 0) {
-      set((state) => ({ items: state.items.filter((i) => i.id !== id) }));
+      set((state) => ({ items: state.items.filter((item) => item.id !== id) }));
       return;
     }
     set((state) => ({
-      items: state.items.map((i) => (i.id === id ? { ...i, quantity: qty } : i)),
+      items: state.items.map((item) => (item.id === id ? { ...item, quantity: qty } : item)),
     }));
   },
   clearCart: () => set({ items: [] }),

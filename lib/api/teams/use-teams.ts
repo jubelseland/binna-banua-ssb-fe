@@ -3,7 +3,7 @@ import { teamsService, type TeamCurrentUserInput } from "./teams.service";
 
 export const teamQueryKeys = {
   all: ["teams"] as const,
-  mine: (userId?: string | null) => ["teams", "mine", userId || "anon"] as const,
+  mine: (userId?: string | null) => ["teams", "mine", userId || "current"] as const,
 };
 
 export function useStudentTeam(currentUser?: TeamCurrentUserInput) {
@@ -13,5 +13,6 @@ export function useStudentTeam(currentUser?: TeamCurrentUserInput) {
       const response = await teamsService.getMine(currentUser);
       return response.data ?? null;
     },
+    retry: 1,
   });
 }

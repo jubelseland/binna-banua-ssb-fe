@@ -16,10 +16,18 @@ import {
 } from "lucide-react";
 import type { AuthUser, UserRole } from "@/lib/api/auth/auth.schemas";
 
+export type RolePathPrefix = "/siswa" | "/pelatih" | "/orang-tua";
+
+export function rolePathPrefix(role?: UserRole | null): RolePathPrefix {
+  if (role === "parent") return "/orang-tua";
+  if (role === "teacher" || role === "pelatih" || role === "admin" || role === "employee") {
+    return "/pelatih";
+  }
+  return "/siswa";
+}
+
 export function homePathForUser(user: Pick<AuthUser, "role">) {
-  if (user.role === "parent") return `/orang-tua/dashboard`;
-  if (user.role === "teacher") return `/pelatih/dashboard`;
-  return `/siswa/dashboard`;
+  return `${rolePathPrefix(user.role)}/dashboard`;
 }
 
 export function isRoleHomePath(pathname: string) {
@@ -36,7 +44,7 @@ export interface DockTab {
 
 export function getDockTabs(role: UserRole): DockTab[] {
   const home = homePathForUser({ role });
-  const roleBase = role === "parent" ? "orang-tua" : role === "teacher" ? "pelatih" : "siswa";
+  const roleBase = rolePathPrefix(role).slice(1);
 
   if (role === "parent") {
     return [
@@ -47,7 +55,7 @@ export function getDockTabs(role: UserRole): DockTab[] {
     ];
   }
 
-  if (role === "teacher") {
+  if (role === "teacher" || role === "pelatih" || role === "admin" || role === "employee") {
     return [
       { id: "beranda", label: "Beranda", icon: Home, path: home },
       { id: "kelas", label: "Kelas", icon: Presentation, path: `/${roleBase}/kelas` },
@@ -62,6 +70,14 @@ export function getDockTabs(role: UserRole): DockTab[] {
     { id: "notif", label: "Notif", icon: Bell, path: `/${roleBase}/notifikasi`, hasBadge: true },
     { id: "akun", label: "Akun", icon: User, path: `/${roleBase}/dashboard/akun` },
   ];
+}
+
+const STUDENT_DOCK_ROUTES = new Set(["/siswa/dashboard", "/siswa/lainnya"]);
+
+export function shouldShowMobileDock(pathname: string, role: UserRole) {
+  if (role !== "student") return true;
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  return STUDENT_DOCK_ROUTES.has(normalized);
 }
 
 export function isDockTabActive(tab: DockTab, pathname: string) {
@@ -98,7 +114,7 @@ export function getHomeMenu(role: UserRole): RoleMenuItem[] {
     ];
   }
 
-  if (role === "teacher") {
+  if (role === "teacher" || role === "pelatih" || role === "admin" || role === "employee") {
     return [
       { label: "Absensi", icon: ClipboardCheck, color: "text-orange-500" },
       { label: "Jadwal", icon: CalendarDays, color: "text-blue-600" },
@@ -124,7 +140,7 @@ export function getHomeMenu(role: UserRole): RoleMenuItem[] {
 }
 
 export function pathForMenuLabel(role: UserRole, label: string) {
-  const roleBase = role === "parent" ? "orang-tua" : role === "teacher" ? "pelatih" : "siswa";
+  const roleBase = rolePathPrefix(role).slice(1);
   if (label.includes("Raport") || label.includes("Evaluasi") || label.includes("Nilai")) {
     return `/${roleBase}/raport`;
   }

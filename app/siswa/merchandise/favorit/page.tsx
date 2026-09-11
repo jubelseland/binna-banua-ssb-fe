@@ -2,50 +2,78 @@
 
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Heart, ShoppingCart, Trash2, Sparkles } from "lucide-react";
+import { ArrowLeft, Heart, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
-import { useCartStore } from "@/store/cart-store";
-import { useWishlistStore } from "@/store/wishlist-store";
 import { useTranslation } from "@/store/i18n-store";
-import { MERCH_PRODUCTS } from "@/lib/data/merchandise";
-import { ProductCard } from "@/components/features/merchandise/product-card";
-import { cn } from "@/lib/utils";
+import {
+  marketplaceQueryKeys,
+  useMarketplaceCart,
+  useMarketplaceFavorites,
+  useToggleMarketplaceFavorite,
+} from "@/lib/api/marketplace/use-marketplace";
+import { getCartQuantity } from "@/lib/api/marketplace/marketplace.catalog";
+import { marketplaceService } from "@/lib/api/marketplace/marketplace.service";
+import { useQueryClient } from "@tanstack/react-query";
+import type { MarketplaceProduct } from "@/lib/api/marketplace/marketplace.schemas";
+import { ProductGrid } from "../_components/product-grid";
+import { AddToCartSheet } from "../_components/add-to-cart-sheet";
+import { toCardProduct } from "../_utils/product-view";
+import { useSectionBack } from "@/lib/nav/use-section-back";
 
 export default function WishlistPage() {
   const router = useRouter();
+  const { goBack } = useSectionBack();
   const { t, lang } = useTranslation();
-  const { addItem } = useCartStore();
-  const ids = useWishlistStore((s) => s.ids);
-  const toggle = useWishlistStore((s) => s.toggle);
-  const has = useWishlistStore((s) => s.has);
-  const clear = useWishlistStore((s) => s.clear);
-  const count = useWishlistStore((s) => s.count)();
-  const cartCount = useCartStore((s) => s.getTotalItems());
+  const queryClient = useQueryClient();
+  const [cartProduct, setCartProduct] = useState<MarketplaceProduct | null>(null);
+  const { data: favorites = [] } = useMarketplaceFavorites();
+  const { data: cart } = useMarketplaceCart();
+  const toggleFavorite = useToggleMarketplaceFavorite();
+  const count = favorites.length;
+  const cartCount = getCartQuantity(cart);
 
-  const [q] = useState("");
+  const products = useMemo(
+    () => favorites.map((item) => toCardProduct(item, lang)),
+    [favorites, lang],
+  );
 
-  const products = useMemo(() => MERCH_PRODUCTS.filter((p) => ids.includes(p.id)), [ids]);
-
-  const handleAdd = (p: (typeof MERCH_PRODUCTS)[0]) => {
+  const handleAdd = (p: (typeof products)[0]) => {
     if (!p.inStock) {
       toast.error("Stok habis");
       return;
     }
-    addItem({ id: p.id, name: p.name, price: p.price, image: p.image });
-    toast.success(t("student_merch_added"), { description: p.shortName });
+    const raw = favorites.find((item) => item.id === p.id) ?? null;
+    if (!raw) return;
+    setCartProduct(raw);
   };
 
-  const formatPrice = (n: number) =>
-    lang === "id"
-      ? new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n)
-      : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.round(n / 16000));
+  const handleToggle = (id: string) => {
+    toggleFavorite.mutate(
+      { productId: id, favorite: true },
+      {
+        onSuccess: () => toast.success("Dihapus dari favorit"),
+        onError: (error) => toast.error(error instanceof Error ? error.message : "Gagal mengubah favorit"),
+      },
+    );
+  };
+
+  const handleClear = async () => {
+    try {
+      await Promise.all(favorites.map((item) => marketplaceService.removeFavorite(item.id)));
+      await queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.favorites });
+      await queryClient.invalidateQueries({ queryKey: ["marketplace", "products"] });
+      toast.success("Favorit dikosongkan");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal mengosongkan favorit");
+    }
+  };
 
   return (
-    <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-28">
+    <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-8">
       <div className="bg-white/80 backdrop-blur-xl px-4 py-3.5 sticky top-0 z-30 border-b border-slate-100/80 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <button onClick={() => router.back()} className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 active:scale-[0.96] transition-colors">
+          <button onClick={goBack} className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 active:scale-[0.96] transition-colors">
             <ArrowLeft className="w-[18px] h-[18px] stroke-[2.2]" />
           </button>
           <div>
@@ -61,10 +89,7 @@ export default function WishlistPage() {
         <div className="flex items-center gap-2">
           {count > 0 && (
             <button
-              onClick={() => {
-                clear();
-                toast.success("Favorit dikosongkan");
-              }}
+              onClick={handleClear}
               className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-slate-50 active:scale-95 transition"
             >
               <Trash2 className="w-4 h-4" />
@@ -99,17 +124,17 @@ export default function WishlistPage() {
               <p className="text-xs font-semibold text-slate-500">
                 {count} {t("student_merch_wishlist_count")}
               </p>
-              <button onClick={clear} className="text-xs font-semibold text-red-500 hover:text-red-600">
+              <button onClick={handleClear} className="text-xs font-semibold text-red-500 hover:text-red-600">
                 {t("student_merch_wishlist_clear")}
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-4 pb-6">
-              {products.map((p, index) => (
-                <div key={p.id} className={cn(index % 2 === 1 && "translate-y-3")}>
-                  <ProductCard product={p} isFav={has(p.id)} onToggleFav={() => toggle(p.id)} onAdd={() => handleAdd(p)} onClick={() => router.push(`/siswa/merchandise/${p.id}`)} variant="compact" />
-                </div>
-              ))}
-            </div>
+            <ProductGrid
+              products={products}
+              isFav={() => true}
+              onToggleFav={handleToggle}
+              onAdd={handleAdd}
+              onOpen={(id) => router.push(`/siswa/merchandise/${id}`)}
+            />
             <div className="bg-white rounded-[24px] p-4 border border-slate-100 flex items-center justify-between mt-2">
               <div>
                 <p className="text-xs font-bold tracking-widest text-[#4f46e5] uppercase">{t("student_merch_wishlist_title")}</p>
@@ -125,6 +150,12 @@ export default function WishlistPage() {
       </div>
 
       <MobileDock />
+
+      <AddToCartSheet
+        product={cartProduct}
+        open={Boolean(cartProduct)}
+        onClose={() => setCartProduct(null)}
+      />
     </div>
   );
 }

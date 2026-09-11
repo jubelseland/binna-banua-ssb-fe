@@ -1,41 +1,50 @@
 "use client";
 
 import React from "react";
-import { useRouter } from "next/navigation";
 import { ArrowLeft, Shield, UserRound, Users } from "lucide-react";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { TeamPlayerCard } from "@/components/cards/TeamPlayerCard";
 import { useTranslation } from "@/store/i18n-store";
 import { usePwaUserStore } from "@/store/pwa-user-store";
+import { useSquadStudents } from "@/lib/api/squads/use-squads";
 import { useStudentTeam } from "@/lib/api/teams/use-teams";
 import {
   getTeamCoachName,
   getTeamCoachRole,
   isCurrentTeamPlayer,
   sortRosterWithCurrentFirst,
+  toTeamPlayerFromSquad,
 } from "@/lib/api/teams/teams.catalog";
+import { useSectionBack } from "@/lib/nav/use-section-back";
 
 export default function TeamRosterPage() {
-  const router = useRouter();
+  const { goBack } = useSectionBack();
   const { t } = useTranslation();
   const user = usePwaUserStore((state) => state.user);
+  const studentProfile = user?.profiles?.student;
   const currentUser = {
     id: user?.id || "siswa-local",
-    name: user?.name || "Imanda",
-    studentId: user?.profiles?.student?.id ? String(user.profiles.student.id) : undefined,
+    name: studentProfile?.name || user?.name || "Imanda",
+    studentId: studentProfile?.id ? String(studentProfile.id) : undefined,
   };
-  const { data: team, isLoading } = useStudentTeam(currentUser);
+  const { data: team, isLoading: isTeamLoading, isError: isTeamError } = useStudentTeam(currentUser);
+  const { data: squadStudents = [], isLoading: isSquadLoading } = useSquadStudents(Boolean(team));
 
-  const players = sortRosterWithCurrentFirst(team?.players ?? [], currentUser);
+  const rosterSource =
+    squadStudents.length > 0
+      ? squadStudents.map(toTeamPlayerFromSquad)
+      : (team?.players ?? []);
+  const players = sortRosterWithCurrentFirst(rosterSource, currentUser);
   const teamName = team?.name || t("student_team_fallback_name");
   const coachName = team ? getTeamCoachName(team) : null;
   const coachRole = team ? getTeamCoachRole(team) : null;
+  const isLoading = isTeamLoading;
 
   return (
-    <div className="flex flex-col w-full min-h-screen bg-slate-50 text-slate-800 pb-24">
+    <div className="flex flex-col w-full min-h-screen bg-slate-50 text-slate-800 pb-8">
       <div className="bg-white px-5 pt-7 pb-4 sticky top-0 z-30 shadow-xs border-b border-slate-100 flex items-center space-x-3.5">
         <button
-          onClick={() => router.back()}
+          onClick={goBack}
           className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all cursor-pointer shrink-0"
           aria-label="Kembali"
         >
@@ -61,7 +70,7 @@ export default function TeamRosterPage() {
               ))}
             </div>
           </>
-        ) : !team ? (
+        ) : isTeamError || !team ? (
           <div className="bg-white rounded-2xl p-8 text-center border border-slate-100 text-slate-400 shadow-sm">
             <Users className="w-8 h-8 mx-auto mb-2 text-slate-300" />
             <p className="text-xs font-medium">{t("student_team_empty")}</p>
@@ -104,11 +113,20 @@ export default function TeamRosterPage() {
                   {t("student_team_player_list")}
                 </span>
                 <span className="text-[11px] font-bold text-slate-400 bg-slate-200 px-2 py-0.5 rounded-md">
-                  {players.length} {t("student_team_player_count")}
+                  {isSquadLoading ? "…" : `${players.length} ${t("student_team_player_count")}`}
                 </span>
               </div>
 
-              {players.length === 0 ? (
+              {isSquadLoading ? (
+                <div className="space-y-3">
+                  {Array.from({ length: 4 }).map((_, index) => (
+                    <div
+                      key={index}
+                      className="h-18 bg-white rounded-2xl border border-slate-100 animate-pulse"
+                    />
+                  ))}
+                </div>
+              ) : players.length === 0 ? (
                 <div className="bg-white rounded-2xl p-7 text-center border border-slate-100 text-slate-400 shadow-sm">
                   <Users className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                   <p className="text-xs font-medium">{t("student_team_empty")}</p>

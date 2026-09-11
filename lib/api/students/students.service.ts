@@ -193,26 +193,78 @@ export const studentsService = {
   },
 
   /**
-   * Scan QR code absensi siswa (/pwa/student/attendance/scan).
+   * Scan QR code absensi siswa (/api/v1/pwa/student/attendance/scan).
    */
-  scanAttendanceQr: async (qrToken: string) => {
-    try {
-      return await fetchApi<any>("/pwa/student/attendance/scan", {
-        method: "POST",
-        body: JSON.stringify({ qr_token: qrToken }),
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>("/api/v1/pwa/student/attendance/scan", {
-          method: "POST",
-          body: JSON.stringify({ qr_token: qrToken }),
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
+  scanAttendanceQr: async (qrTokenOrPayload: string | Record<string, any>) => {
+    let token = "";
+    if (typeof qrTokenOrPayload === "string") {
+      token = qrTokenOrPayload.trim();
+    } else if (typeof qrTokenOrPayload === "object" && qrTokenOrPayload !== null) {
+      token = String(
+        qrTokenOrPayload.qr_token ||
+        qrTokenOrPayload.session_id ||
+        qrTokenOrPayload.code ||
+        qrTokenOrPayload.token ||
+        qrTokenOrPayload.qr_code ||
+        ""
+      ).trim();
     }
+
+    return await fetchApi<any>("/api/v1/pwa/student/attendance/scan", {
+      method: "POST",
+      body: JSON.stringify({
+        qr_code: token,
+        qr_token: token,
+        code: token,
+      }),
+      requireAuth: true,
+    });
+  },
+
+  /**
+   * Mengambil riwayat absensi siswa (/api/v1/pwa/student/attendance).
+   */
+  getStudentAttendance: async (params?: Record<string, any>) => {
+    let query = "";
+    if (params && Object.keys(params).length > 0) {
+      const search = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") {
+          search.append(k, String(v));
+        }
+      });
+      const queryString = search.toString();
+      if (queryString) query = `?${queryString}`;
+    }
+
+    return await fetchApi<any>(`/api/v1/pwa/student/attendance${query}`, {
+      method: "GET",
+      requireAuth: true,
+    });
+  },
+
+  /**
+   * Mengambil ringkasan absensi siswa (/api/v1/pwa/student/attendance/summary).
+   */
+  getStudentAttendanceSummary: async (params?: Record<string, any>) => {
+    let query = "";
+    if (params && Object.keys(params).length > 0) {
+      const search = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") {
+          search.append(k, String(v));
+        }
+      });
+      const queryString = search.toString();
+      if (queryString) query = `?${queryString}`;
+    }
+
+    return await fetchApi<any>(`/api/v1/pwa/student/attendance/summary${query}`, {
+      method: "GET",
+      requireAuth: true,
+    });
   },
 };
+
+
 

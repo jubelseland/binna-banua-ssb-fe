@@ -1,12 +1,12 @@
 "use client";
 
 import React from "react";
-import { useRouter } from "next/navigation";
 import { ArrowLeft, Headphones, MessageCircle } from "lucide-react";
 import { MobileDock } from "@/components/layouts/mobile-dock";
+import { useSectionBack } from "@/lib/nav/use-section-back";
 
 export default function ChatAdminPage() {
-  const router = useRouter();
+  const { goBack } = useSectionBack();
 
   // Fungsi untuk membuka WhatsApp
   const handleOpenWhatsApp = () => {
@@ -17,11 +17,11 @@ export default function ChatAdminPage() {
   };
 
   return (
-    <div className="flex flex-col w-full min-h-screen bg-slate-50 text-slate-800 pb-24">
+    <div className="flex flex-col w-full min-h-screen bg-slate-50 text-slate-800 pb-8">
       {/* HEADER */}
       <div className="bg-white px-5 pt-7 pb-4 sticky top-0 z-30 shadow-xs border-b border-slate-100 flex items-center space-x-3.5">
         <button
-          onClick={() => router.back()}
+          onClick={goBack}
           className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all cursor-pointer flex-shrink-0"
         >
           <ArrowLeft className="w-5 h-5" />

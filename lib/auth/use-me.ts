@@ -36,7 +36,17 @@ export function useLogout() {
     await logoutRequest();
     removeFCMTokenOnLogout();
     clearSession();
-    queryClient.removeQueries({ queryKey: ["auth"] });
+    queryClient.clear();
+    if (typeof window !== "undefined") {
+      try {
+        const keys = Object.keys(localStorage);
+        for (const k of keys) {
+          if (k.startsWith("coach_profile_custom_")) {
+            localStorage.removeItem(k);
+          }
+        }
+      } catch {}
+    }
     router.replace("/auth");
   };
 }

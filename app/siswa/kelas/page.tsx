@@ -1,127 +1,232 @@
 "use client";
 
-import React, { useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { MobileDock } from "@/components/layouts/mobile-dock";
 import {
   ArrowLeft,
+  ChevronRight,
 } from "lucide-react";
-import { KelasCard, ClassGroup } from "@/components/cards/KelasCard";
+import { MobileDock } from "@/components/layouts/mobile-dock";
+import { getSquadStudentPhoto } from "@/lib/api/squads/squads.catalog";
+import { useSquadStudents } from "@/lib/api/squads/use-squads";
+import { getTeamStaff, getTeamStaffById } from "@/lib/api/teams/teams.catalog";
+import { useStudentTeam } from "@/lib/api/teams/use-teams";
+import { useClassUiStore } from "@/store/class-ui-store";
 import { useTranslation } from "@/store/i18n-store";
+import { usePwaUserStore } from "@/store/pwa-user-store";
+import { ClassHeroCard } from "./_components/class-hero-card";
+import { ClassStatusCard } from "./_components/class-status-card";
+import { StaffCard } from "./_components/staff-card";
+import { StaffDetailSheet } from "./_components/staff-detail-sheet";
 
-export default function StudentClassesPage() {
+const TEAMMATE_PREVIEW = 4;
+
+function getTeammatesCaption({
+  isLoading,
+  isError,
+  count,
+  loadingLabel,
+  fallbackLabel,
+  countLabel,
+}: {
+  isLoading: boolean;
+  isError: boolean;
+  count: number;
+  loadingLabel: string;
+  fallbackLabel: string;
+  countLabel: string;
+}) {
+  if (isLoading) return loadingLabel;
+  if (isError) return fallbackLabel;
+  return `${count} ${countLabel}`;
+}
+
+function ClassPageSkeleton() {
+  return (
+    <div className="space-y-5" aria-hidden="true">
+      <div className="h-36 animate-pulse rounded-2xl bg-slate-200/80" />
+      <div className="space-y-3">
+        <div className="h-4 w-32 animate-pulse rounded-full bg-slate-200" />
+        <div className="h-20 animate-pulse rounded-[22px] bg-white" />
+        <div className="h-20 animate-pulse rounded-[22px] bg-white" />
+      </div>
+    </div>
+  );
+}
+
+export default function StudentClassPage() {
   const router = useRouter();
   const { t } = useTranslation();
+  const userId = usePwaUserStore((state) => state.user?.id);
+  const {
+    data: team,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useStudentTeam({ id: userId });
+  const {
+    data: classmates = [],
+    isLoading: isRosterLoading,
+    isError: isRosterError,
+  } = useSquadStudents(Boolean(team));
 
-  // Akordion aktif: secara default kita buka kelas anak Anda (ku-12) atau ku-7
-  const [openClassId, setOpenClassId] = useState<string | null>("a-2014");
+  const selectedStaffId = useClassUiStore((state) => state.selectedStaffId);
+  const openStaffDetail = useClassUiStore((state) => state.openStaffDetail);
+  const closeStaffDetail = useClassUiStore((state) => state.closeStaffDetail);
 
-  // DATA DUMMY RINGKAS (TEPAT 3 KELAS AGAR FOKUS & BERSIH)
-  const classesData: ClassGroup[] = [
-    {
-      id: "a-2018",
-      title: "Angkatan 2018",
-      ageRange: "Fase Foundation (Usia 8)",
-      totalStudents: 22,
-      schedule: "Senin & Rabu • 15:30 WIB",
-      staffs: [
-        { role: "Pelatih Kepala", name: "Bima Sakti", icon: "🛡️" },
-        { role: "Asisten Pelatih", name: "Paul Labile Pogba", icon: "🤝" },
-        { role: "Pelatih Kiper", name: "Kurnia Meiga", icon: "🧤" },
-        { role: "Official Teknis", name: "Ian Holloway", icon: "📋" },
-      ],
-    },
-    {
-      id: "a-2016",
-      title: "Angkatan 2016",
-      ageRange: "Fase Skill & Technique (Usia 10)",
-      totalStudents: 28,
-      schedule: "Selasa & Jumat • 15:30 WIB",
-      staffs: [
-        { role: "Pelatih Kepala", name: "Indra Sjafri", icon: "🛡️" },
-        { role: "Asisten Pelatih", name: "Nova Arianto", icon: "🤝" },
-        { role: "Pelatih Kiper", name: "Markus Horison", icon: "🧤" },
-        { role: "Official Teknis", name: "Rene Meulensteen", icon: "📋" },
-      ],
-    },
-    {
-      id: "a-2014",
-      title: "Angkatan 2014",
-      ageRange: "Fase Tactical & Squad (Usia 12)",
-      totalStudents: 30,
-      schedule: "Senin, Rabu & Jumat • 07:00 WIB",
-      isUserClass: true, // Label khusus untuk kelas anak yang sedang aktif
-      staffs: [
-        { role: "Pelatih Kepala", name: "Coach Shin Tae-yong", icon: "🛡️" },
-        { role: "Asisten Pelatih", name: "Choi Ju-young", icon: "🤝" },
-        { role: "Pelatih Kiper", name: "Kim Bong-soo", icon: "🧤" },
-        { role: "Official Teknis & Medis", name: "Sumardji & Tim Analitis", icon: "📋" },
-      ],
-    },
-  ];
+  useEffect(() => () => closeStaffDetail(), [closeStaffDetail]);
 
-  const handleToggle = (id: string) => {
-    setOpenClassId((prev) => (prev === id ? null : id));
-  };
+  const staff = useMemo(() => (team ? getTeamStaff(team) : []), [team]);
+  const selectedStaff = team ? getTeamStaffById(team, selectedStaffId) : null;
+  const teammatePreview = classmates.slice(0, TEAMMATE_PREVIEW);
+  const teammatesCaption = getTeammatesCaption({
+    isLoading: isRosterLoading,
+    isError: isRosterError,
+    count: classmates.length,
+    loadingLabel: t("student_class_loading"),
+    fallbackLabel: t("student_class_open_squad"),
+    countLabel: t("student_class_teammates_count"),
+  });
+
+  const handleBack = useCallback(() => {
+    router.push("/siswa/dashboard");
+  }, [router]);
+
+  const handleOpenSquad = useCallback(() => {
+    router.push("/siswa/tim");
+  }, [router]);
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
-      
-      {/* TOP STICKY HEADER - CLEAN & SIMPLE */}
-      <div className="bg-white px-5 pt-7 pb-4 sticky top-0 z-30 shadow-xs border-b border-slate-100 transition-all">
-        <div className="flex items-center space-x-3.5">
-          <button
-            onClick={() => router.push("/siswa/dashboard")}
-            className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all shadow-xs cursor-pointer"
-            aria-label="Kembali"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900">
-              {t("student_class_title")}
-            </h1>
+    <div className="flex min-h-dvh select-none flex-col bg-[#EEF2F7] pb-28 font-sans text-slate-800">
+      <header className="sticky top-0 z-30 flex items-center border-b border-slate-200/70 bg-[#EEF2F7]/90 px-5 pt-7 pb-4 backdrop-blur-md">
+        <button
+          type="button"
+          onClick={handleBack}
+          className="flex size-10 cursor-pointer items-center justify-center rounded-full bg-white text-slate-700 shadow-xs transition-transform hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0A2A4A]/25 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
+          aria-label="Kembali ke Dashboard"
+        >
+          <ArrowLeft className="size-5" aria-hidden="true" />
+        </button>
+        <h1 className="ml-3.5 text-lg font-bold text-slate-900">{t("student_class_title")}</h1>
+      </header>
+
+      <main className="mx-auto w-full max-w-lg space-y-5 p-5">
+        {isLoading ? (
+          <div role="status" aria-live="polite">
+            <span className="sr-only">{t("student_class_loading")}</span>
+            <ClassPageSkeleton />
           </div>
-        </div>
-      </div>
+        ) : isError ? (
+          <ClassStatusCard
+            tone="error"
+            title={t("student_class_load_error")}
+            description={t("student_class_load_error_desc")}
+            actionLabel={t("student_class_retry")}
+            onAction={() => void refetch()}
+            actionPending={isFetching}
+            actionDisabled={isFetching}
+          />
+        ) : !team ? (
+          <ClassStatusCard
+            tone="empty"
+            title={t("student_class_empty_title")}
+            description={t("student_class_empty_desc")}
+            actionLabel={t("student_class_empty_action")}
+            onAction={handleBack}
+          />
+        ) : (
+          <>
+            <ClassHeroCard
+              team={team}
+              staffCount={staff.length}
+              studentCount={isRosterLoading || isRosterError ? null : classmates.length}
+            />
 
-      {/* WRAPPER KONTEN */}
-      <div className="p-5 max-w-lg mx-auto w-full space-y-4">
-        
-        {/* BANNER SINGKAT PENGENALAN AKADEMI */}
-        <div className="bg-white border border-slate-100 p-4 rounded-2xl flex items-start space-x-3 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
-          <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center flex-shrink-0 font-bold text-lg border border-sky-100/60">
-            ⚽
-          </div>
-          <div className="text-xs leading-relaxed text-slate-600">
-            <span className="font-bold block text-sm text-slate-800">{t("student_class_curriculum")}</span>
-            <p className="mt-0.5 font-normal">
-              {t("student_class_desc")}
-            </p>
-          </div>
-        </div>
+            <section aria-labelledby="class-staff-title">
+              <div className="mb-3 flex items-center justify-between px-1">
+                <h2 id="class-staff-title" className="text-sm font-bold text-slate-800">
+                  {t("student_class_staff")}
+                </h2>
+                <span className="text-[11px] font-medium text-slate-400">{staff.length}</span>
+              </div>
 
-        {/* DAFTAR AKORDION KELAS (CLEAN MODERN CARD) */}
-        <div className="space-y-3 pt-1">
-          {classesData.map((cls) => {
-            const isOpen = openClassId === cls.id;
+              {staff.length === 0 ? (
+                <div className="rounded-[22px] border border-slate-100 bg-white p-6 text-center text-xs text-slate-400">
+                  {t("student_class_staff_empty")}
+                </div>
+              ) : (
+                <ul className="space-y-2.5">
+                  {staff.map((member) => (
+                    <li key={member.id}>
+                      <StaffCard staff={member} onSelect={openStaffDetail} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
-            return (
-              <KelasCard
-                key={cls.id}
-                item={cls}
-                isOpen={isOpen}
-                onToggle={handleToggle}
-              />
-            );
-          })}
-        </div>
+            <section aria-labelledby="class-teammates-title">
+              <button
+                type="button"
+                onClick={handleOpenSquad}
+                className="flex w-full cursor-pointer items-center justify-between rounded-[22px] border border-slate-100 bg-white p-4 text-left shadow-sm transition-transform hover:border-slate-200 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0A2A4A]/25 active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
+              >
+                <span className="min-w-0">
+                  <span
+                    id="class-teammates-title"
+                    className="block text-sm font-bold text-slate-800"
+                  >
+                    {t("student_class_teammates")}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-slate-500">{teammatesCaption}</span>
+                </span>
 
-      </div>
+                <span className="flex shrink-0 items-center gap-2">
+                  {teammatePreview.length > 0 ? (
+                    <span className="flex -space-x-2">
+                      {teammatePreview.map((student) => {
+                        const photo = getSquadStudentPhoto(student);
+                        return (
+                          <span
+                            key={student.id || student.name}
+                            className="size-8 overflow-hidden rounded-full border-2 border-white bg-slate-200"
+                          >
+                            {photo ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={photo}
+                                alt=""
+                                className="size-full object-cover"
+                              />
+                            ) : (
+                              <span className="flex size-full items-center justify-center text-[10px] font-bold text-slate-500">
+                                {student.name.slice(0, 1)}
+                              </span>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </span>
+                  ) : null}
+                  <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-slate-500">
+                    {t("student_class_open_squad")}
+                    <ChevronRight className="size-4" aria-hidden="true" />
+                  </span>
+                </span>
+              </button>
+            </section>
+          </>
+        )}
+      </main>
 
-      {/* BILAH NAVIGASI RESMI DI BAWAH */}
       <MobileDock />
+
+      <StaffDetailSheet
+        open={Boolean(selectedStaff)}
+        staff={selectedStaff}
+        onClose={closeStaffDetail}
+      />
     </div>
   );
 }

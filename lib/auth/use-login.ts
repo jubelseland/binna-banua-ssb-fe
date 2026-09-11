@@ -18,6 +18,7 @@ export function useLogin() {
       return loginRequest(parsed);
     },
     onSuccess: ({ user, token }) => {
+      queryClient.clear();
       setSession(user, token);
       queryClient.setQueryData(["auth", "me"], user);
       const nextPath = homePathForUser(user);

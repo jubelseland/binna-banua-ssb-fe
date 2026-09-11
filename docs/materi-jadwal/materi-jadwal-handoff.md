@@ -149,4 +149,4 @@ Chat berikutnya: attach `docs/materi-jadwal-handoff.md`.
 
 ---
 
-> Visual: tetap mobile PWA `bg-slate-50`, kartu `rounded-3xl`, dock. Jangan redesign. Handoff lain: `docs/team-tim-handoff.md`, `docs/injury-cidera-handoff.md`.
+> Visual: tetap mobile PWA `bg-slate-50`, kartu `rounded-3xl`, dock. Jangan redesign. Handoff lain: `docs/team-tim-handoff.md`, `docs/cidera/HANDOFF.md`.

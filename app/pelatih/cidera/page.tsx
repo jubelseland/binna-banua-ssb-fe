@@ -3,17 +3,18 @@
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { MobileDock } from "@/components/layouts/mobile-dock";
+
 import { useTranslation } from "@/store/i18n-store";
-import { usePwaUserStore } from "@/store/pwa-user-store";
 import {
   ArrowLeft,
   CheckCircle2,
   CalendarDays,
   User,
   Filter,
-  Stethoscope,
-  Send,
+  RefreshCw,
+  Loader2,
+  XCircle,
+  Eye,
 } from "lucide-react";
 import {
   formatIdDate,
@@ -21,72 +22,42 @@ import {
   INJURY_SEVERITY_STYLES,
   INJURY_STATUS_STYLES,
 } from "@/lib/api/injuries/injuries.catalog";
-import type { InjuryReport, InjuryStatus } from "@/lib/api/injuries/injuries.schemas";
-import { useCoachInjuries, useRecommendInjury, useUpdateInjuryStatus } from "@/lib/api/injuries/use-injuries";
+import type { InjuryReport } from "@/lib/api/injuries/injuries.schemas";
+import {
+  useCoachInjuries,
+  useApproveInjury,
+  useRejectInjury,
+} from "@/lib/api/injuries/use-injuries";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 
-type CoachInjuryTab = "semua" | "pending" | "active" | "recovered";
-
-function isActiveInjury(status: InjuryStatus) {
-  return status === "reviewed" || status === "recovering";
-}
+type CoachInjuryTab = "semua" | "pending" | "reviewed" | "rejected";
 
 function CoachInjuryCard({ report }: { report: InjuryReport }) {
+  const router = useRouter();
   const { t } = useTranslation();
-  const user = usePwaUserStore((state) => state.user);
-  const recommendInjury = useRecommendInjury();
-  const updateStatus = useUpdateInjuryStatus();
+  const approveInjury = useApproveInjury();
+  const rejectInjury = useRejectInjury();
   const category = getInjuryCategory(report.category_id);
-  const [note, setNote] = useState(report.recommendation?.note ?? "");
-  const [faskesName, setFaskesName] = useState(report.recommendation?.referrals?.[0]?.name ?? "");
-  const [faskesPhone, setFaskesPhone] = useState(report.recommendation?.referrals?.[0]?.phone ?? "");
 
-  const handleRecommend = async () => {
-    if (!note.trim()) {
-      toast.error(t("coach_injury_rec_required"), {
-        description: t("coach_injury_rec_required_desc"),
-      });
-      return;
-    }
-
+  const handleApprove = async () => {
     try {
-      await recommendInjury.mutateAsync({
-        id: report.id,
-        payload: {
-          note: note.trim(),
-          coach_name: user?.name || "Coach Pembimbing",
-          referrals: faskesName.trim()
-            ? [
-                {
-                  id: `ref-${report.id}`,
-                  name: faskesName.trim(),
-                  type: "Fisioterapi",
-                  phone: faskesPhone.trim() || undefined,
-                  specialty: t(category.labelKey),
-                },
-              ]
-            : [],
-        },
-      });
-      toast.success(t("coach_injury_success"), {
+      await approveInjury.mutateAsync(report.id);
+      toast.success("Laporan Cedera Disetujui", {
         description: report.student_name,
       });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gagal menyimpan rekomendasi.");
+      toast.error(error instanceof Error ? error.message : "Gagal menyetujui laporan cedera.");
     }
   };
 
-  const handleStatus = async (status: InjuryStatus) => {
+  const handleReject = async () => {
     try {
-      await updateStatus.mutateAsync({ id: report.id, status });
-      toast.success(t("coach_injury_status_updated"), {
+      await rejectInjury.mutateAsync(report.id);
+      toast.success("Laporan Cedera Ditolak", {
         description: report.student_name,
       });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gagal memperbarui status.");
+      toast.error(error instanceof Error ? error.message : "Gagal menolak laporan cedera.");
     }
   };
 
@@ -143,74 +114,47 @@ function CoachInjuryCard({ report }: { report: InjuryReport }) {
       </div>
 
       <div className="space-y-3">
-        <div className="space-y-1.5">
-          <Label htmlFor={`rec-${report.id}`}>{t("coach_injury_rec_label")}</Label>
-          <Textarea
-            id={`rec-${report.id}`}
-            rows={3}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder={t("coach_injury_rec_ph")}
-            className="text-xs leading-relaxed"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="space-y-1.5">
-            <Label htmlFor={`faskes-${report.id}`}>{t("coach_injury_faskes_name")}</Label>
-            <Input
-              id={`faskes-${report.id}`}
-              value={faskesName}
-              onChange={(event) => setFaskesName(event.target.value)}
-              placeholder={t("coach_injury_faskes_ph")}
-              className="h-9 text-xs font-semibold"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={`phone-${report.id}`}>{t("coach_injury_faskes_phone")}</Label>
-            <Input
-              id={`phone-${report.id}`}
-              value={faskesPhone}
-              onChange={(event) => setFaskesPhone(event.target.value)}
-              placeholder="021-555-0101"
-              className="h-9 text-xs font-semibold"
-            />
-          </div>
-        </div>
-
         <Button
           type="button"
-          onClick={handleRecommend}
-          disabled={recommendInjury.isPending}
-          className="w-full rounded-xl h-11 text-xs font-bold"
+          variant="outline"
+          onClick={() => router.push(`/pelatih/cidera/${report.id}`)}
+          className="w-full rounded-xl h-10 text-xs font-bold border-slate-200 text-slate-600 hover:bg-slate-50"
         >
-          <Send className="size-4" />
-          {t("coach_injury_send_rec")}
+          <Eye className="size-4" />
+          Lihat Detail
         </Button>
-
-        {report.status !== "recovered" && (
-          <div className="flex items-center gap-2">
-            {report.status !== "recovering" && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handleStatus("recovering")}
-                className="flex-1 rounded-xl h-11 text-xs font-bold bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 hover:text-amber-700"
-              >
-                <Stethoscope className="size-4" />
-                {t("coach_injury_mark_recovering")}
-              </Button>
-            )}
+        {report.status === "pending" && (
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              onClick={handleApprove}
+              disabled={approveInjury.isPending || rejectInjury.isPending}
+              className="w-full rounded-xl h-11 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm flex items-center justify-center gap-1.5"
+            >
+              {approveInjury.isPending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="size-4" />
+              )}
+              <span>Setujui</span>
+            </Button>
             <Button
               type="button"
               variant="outline"
-              onClick={() => handleStatus("recovered")}
-              className="flex-1 rounded-xl h-11 text-xs font-bold bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100 hover:text-emerald-600"
+              onClick={handleReject}
+              disabled={approveInjury.isPending || rejectInjury.isPending}
+              className="w-full rounded-xl h-11 text-xs font-bold border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 hover:text-rose-800 shadow-sm flex items-center justify-center gap-1.5"
             >
-              <CheckCircle2 className="size-4" />
-              {t("coach_injury_mark_recovered")}
+              {rejectInjury.isPending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <XCircle className="size-4" />
+              )}
+              <span>Tolak</span>
             </Button>
           </div>
         )}
+
       </div>
     </div>
   );
@@ -219,17 +163,17 @@ function CoachInjuryCard({ report }: { report: InjuryReport }) {
 export default function CoachInjuryPage() {
   const router = useRouter();
   const { t } = useTranslation();
-  const { data: reports = [], isLoading } = useCoachInjuries();
+  const { data: reports = [], isLoading, refetch, isRefetching } = useCoachInjuries();
   const [activeTab, setActiveTab] = useState<CoachInjuryTab>("semua");
 
   const pendingCount = reports.filter((item) => item.status === "pending").length;
-  const activeCount = reports.filter((item) => isActiveInjury(item.status)).length;
-  const recoveredCount = reports.filter((item) => item.status === "recovered").length;
+  const approvedCount = reports.filter((item) => item.status === "reviewed").length;
+  const rejectedCount = reports.filter((item) => item.status === "rejected").length;
 
   const filteredReports = useMemo(() => {
     if (activeTab === "pending") return reports.filter((item) => item.status === "pending");
-    if (activeTab === "active") return reports.filter((item) => isActiveInjury(item.status));
-    if (activeTab === "recovered") return reports.filter((item) => item.status === "recovered");
+    if (activeTab === "reviewed") return reports.filter((item) => item.status === "reviewed");
+    if (activeTab === "rejected") return reports.filter((item) => item.status === "rejected");
     return reports;
   }, [activeTab, reports]);
 
@@ -237,18 +181,32 @@ export default function CoachInjuryPage() {
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
       <div className="relative bg-[#0D47A1] px-5 pt-8 pb-16 overflow-hidden shadow-md">
         <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="flex items-center space-x-3.5 relative z-10">
-          <button
-            onClick={() => router.push("/pelatih/dashboard")}
-            className="w-10 h-10 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 flex items-center justify-center text-white transition-all shadow-sm cursor-pointer"
-            aria-label="Kembali"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <h1 className="text-xl font-bold text-white tracking-tight">{t("coach_injury_title")}</h1>
-            <p className="text-[11px] text-blue-200 font-medium">{t("coach_injury_desc")}</p>
+        <div className="flex items-center justify-between relative z-10">
+          <div className="flex items-center space-x-3.5">
+            <button
+              onClick={() => router.push("/pelatih/dashboard")}
+              className="w-10 h-10 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 flex items-center justify-center text-white transition-all shadow-sm cursor-pointer"
+              aria-label="Kembali"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div>
+              <h1 className="text-xl font-bold text-white tracking-tight">{t("coach_injury_title")}</h1>
+              <p className="text-[11px] text-blue-200 font-medium">{t("coach_injury_desc")}</p>
+            </div>
           </div>
+
+          <button
+            onClick={() => {
+              refetch();
+              toast.info("Memperbarui data laporan cedera...");
+            }}
+            disabled={isRefetching}
+            className="w-10 h-10 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 flex items-center justify-center text-white transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+            title="Refresh Data"
+          >
+            <RefreshCw className={`w-4 h-4 ${isRefetching ? "animate-spin" : ""}`} />
+          </button>
         </div>
       </div>
 
@@ -261,15 +219,15 @@ export default function CoachInjuryPage() {
             </span>
           </div>
           <div className="flex flex-col items-center flex-1 border-r border-slate-100">
-            <span className="text-2xl font-black text-orange-500">{activeCount}</span>
+            <span className="text-2xl font-black text-blue-600">{approvedCount}</span>
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">
-              {t("coach_injury_stat_active")}
+              {t("coach_injury_stat_approved")}
             </span>
           </div>
           <div className="flex flex-col items-center flex-1">
-            <span className="text-2xl font-black text-emerald-500">{recoveredCount}</span>
+            <span className="text-2xl font-black text-rose-600">{rejectedCount}</span>
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">
-              {t("coach_injury_stat_recovered")}
+              {t("coach_injury_stat_rejected")}
             </span>
           </div>
         </div>
@@ -277,7 +235,7 @@ export default function CoachInjuryPage() {
 
       <div className="px-5 mb-4">
         <div className="bg-slate-200/60 p-1.5 rounded-2xl flex items-center justify-between">
-          {(["semua", "pending", "active", "recovered"] as const).map((tab) => (
+          {(["semua", "pending", "reviewed", "rejected"] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -288,13 +246,13 @@ export default function CoachInjuryPage() {
               }`}
             >
               {t(
-                tab === "semua"
+                  tab === "semua"
                   ? "coach_injury_tab_all"
                   : tab === "pending"
                     ? "coach_injury_tab_pending"
-                    : tab === "active"
-                      ? "coach_injury_tab_active"
-                      : "coach_injury_tab_recovered"
+                    : tab === "reviewed"
+                      ? "coach_injury_tab_approved"
+                      : "coach_injury_tab_rejected"
               )}
             </button>
           ))}
@@ -317,7 +275,7 @@ export default function CoachInjuryPage() {
         )}
       </div>
 
-      <MobileDock />
+
     </div>
   );
 }

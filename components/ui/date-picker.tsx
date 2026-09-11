@@ -4,12 +4,11 @@ import * as React from "react";
 import { format } from "date-fns";
 import { id as dateFnsId } from "date-fns/locale";
 import { CalendarIcon } from "lucide-react";
-import { id } from "react-day-picker/locale";
+import { id as dayPickerId } from "react-day-picker/locale";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { todayIsoDate } from "@/lib/api/injuries/injuries.catalog";
 
 function isoToDate(iso: string) {
   const [year, month, day] = iso.split("-").map(Number);
@@ -29,27 +28,40 @@ type DatePickerProps = {
   onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
+  id?: string;
+  min?: string;
+  invalid?: boolean;
+  describedBy?: string;
 };
 
-export function DatePicker({ value, onChange, placeholder = "Pilih tanggal", className }: DatePickerProps) {
+export function DatePicker({
+  value,
+  onChange,
+  placeholder = "Pilih tanggal",
+  className,
+  id,
+  min,
+  invalid,
+  describedBy,
+}: DatePickerProps) {
   const [open, setOpen] = React.useState(false);
-  const [timeZone, setTimeZone] = React.useState<string>();
-  const selected = isoToDate(value || todayIsoDate());
-
-  React.useEffect(() => {
-    setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
-  }, []);
+  const selected = value ? isoToDate(value) : undefined;
+  const minDate = min ? isoToDate(min) : undefined;
 
   return (
     <Popover open={open} onOpenChange={setOpen} modal>
       <PopoverTrigger asChild>
         <button
+          id={id}
           type="button"
           data-empty={!value}
+          data-invalid={invalid || undefined}
+          aria-describedby={describedBy}
           className={cn(
             buttonVariants({ variant: "outline" }),
-            "flex h-10 w-full min-w-0 shrink justify-start rounded-xl px-3 text-left text-xs font-normal",
+            "flex h-12 w-full min-w-0 shrink justify-start rounded-2xl px-3.5 text-left text-xs font-semibold",
             "data-[empty=true]:text-muted-foreground",
+            invalid && "border-rose-400 ring-3 ring-rose-100",
             className
           )}
         >
@@ -60,7 +72,7 @@ export function DatePicker({ value, onChange, placeholder = "Pilih tanggal", cla
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[var(--radix-popover-trigger-width)] border-0 p-0 shadow-md"
+        className="w-[var(--radix-popover-trigger-width)] min-w-[280px] border-0 p-0 shadow-md"
         align="start"
         side="bottom"
         onOpenAutoFocus={(event) => event.preventDefault()}
@@ -68,10 +80,11 @@ export function DatePicker({ value, onChange, placeholder = "Pilih tanggal", cla
       >
         <Calendar
           mode="single"
-          locale={id}
-          timeZone={timeZone}
+          locale={dayPickerId}
           captionLayout="dropdown"
           selected={selected}
+          defaultMonth={selected ?? minDate}
+          disabled={minDate ? { before: minDate } : undefined}
           className="w-full"
           classNames={{
             root: "w-full",

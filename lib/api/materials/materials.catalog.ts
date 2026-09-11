@@ -88,10 +88,13 @@ function pickTitle(source: Record<string, unknown>, hint?: MaterialSessionHint):
     asRecord(source.syllabus);
 
   const candidates = [
+    source.training_focus,
+    source.trainingFocus,
+    nested?.training_focus,
+    source.focus,
     nested?.title,
     nested?.name,
     nested?.topic,
-    source.training_focus,
     source.materi,
     source.materi_latihan,
     source.topic,
@@ -194,8 +197,17 @@ export function extractMaterialFromSession(
 
   const title = pickTitle(source, hint);
   const rawDescription =
-    pickLongText(nested, ["description", "summary", "notes", "body"]) ||
+    pickLongText(nested, [
+      "training_focus_description",
+      "trainingFocusDescription",
+      "description",
+      "summary",
+      "notes",
+      "body",
+    ]) ||
     pickLongText(source, [
+      "training_focus_description",
+      "trainingFocusDescription",
       "description",
       "deskripsi",
       "notes",
@@ -205,8 +217,17 @@ export function extractMaterialFromSession(
       "training_description",
     ]);
   const rawObjective =
-    pickLongText(nested, ["objective", "objectives", "goal", "fokus"]) ||
+    pickLongText(nested, [
+      "training_focus_description",
+      "trainingFocusDescription",
+      "objective",
+      "objectives",
+      "goal",
+      "fokus",
+    ]) ||
     pickLongText(source, [
+      "training_focus_description",
+      "trainingFocusDescription",
       "objective",
       "objectives",
       "training_objective",

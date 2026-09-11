@@ -1,11 +1,9 @@
 "use client";
 
-import React from "react";
-import { useParams, useRouter } from "next/navigation";
-import { toast } from "sonner";
+import React, { useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { useTranslation } from "@/store/i18n-store";
-import { pathForMenuLabel } from "@/lib/nav/role-nav";
 import {
   ClipboardCheck,
   CreditCard,
@@ -30,25 +28,49 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { MobileDock } from "@/components/layouts/mobile-dock";
+import { useStudentSessions } from "@/lib/api/students/use-students";
+import { useStudentTeam } from "@/lib/api/teams/use-teams";
+import {
+  createStudentCoachNameMap,
+  getStudentSessionTimestamp,
+  resolveStudentSessionCoach,
+  resolveStudentSessionLocation,
+  resolveStudentSessionTime,
+  resolveStudentSessionTitle,
+  unwrapStudentSessions,
+} from "@/lib/api/students/student-session.utils";
 
 export default function StudentDashboardPage() {
   const router = useRouter();
   const user = usePwaUserStore((state) => state.user);
   const { t } = useTranslation();
+  const { data: studentSessionsResponse } = useStudentSessions();
+  const { data: studentTeam } = useStudentTeam({
+    id: user?.id,
+    name: user?.name,
+  });
+  const coachNamesById = useMemo(
+    () => createStudentCoachNameMap(studentTeam),
+    [studentTeam],
+  );
 
-  const handleItemClick = (title: string, customPath?: string) => {
-    const path = customPath || pathForMenuLabel("student", title);
-    if (path) {
-      toast.success(`Membuka ${title}...`, { duration: 1000 });
-      router.push(path);
-      return;
-    }
+  const dashboardSessions = useMemo(() => {
+    const sessions = unwrapStudentSessions(studentSessionsResponse);
+    if (sessions.length === 0) return [];
 
-    toast.success(`Menu "${title}" Ditekan!`, {
-      description:
-        "Untuk saat ini berfokus pada eksplorasi antarmuka Beranda, Pembayaran, Akun, dan Absensi.",
-      duration: 2500,
-    });
+    const now = Date.now();
+    const upcoming = sessions
+      .filter((session) => getStudentSessionTimestamp(session) >= now)
+      .sort(
+        (left, right) =>
+          getStudentSessionTimestamp(left) - getStudentSessionTimestamp(right),
+      );
+
+    return (upcoming.length > 0 ? upcoming : sessions).slice(0, 2);
+  }, [studentSessionsResponse]);
+
+  const handleItemClick = (path: string) => {
+    router.push(path);
   };
 
   return (
@@ -87,9 +109,7 @@ export default function StudentDashboardPage() {
                 {user?.name ?? "Pemain"}
               </span>
               <button
-                onClick={() =>
-                  handleItemClick("Membership Premium", "/siswa/premium")
-                }
+                onClick={() => handleItemClick("/siswa/premium")}
                 className="mt-0.5 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center shadow-sm transition-all whitespace-nowrap"
               >
                 <span>Utama &gt;</span>
@@ -125,9 +145,7 @@ export default function StudentDashboardPage() {
         <div className="w-full bg-white rounded-2xl p-4 shadow-[0_8px_30px_rgb(0,0,0,0.08)] border border-slate-100 flex items-center justify-between">
           {/* Tingkat Kehadiran */}
           <div
-            onClick={() =>
-              handleItemClick(t("dash_attendance"), "/siswa/absensi")
-            }
+            onClick={() => handleItemClick("/siswa/absensi")}
             className="flex items-center space-x-3 flex-1 pl-1 cursor-pointer group"
           >
             <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl shadow-sm border border-sky-100 group-hover:scale-105 transition-transform">
@@ -151,9 +169,7 @@ export default function StudentDashboardPage() {
 
           {/* Tunggakan SPP */}
           <div
-            onClick={() =>
-              handleItemClick(t("dash_spp_arrears"), "/siswa/pembayaran")
-            }
+            onClick={() => handleItemClick("/siswa/pembayaran")}
             className="flex items-center space-x-3 flex-1 pr-1 cursor-pointer group"
           >
             <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl shadow-sm border border-sky-100 group-hover:scale-105 transition-transform">
@@ -234,7 +250,7 @@ export default function StudentDashboardPage() {
             return (
               <div
                 key={idx}
-                onClick={() => handleItemClick(item.label, item.path)}
+                onClick={() => handleItemClick(item.path)}
                 className="flex flex-col items-center group cursor-pointer"
               >
                 <div className="w-13 h-13 sm:w-14 sm:h-14 bg-sky-50/90 hover:bg-sky-100/80 active:scale-95 transition-all duration-150 rounded-[20px] flex items-center justify-center shadow-[0_2px_8px_rgba(2,132,199,0.06)] border border-sky-100 mb-1.5">
@@ -297,61 +313,49 @@ export default function StudentDashboardPage() {
         </div>
 
         <div className="space-y-3">
-          {/* Card Jadwal 1 */}
-          <div
-            onClick={() => router.push(`/siswa/jadwal`)}
-            className="bg-white border border-slate-100 p-4 rounded-2xl flex items-center gap-4 shadow-sm hover:border-sky-200 transition-colors cursor-pointer group"
-          >
-            <div className="bg-sky-50 text-sky-700 w-14 flex flex-col items-center justify-center py-2.5 rounded-xl border border-sky-100 flex-shrink-0 group-hover:bg-sky-100 transition-colors">
-              <span className="text-sm font-bold leading-none">15:30</span>
-              <span className="text-[9px] font-semibold uppercase tracking-wide mt-1">
-                WIB
-              </span>
-            </div>
-            <div className="flex flex-col min-w-0">
-              <span className="text-sm font-bold text-slate-800 truncate mb-1 group-hover:text-sky-700 transition-colors">
-                Latihan Teknikal (KU-12)
-              </span>
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  Coach Indra Sjafri
-                </span>
-                <span className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                  <MapPin className="w-3 h-3 text-slate-300" />
-                  Lapangan Utama A
-                </span>
-              </div>
-            </div>
-          </div>
+          {dashboardSessions.length > 0 ? (
+            dashboardSessions.map((session, index) => {
+              const time = resolveStudentSessionTime(session);
+              const coach = resolveStudentSessionCoach(session, coachNamesById);
+              const location = resolveStudentSessionLocation(session);
 
-          {/* Card Jadwal 2 */}
-          <div
-            onClick={() => router.push(`/siswa/jadwal`)}
-            className="bg-white border border-slate-100 p-4 rounded-2xl flex items-center gap-4 shadow-sm hover:border-sky-200 transition-colors cursor-pointer group"
-          >
-            <div className="bg-emerald-50 text-emerald-700 w-14 flex flex-col items-center justify-center py-2.5 rounded-xl border border-emerald-100 flex-shrink-0 group-hover:bg-emerald-100 transition-colors">
-              <span className="text-sm font-bold leading-none">16:45</span>
-              <span className="text-[9px] font-semibold uppercase tracking-wide mt-1">
-                WIB
-              </span>
+              return (
+                <div
+                  key={String(session.id || `session-${index}`)}
+                  onClick={() => router.push(`/siswa/jadwal`)}
+                  className="bg-white border border-slate-100 p-4 rounded-2xl flex items-center gap-4 shadow-sm hover:border-sky-200 transition-colors cursor-pointer group"
+                >
+                  <div className="bg-sky-50 text-sky-700 w-14 flex flex-col items-center justify-center py-2.5 rounded-xl border border-sky-100 flex-shrink-0 group-hover:bg-sky-100 transition-colors">
+                    <span className="text-sm font-bold leading-none">
+                      {time.split(" - ")[0]}
+                    </span>
+                    <span className="text-[9px] font-semibold uppercase tracking-wide mt-1">
+                      WIB
+                    </span>
+                  </div>
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-sm font-bold text-slate-800 truncate mb-1 group-hover:text-sky-700 transition-colors">
+                      {resolveStudentSessionTitle(session)}
+                    </span>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5 truncate">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
+                        {coach === "-" ? "Pelatih belum ditentukan" : coach}
+                      </span>
+                      <span className="text-[10px] text-slate-400 flex items-center gap-1.5 truncate">
+                        <MapPin className="w-3 h-3 text-slate-300 flex-shrink-0" />
+                        {location}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-400">
+              Belum ada jadwal latihan.
             </div>
-            <div className="flex flex-col min-w-0">
-              <span className="text-sm font-bold text-slate-800 truncate mb-1 group-hover:text-sky-700 transition-colors">
-                Taktikal Squad
-              </span>
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  Coach Shin Tae-yong
-                </span>
-                <span className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                  <MapPin className="w-3 h-3 text-slate-300" />
-                  Lapangan Indoor
-                </span>
-              </div>
-            </div>
-          </div>
+          )}
         </div>
       </div>
       <MobileDock />

@@ -233,7 +233,7 @@ export function EditBiodataModal({
                       : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
                   }`}
                 >
-                  <span>👦 Laki-laki</span>
+                  <span>Laki-laki</span>
                   {(formData.gender === "male" || formData.gender === "L") && <CheckCircle2 className="w-3.5 h-3.5 ml-1" />}
                 </button>
                 <button
@@ -245,7 +245,7 @@ export function EditBiodataModal({
                       : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
                   }`}
                 >
-                  <span>👧 Perempuan</span>
+                  <span>Perempuan</span>
                   {(formData.gender === "female" || formData.gender === "P") && <CheckCircle2 className="w-3.5 h-3.5 ml-1" />}
                 </button>
               </div>

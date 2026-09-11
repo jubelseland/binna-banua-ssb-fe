@@ -1,319 +1,150 @@
 "use client";
 
-import React from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { 
-  Bell, 
-  ClipboardCheck, 
-  FileText, 
-  AlertTriangle, 
-  LineChart, 
-  Users,
-  CalendarDays,
-  Megaphone,
-  BookOpen,
-  TrendingUp,
-  MapPin,
-  BarChart3,
-  Calendar
-} from "lucide-react";
+import Image from "next/image";
 import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
+import { useSessionMaterial } from "@/lib/api/materials/use-materials";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { MobileDock } from "@/components/layouts/mobile-dock";
-import { toast } from "sonner";
+import {
+  useCoachProfile,
+  useStaffOrCoachProfile,
+  useCoachStudentLeaves,
+} from "@/lib/api/coach/use-coach";
+import { useNotificationUnreadCount } from "@/lib/api/notifications/use-notifications";
 import { useTranslation } from "@/store/i18n-store";
+import { DashboardHeader } from "@/components/features/coach/dashboard/dashboard-header";
+import { QuickActions } from "@/components/features/coach/dashboard/quick-actions";
+import { DailySummary } from "@/components/features/coach/dashboard/daily-summary";
+import { SchedulePreview } from "@/components/features/coach/dashboard/schedule-preview";
+import { LeavePreview } from "@/components/features/coach/dashboard/leave-preview";
+import { AnnouncementPreview } from "@/components/features/coach/dashboard/announcement-preview";
+import { MaterialSessionDetail } from "@/components/features/coach/dashboard/material-session-detail";
+import {
+  getCoachAgeGroups,
+  getCoachTeamBadges,
+  getDateRange,
+  resolveDashboardName,
+  unwrapRecords,
+} from "@/components/features/coach/dashboard/dashboard-helpers";
+import type { DashboardLeave, DashboardProfile, DashboardRecord, DashboardSchedule } from "@/components/features/coach/dashboard/types";
 
 export default function TeacherDashboardPage() {
   const router = useRouter();
-  const user = usePwaUserStore((state) => state.user);
-  const userName = user?.name || "Budi Wijaya";
+  const user = usePwaUserStore((state) => state.user) as DashboardRecord | undefined;
   const { t } = useTranslation();
+  const { data: unreadCount = 0 } = useNotificationUnreadCount();
+  const isStaff =
+    user?.active_actor === "employee" ||
+    (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
 
-  // Ambil jadwal mulai dari hari ini ke depan
-  const today = new Date();
-  const todayDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  
+  const { data: coachProfileData } = useCoachProfile();
+  const { data: staffProfileData } = useStaffOrCoachProfile();
+  const profile = (isStaff ? staffProfileData || coachProfileData : coachProfileData || staffProfileData) as DashboardProfile | undefined;
+  const displayName = resolveDashboardName(user, profile, isStaff);
+  const coachAgeGroups = useMemo(() => getCoachAgeGroups(profile, isStaff), [profile, isStaff]);
+  const coachTeamBadges = useMemo(() => getCoachTeamBadges(profile, user), [profile, user]);
+
+  const [selectedMaterialSession, setSelectedMaterialSession] = useState<DashboardSchedule | null>(null);
+  const { data: materialDetail, isLoading: isMaterialLoading } = useSessionMaterial(
+    selectedMaterialSession?.id ? String(selectedMaterialSession.id) : undefined
+  );
+
+  const { today, future } = useMemo(() => getDateRange(), []);
   const { data: rawSchedules = [], isLoading: isSchedulesLoading } = useCoachSchedules({
-    date_from: todayDate,
-    sort: "session_date" // Sort Ascending agar yang terdekat ada di index 0
+    date_from: today,
+    date_to: future,
+    sort: "session_date",
   });
 
-  // Cari tanggal terdekat (hari berjalan ATAU hari mendatang terdekat)
-  const closestDate = rawSchedules.length > 0 ? rawSchedules[0].session_date : null;
-  
-  // Filter jadwal agar hanya menampilkan jadwal di tanggal terdekat tersebut
-  const schedules = closestDate 
-    ? rawSchedules.filter(sch => sch.session_date === closestDate) 
-    : [];
+  const schedules = useMemo<DashboardSchedule[]>(() => {
+    const list = Array.isArray(rawSchedules) ? (rawSchedules as DashboardSchedule[]) : [];
+    const closestDate = list[0]?.session_date;
+    return closestDate ? list.filter((schedule) => schedule.session_date === closestDate) : [];
+  }, [rawSchedules]);
 
-  // Teks judul untuk UI
-  const isToday = closestDate === todayDate;
-  const scheduleTitle = isToday ? t("dash_today_schedule") : closestDate ? `${t("coach_dash_schedule_title")} (${new Date(closestDate).toLocaleDateString('id-ID', {day: 'numeric', month: 'short'})})` : t("coach_dash_schedule_title");
+  const { data: rawStudentLeaves, isLoading: isStudentLeavesLoading } = useCoachStudentLeaves();
+  const studentLeaves = useMemo<DashboardLeave[]>(
+    () => unwrapRecords(rawStudentLeaves) as DashboardLeave[],
+    [rawStudentLeaves]
+  );
+  const pendingLeavesCount = useMemo(
+    () =>
+      studentLeaves.filter((leave) => {
+        const status = String(leave.status || "").toLowerCase().trim();
+        return !["approved", "disetujui", "accepted", "rejected", "ditolak"].includes(status);
+      }).length,
+    [studentLeaves]
+  );
 
+  const closestDate = schedules[0]?.session_date;
+  const scheduleTitle = closestDate === today
+    ? t("dash_today_schedule")
+    : closestDate
+    ? `${t("coach_dash_schedule_title")} (${new Date(closestDate).toLocaleDateString("id-ID", { day: "numeric", month: "short" })})`
+    : t("coach_dash_schedule_title");
+
+  if (selectedMaterialSession) {
+    return (
+      <MaterialSessionDetail
+        session={selectedMaterialSession}
+        material={materialDetail}
+        isLoading={isMaterialLoading}
+        onBack={() => setSelectedMaterialSession(null)}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
-      {/* 1. HEADER (Gradient Biru) */}
-      <div className="relative bg-[#0D47A1] rounded-b-[40px] px-6 pt-10 pb-12 overflow-hidden shadow-lg border-b border-[#0D47A1]/50">
-        {/* Dekorasi Background */}
-        <div className="absolute -top-10 -right-10 w-44 h-44 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute top-20 -left-12 w-40 h-40 bg-blue-400/20 rounded-full blur-xl pointer-events-none" />
+      <DashboardHeader
+        isStaff={isStaff}
+        displayName={displayName}
+        profile={profile}
+        avatarUrl={profile?.photo_url || profile?.avatar_url || user?.avatar_url}
+        coachAgeGroups={coachAgeGroups}
+        coachTeamBadges={coachTeamBadges}
+        unreadCount={unreadCount}
+        onOpenNotifications={() => router.push("/pelatih/notifikasi")}
+      />
 
-        <div className="relative z-10 flex items-center justify-between">
-          <div className="flex items-center space-x-3.5">
-            {/* Avatar */}
-            <div className="relative w-14 h-14 rounded-full bg-white p-0.5 shadow-md">
-              <div className="w-full h-full rounded-full overflow-hidden bg-slate-200">
-                <img 
-                  src={user?.avatar_url || "/agim.png"} 
-                  alt="Avatar Pelatih" 
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            </div>
-            {/* Greeting */}
-            <div>
-              <p className="text-blue-100 text-xs font-medium mb-0.5">{t("coach_dash_morning")}</p>
-              <h1 className="text-white text-xl font-bold tracking-tight">{userName.startsWith('Coach') ? userName : `Coach ${userName.split(' ')[0]}`}</h1>
-            </div>
-          </div>
-          {/* Notification Bell */}
-          <div className="relative">
-            <button 
-              onClick={() => router.push("/pelatih/notifikasi")}
-              className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center border border-white/20 text-white hover:bg-white/20 transition-colors"
-            >
-              <Bell className="w-5 h-5" />
-            </button>
-            <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full border-2 border-blue-600 flex items-center justify-center text-[8px] font-bold text-white">
-              3
-            </span>
-          </div>
-        </div>
+      <main className="px-5 -mt-5 relative z-20 space-y-6">
+        <QuickActions
+          pendingLeavesCount={pendingLeavesCount}
+          onOpenAttendance={() => router.push("/pelatih/absensi")}
+          onOpenLeaves={() => router.push("/pelatih/izin")}
+          onOpenMaterials={() => router.push("/pelatih/materi")}
+          onOpenInjuries={() => router.push("/pelatih/cidera")}
+        />
 
-        {/* Floating Role Card */}
-        <div className="mt-6 relative z-10">
-          <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/20 flex flex-col shadow-inner">
-            <div className="flex items-center text-blue-100 text-xs font-medium space-x-2 mb-1.5">
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>{t("coach_dash_spec")}</span>
-            </div>
-            <div className="flex space-x-2 mb-3">
-              <span className="bg-blue-500/40 px-3 py-1 rounded-full text-[11px] font-semibold text-white border border-blue-400/30">
-                {t("coach_dash_tactical")}
-              </span>
-              <span className="bg-blue-500/40 px-3 py-1 rounded-full text-[11px] font-semibold text-white border border-blue-400/30">
-                {t("coach_dash_physical")}
-              </span>
-            </div>
-            <div className="flex justify-between items-center pt-2 border-t border-white/10">
-              <span className="text-[10px] text-blue-200 uppercase font-bold tracking-wider">{t("coach_dash_headcoach")}</span>
-              <span className="text-white font-extrabold text-sm">KU-17 & KU-15</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* BODY CONTENT - Pulled up to overlap with header */}
-      <div className="px-5 -mt-6 relative z-20 space-y-6">
-        
-        {/* 2. QUICK ACTIONS */}
-        <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100">
-          <h2 className="text-[13px] font-bold text-slate-800 mb-4">{t("coach_dash_quick")}</h2>
-          <div className="grid grid-cols-4 gap-2">
-            <button className="flex flex-col items-center group cursor-pointer" onClick={() => router.push("/pelatih/absensi")}>
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-600 mb-2 group-hover:bg-blue-100 transition-colors">
-                <ClipboardCheck className="w-5 h-5" />
-              </div>
-              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_attendance")}</span>
-            </button>
-            <button className="flex flex-col items-center group cursor-pointer" onClick={() => router.push("/pelatih/izin")}>
-              <div className="w-12 h-12 rounded-2xl bg-orange-50 flex items-center justify-center text-orange-500 mb-2 group-hover:bg-orange-100 transition-colors">
-                <FileText className="w-5 h-5" />
-              </div>
-              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_permit")}</span>
-            </button>
-            <button className="flex flex-col items-center group cursor-pointer" onClick={() => toast.info("Fitur Susun Formasi segera hadir!", { position: "top-center" })}>
-              <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 mb-2 group-hover:bg-indigo-100 transition-colors">
-                <LineChart className="w-5 h-5" />
-              </div>
-              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_formation")}</span>
-            </button>
-            <button className="flex flex-col items-center group cursor-pointer" onClick={() => router.push("/pelatih/cidera")}>
-              <div className="w-12 h-12 rounded-2xl bg-rose-50 flex items-center justify-center text-rose-500 mb-2 group-hover:bg-rose-100 transition-colors">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <span className="text-[10px] font-medium text-slate-600 text-center leading-tight max-w-[60px]">{t("coach_dash_injury")}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* 3. BANNER */}
-        <div className="rounded-[24px] overflow-hidden shadow-sm relative h-36 border border-slate-100">
-          <img src="/poster1.jpg" alt="Banner Pelatih" className="w-full h-full object-cover" />
+        <section className="rounded-[24px] overflow-hidden shadow-sm relative h-36 border border-slate-100">
+          <Image src="/poster1.jpg" alt="Banner Pelatih" fill sizes="100vw" className="object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent flex flex-col justify-end p-4">
             <span className="bg-red-500/90 text-white text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full w-max mb-1.5 backdrop-blur-sm border border-red-400">
               {t("coach_dash_live")}
             </span>
             <p className="text-white text-sm font-semibold leading-snug">Persiapan Piala Gubernur KU-17</p>
           </div>
-        </div>
+        </section>
 
-        {/* 4. RINGKASAN HARI INI */}
-        <div>
-          <h2 className="text-sm font-bold text-slate-800 mb-3 px-1">{t("coach_dash_stats")}</h2>
-          <div className="grid grid-cols-2 gap-3">
-            {/* Total Skuad Card (Clean White) */}
-            <div className="bg-white rounded-[24px] p-4 border border-slate-200 shadow-sm relative overflow-hidden group hover:border-blue-300 transition-colors">
-              <div className="flex justify-between items-start mb-2">
-                <div className="w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center">
-                  <Users className="w-4 h-4 text-blue-600" />
-                </div>
-                <div className="flex items-center space-x-1 bg-emerald-50 px-2 py-1 rounded-full border border-emerald-100">
-                  <TrendingUp className="w-3 h-3 text-emerald-600" />
-                  <span className="text-[9px] font-bold text-emerald-700">+2%</span>
-                </div>
-              </div>
-              <div className="mt-3">
-                <h3 className="text-3xl font-black text-slate-800 tracking-tight leading-none">32</h3>
-                <p className="text-[11px] font-semibold text-slate-500 mt-1">{t("coach_dash_total_active")}</p>
-              </div>
-              <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-blue-500 to-transparent opacity-30" />
-            </div>
+        <DailySummary />
+        <SchedulePreview
+          schedules={schedules}
+          isLoading={isSchedulesLoading}
+          title={scheduleTitle}
+          onOpenSchedule={() => router.push("/pelatih/jadwal")}
+          onOpenMaterials={() => router.push("/pelatih/materi")}
+          onOpenMaterial={setSelectedMaterialSession}
+        />
+        <LeavePreview
+          leaves={studentLeaves}
+          isLoading={isStudentLeavesLoading}
+          onOpenLeaves={() => router.push("/pelatih/izin")}
+        />
+        <AnnouncementPreview onOpen={() => router.push("/pelatih/pengumuman/briefing-pelatih")} />
+      </main>
 
-            {/* Pemain Hadir Card (Tactical Dark) */}
-            <div className="bg-slate-900 rounded-[24px] p-4 text-white border border-slate-800 shadow-md relative overflow-hidden">
-              <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_center,_#ffffff_1px,_transparent_1px)] bg-[length:12px_12px]" />
-              
-              <div className="relative z-10 flex justify-between items-start mb-2">
-                <div className="w-9 h-9 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/10">
-                  <ClipboardCheck className="w-4 h-4 text-emerald-400" />
-                </div>
-                <span className="bg-emerald-500/20 text-emerald-400 text-[9px] font-bold px-2 py-1 rounded-md border border-emerald-500/30">
-                  {t("coach_dash_target")}: 80%
-                </span>
-              </div>
-              <div className="relative z-10 mt-3 flex items-end justify-between">
-                <div>
-                  <h3 className="text-3xl font-black tracking-tight leading-none">27</h3>
-                  <p className="text-[11px] font-medium text-slate-400 mt-1">{t("coach_dash_present")}</p>
-                </div>
-                <div className="text-right">
-                  <span className="text-lg font-bold text-emerald-400">85%</span>
-                </div>
-              </div>
-              <div className="relative z-10 w-full h-1.5 bg-slate-800 rounded-full mt-2 overflow-hidden">
-                <div className="h-full bg-emerald-400 rounded-full" style={{ width: '85%' }} />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* 5. JADWAL MELATIH */}
-        <div>
-          <div className="flex items-center justify-between px-1 mb-3">
-            <h2 className="text-sm font-bold text-slate-800">{scheduleTitle}</h2>
-            <button className="text-[11px] font-bold text-blue-600 hover:text-blue-800">{t("coach_dash_edit_schedule")}</button>
-          </div>
-          <div className="relative pl-5">
-            {/* Garis vertikal timeline */}
-            <div className="absolute left-[7px] top-2 bottom-4 w-0.5 bg-slate-200" />
-            
-            {isSchedulesLoading ? (
-              <div className="text-center py-4 text-xs font-medium text-slate-500 animate-pulse">Memuat jadwal...</div>
-            ) : schedules.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-10 px-4 text-center border border-dashed border-slate-300 rounded-2xl bg-slate-50/50 mt-2 mb-4">
-                <div className="w-12 h-12 bg-white shadow-sm text-slate-400 rounded-full flex items-center justify-center mb-3 border border-slate-100">
-                  <Calendar className="w-5 h-5 text-slate-400" />
-                </div>
-                <span className="text-[13px] font-bold text-slate-700">{t("coach_dash_free_time")}</span>
-                <span className="text-[11px] font-medium text-slate-500 mt-1 max-w-[220px]">
-                  {t("coach_dash_free_time_desc")}
-                </span>
-              </div>
-            ) : (
-              schedules.map((schedule, idx) => {
-                const themes = [
-                  { wrapper: "bg-blue-50", dot: "bg-blue-500", text: "text-blue-700", border: "border-blue-100" },
-                  { wrapper: "bg-orange-50", dot: "bg-orange-500", text: "text-orange-700", border: "border-orange-100" },
-                  { wrapper: "bg-emerald-50", dot: "bg-emerald-500", text: "text-emerald-700", border: "border-emerald-100" },
-                ];
-                const theme = themes[idx % themes.length];
-                return (
-                  <div key={schedule.id} className="relative bg-white rounded-2xl p-4 border border-slate-100 shadow-sm mb-4">
-                    <div className={`absolute top-4 -left-[19px] w-4 h-4 ${theme.wrapper} rounded-full border-[3px] border-white flex items-center justify-center shadow-sm`}>
-                      <div className={`w-1.5 h-1.5 ${theme.dot} rounded-full`} />
-                    </div>
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <span className={`inline-flex items-center justify-center ${theme.wrapper} ${theme.text} text-[9px] font-bold px-2 py-0.5 rounded uppercase tracking-wider mb-1.5 border ${theme.border}`}>
-                          {schedule.batch?.name || "UMUM"}
-                        </span>
-                        <h3 className="text-[13px] font-bold text-slate-800 leading-tight">{schedule.notes || t("coach_dash_routine")}</h3>
-                      </div>
-                      <div className="bg-slate-50 border border-slate-100 px-2 py-1 rounded-lg text-center min-w-[50px]">
-                        <span className="block text-[11px] font-extrabold text-slate-700">{schedule.start_time.substring(0, 5)}</span>
-                        <span className="block text-[9px] font-medium text-slate-400">{schedule.end_time.substring(0, 5)}</span>
-                      </div>
-                    </div>
-                    <div className="mt-3 flex items-center space-x-3 text-[10px] font-medium text-slate-500">
-                      <div className="flex items-center">
-                        <MapPin className="w-3 h-3 mr-1 text-slate-400" /> {schedule.location || t("coach_dash_tbd")}
-                      </div>
-                      <div className="flex items-center">
-                        <Users className="w-3 h-3 mr-1 text-slate-400" /> 18 {t("coach_dash_players")}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* 6. PERSETUJUAN IZIN */}
-        <div>
-          <div className="flex items-center justify-between px-1 mb-3">
-            <h2 className="text-sm font-bold text-slate-800">{t("coach_dash_leave_history")}</h2>
-            <button className="text-[11px] font-bold text-blue-600 hover:text-blue-800" onClick={() => router.push('/pelatih/izin')}>{t("dash_see_all")}</button>
-          </div>
-          <div className="space-y-3">
-            <div className="bg-gradient-to-r from-emerald-50 to-white rounded-[24px] p-4 border border-emerald-100 shadow-sm relative cursor-pointer" onClick={() => router.push('/pelatih/izin')}>
-              <span className="absolute top-4 right-4 bg-emerald-500 text-white text-[9px] font-bold px-2 py-1 rounded-md uppercase tracking-wider shadow-sm">
-                {t("coach_dash_approved")}
-              </span>
-              <h3 className="text-[13px] font-bold text-slate-800 mb-1">Andi Pratama (KU-15)</h3>
-              <p className="text-[11px] text-slate-600 mb-2.5 pr-16 leading-relaxed">Demam tinggi dan dianjurkan istirahat oleh dokter klinik.</p>
-              <p className="text-[10px] font-medium text-slate-400 flex items-center">
-                <CalendarDays className="w-3 h-3 mr-1.5 text-emerald-500" /> 28 Apr - 29 Apr 2026
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* 7. PENGUMUMAN TERBARU */}
-        <div>
-          <h2 className="text-sm font-bold text-slate-800 mb-3 px-1">{t("coach_dash_announcement")}</h2>
-          <div 
-            onClick={() => router.push('/pelatih/pengumuman/briefing-pelatih')}
-            className="bg-white rounded-[24px] p-4 shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-slate-100 flex items-start space-x-3.5 mb-6 cursor-pointer hover:border-blue-200 hover:shadow-md transition-all group"
-          >
-            <div className="w-10 h-10 rounded-[14px] bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
-              <Megaphone className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-[12px] font-bold text-slate-800">{t("coach_dash_briefing_title")}</h3>
-              <p className="text-[11px] text-slate-500 mt-1 leading-relaxed pr-2">
-                {t("coach_dash_briefing_desc")}
-              </p>
-              <p className="text-[9px] font-bold text-slate-400 mt-2.5 tracking-wide">29 APRIL 2026</p>
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      {/* MOBILE DOCK (Fixed) */}
       <MobileDock />
     </div>
   );

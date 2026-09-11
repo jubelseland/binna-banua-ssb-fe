@@ -7,6 +7,9 @@ import { cn } from "@/lib/utils";
 interface TeamPlayerCardProps {
   player: TeamPlayer;
   isCurrent?: boolean;
+  showNumber?: boolean;
+  showPosition?: boolean;
+  showCaptain?: boolean;
 }
 
 function jerseyLabel(number: TeamPlayer["number"]) {
@@ -14,7 +17,13 @@ function jerseyLabel(number: TeamPlayer["number"]) {
   return String(number);
 }
 
-export function TeamPlayerCard({ player, isCurrent = false }: TeamPlayerCardProps) {
+export function TeamPlayerCard({
+  player,
+  isCurrent = false,
+  showNumber = false,
+  showPosition = false,
+  showCaptain = false,
+}: TeamPlayerCardProps) {
   const { t } = useTranslation();
   const number = jerseyLabel(player.number);
 
@@ -29,7 +38,7 @@ export function TeamPlayerCard({ player, isCurrent = false }: TeamPlayerCardProp
     >
       <div
         className={cn(
-          "w-12 h-12 rounded-xl flex items-center justify-center shrink-0 border relative overflow-hidden transition-colors",
+          "w-12 h-12 rounded-full flex items-center justify-center shrink-0 border relative overflow-hidden transition-colors",
           isCurrent
             ? "bg-amber-100 border-amber-200 text-amber-600"
             : "bg-amber-50 border-amber-100 text-amber-500 group-hover:bg-amber-100"
@@ -44,7 +53,7 @@ export function TeamPlayerCard({ player, isCurrent = false }: TeamPlayerCardProp
         ) : (
           <User className="w-5 h-5" />
         )}
-        {number && (
+        {showNumber && number && (
           <div
             className={cn(
               "absolute -bottom-1 -right-1 text-white text-[9px] font-black w-5 h-5 rounded-md flex items-center justify-center border-2 border-white shadow-sm",
@@ -59,7 +68,7 @@ export function TeamPlayerCard({ player, isCurrent = false }: TeamPlayerCardProp
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 mb-0.5">
           <h4 className="text-sm font-bold text-slate-800 truncate">{player.name}</h4>
-          {player.is_captain && (
+          {showCaptain && player.is_captain && (
             <span className="text-[9px] font-black bg-red-500 text-white px-1.5 py-0.5 rounded uppercase tracking-wider">
               C
             </span>
@@ -70,7 +79,7 @@ export function TeamPlayerCard({ player, isCurrent = false }: TeamPlayerCardProp
             </span>
           )}
         </div>
-        {player.position && (
+        {showPosition && player.position && (
           <span className="text-xs font-medium text-slate-500">{player.position}</span>
         )}
       </div>

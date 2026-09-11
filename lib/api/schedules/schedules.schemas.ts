@@ -45,6 +45,9 @@ export type GetSchedulesParams = {
   per_page?: number;
   sort?: string;
   batch_id?: string;
+  age_class_id?: string | number;
+  squad_id?: string | number;
   date_from?: string;
   date_to?: string;
+  [key: string]: any;
 };

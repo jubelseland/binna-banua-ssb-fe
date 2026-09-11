@@ -70,6 +70,26 @@
   50% { opacity: 0.95; transform: scale(0.99); }
 }
 
+@keyframes merch-order-stack-sway {
+  0%, 100% {
+    transform: translate(-50%, -50%) translate(var(--stack-x), var(--stack-y)) rotate(var(--stack-rot));
+  }
+  50% {
+    transform: translate(-50%, -50%) translate(var(--stack-x), calc(var(--stack-y) - 3px)) rotate(calc(var(--stack-rot) + 4deg));
+  }
+}
+
+.merch-order-stack-card {
+  transform: translate(-50%, -50%) translate(var(--stack-x), var(--stack-y)) rotate(var(--stack-rot));
+  animation: merch-order-stack-sway 3.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .merch-order-stack-card {
+    animation: none;
+  }
+}
+
 .materi-richtext :where(p, ul, ol, blockquote, table, h1, h2, h3, h4) {
   margin-bottom: 0.75rem;
 }
@@ -122,4 +142,36 @@
   border: 1px solid #e2e8f0;
   padding: 0.4rem 0.5rem;
   text-align: left;
+}
+
+[data-sonner-toast][data-styled="true"] {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+[data-sonner-toast][data-styled="true"][data-type="success"] {
+  color: #059669;
+}
+
+[data-sonner-toast][data-styled="true"][data-type="error"] {
+  color: #e11d48;
+}
+
+[data-sonner-toast][data-styled="true"][data-type="info"] {
+  color: #0284c7;
+}
+
+[data-sonner-toast][data-styled="true"][data-type="warning"] {
+  color: #d97706;
+}
+
+[data-sonner-toast][data-styled="true"][data-type="success"] [data-icon],
+[data-sonner-toast][data-styled="true"][data-type="error"] [data-icon],
+[data-sonner-toast][data-styled="true"][data-type="info"] [data-icon],
+[data-sonner-toast][data-styled="true"][data-type="warning"] [data-icon] {
+  color: inherit;
+}
+
+[data-sonner-toast][data-styled="true"] [data-description] {
+  color: #64748b !important;
 }

@@ -39,31 +39,42 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/_next/webpack-hmr")) return;
+
+  // Jangan intercept request internal Next.js, chunks, fonts, atau API
+  if (url.pathname.startsWith("/_next/")) return;
   if (url.pathname.includes("__nextjs")) return;
+  if (url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() =>
-        caches.match("/offline").then((cached) => cached || caches.match("/"))
-      )
+      fetch(request).catch(async () => {
+        const offlineCached = await caches.match("/offline");
+        if (offlineCached) return offlineCached;
+        const rootCached = await caches.match("/");
+        if (rootCached) return rootCached;
+        return new Response("Koneksi terputus. Buka kembali saat online.", {
+          status: 503,
+          statusText: "Service Unavailable",
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        });
+      })
     );
     return;
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const fetched = fetch(request)
-        .then((response) => {
-          if (response.ok && url.pathname.match(/\.(png|jpg|jpeg|webp|svg|woff2)$/i)) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-
-      return cached || fetched;
+    caches.match(request).then(async (cached) => {
+      if (cached) return cached;
+      try {
+        const response = await fetch(request);
+        if (response.ok && url.pathname.match(/\.(png|jpg|jpeg|webp|svg|woff2)$/i)) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      } catch {
+        return new Response("", { status: 408, statusText: "Request Timeout" });
+      }
     })
   );
 });

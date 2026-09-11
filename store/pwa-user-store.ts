@@ -7,6 +7,7 @@ interface PwaUserState {
   user: AuthUser | null;
   isAuthenticated: boolean;
   setSession: (user: AuthUser, token: string) => void;
+  updateUser: (userUpdates: Partial<AuthUser>) => void;
   clearSession: () => void;
 }
 
@@ -18,6 +19,11 @@ export const usePwaUserStore = create<PwaUserState>()(
       setSession: (user, token) => {
         tokenStore.set(token);
         set({ user, isAuthenticated: true });
+      },
+      updateUser: (userUpdates) => {
+        set((state) => ({
+          user: state.user ? { ...state.user, ...userUpdates } : null,
+        }));
       },
       clearSession: () => {
         tokenStore.clear();

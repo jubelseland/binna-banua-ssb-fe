@@ -1,199 +1,211 @@
 "use client";
 
-import React, { useState } from "react";
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  ArrowLeft,
-  HeartPulse,
-  Activity,
-  Info,
-  Plus,
-  AlertCircle,
-  Send,
-  History,
-} from "lucide-react";
+import { AlertCircle, ArrowLeft, History, Info, Plus, Send } from "lucide-react";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { CideraReportCard } from "@/components/cards/CideraReportCard";
-import { useTranslation } from "@/store/i18n-store";
-import { usePwaUserStore } from "@/store/pwa-user-store";
-import { INJURY_CATEGORIES, todayIsoDate } from "@/lib/api/injuries/injuries.catalog";
-import type { InjuryCategoryId, InjurySeverity } from "@/lib/api/injuries/injuries.schemas";
-import { useCreateInjury, useStudentInjuries } from "@/lib/api/injuries/use-injuries";
-import type { HospitalRecord } from "@/components/cards/CideraCard";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-
-type InjuryView = "list" | "category" | "form";
+import { useTranslation } from "@/store/i18n-store";
+import { useInjuryFormStore } from "@/store/injury-form-store";
+import { usePwaUserStore } from "@/store/pwa-user-store";
+import {
+  INJURY_CATEGORIES,
+  isStudentInjuryActive,
+} from "@/lib/api/injuries/injuries.catalog";
+import {
+  injuryCategoryValueSchema,
+  injuryFormSchema,
+} from "@/lib/api/injuries/injuries.schemas";
+import type { InjurySeverity } from "@/lib/api/injuries/injuries.schemas";
+import { useCreateInjury, useStudentInjuries } from "@/lib/api/injuries/use-injuries";
 
 export default function StudentInjuryPage() {
   const router = useRouter();
   const { t } = useTranslation();
   const user = usePwaUserStore((state) => state.user);
-  const studentId = user?.id || "siswa-local";
-  const { data: reports = [], isLoading } = useStudentInjuries(studentId);
+  const {
+    view,
+    category,
+    occurredOn,
+    severity,
+    detail,
+    errors,
+    openForm,
+    closeForm,
+    setCategory,
+    setOccurredOn,
+    setSeverity,
+    setDetail,
+    setErrors,
+    resetForm,
+  } = useInjuryFormStore();
+  const {
+    data: reports = [],
+    isLoading,
+    isError,
+    refetch,
+    isFetching,
+  } = useStudentInjuries(user?.id);
   const createInjury = useCreateInjury();
 
-  const [currentView, setCurrentView] = useState<InjuryView>("list");
-  const [selectedInjury, setSelectedInjury] = useState<InjuryCategoryId | null>(null);
-  const [occurredOn, setOccurredOn] = useState(todayIsoDate());
-  const [severity, setSeverity] = useState<InjurySeverity>("sedang");
-  const [description, setDescription] = useState("");
-
-  const activeReports = reports.filter((item) => item.status !== "recovered");
-  const activeInjury = INJURY_CATEGORIES.find((item) => item.id === selectedInjury);
-
-  const resetForm = () => {
-    setOccurredOn(todayIsoDate());
-    setSeverity("sedang");
-    setDescription("");
-  };
+  const activeReports = reports.filter((item) =>
+    isStudentInjuryActive(item.status_code ?? item.status),
+  );
 
   const handleBack = () => {
-    if (currentView === "form") {
-      setCurrentView("category");
-      return;
-    }
-    if (currentView === "category") {
-      setCurrentView("list");
+    if (view === "form") {
+      closeForm();
       return;
     }
     router.push("/siswa/dashboard");
   };
 
-  const handleSelectInjury = (id: InjuryCategoryId) => {
-    setSelectedInjury(id);
-    setCurrentView("form");
+  const handleOpenForm = () => {
+    resetForm();
+    openForm();
   };
 
-  const handleContact = (hospital: HospitalRecord) => {
-    toast.success(`Menghubungi ${hospital.name}`, {
-      description: `Nomor: ${hospital.phone}`,
-      duration: 3000,
-    });
-  };
-
-  const handleSubmit = async (event: React.FormEvent) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!selectedInjury) {
-      setCurrentView("category");
-      return;
-    }
-
-    if (!description.trim()) {
-      toast.error(t("student_injury_toast_err_desc"), {
-        description: t("student_injury_toast_err_desc_body"),
+    const parsed = injuryFormSchema.safeParse({
+      category,
+      occurred_on: occurredOn,
+      severity,
+      detail,
+    });
+    if (!parsed.success) {
+      const fieldErrors = parsed.error.flatten().fieldErrors;
+      const nextErrors = {
+        category: fieldErrors.category?.[0],
+        detail: fieldErrors.detail?.[0],
+      };
+      setErrors(nextErrors);
+      toast.error(t("student_injury_form_incomplete"), {
+        description: nextErrors.category || nextErrors.detail,
       });
       return;
     }
 
     try {
       await createInjury.mutateAsync({
-        student_id: studentId,
-        student_name: user?.name || "Siswa SSB",
-        student_class: "KU-15",
-        student_avatar: user?.avatar_url ?? "/agim.png",
-        category_id: selectedInjury,
-        occurred_on: occurredOn,
-        severity,
-        description: description.trim(),
-        can_train: severity === "ringan",
+        category: parsed.data.category,
+        detail: parsed.data.detail,
       });
-
       toast.success(t("student_injury_toast_success"), {
         description: t("student_injury_toast_success_desc"),
         duration: 3500,
       });
-
-      resetForm();
-      setSelectedInjury(null);
-      setCurrentView("list");
+      closeForm();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Pengajuan gagal dikirim.");
+      toast.error(error instanceof Error ? error.message : t("student_injury_submit_error"));
     }
   };
 
-  const title =
-    currentView === "form"
-      ? t("student_injury_title_form")
-      : currentView === "category"
-        ? t("student_injury_title_category")
-        : t("student_injury_title_list");
-
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-32 select-none font-sans">
+    <div className="flex min-h-screen flex-col bg-slate-50 pb-28 font-sans text-slate-800 select-none">
       <div className="sticky top-0 z-30 bg-slate-50">
-        <div className="bg-white px-5 pt-7 pb-4 shadow-2xs border-b border-slate-100 flex items-center justify-between">
-          <div className="flex items-center space-x-3 min-w-0">
+        <div className="flex items-center justify-between border-b border-slate-100 bg-white px-5 pt-7 pb-4 shadow-2xs">
+          <div className="flex min-w-0 items-center space-x-3">
             <button
+              type="button"
               onClick={handleBack}
-              className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all shadow-2xs cursor-pointer shrink-0"
+              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-700 shadow-2xs transition-all hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30 active:scale-95"
               aria-label="Kembali"
             >
-              <ArrowLeft className="w-4.5 h-4.5" />
+              <ArrowLeft className="size-4.5" />
             </button>
-            <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">{title}</h1>
+            <h1 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+              {view === "form"
+                ? t("student_injury_title_form")
+                : t("student_injury_title_list")}
+            </h1>
           </div>
-          {currentView === "list" && (
+
+          {view === "list" ? (
             <button
               type="button"
               onClick={() => router.push("/siswa/cidera/riwayat")}
-              className="relative w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all shadow-2xs cursor-pointer shrink-0"
+              className="relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-700 shadow-2xs transition-all hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30 active:scale-95"
               aria-label={t("student_injury_history_open")}
             >
-              <History className="w-4.5 h-4.5" />
-              {reports.length > 0 && (
-                <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-sky-500" />
-              )}
+              <History className="size-4.5" />
+              {reports.length > 0 ? (
+                <span className="absolute top-1 right-1 size-1.5 rounded-full bg-sky-500" />
+              ) : null}
             </button>
-          )}
+          ) : null}
         </div>
 
-        {currentView === "list" && (
-          <div className="px-4 sm:px-5 pt-4 pb-3 max-w-xl mx-auto w-full">
+        {view === "list" ? (
+          <div className="mx-auto w-full max-w-xl px-4 pt-4 pb-3 sm:px-5">
             <button
               type="button"
-              onClick={() => setCurrentView("category")}
-              className="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.99] transition-all duration-200 rounded-2xl p-4 sm:p-4.5 text-white shadow-md flex items-center justify-between cursor-pointer group border border-slate-800 text-left"
+              onClick={handleOpenForm}
+              className="group flex w-full cursor-pointer items-center justify-between rounded-2xl border border-slate-800 bg-slate-900 p-4 text-left text-white shadow-md transition-all duration-200 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30 active:scale-[0.99] sm:p-4.5"
             >
               <div>
-                <h2 className="text-sm font-bold text-white group-hover:text-sky-300 transition-colors">
+                <h2 className="text-sm font-bold text-white transition-colors group-hover:text-sky-300">
                   {t("student_injury_apply_btn")}
                 </h2>
-                <p className="text-[11px] text-slate-300 mt-0.5 font-light">
+                <p className="mt-0.5 text-[11px] font-light text-slate-300">
                   {t("student_injury_apply_desc")}
                 </p>
               </div>
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-800 group-hover:bg-sky-600 flex items-center justify-center text-white transition-all duration-200 shadow-inner shrink-0 ml-2.5">
-                <Plus className="w-5 h-5" />
+              <div className="ml-2.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-white shadow-inner transition-all duration-200 group-hover:bg-sky-600 sm:size-10">
+                <Plus className="size-5" />
               </div>
             </button>
           </div>
-        )}
+        ) : null}
       </div>
 
-      {currentView === "list" && (
-        <div className="px-4 sm:px-5 pb-2 space-y-3 animate-in fade-in duration-200 max-w-xl mx-auto w-full">
+      {view === "list" ? (
+        <main className="mx-auto w-full max-w-xl space-y-3 px-4 pb-2 sm:px-5">
           <div className="flex items-center justify-between px-1">
-            <h3 className="text-sm font-bold text-slate-800">
+            <h2 className="text-sm font-bold text-slate-800">
               {t("student_injury_active_title")}
-            </h3>
-            <span className="text-[11px] text-slate-400 font-medium">
+            </h2>
+            <span className="text-[11px] font-medium text-slate-400">
               {activeReports.length} {t("student_injury_history_archive")}
             </span>
           </div>
 
           {isLoading ? (
-            <div className="bg-white rounded-2xl p-7 text-center border border-slate-100 text-slate-400 shadow-2xs text-xs">
-              Memuat pengajuan...
+            <div className="rounded-2xl border border-slate-100 bg-white p-7 text-center text-xs text-slate-400 shadow-2xs">
+              {t("student_injury_loading")}
+            </div>
+          ) : isError ? (
+            <div className="rounded-2xl border border-rose-100 bg-white p-7 text-center text-slate-500 shadow-2xs">
+              <AlertCircle className="mx-auto mb-2 size-8 text-rose-300" />
+              <p className="text-xs font-medium">{t("student_injury_load_error")}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isFetching}
+                onClick={() => refetch()}
+                className="mt-3 rounded-xl text-xs"
+              >
+                {t("student_injury_retry")}
+              </Button>
             </div>
           ) : activeReports.length === 0 ? (
-            <div className="bg-white rounded-2xl p-7 text-center border border-slate-100 text-slate-400 shadow-2xs">
-              <AlertCircle className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+            <div className="rounded-2xl border border-slate-100 bg-white p-7 text-center text-slate-400 shadow-2xs">
+              <AlertCircle className="mx-auto mb-2 size-8 text-slate-300" />
               <p className="text-xs font-medium">{t("student_injury_active_empty")}</p>
             </div>
           ) : (
@@ -202,90 +214,60 @@ export default function StudentInjuryPage() {
                 key={item.id}
                 data={item}
                 expanded
-                onContact={handleContact}
+                onOpen={(id) => router.push(`/siswa/cidera/${encodeURIComponent(id)}`)}
               />
             ))
           )}
-        </div>
-      )}
-
-      {currentView === "category" && (
-        <div className="px-4 sm:px-5 pt-5 animate-in fade-in slide-in-from-bottom-4 duration-300 max-w-xl mx-auto w-full">
-          <div className="bg-linear-to-br from-red-500 to-rose-600 rounded-2xl p-5 text-white mb-6 shadow-lg shadow-red-500/20 relative overflow-hidden">
-            <div className="relative z-10">
-              <div className="flex items-center gap-2 mb-2">
-                <HeartPulse className="w-5 h-5 text-white/90" />
-                <span className="font-bold text-sm tracking-wide">{t("student_injury_hero_kicker")}</span>
-              </div>
-              <p className="text-xs text-red-50/90 leading-relaxed max-w-65">
-                {t("student_injury_hero_body")}
+        </main>
+      ) : (
+        <main className="mx-auto w-full max-w-xl space-y-5 px-4 pt-4 sm:px-5">
+          <div className="flex space-x-3 rounded-2xl border border-sky-100 bg-sky-50 p-4 text-sky-950 shadow-2xs">
+            <Info className="mt-0.5 size-5 shrink-0 text-sky-600" />
+            <div className="space-y-0.5 text-xs leading-relaxed">
+              <h2 className="text-xs font-bold text-sky-900">
+                {t("student_injury_form_info_title")}
+              </h2>
+              <p className="text-[11px] text-slate-600">
+                {t("student_injury_form_info_desc")}
               </p>
             </div>
-            <Activity className="absolute -bottom-4 -right-4 w-32 h-32 text-white/10" />
           </div>
 
-          <h3 className="font-bold text-slate-800 mb-3 px-1">{t("student_injury_section_location")}</h3>
-          <div className="grid grid-cols-2 gap-3">
-            {INJURY_CATEGORIES.map((injury) => {
-              const isActive = selectedInjury === injury.id;
-              return (
-                <button
-                  key={injury.id}
-                  type="button"
-                  onClick={() => handleSelectInjury(injury.id)}
-                  className={`bg-white p-4 rounded-2xl flex flex-col items-center justify-center gap-3 shadow-sm hover:shadow-md transition-all active:scale-95 group cursor-pointer border ${
-                    isActive ? "border-red-300 bg-red-50/40" : "border-slate-100 hover:border-red-200"
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="injury-category">{t("student_injury_form_category")}</Label>
+              <Select
+                value={category}
+                onValueChange={(value) => {
+                  const parsedCategory = injuryCategoryValueSchema.safeParse(value);
+                  if (parsedCategory.success) setCategory(parsedCategory.data);
+                }}
+              >
+                <SelectTrigger
+                  id="injury-category"
+                  aria-invalid={Boolean(errors.category)}
+                  aria-describedby={errors.category ? "injury-category-error" : undefined}
+                  className={`h-14 w-full rounded-2xl bg-white px-4 text-sm font-semibold ${
+                    errors.category ? "border-rose-400 ring-3 ring-rose-100" : "border-slate-200"
                   }`}
                 >
-                  <div
-                    className={`w-14 h-14 rounded-full flex items-center justify-center text-2xl border ${injury.color} group-hover:scale-110 transition-transform`}
-                  >
-                    {injury.icon}
-                  </div>
-                  <span className="font-bold text-xs text-slate-700 text-center">
-                    {t(injury.labelKey)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {currentView === "form" && activeInjury && (
-        <div className="px-4 sm:px-5 pt-4 space-y-5 animate-in slide-in-from-right duration-200 max-w-xl mx-auto w-full">
-          <div className="bg-sky-50 border border-sky-100 rounded-2xl p-4 text-sky-950 flex space-x-3 shadow-2xs">
-            <Info className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" />
-            <div className="space-y-0.5 text-xs leading-relaxed">
-              <h4 className="font-bold text-sky-900 text-xs">{t("student_injury_form_info_title")}</h4>
-              <p className="text-slate-600 text-[11px]">{t("student_injury_form_info_desc")}</p>
+                  <SelectValue placeholder={t("student_injury_form_category_ph")} />
+                </SelectTrigger>
+                <SelectContent className="rounded-2xl">
+                  {INJURY_CATEGORIES.map((injury) => (
+                    <SelectItem key={injury.id} value={injury.apiValue}>
+                      {`${injury.icon} ${t(injury.labelKey)}`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {errors.category ? (
+                <p id="injury-category-error" className="px-1 text-[11px] font-medium text-rose-600">
+                  {t("student_injury_form_category_required")}
+                </p>
+              ) : null}
             </div>
-          </div>
 
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
-            <div
-              className={`w-12 h-12 rounded-full flex items-center justify-center text-xl border ${activeInjury.color}`}
-            >
-              {activeInjury.icon}
-            </div>
-            <div className="flex-1 min-w-0">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                {t("student_injury_type_label")}
-              </span>
-              <h3 className="font-bold text-slate-800">{t(activeInjury.labelKey)}</h3>
-            </div>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setCurrentView("category")}
-              className="text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100"
-            >
-              {t("student_injury_change")}
-            </Button>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="injury-date">{t("student_injury_form_date")}</Label>
               <DatePicker value={occurredOn} onChange={setOccurredOn} />
@@ -312,30 +294,40 @@ export default function StudentInjuryPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="injury-desc">{t("student_injury_form_desc")}</Label>
+              <Label htmlFor="injury-detail">{t("student_injury_form_desc")}</Label>
               <Textarea
-                id="injury-desc"
-                rows={4}
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
+                id="injury-detail"
+                rows={5}
+                value={detail}
+                onChange={(event) => setDetail(event.target.value)}
                 placeholder={t("student_injury_form_desc_ph")}
-                required
-                className="text-xs leading-relaxed min-h-24"
+                aria-invalid={Boolean(errors.detail)}
+                aria-describedby={errors.detail ? "injury-detail-error" : undefined}
+                className={`min-h-32 bg-white text-xs leading-relaxed ${
+                  errors.detail ? "border-rose-400 ring-3 ring-rose-100" : ""
+                }`}
               />
+              {errors.detail ? (
+                <p id="injury-detail-error" className="px-1 text-[11px] font-medium text-rose-600">
+                  {errors.detail}
+                </p>
+              ) : null}
             </div>
 
             <div className="pt-2">
               <Button
                 type="submit"
                 disabled={createInjury.isPending}
-                className="w-full rounded-xl h-11 text-xs font-bold"
+                className="h-11 w-full rounded-xl text-xs font-bold"
               >
                 <Send className="size-3.5" />
-                {t("student_injury_form_submit")}
+                {createInjury.isPending
+                  ? t("student_injury_form_submitting")
+                  : t("student_injury_form_submit")}
               </Button>
             </div>
           </form>
-        </div>
+        </main>
       )}
 
       <MobileDock />
