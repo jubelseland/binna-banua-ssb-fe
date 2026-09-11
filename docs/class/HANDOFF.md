@@ -1,6 +1,6 @@
 # Class — Technical Handoff
 
-**Terakhir diperbarui:** 10 September 2026  
+**Terakhir diperbarui:** 11 September 2026  
 **Scope:** PWA siswa `/siswa/kelas`  
 **Status integrasi:** live API. Satu siswa = satu kelas aktif.  
 **Tidak ada** halaman pelatih yang memakai kontrak ini. `/pelatih/kelas` masih dummy accordion.
@@ -17,7 +17,7 @@ Alur siswa saat ini:
 4. `coach_assignments` di-deduplikasi jadi daftar pelatih (satu orang satu kartu).
 5. Ketuk pelatih membuka bottom sheet profil (foto, lisensi, masa tugas).
 6. Roster `GET /api/v1/pwa/student/team/students` dipakai hanya untuk hitungan + preview avatar. Daftar lengkap ada di `/siswa/tim`.
-7. `data: null` atau error query → empty/error state, bukan accordion dummy.
+7. `data: null`, 404, atau payload kosong → empty state **Belum masuk kelas**, bukan error merah.
 
 Dummy angkatan 2018/2016/2014 sudah dihapus dari halaman siswa.
 
@@ -86,6 +86,19 @@ Dipanggil hanya jika tim sudah ada (`useSquadStudents(Boolean(team))`). Dipakai 
 - 4 avatar pertama di baris **Teman sekelas**.
 
 Roster penuh tetap di `/siswa/tim`.
+
+## Empty vs error
+
+Jangan tampilkan error merah untuk siswa yang belum punya kelas.
+
+| Kondisi | Tampilan |
+|---|---|
+| Loading | Skeleton |
+| `data: null`, `{}`, body kosong, atau HTTP 404/204 | Empty: **Belum masuk kelas** + tombol kembali ke beranda |
+| Tim ada, `coach_assignments` kosong | Kartu kelas tetap tampil; jajaran pelatih empty |
+| Gagal jaringan / 5xx | Error: **Kelas tidak dapat dimuat** + **Coba lagi** |
+
+`normalizeStudentTeam()` memakai `safeParse`. Payload tanpa `id` dan `name` dianggap belum terdaftar.
 
 ## Aturan Pelatih
 
@@ -165,6 +178,7 @@ Read-only. Tidak ada mutation di modul kelas.
 ```text
 app/siswa/kelas/page.tsx
 app/siswa/kelas/_components/class-hero-card.tsx
+app/siswa/kelas/_components/class-status-card.tsx
 app/siswa/kelas/_components/staff-card.tsx
 app/siswa/kelas/_components/staff-detail-sheet.tsx
 store/class-ui-store.ts

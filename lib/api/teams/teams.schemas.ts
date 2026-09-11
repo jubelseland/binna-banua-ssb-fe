@@ -133,7 +133,7 @@ export const studentTeamApiResponseSchema = z
   .object({
     success: z.boolean().optional(),
     message: z.string().optional(),
-    data: studentTeamApiSchema.nullable(),
+    data: studentTeamApiSchema.nullable().optional(),
     meta: z.unknown().nullable().optional(),
   })
   .passthrough();

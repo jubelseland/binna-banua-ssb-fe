@@ -2,6 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { leavesService } from "./leaves.service";
 import type { StudentLeave, SubmitLeavePayload } from "./leaves.schemas";
 
+export interface CreateLeaveVariables {
+  payload: SubmitLeavePayload;
+  /** Reuse the same key when the client retries one logical request. */
+  idempotencyKey?: string;
+}
+
 export const leaveQueryKeys = {
   all: ["student-leaves"] as const,
   mine: (studentScope: string) => ["student-leaves", "mine", studentScope] as const,
@@ -45,8 +51,8 @@ export function useCreateLeave() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: SubmitLeavePayload) => leavesService.create(payload),
+    mutationFn: ({ payload, idempotencyKey }: CreateLeaveVariables) =>
+      leavesService.create(payload, idempotencyKey),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: leaveQueryKeys.all }),
   });
 }
-

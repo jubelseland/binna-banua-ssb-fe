@@ -54,11 +54,8 @@ export default function RootLayout({
             __html: `
               (function() {
                 try {
-                  // 1. Trap console.error and console.warn using Object.defineProperty with getter/setter
-                  // When Next.js dev overlay reassigns window.console.error = fn, our setter captures fn,
-                  // and our getter returns a wrapper that filters out bis_skin_checked.
-                  // This prevents Next.js's handleConsoleError from EVER being called for extension-injected attributes.
-                  var _capturedConsoleError = console.error;
+                  var _nativeError = console.error;
+                  var _nativeWarn = console.warn;
                   var _filterMessage = function(args) {
                     try {
                       if (!args || !args.length) return false;
@@ -76,48 +73,38 @@ export default function RootLayout({
                     return false;
                   };
 
+                  var _wrappedError = function() {
+                    if (_filterMessage(arguments)) return;
+                    var fn = _nativeError;
+                    if (typeof fn === 'function') return fn.apply(undefined, arguments);
+                  };
+                  var _wrappedWarn = function() {
+                    if (_filterMessage(arguments)) return;
+                    var fn = _nativeWarn;
+                    if (typeof fn === 'function') return fn.apply(undefined, arguments);
+                  };
+
                   try {
                     Object.defineProperty(window.console, 'error', {
                       configurable: true,
                       enumerable: true,
-                      get: function() {
-                        return function() {
-                          if (_filterMessage(arguments)) return;
-                          if (typeof _capturedConsoleError === 'function') {
-                            return _capturedConsoleError.apply(console, arguments);
-                          }
-                        };
-                      },
+                      get: function() { return _wrappedError; },
                       set: function(fn) {
-                        _capturedConsoleError = fn;
+                        if (typeof fn === 'function' && fn !== _wrappedError) _nativeError = fn;
                       }
                     });
-                  } catch(e) {
-                    var origErr = console.error;
-                    console.error = function() {
-                      if (_filterMessage(arguments)) return;
-                      return origErr.apply(console, arguments);
-                    };
-                  }
-
-                  var _capturedConsoleWarn = console.warn;
-                  try {
                     Object.defineProperty(window.console, 'warn', {
                       configurable: true,
                       enumerable: true,
-                      get: function() {
-                        return function() {
-                          if (_filterMessage(arguments)) return;
-                          if (typeof _capturedConsoleWarn === 'function') {
-                            return _capturedConsoleWarn.apply(console, arguments);
-                          }
-                        };
-                      },
+                      get: function() { return _wrappedWarn; },
                       set: function(fn) {
-                        _capturedConsoleWarn = fn;
+                        if (typeof fn === 'function' && fn !== _wrappedWarn) _nativeWarn = fn;
                       }
                     });
-                  } catch(e) {}
+                  } catch(e) {
+                    console.error = _wrappedError;
+                    console.warn = _wrappedWarn;
+                  }
 
                   // 2. Intercept window.reportError and global error events
                   if (typeof window.reportError === 'function') {
