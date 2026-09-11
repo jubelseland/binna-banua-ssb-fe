@@ -38,7 +38,7 @@ export default function CartPage() {
   const router = useRouter();
   const { goBack } = useSectionBack();
   const { lang, t } = useTranslation();
-  const { data: cart, isLoading } = useMarketplaceCart();
+  const { data: cart, isLoading, isError, refetch } = useMarketplaceCart();
   const createOrder = useCreateMarketplaceOrder();
   const updateCartItem = useUpdateMarketplaceCartItem();
   const removeCartItem = useRemoveMarketplaceCartItem();
@@ -79,7 +79,11 @@ export default function CartPage() {
       });
       const orderId = response.data?.id;
       if (!orderId) throw new Error("missing-order");
-      await clearCart.mutateAsync();
+      try {
+        await clearCart.mutateAsync();
+      } catch {
+        // Order already exists; don't block payment if cart clear fails.
+      }
       toast.success(t("student_merch_cart_toast_success"), {
         description: t("student_merch_cart_toast_desc"),
       });
@@ -115,6 +119,18 @@ export default function CartPage() {
       <div className="px-4 max-w-lg mx-auto w-full flex-1 space-y-4">
         {isLoading ? (
           <div className="bg-white rounded-[24px] border border-slate-100 h-40 animate-pulse" />
+        ) : isError ? (
+          <div className="bg-white rounded-[24px] border border-slate-100 p-8 text-center">
+            <p className="text-sm font-bold text-slate-800">Gagal memuat keranjang</p>
+            <p className="text-xs text-slate-500 mt-1">Coba muat ulang. Data keranjang sudah ada di server.</p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="mt-5 h-11 px-6 rounded-full bg-[#4f46e5] text-white text-sm font-bold active:scale-95"
+            >
+              Coba lagi
+            </button>
+          </div>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center justify-center pt-16 pb-10 text-center">
             <div className="w-24 h-24 bg-white rounded-[28px] border border-slate-100 flex items-center justify-center mb-6 shadow-sm">
@@ -160,13 +176,7 @@ export default function CartPage() {
                             {name}
                           </h3>
                           <p className="text-xs text-slate-500 mt-1 truncate">
-                            {[
-                              item.variant?.name ||
-                                t("student_merch_cart_variant_default"),
-                              size,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
+                            {[item.variant?.name?.trim(), size].filter(Boolean).join(" · ")}
                           </p>
                         </div>
                         <button

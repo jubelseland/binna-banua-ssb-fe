@@ -3,10 +3,12 @@ import {
   BarChart3,
   Bell,
   CalendarDays,
+  ClipboardCheck,
   CreditCard,
   FileText,
   Megaphone,
   Presentation,
+  ShoppingBag,
   Trophy,
   Users,
   type LucideIcon,
@@ -17,11 +19,13 @@ import type { PwaNotification } from "./notifications.schemas";
 export type NotificationKind =
   | "tournament"
   | "payment"
+  | "marketplace"
   | "schedule"
   | "report"
   | "announcement"
   | "injury"
   | "leave"
+  | "attendance"
   | "class"
   | "team"
   | "general";
@@ -31,11 +35,13 @@ export type NotificationVisual = {
   labelKey:
     | "student_notif_cat_tournament"
     | "student_notif_cat_payment"
+    | "student_notif_cat_marketplace"
     | "student_notif_cat_schedule"
     | "student_notif_cat_report"
     | "student_notif_cat_announcement"
     | "student_notif_cat_injury"
     | "student_notif_cat_leave"
+    | "student_notif_cat_attendance"
     | "student_notif_cat_class"
     | "student_notif_cat_team"
     | "student_notif_cat_general";
@@ -61,6 +67,14 @@ const VISUALS: Record<NotificationKind, NotificationVisual> = {
     badgeClass: "border-rose-100 bg-rose-50 text-rose-700",
     iconClass: "border-rose-100 bg-rose-50 text-rose-600",
     accentClass: "bg-rose-400",
+  },
+  marketplace: {
+    kind: "marketplace",
+    labelKey: "student_notif_cat_marketplace",
+    icon: ShoppingBag,
+    badgeClass: "border-fuchsia-100 bg-fuchsia-50 text-fuchsia-700",
+    iconClass: "border-fuchsia-100 bg-fuchsia-50 text-fuchsia-600",
+    accentClass: "bg-fuchsia-400",
   },
   schedule: {
     kind: "schedule",
@@ -101,6 +115,14 @@ const VISUALS: Record<NotificationKind, NotificationVisual> = {
     badgeClass: "border-blue-100 bg-blue-50 text-blue-700",
     iconClass: "border-blue-100 bg-blue-50 text-blue-600",
     accentClass: "bg-blue-400",
+  },
+  attendance: {
+    kind: "attendance",
+    labelKey: "student_notif_cat_attendance",
+    icon: ClipboardCheck,
+    badgeClass: "border-teal-100 bg-teal-50 text-teal-700",
+    iconClass: "border-teal-100 bg-teal-50 text-teal-600",
+    accentClass: "bg-teal-400",
   },
   class: {
     kind: "class",
@@ -204,6 +226,9 @@ function collectTypeHints(notification: PwaNotification) {
     data?.category,
     data?.notification_type,
     data?.kind,
+    data?.event,
+    data?.event_type,
+    data?.code,
     notification.title,
     getNotificationBody(notification),
     getRawNotificationLink(notification),
@@ -213,16 +238,64 @@ function collectTypeHints(notification: PwaNotification) {
     .toLocaleLowerCase("id-ID");
 }
 
+const TYPE_KIND_ALIASES: Record<string, NotificationKind> = {
+  announcement: "announcement",
+  pengumuman: "announcement",
+  schedule: "schedule",
+  jadwal: "schedule",
+  training: "schedule",
+  latihan: "schedule",
+  attendance: "attendance",
+  absensi: "attendance",
+  checkin: "attendance",
+  checkout: "attendance",
+  leave: "leave",
+  izin: "leave",
+  payment: "payment",
+  billing: "payment",
+  invoice: "payment",
+  spp: "payment",
+  keuangan: "payment",
+  tagihan: "payment",
+  marketplace: "marketplace",
+  order: "marketplace",
+  pesanan: "marketplace",
+  store: "marketplace",
+  merch: "marketplace",
+  merchandise: "marketplace",
+  injury: "injury",
+  cidera: "injury",
+  cedera: "injury",
+  tournament: "tournament",
+  turnamen: "tournament",
+  report: "report",
+  raport: "report",
+  class: "class",
+  kelas: "class",
+  team: "team",
+  tim: "team",
+};
+
+function kindFromTypeCode(value: string): NotificationKind | null {
+  const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, "_").replace(/_+/g, ".");
+  if (TYPE_KIND_ALIASES[normalized]) return TYPE_KIND_ALIASES[normalized];
+  const head = normalized.split(".")[0];
+  return TYPE_KIND_ALIASES[head] ?? null;
+}
+
 function matchKind(haystack: string): NotificationKind | null {
-  if (/(turnamen|tournament|prestasi|roster)/.test(haystack)) return "tournament";
-  if (/(spp|tagihan|pembayaran|payment|keuangan|bill)/.test(haystack)) return "payment";
-  if (/(jadwal|lapangan|latihan|schedule|agenda)/.test(haystack)) return "schedule";
-  if (/(raport|report|penilaian|evaluasi)/.test(haystack)) return "report";
-  if (/(pengumuman|announcement|info ssb)/.test(haystack)) return "announcement";
+  if (/(pesanan|marketplace|merchandise|\border\b)/.test(haystack)) return "marketplace";
+  if (/(absensi|attendance|check[-_ ]?in|check[-_ ]?out|tercatat)/.test(haystack)) return "attendance";
   if (/(cidera|cedera|injury)/.test(haystack)) return "injury";
-  if (/(izin|sakit|leave)/.test(haystack)) return "leave";
-  if (/(kelas|class|batch)/.test(haystack)) return "class";
-  if (/(tim|team|squad)/.test(haystack)) return "team";
+  if (/(izin|pengajuan izin|\bleave\b)/.test(haystack)) return "leave";
+  if (/(pengumuman|announcement)/.test(haystack)) return "announcement";
+  if (/(jadwal|sesi latihan|latihan tambahan|reschedule|\bschedule\b)/.test(haystack)) return "schedule";
+  if (/(spp|tagihan|keuangan|\bbill\b|\binvoice\b)/.test(haystack)) return "payment";
+  if (/(pembayaran|payment)/.test(haystack) && !/(pesanan|marketplace)/.test(haystack)) return "payment";
+  if (/(turnamen|tournament|prestasi|roster)/.test(haystack)) return "tournament";
+  if (/(raport|report|penilaian|evaluasi)/.test(haystack)) return "report";
+  if (/(kelas|\bclass\b|batch)/.test(haystack)) return "class";
+  if (/(tim|\bteam\b|squad)/.test(haystack)) return "team";
   return null;
 }
 
@@ -237,12 +310,17 @@ export function getNotificationKind(notification: PwaNotification): Notification
     data?.category,
     data?.notification_type,
     data?.kind,
-  ]
-    .filter((value): value is string => typeof value === "string")
-    .join(" ")
-    .toLocaleLowerCase("id-ID");
+    data?.event,
+    data?.event_type,
+    data?.code,
+  ].filter((value): value is string => typeof value === "string");
 
-  return matchKind(typed) || matchKind(collectTypeHints(notification)) || "general";
+  for (const value of typed) {
+    const kind = kindFromTypeCode(value);
+    if (kind) return kind;
+  }
+
+  return matchKind(typed.join(" ")) || matchKind(collectTypeHints(notification)) || "general";
 }
 
 export function getNotificationVisual(notification: PwaNotification) {
@@ -288,12 +366,24 @@ export function normalizeNotificationHref(raw: string | null | undefined) {
   return null;
 }
 
+function pickId(...values: unknown[]): string | null {
+  for (const value of values) {
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return encodeURIComponent(String(value));
+    }
+    if (typeof value === "string" && value.trim()) return encodeURIComponent(value.trim());
+  }
+  return null;
+}
+
 function relatedId(notification: PwaNotification, keys: string[]) {
   const data = nestedData(notification);
   const record = notification as Record<string, unknown>;
+  const nestedOrder = asRecord(data?.order);
+  const nestedResource = asRecord(data?.resource);
   for (const key of keys) {
-    const value = pickString(record[key], data?.[key]);
-    if (value) return encodeURIComponent(value);
+    const value = pickId(record[key], data?.[key], nestedOrder?.[key], nestedResource?.[key], nestedOrder?.id);
+    if (value) return value;
   }
   return null;
 }
@@ -303,6 +393,7 @@ function coerceRoleHref(path: string, prefix: RolePathPrefix) {
   if (path.startsWith("/pelatih/cidera/")) return "/pelatih/cidera";
   if (path === "/pelatih/turnamen" || path.startsWith("/pelatih/turnamen/")) return "/pelatih/dashboard";
   if (path === "/pelatih/pembayaran" || path.startsWith("/pelatih/pembayaran/")) return "/pelatih/dashboard";
+  if (path === "/pelatih/merchandise" || path.startsWith("/pelatih/merchandise/")) return "/pelatih/dashboard";
   if (path === "/pelatih/raport" || path.startsWith("/pelatih/raport/")) return "/pelatih/kelas";
   if (path === "/pelatih/tim" || path.startsWith("/pelatih/tim/")) return "/pelatih/kelas";
   return path;
@@ -315,6 +406,7 @@ function remapRoleHref(path: string, prefix: RolePathPrefix) {
 
 function hrefFromKind(notification: PwaNotification, prefix: RolePathPrefix) {
   const kind = getNotificationKind(notification);
+  const hints = collectTypeHints(notification);
   const slug = relatedId(notification, ["slug", "tournament_slug", "achievement_slug"]);
   const id = relatedId(notification, [
     "related_id",
@@ -322,10 +414,17 @@ function hrefFromKind(notification: PwaNotification, prefix: RolePathPrefix) {
     "tournament_id",
     "achievement_id",
     "bill_id",
+    "invoice_id",
+    "payment_id",
+    "order_id",
+    "marketplace_order_id",
     "report_id",
     "announcement_id",
     "injury_id",
     "leave_id",
+    "session_id",
+    "schedule_id",
+    "attendance_id",
     "class_id",
     "team_id",
   ]);
@@ -336,6 +435,13 @@ function hrefFromKind(notification: PwaNotification, prefix: RolePathPrefix) {
       return slug ? `${prefix}/turnamen/${slug}` : id ? `${prefix}/turnamen/${id}` : `${prefix}/turnamen`;
     case "payment":
       return prefix === "/pelatih" ? `${prefix}/dashboard` : `${prefix}/pembayaran`;
+    case "marketplace": {
+      if (prefix === "/pelatih") return `${prefix}/dashboard`;
+      const orderId = relatedId(notification, ["order_id", "marketplace_order_id", "related_id", "resource_id"]);
+      return orderId
+        ? `${prefix}/merchandise/pembayaran/${orderId}`
+        : `${prefix}/merchandise/pesanan`;
+    }
     case "schedule":
       return `${prefix}/jadwal`;
     case "report":
@@ -343,10 +449,15 @@ function hrefFromKind(notification: PwaNotification, prefix: RolePathPrefix) {
     case "announcement":
       return `${prefix}/pengumuman/${id || notification.id}`;
     case "injury":
-      if (prefix === "/pelatih") return `${prefix}/cidera`;
+      if (prefix === "/pelatih") return id ? `${prefix}/cidera/${id}` : `${prefix}/cidera`;
       return id ? `${prefix}/cidera/${id}` : `${prefix}/cidera`;
     case "leave":
       return `${prefix}/izin`;
+    case "attendance":
+      if (prefix === "/pelatih" && /(check[-_ ]?in|check[-_ ]?out|absen masuk|absen keluar|official)/.test(hints)) {
+        return `${prefix}/absen-masuk`;
+      }
+      return `${prefix}/absensi`;
     case "class":
       return `${prefix}/kelas`;
     case "team":

@@ -1,6 +1,6 @@
 # Notifications — Technical Handoff
 
-**Terakhir diperbarui:** 11 September 2026  
+**Terakhir diperbarui:** 11 September 2026 (ikon per modul + unread = titik)  
 **Scope:** PWA siswa dan PWA pelatih  
 **Status integrasi:** inbox **live** ke `GET/POST/DELETE /api/v1/pwa/notifications`. Push FCM / suara **belum** — `lib/push-notifications.ts` masih dummy token.
 
@@ -109,18 +109,41 @@ Field yang dipakai UI (banyak alias):
 
 | Kind | Siswa | Pelatih |
 |---|---|---|
-| `tournament` | `/siswa/turnamen/{slug\|id}` | `/pelatih/dashboard` |
-| `payment` | `/siswa/pembayaran` | `/pelatih/dashboard` |
-| `schedule` | `/siswa/jadwal` | `/pelatih/jadwal` |
-| `report` | `/siswa/raport` | `/pelatih/kelas` |
 | `announcement` | `/siswa/pengumuman/{id}` | `/pelatih/pengumuman/{id}` |
-| `injury` | `/siswa/cidera/{id}` | `/pelatih/cidera` |
+| `schedule` | `/siswa/jadwal` | `/pelatih/jadwal` |
+| `attendance` | `/siswa/absensi` | `/pelatih/absensi` (check-in coach/official → `/pelatih/absen-masuk`) |
 | `leave` | `/siswa/izin` | `/pelatih/izin` |
+| `payment` | `/siswa/pembayaran` | `/pelatih/dashboard` |
+| `marketplace` | `/siswa/merchandise/pembayaran/{orderId}` atau `/siswa/merchandise/pesanan` | `/pelatih/dashboard` |
+| `injury` | `/siswa/cidera/{id}` | `/pelatih/cidera/{id}` |
+| `tournament` | `/siswa/turnamen/{slug\|id}` | `/pelatih/dashboard` |
+| `report` | `/siswa/raport` | `/pelatih/kelas` |
 | `class` | `/siswa/kelas` | `/pelatih/kelas` |
 | `team` | `/siswa/tim` | `/pelatih/kelas` |
 | `general` | `null` (kartu tidak jadi link) | sama |
 
 Target pengumuman masih dummy sampai API artikel live. Jangan ambil isi artikel dari `notification.body`.
+
+## Kind, ikon, dan badge (siswa + pelatih)
+
+Siswa dan pelatih memakai **catalog + kartu yang sama** (`notifications.catalog.ts` + `NotificationCard`). Ikon/badge mengikuti kind, bukan role.
+
+Kind dideteksi dari `type` / `category` / `kind` / `event` dulu, lalu fallback regex judul+body. Jangan match kata `sakit` sebagai izin — itu bikin absensi ketag Izin.
+
+| Kind | Badge | Ikon | Contoh event |
+|---|---|---|---|
+| `announcement` | Pengumuman | Megaphone | Pengumuman dipublikasikan |
+| `schedule` | Jadwal & Lapangan | CalendarDays | Sesi tambahan, jadwal berubah, sesi dibatalkan |
+| `attendance` | Absensi | ClipboardCheck | Absensi siswa, check-in/out coach, check-in/out official |
+| `leave` | Izin | FileText | Pengajuan/review/auto-approve siswa, pengajuan/review official |
+| `payment` | Keuangan & SPP | CreditCard | Tagihan baru/batal, pembayaran menunggu verifikasi, pembayaran tercatat |
+| `marketplace` | Marketplace | ShoppingBag | Pesanan baru, pesanan selesai |
+| `injury` | Kesehatan | AlertTriangle | Laporan cedera baru, status cedera diperbarui |
+| `general` | Informasi | Bell | Fallback kalau kind tidak ketahuan |
+
+Unread **bukan** teks "Baru"/"New". Cuma **titik sky** di samping waktu. Label waktu (`2 jam lalu`) tetap; titik = belum dibaca, bukan "baru dibuat".
+
+`Lihat detail` hanya tampil kalau `getNotificationHref()` tidak `null`. Kind yang dikenal selalu punya fallback href (mis. marketplace tanpa `order_id` → `/siswa/merchandise/pesanan`).
 
 ## Kartu swipe (`NotificationCard`)
 
@@ -241,14 +264,15 @@ Mutasi optimistic (mark/delete) patch semua list cache lalu `invalidateQueries` 
 
 1. Login siswa → `/siswa/notifikasi` → list live, tab Semua / Belum dibaca / Sudah dibaca.
 2. Tab `rounded-md`, teks aktif hitam, track slate, pill putih bergeser, ikon Inbox / Bell / MailCheck.
-3. Geser kanan kartu unread → strip sky solid, check zoom in-place, toast dibaca, badge hilang.
+3. Unread = titik sky saja, tanpa teks Baru. Geser kanan → strip sky solid, check zoom in-place, titik hilang.
 4. Geser kiri → strip rose solid, trash zoom + tutup angkat, kartu hilang.
 5. Sudut kartu 22px tetap bulat; tidak ada saku abu di radius kiri/kanan.
 6. Diam: kartu putih, bukan glass.
 7. Tandai semua / hapus semua (konfirmasi hapus).
 8. Infinite scroll sampai `meta.last_page` / `links.next` habis.
 9. Ketuk kartu pengumuman → `/siswa/pengumuman/{id}` (masih dummy artikel).
-10. Login pelatih → `/pelatih/notifikasi` UI sama, deep-link prefix `/pelatih`. Bell dashboard pelatih = unread count live.
+10. Pesanan selesai → badge Marketplace + tas, **Lihat detail** ke pembayaran/pesanan. Absensi "status sakit" tetap Absensi, bukan Izin.
+11. Login pelatih → `/pelatih/notifikasi` UI sama (ikon + titik unread), deep-link prefix `/pelatih`. Bell dashboard pelatih = unread count live.
 
 ## Catatan / TODO
 

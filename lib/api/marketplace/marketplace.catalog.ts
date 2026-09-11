@@ -222,8 +222,8 @@ export function getCartItemName(item: MarketplaceCartItem, lang: LanguageCode = 
 
 export function getCartItemImagePath(item: MarketplaceCartItem) {
   return (
-    item.variant?.image_path?.trim() ||
-    item.product?.image_path?.trim() ||
+    resolveMarketplaceMediaUrl(item.variant?.image_path) ||
+    resolveMarketplaceMediaUrl(item.product?.image_path) ||
     null
   );
 }
@@ -233,7 +233,19 @@ export function getCartItemPrice(item: MarketplaceCartItem) {
 }
 
 export function getCartItemSizeLabel(item: MarketplaceCartItem) {
-  return item.variant_size?.size?.trim() || "";
+  const size = item.variant_size?.size?.trim() || "";
+  if (!size) return "";
+  const compact = size.toUpperCase().replace(/[\s-]+/g, "_");
+  if (
+    compact === "ALL_SIZE" ||
+    compact === "ALLSIZE" ||
+    compact === "FREE_SIZE" ||
+    compact === "ONE_SIZE" ||
+    compact === "ONESIZE"
+  ) {
+    return "All Size";
+  }
+  return size;
 }
 
 export function getCartTotal(cart?: MarketplaceCart | null) {

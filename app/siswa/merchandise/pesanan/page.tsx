@@ -31,7 +31,7 @@ export default function MerchandiseOrdersPage() {
   const router = useRouter();
   const { goBack } = useSectionBack();
   const { t, lang } = useTranslation();
-  const { data: orders = [], isLoading } = useMarketplaceOrders();
+  const { data: orders = [], isLoading, isError, refetch } = useMarketplaceOrders();
 
   return (
     <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-8">
@@ -51,6 +51,18 @@ export default function MerchandiseOrdersPage() {
           <div className="space-y-3">
             <div className="bg-white rounded-[24px] border border-slate-100 h-[108px] animate-pulse" />
             <div className="bg-white rounded-[24px] border border-slate-100 h-[108px] animate-pulse" />
+          </div>
+        ) : isError ? (
+          <div className="bg-white rounded-[24px] p-8 text-center border border-slate-100 mt-6">
+            <p className="text-[15px] font-bold text-slate-900">Gagal memuat riwayat</p>
+            <p className="text-xs text-slate-500 mt-1">Pesanan sudah ada di server. Muat ulang halaman ini.</p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="mt-6 px-6 py-3 rounded-full bg-[#4f46e5] text-white text-sm font-bold active:scale-95"
+            >
+              Coba lagi
+            </button>
           </div>
         ) : orders.length === 0 ? (
           <div className="bg-white rounded-[24px] p-10 text-center border border-slate-100 mt-6">

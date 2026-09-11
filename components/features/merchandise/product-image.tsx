@@ -94,6 +94,7 @@ export function ProductImage({
           key={current}
           src={src}
           alt={alt}
+          decoding="async"
           className={cn(className, ready ? "opacity-100" : "opacity-0")}
           onLoad={() => setReady(true)}
           onError={() => setBroken(true)}
