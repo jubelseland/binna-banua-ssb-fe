@@ -45,13 +45,13 @@ export function useMarketplaceProducts(params?: MarketplaceProductListParams) {
 
 export function useMarketplaceProductImage(path?: string | null) {
   const resolved = resolveMarketplaceMediaUrl(path) || null;
-  const direct =
-    Boolean(resolved) &&
-    (resolved.startsWith("http://") ||
+  const direct = resolved
+    ? resolved.startsWith("http://") ||
       resolved.startsWith("https://") ||
       resolved.startsWith("data:") ||
       resolved.startsWith("blob:") ||
-      resolved.startsWith("/"));
+      resolved.startsWith("/")
+    : false;
 
   const query = useQuery({
     queryKey: marketplaceQueryKeys.image(resolved || "none"),
@@ -63,7 +63,7 @@ export function useMarketplaceProductImage(path?: string | null) {
     },
   });
 
-  if (direct) {
+  if (resolved && direct) {
     return { data: resolved, isPending: false as const };
   }
 

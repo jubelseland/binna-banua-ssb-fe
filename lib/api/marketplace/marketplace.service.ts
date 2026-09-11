@@ -18,6 +18,7 @@ import {
   marketplaceCategoryListResponseSchema,
   marketplaceCartResponseSchema,
   marketplaceCartItemSchema,
+  marketplaceFavoriteListResponseSchema,
   marketplaceOrderItemSchema,
   marketplaceOrderSchema,
   marketplaceOrderListResponseSchema,
