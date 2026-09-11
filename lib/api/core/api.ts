@@ -4,10 +4,11 @@ import { getApiBaseUrl } from "@/lib/auth/config";
 
 interface FetchOptions extends RequestInit {
   requireAuth?: boolean;
+  sameOrigin?: boolean;
 }
 
 export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
-  const { requireAuth = true, ...customOptions } = options;
+  const { requireAuth = true, sameOrigin = false, ...customOptions } = options;
   const headers = new Headers(customOptions.headers);
 
   // Selalu set Content-Type JSON jika belum ada
@@ -34,7 +35,8 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
   }
 
   const baseUrl = getApiBaseUrl();
-  const url = `${baseUrl}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
+  const normalizedEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  const url = sameOrigin ? normalizedEndpoint : `${baseUrl}${normalizedEndpoint}`;
 
   const response = await fetch(url, {
     ...customOptions,
@@ -58,11 +60,6 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
   try {
     errorData = await response.json();
     
-    // Log error response untuk memudahkan debugging validasi
-    if (response.status === 422) {
-      console.warn("[API 422 Validation Error]:", errorData);
-    }
-
     const rawErrors = errorData.errors || errorData.data?.errors || (typeof errorData.data === 'object' ? errorData.data : null);
     if (rawErrors && typeof rawErrors === 'object') {
       const allMsgs: string[] = [];

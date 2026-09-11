@@ -255,22 +255,59 @@ export const coachService = {
    */
   getSessionAttendance: async (sessionId: string) => {
     try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/attendance`, {
+      return await fetchApi<any>(`/api/pwa/coach/sessions/${sessionId}/attendance`, {
         method: "GET",
         headers: { "X-Active-Actor": "coach" },
         requireAuth: true,
+        sameOrigin: true,
       });
     } catch (err: any) {
       try {
-        return await fetchApi<any>(`/pwa/coach/sessions/${sessionId}/attendance`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
+        return null;
       } catch {
         return null;
       }
     }
+  },
+
+  /**
+   * Memperbarui status absensi satu siswa pada sesi latihan.
+   * PATCH {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/:sessionId/attendance/:studentId
+   */
+  updateSessionStudentAttendance: async (
+    sessionId: string,
+    studentId: string,
+    status: string | null,
+  ) => {
+    const indonesianStatus: Record<string, string> = {
+      present: "hadir",
+      sick: "sakit",
+      permit: "izin",
+      absent: "alpa",
+    };
+    const statuses = [status, status ? indonesianStatus[status] || status : null];
+    let lastError: unknown;
+
+    for (const nextStatus of [...new Set(statuses)]) {
+      try {
+        return await fetchApi<any>(`/api/pwa/coach/sessions/${sessionId}/attendance/${studentId}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            status: nextStatus,
+            attendance_status: nextStatus,
+            student_id: studentId,
+          }),
+          headers: { "X-Active-Actor": "coach" },
+          requireAuth: true,
+          sameOrigin: true,
+        });
+      } catch (error) {
+        lastError = error;
+        if ((error as { status?: number })?.status !== 422) throw error;
+      }
+    }
+
+    throw lastError instanceof Error ? lastError : new Error("Gagal memperbarui absensi siswa.");
   },
 
   /**

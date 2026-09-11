@@ -27,6 +27,12 @@ import {
 import { toast } from "sonner";
 import { useTranslation } from "@/store/i18n-store";
 import { usePwaUserStore } from "@/store/pwa-user-store";
+import {
+  useCoachSessionAttendance,
+  useCoachSessionDetail,
+  useCoachSessions,
+  useUpdateCoachSessionAttendance,
+} from "@/lib/api/coach/use-coach";
 
 // Definisi Status Absensi
 type AttendanceStatus = "Hadir" | "Sakit" | "Izin" | "Alpa" | null;
@@ -37,6 +43,119 @@ interface Student {
   nisn: string;
   position?: string;
   jerseyNumber?: number;
+}
+
+function mapAttendanceStatus(value: unknown): AttendanceStatus {
+  const status = String(value ?? "").toLowerCase().replace(/[-\s]/g, "_");
+  if (["hadir", "present", "attendance", "attended"].includes(status)) return "Hadir";
+  if (["sakit", "sick", "ill"].includes(status)) return "Sakit";
+  if (["izin", "permit", "excused"].includes(status)) return "Izin";
+  if (["alpa", "alpha", "absent", "tidak_hadir", "not_present"].includes(status)) return "Alpa";
+  return null;
+}
+
+function toApiAttendanceStatus(status: AttendanceStatus): string | null {
+  if (status === "Hadir") return "present";
+  if (status === "Sakit") return "sick";
+  if (status === "Izin") return "permit";
+  if (status === "Alpa") return "absent";
+  return null;
+}
+
+function getAttendanceRows(payload: unknown): unknown[] {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== "object") return [];
+
+  const data = payload as Record<string, unknown>;
+  for (const key of ["data", "attendance", "records", "items", "students"]) {
+    const value = data[key];
+    if (Array.isArray(value)) return value;
+    if (value && typeof value === "object") {
+      const nested = getAttendanceRows(value);
+      if (nested.length > 0) return nested;
+    }
+  }
+
+  return Object.entries(data).map(([studentId, value]) => ({
+    student_id: studentId,
+    status: value,
+  }));
+}
+
+function getAttendanceRecordMap(payload: unknown): Record<string, AttendanceStatus> {
+  return getAttendanceRows(payload).reduce<Record<string, AttendanceStatus>>((result, row) => {
+    if (!row || typeof row !== "object") return result;
+    const item = row as Record<string, unknown>;
+    const studentId = item.student_id ?? item.studentId ?? (item.student as Record<string, unknown> | undefined)?.id;
+    const status = mapAttendanceStatus(
+      item.status ?? item.attendance_status ?? item.attendance ?? item.presence,
+    );
+    if (studentId && status) result[String(studentId)] = status;
+    return result;
+  }, {});
+}
+
+function getApiStudents(payload: unknown): Student[] {
+  const students = new Map<string, Student>();
+
+  for (const row of getAttendanceRows(payload)) {
+    if (!row || typeof row !== "object") continue;
+    const item = row as Record<string, unknown>;
+    const nestedStudent = [item.student, item.player, item.user].find(
+      (value) => value && typeof value === "object",
+    ) as Record<string, unknown> | undefined;
+    const id = item.student_id ?? item.studentId ?? nestedStudent?.id ?? item.id;
+    const name = item.student_name ?? item.studentName ?? nestedStudent?.name ?? nestedStudent?.full_name;
+    if (!id || !name) continue;
+
+    students.set(String(id), {
+      id: String(id),
+      name: String(name),
+      nisn: String(item.nisn ?? nestedStudent?.nisn ?? nestedStudent?.student_number ?? "-"),
+      position: item.position ? String(item.position) : nestedStudent?.position ? String(nestedStudent.position) : undefined,
+      jerseyNumber: item.jersey_number
+        ? Number(item.jersey_number)
+        : nestedStudent?.jersey_number
+          ? Number(nestedStudent.jersey_number)
+          : undefined,
+    });
+  }
+
+  return Array.from(students.values());
+}
+
+function getApiSessionMeta(payloads: unknown[]): {
+  date: string | null;
+  ku: string;
+  teamName: string;
+  name: string;
+} {
+  const objects = payloads.flatMap((payload) => {
+    if (!payload || typeof payload !== "object") return [];
+    const root = payload as Record<string, unknown>;
+    const data = root.data && typeof root.data === "object" ? root.data as Record<string, unknown> : null;
+    const session = root.session && typeof root.session === "object" ? root.session as Record<string, unknown> : null;
+    const nestedSession = data?.session && typeof data.session === "object" ? data.session as Record<string, unknown> : null;
+    return [root, data, session, nestedSession].filter(Boolean) as Record<string, unknown>[];
+  });
+
+  const session = objects.find((item) =>
+    ["session_date", "date", "start_at", "squad", "team", "class", "age_class"].some((key) => key in item),
+  );
+  const squad = [session?.squad, session?.team, session?.class, session?.age_class].find(
+    (value) => value && typeof value === "object",
+  ) as Record<string, unknown> | undefined;
+  const dateValue = session?.session_date ?? session?.date ?? session?.training_date ?? session?.start_at;
+  const ku = session?.age_class_name ?? session?.class_name ?? session?.age_class ?? squad?.name ?? "-";
+  const teamName = session?.team_name ?? session?.squad_name ?? squad?.team_name ?? squad?.team ?? "-";
+  const name = session?.title ?? session?.name ?? squad?.name ?? "-";
+
+  return {
+    date: dateValue ? String(dateValue) : null,
+    ku: typeof ku === "object" ? String((ku as Record<string, unknown>).name ?? "-") : String(ku),
+    teamName: typeof teamName === "object" ? String((teamName as Record<string, unknown>).name ?? "-") : String(teamName),
+    name: typeof name === "object" ? String((name as Record<string, unknown>).name ?? "-") : String(name),
+  };
 }
 
 export interface SquadItem {
@@ -385,6 +504,16 @@ function AttendanceContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useTranslation();
+  const requestedSessionId = searchParams.get("session_id") || searchParams.get("sessionId");
+  const { data: coachSessions = [] } = useCoachSessions();
+  const sessionId = useMemo(() => {
+    if (requestedSessionId) return requestedSessionId;
+    const firstSession = Array.isArray(coachSessions) ? coachSessions[0] : null;
+    return firstSession?.id ? String(firstSession.id) : null;
+  }, [coachSessions, requestedSessionId]);
+  const { data: sessionAttendance } = useCoachSessionAttendance(sessionId);
+  const { data: sessionDetail } = useCoachSessionDetail(sessionId);
+  const updateSessionAttendance = useUpdateCoachSessionAttendance();
 
   const user = usePwaUserStore((state) => state.user);
   
@@ -425,12 +554,28 @@ function AttendanceContent() {
   const [isClassModalOpen, setIsClassModalOpen] = useState(false);
 
   // Current active squad
-  const currentSquad = useMemo(() => {
+  const baseSquad = useMemo(() => {
     if (!isStaff) {
       return ALL_SSB_SQUADS[0]; // Fiks U 12 Tim Utama
     }
     return ALL_SSB_SQUADS.find((s) => s.id === selectedSquadId) || ALL_SSB_SQUADS[0];
   }, [isStaff, selectedSquadId]);
+
+  const currentSquad = useMemo(() => {
+    const apiStudents = getApiStudents(sessionAttendance);
+    if (sessionId) {
+      const meta = getApiSessionMeta([sessionDetail, sessionAttendance]);
+      return {
+        ...baseSquad,
+        ku: meta.ku,
+        teamName: meta.teamName,
+        shortName: meta.ku !== "-" && meta.teamName !== "-" ? `${meta.ku} ${meta.teamName}` : "-",
+        name: meta.name,
+        students: apiStudents,
+      };
+    }
+    return baseSquad;
+  }, [baseSquad, sessionAttendance, sessionDetail, sessionId]);
 
   // Kelompok Usia filter di modal (default ke KU dari squad aktif, misal "U 12")
   const [kuFilter, setKuFilter] = useState<string>(currentSquad.ku);
@@ -457,8 +602,11 @@ function AttendanceContent() {
 
   // Absensi untuk squad saat ini
   const currentAttendance = useMemo(() => {
-    return attendanceRecords[currentSquad.id] || {};
-  }, [attendanceRecords, currentSquad.id]);
+    return {
+      ...getAttendanceRecordMap(sessionAttendance),
+      ...(attendanceRecords[currentSquad.id] || {}),
+    };
+  }, [attendanceRecords, currentSquad.id, sessionAttendance]);
 
   // Hitung jumlah Hadir dan Tidak Hadir
   const presentCount = Object.values(currentAttendance).filter((s) => s === "Hadir").length;
@@ -472,13 +620,28 @@ function AttendanceContent() {
     );
   }, [currentSquad.students, searchQuery]);
 
-  const handleSetStatus = (studentId: string, status: AttendanceStatus) => {
+  const handleSetStatus = async (studentId: string, status: AttendanceStatus) => {
+    const nextStatus = currentAttendance[studentId] === status ? null : status;
+
+    if (sessionId) {
+      try {
+        await updateSessionAttendance.mutateAsync({
+          sessionId,
+          studentId,
+          status: toApiAttendanceStatus(nextStatus),
+        });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Gagal memperbarui absensi siswa.");
+        return;
+      }
+    }
+
     setAttendanceRecords((prev) => {
       const squadData = { ...(prev[currentSquad.id] || {}) };
-      if (squadData[studentId] === status) {
+      if (nextStatus === null) {
         delete squadData[studentId];
       } else {
-        squadData[studentId] = status;
+        squadData[studentId] = nextStatus;
       }
       return {
         ...prev,
@@ -564,13 +727,19 @@ function AttendanceContent() {
   }, [availableSquads, kuFilter, modalSearch]);
 
   const todayFormatted = useMemo(() => {
-    const d = new Date();
-    return d.toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  }, []);
+    const apiDate = getApiSessionMeta([sessionDetail, sessionAttendance]).date;
+    if (apiDate) {
+      const parsedDate = new Date(apiDate);
+      if (!Number.isNaN(parsedDate.getTime())) {
+        return parsedDate.toLocaleDateString("id-ID", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        });
+      }
+    }
+    return "-";
+  }, [sessionAttendance, sessionDetail]);
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-36 select-none font-sans">
@@ -627,7 +796,7 @@ function AttendanceContent() {
             </div>
 
             {/* Kelas / Skuad (Interaktif hanya untuk Staff, Coach tetap statis) */}
-            {isStaff ? (
+            {isStaff && !sessionId ? (
               <button
                 type="button"
                 onClick={() => {
@@ -938,7 +1107,7 @@ function AttendanceContent() {
       {/* ========================================================= */}
       {/* 6. BOTTOM SHEET PEMILIHAN KELOMPOK USIA & TIM (SEPERTI EDIT PROFIL) */}
       {/* ========================================================= */}
-      {isStaff && isClassModalOpen && (
+      {isStaff && !sessionId && isClassModalOpen && (
         <div className="fixed inset-0 z-[100] flex justify-center pointer-events-auto">
           {/* Backdrop */}
           <div
