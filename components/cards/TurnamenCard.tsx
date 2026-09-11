@@ -1,4 +1,5 @@
 import React from "react";
+import Image from "next/image";
 import { ChevronRight, MapPin, Medal, Trophy, Users } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import type { AchievementCardItem } from "@/lib/api/achievements/achievements.catalog";
@@ -20,10 +21,12 @@ export function ChampionCard({ item, onClick }: TurnamenCardProps) {
       onClick={() => onClick?.(item)}
       className="relative h-[132px] w-full overflow-hidden rounded-2xl text-left ring-1 ring-inset ring-amber-400"
     >
-      <img
-        src="/images/maskot/header.png"
+      <Image
+        src="/images/maskot/header.webp"
         alt=""
-        className="absolute inset-0 h-full w-full object-cover object-[82%_center]"
+        fill
+        sizes="(max-width: 448px) 100vw, 448px"
+        className="object-cover object-[82%_center]"
       />
       <div className="absolute inset-0 bg-linear-to-r from-[#07070a] from-8% via-[#07070a]/82 via-42% to-transparent" />
 

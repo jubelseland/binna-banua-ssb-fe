@@ -207,31 +207,49 @@ export function getAgeClassKit(ageClass?: string | null) {
   return { label, prefix: "U", number: match[1] };
 }
 
+export function isBlankTeamData(value: unknown): boolean {
+  if (value == null) return true;
+  if (Array.isArray(value)) return value.length === 0;
+  if (typeof value !== "object") return true;
+
+  const team = value as Record<string, unknown>;
+  const id = team.id == null ? "" : String(team.id).trim();
+  const name = typeof team.name === "string" ? team.name.trim() : "";
+  return !id && !name;
+}
+
+export function unwrapTeamPayload(raw: unknown): unknown {
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const record = raw as Record<string, unknown>;
+  return "data" in record ? record.data : raw;
+}
+
 export function pickTeamCoach(raw: StudentTeamApi): TeamCoach | null {
   if (raw.coach?.name?.trim()) return raw.coach;
   const fromAssignments = pickCoachFromAssignments(raw.coach_assignments ?? []);
   if (fromAssignments) return fromAssignments;
   const fallback = raw.coach_name?.trim();
-  return fallback ? { id: raw.id, name: fallback } : null;
+  return fallback ? { id: undefined, name: fallback } : null;
 }
 
 export function normalizeStudentTeam(raw: unknown): StudentTeam | null {
-  if (raw == null) return null;
-  const parsed = studentTeamApiSchema.parse(raw);
-  const staff = getTeamStaffFromAssignments(parsed.coach_assignments ?? []);
+  if (isBlankTeamData(raw)) return null;
+  const parsed = studentTeamApiSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  const staff = getTeamStaffFromAssignments(parsed.data.coach_assignments ?? []);
   const coach =
-    pickTeamCoach(parsed) ?? (staff[0] ? coachFromStaff(staff[0]) : null);
+    pickTeamCoach(parsed.data) ?? (staff[0] ? coachFromStaff(staff[0]) : null);
 
   return studentTeamSchema.parse({
-    id: parsed.id,
-    name: parsed.name,
-    age_class: getAgeClassLabel(parsed),
-    description: parsed.description,
-    is_active: parsed.is_active,
+    id: parsed.data.id,
+    name: parsed.data.name,
+    age_class: getAgeClassLabel(parsed.data),
+    description: parsed.data.description,
+    is_active: parsed.data.is_active,
     coach,
-    coach_name: coach?.name ?? parsed.coach_name,
+    coach_name: coach?.name ?? parsed.data.coach_name,
     staff,
-    players: parsed.players ?? [],
+    players: parsed.data.players ?? [],
   });
 }
 

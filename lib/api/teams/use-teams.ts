@@ -13,5 +13,6 @@ export function useStudentTeam(currentUser?: TeamCurrentUserInput) {
       const response = await teamsService.getMine(currentUser);
       return response.data ?? null;
     },
+    retry: 1,
   });
 }

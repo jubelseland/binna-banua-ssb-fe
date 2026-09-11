@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { Trophy, ArrowLeft, Medal, Award } from "lucide-react";
@@ -36,10 +37,13 @@ export default function StudentTournamentPage() {
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden bg-transparent font-sans text-slate-800 select-none">
       <div className="relative h-52.5 shrink-0 overflow-hidden">
-        <img
-          src="/images/maskot/champ.png"
+        <Image
+          src="/images/maskot/champ.webp"
           alt=""
-          className="absolute inset-0 h-full w-full object-cover object-[80%_center]"
+          fill
+          priority
+          sizes="(max-width: 448px) 100vw, 448px"
+          className="object-cover object-[80%_center]"
         />
         <div className="absolute inset-0 bg-linear-to-r from-[#07153d]/92 via-[#07153d]/48 to-transparent" />
 
@@ -63,10 +67,12 @@ export default function StudentTournamentPage() {
 
       <section className="relative z-10 -mt-10 flex min-h-0 flex-1 flex-col">
         <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-t-4xl mt-4">
-          <img
-            src="/images/maskot/bg.png"
+          <Image
+            src="/images/maskot/bg.webp"
             alt=""
-            className="absolute inset-0 h-full w-full object-cover object-center"
+            fill
+            sizes="(max-width: 448px) 100vw, 448px"
+            className="object-cover object-center"
           />
           <div className="absolute inset-0 bg-linear-to-b from-white from-0% via-white/80 via-16% to-transparent to-52%" />
         </div>
@@ -133,8 +139,17 @@ export default function StudentTournamentPage() {
               {t("student_tourney_load_error")}
             </button>
           ) : tournaments.length === 0 ? (
-            <div className="rounded-2xl bg-white/90 px-4 py-8 text-center text-sm text-slate-500">
-              {t("student_tourney_empty")}
+            <div className="flex min-h-full flex-col items-center justify-center px-2 pb-6 pt-2 text-center">
+              <Image
+                src="/images/maskot/empty.webp"
+                alt=""
+                width={420}
+                height={420}
+                className="h-auto w-[min(100%,320px)] object-contain"
+              />
+              <p className="mt-2 text-sm font-bold text-slate-800">
+                {t("student_tourney_empty")}
+              </p>
             </div>
           ) : (
             tournaments.map((item) => (

@@ -1,11 +1,7 @@
 import { fetchApi } from "@/lib/api/core/api";
-import { normalizeStudentTeam } from "./teams.catalog";
+import { isBlankTeamData, normalizeStudentTeam, unwrapTeamPayload } from "./teams.catalog";
 import { getMockStudentTeam } from "./teams.mock";
-import {
-  studentTeamApiResponseSchema,
-  type StudentTeam,
-  type StudentTeamResponse,
-} from "./teams.schemas";
+import type { StudentTeam, StudentTeamResponse } from "./teams.schemas";
 
 /**
  * Live contract:
@@ -30,6 +26,16 @@ function wait<T>(value: T, ms = 160): Promise<T> {
   });
 }
 
+function getErrorStatus(error: unknown): number | undefined {
+  if (!error || typeof error !== "object" || !("status" in error)) return undefined;
+  const status = (error as { status?: unknown }).status;
+  return typeof status === "number" ? status : undefined;
+}
+
+function isMissingTeamStatus(status?: number) {
+  return status === 404 || status === 204;
+}
+
 async function fetchStudentTeam() {
   try {
     return await fetchApi<unknown>("/api/v1/pwa/student/team", {
@@ -42,7 +48,13 @@ async function fetchStudentTeam() {
         method: "GET",
         requireAuth: true,
       });
-    } catch {
+    } catch (fallbackError) {
+      if (
+        isMissingTeamStatus(getErrorStatus(err)) ||
+        isMissingTeamStatus(getErrorStatus(fallbackError))
+      ) {
+        return null;
+      }
       throw err;
     }
   }
@@ -55,7 +67,11 @@ export const teamsService = {
     }
 
     const raw = await fetchStudentTeam();
-    const parsed = studentTeamApiResponseSchema.parse(raw);
-    return asTeam(normalizeStudentTeam(parsed.data), parsed.message ?? "OK");
+    const payload = unwrapTeamPayload(raw);
+    if (isBlankTeamData(payload)) {
+      return asTeam(null, "Siswa belum terdaftar di kelas");
+    }
+
+    return asTeam(normalizeStudentTeam(payload), "OK");
   },
 };
