@@ -1,4 +1,5 @@
 import { fetchApi } from "@/lib/api/core/api";
+import { resolveAvatarUrl } from "@/lib/auth/config";
 import {
   createMockInjury,
   listMockInjuries,
@@ -107,6 +108,7 @@ export function normalizeInjuryReport(item: any) {
     student.avatar ||
     student.photo_url ||
     student.photo ||
+    student.photo_path ||
     null;
 
   let categoryId = String(item.category_id || item.category || item.body_part || item.title || "lainnya").toLowerCase();
@@ -122,7 +124,7 @@ export function normalizeInjuryReport(item: any) {
   else if (severity.includes("berat") || severity.includes("severe") || severity.includes("high")) severity = "berat";
   else severity = "sedang";
 
-  let status = String(item.status || "pending").toLowerCase();
+  let status = String(item.status_code || item.status || "pending").toLowerCase();
   if (status.includes("recover") && (status.includes("ed") || status.includes("sembuh") || status.includes("pulih"))) {
     status = "recovered";
   } else if (status.includes("recovering") || status.includes("rawat") || status.includes("pemulihan")) {
@@ -143,6 +145,7 @@ export function normalizeInjuryReport(item: any) {
 
   const description =
     item.description ||
+    item.detail ||
     item.notes ||
     item.chronology ||
     item.kronologi ||
@@ -152,11 +155,11 @@ export function normalizeInjuryReport(item: any) {
   const canTrain = item.can_train !== undefined ? Boolean(item.can_train) : severity === "ringan";
 
   let recommendation = item.recommendation || null;
-  if (!recommendation && (item.coach_note || item.recommendation_note)) {
+  if (!recommendation && (item.review_note || item.coach_note || item.recommendation_note)) {
     recommendation = {
-      note: item.coach_note || item.recommendation_note || "",
-      coach_name: item.coach_name || "Pelatih",
-      created_at: item.recommended_at || item.updated_at || new Date().toISOString(),
+      note: item.review_note || item.coach_note || item.recommendation_note || "",
+      coach_name: item.coach_name || item.reviewed_by?.email || "Pelatih",
+      created_at: item.reviewed_at || item.recommended_at || item.updated_at || new Date().toISOString(),
       referrals: Array.isArray(item.referrals) ? item.referrals : [],
     };
   }
@@ -166,7 +169,7 @@ export function normalizeInjuryReport(item: any) {
     student_id: String(item.student_id || student.id || "0"),
     student_name: studentName,
     student_class: studentClass,
-    student_avatar: studentAvatar,
+    student_avatar: studentAvatar ? resolveAvatarUrl(String(studentAvatar)) : null,
     category_id: categoryId as any,
     occurred_on: occurredOn,
     severity: severity as any,
@@ -375,12 +378,13 @@ export const injuriesService = {
         }
       }
 
-      updateMockInjuryStatus(String(id), "reviewed");
       return asMutation(
         res?.data ? normalizeInjuryReport(res.data) : (res as any),
         "Laporan cedera disetujui."
       );
     } catch {
+      const local = listMockInjuries().find((item) => String(item.id) === String(id));
+      if (!local) throw new Error("Laporan cedera gagal disetujui.");
       return wait(asMutation(updateMockInjuryStatus(String(id), "reviewed"), "Laporan cedera disetujui."));
     }
   },
@@ -419,12 +423,13 @@ export const injuriesService = {
         }
       }
 
-      updateMockInjuryStatus(String(id), "rejected");
       return asMutation(
         res?.data ? normalizeInjuryReport(res.data) : (res as any),
         "Laporan cedera ditolak."
       );
     } catch {
+      const local = listMockInjuries().find((item) => String(item.id) === String(id));
+      if (!local) throw new Error("Laporan cedera gagal ditolak.");
       return wait(asMutation(updateMockInjuryStatus(String(id), "rejected"), "Laporan cedera ditolak."));
     }
   },

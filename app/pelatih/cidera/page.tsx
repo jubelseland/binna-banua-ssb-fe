@@ -5,18 +5,16 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { useTranslation } from "@/store/i18n-store";
-import { usePwaUserStore } from "@/store/pwa-user-store";
 import {
   ArrowLeft,
   CheckCircle2,
   CalendarDays,
   User,
   Filter,
-  Stethoscope,
-  Send,
   RefreshCw,
   Loader2,
   XCircle,
+  Eye,
 } from "lucide-react";
 import {
   formatIdDate,
@@ -24,40 +22,26 @@ import {
   INJURY_SEVERITY_STYLES,
   INJURY_STATUS_STYLES,
 } from "@/lib/api/injuries/injuries.catalog";
-import type { InjuryReport, InjuryStatus } from "@/lib/api/injuries/injuries.schemas";
+import type { InjuryReport } from "@/lib/api/injuries/injuries.schemas";
 import {
   useCoachInjuries,
-  useRecommendInjury,
-  useUpdateInjuryStatus,
   useApproveInjury,
   useRejectInjury,
 } from "@/lib/api/injuries/use-injuries";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 
-type CoachInjuryTab = "semua" | "pending" | "active" | "recovered";
-
-function isActiveInjury(status: InjuryStatus) {
-  return status === "reviewed" || status === "recovering";
-}
+type CoachInjuryTab = "semua" | "pending" | "reviewed" | "rejected";
 
 function CoachInjuryCard({ report }: { report: InjuryReport }) {
+  const router = useRouter();
   const { t } = useTranslation();
-  const user = usePwaUserStore((state) => state.user);
   const approveInjury = useApproveInjury();
   const rejectInjury = useRejectInjury();
-  const recommendInjury = useRecommendInjury();
-  const updateStatus = useUpdateInjuryStatus();
   const category = getInjuryCategory(report.category_id);
-  const [note, setNote] = useState(report.recommendation?.note ?? "");
-  const [faskesName, setFaskesName] = useState(report.recommendation?.referrals?.[0]?.name ?? "");
-  const [faskesPhone, setFaskesPhone] = useState(report.recommendation?.referrals?.[0]?.phone ?? "");
 
   const handleApprove = async () => {
     try {
-      await approveInjury.mutateAsync({ id: report.id, note: note.trim() || undefined });
+      await approveInjury.mutateAsync(report.id);
       toast.success("Laporan Cedera Disetujui", {
         description: report.student_name,
       });
@@ -68,61 +52,12 @@ function CoachInjuryCard({ report }: { report: InjuryReport }) {
 
   const handleReject = async () => {
     try {
-      await rejectInjury.mutateAsync({
-        id: report.id,
-        reason: note.trim() || undefined,
-      });
+      await rejectInjury.mutateAsync(report.id);
       toast.success("Laporan Cedera Ditolak", {
         description: report.student_name,
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Gagal menolak laporan cedera.");
-    }
-  };
-
-  const handleRecommend = async () => {
-    if (!note.trim()) {
-      toast.error(t("coach_injury_rec_required"), {
-        description: t("coach_injury_rec_required_desc"),
-      });
-      return;
-    }
-
-    try {
-      await recommendInjury.mutateAsync({
-        id: report.id,
-        payload: {
-          note: note.trim(),
-          coach_name: user?.name || "Coach Pembimbing",
-          referrals: faskesName.trim()
-            ? [
-                {
-                  id: `ref-${report.id}`,
-                  name: faskesName.trim(),
-                  type: "Fisioterapi",
-                  phone: faskesPhone.trim() || undefined,
-                  specialty: t(category.labelKey),
-                },
-              ]
-            : [],
-        },
-      });
-      toast.success(t("coach_injury_success"), {
-        description: report.student_name,
-      });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gagal menyimpan rekomendasi.");
-    }
-  };
-
-  const handleStatus = async (status: InjuryStatus) => {
-    try {
-      await updateStatus.mutateAsync({ id: report.id, status });
-      toast.success(t("coach_injury_status_updated"), {
-        description: report.student_name,
-      });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gagal memperbarui status.");
     }
   };
 
@@ -179,40 +114,15 @@ function CoachInjuryCard({ report }: { report: InjuryReport }) {
       </div>
 
       <div className="space-y-3">
-        <div className="space-y-1.5">
-          <Label htmlFor={`rec-${report.id}`}>{t("coach_injury_rec_label")}</Label>
-          <Textarea
-            id={`rec-${report.id}`}
-            rows={3}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder={t("coach_injury_rec_ph")}
-            className="text-xs leading-relaxed"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="space-y-1.5">
-            <Label htmlFor={`faskes-${report.id}`}>{t("coach_injury_faskes_name")}</Label>
-            <Input
-              id={`faskes-${report.id}`}
-              value={faskesName}
-              onChange={(event) => setFaskesName(event.target.value)}
-              placeholder={t("coach_injury_faskes_ph")}
-              className="h-9 text-xs font-semibold"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={`phone-${report.id}`}>{t("coach_injury_faskes_phone")}</Label>
-            <Input
-              id={`phone-${report.id}`}
-              value={faskesPhone}
-              onChange={(event) => setFaskesPhone(event.target.value)}
-              placeholder="021-555-0101"
-              className="h-9 text-xs font-semibold"
-            />
-          </div>
-        </div>
-
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => router.push(`/pelatih/cidera/${report.id}`)}
+          className="w-full rounded-xl h-10 text-xs font-bold border-slate-200 text-slate-600 hover:bg-slate-50"
+        >
+          <Eye className="size-4" />
+          Lihat Detail
+        </Button>
         {report.status === "pending" && (
           <div className="grid grid-cols-2 gap-2">
             <Button
@@ -245,40 +155,6 @@ function CoachInjuryCard({ report }: { report: InjuryReport }) {
           </div>
         )}
 
-        <Button
-          type="button"
-          onClick={handleRecommend}
-          disabled={recommendInjury.isPending}
-          className="w-full rounded-xl h-11 text-xs font-bold"
-        >
-          <Send className="size-4" />
-          {t("coach_injury_send_rec")}
-        </Button>
-
-        {report.status !== "recovered" && report.status !== "rejected" && (
-          <div className="flex items-center gap-2">
-            {report.status !== "recovering" && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handleStatus("recovering")}
-                className="flex-1 rounded-xl h-11 text-xs font-bold bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 hover:text-amber-700"
-              >
-                <Stethoscope className="size-4" />
-                {t("coach_injury_mark_recovering")}
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handleStatus("recovered")}
-              className="flex-1 rounded-xl h-11 text-xs font-bold bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100 hover:text-emerald-600"
-            >
-              <CheckCircle2 className="size-4" />
-              {t("coach_injury_mark_recovered")}
-            </Button>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -291,13 +167,13 @@ export default function CoachInjuryPage() {
   const [activeTab, setActiveTab] = useState<CoachInjuryTab>("semua");
 
   const pendingCount = reports.filter((item) => item.status === "pending").length;
-  const activeCount = reports.filter((item) => isActiveInjury(item.status)).length;
-  const recoveredCount = reports.filter((item) => item.status === "recovered").length;
+  const approvedCount = reports.filter((item) => item.status === "reviewed").length;
+  const rejectedCount = reports.filter((item) => item.status === "rejected").length;
 
   const filteredReports = useMemo(() => {
     if (activeTab === "pending") return reports.filter((item) => item.status === "pending");
-    if (activeTab === "active") return reports.filter((item) => isActiveInjury(item.status));
-    if (activeTab === "recovered") return reports.filter((item) => item.status === "recovered");
+    if (activeTab === "reviewed") return reports.filter((item) => item.status === "reviewed");
+    if (activeTab === "rejected") return reports.filter((item) => item.status === "rejected");
     return reports;
   }, [activeTab, reports]);
 
@@ -343,15 +219,15 @@ export default function CoachInjuryPage() {
             </span>
           </div>
           <div className="flex flex-col items-center flex-1 border-r border-slate-100">
-            <span className="text-2xl font-black text-orange-500">{activeCount}</span>
+            <span className="text-2xl font-black text-blue-600">{approvedCount}</span>
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">
-              {t("coach_injury_stat_active")}
+              {t("coach_injury_stat_approved")}
             </span>
           </div>
           <div className="flex flex-col items-center flex-1">
-            <span className="text-2xl font-black text-emerald-500">{recoveredCount}</span>
+            <span className="text-2xl font-black text-rose-600">{rejectedCount}</span>
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">
-              {t("coach_injury_stat_recovered")}
+              {t("coach_injury_stat_rejected")}
             </span>
           </div>
         </div>
@@ -359,7 +235,7 @@ export default function CoachInjuryPage() {
 
       <div className="px-5 mb-4">
         <div className="bg-slate-200/60 p-1.5 rounded-2xl flex items-center justify-between">
-          {(["semua", "pending", "active", "recovered"] as const).map((tab) => (
+          {(["semua", "pending", "reviewed", "rejected"] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -370,13 +246,13 @@ export default function CoachInjuryPage() {
               }`}
             >
               {t(
-                tab === "semua"
+                  tab === "semua"
                   ? "coach_injury_tab_all"
                   : tab === "pending"
                     ? "coach_injury_tab_pending"
-                    : tab === "active"
-                      ? "coach_injury_tab_active"
-                      : "coach_injury_tab_recovered"
+                    : tab === "reviewed"
+                      ? "coach_injury_tab_approved"
+                      : "coach_injury_tab_rejected"
               )}
             </button>
           ))}

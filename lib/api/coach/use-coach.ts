@@ -494,6 +494,30 @@ export function useCoachSessionAttendance(sessionId?: string | null) {
 }
 
 /**
+ * Hook untuk memperbarui status absensi satu siswa pada sesi latihan.
+ */
+export function useUpdateCoachSessionAttendance() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      sessionId,
+      studentId,
+      status,
+    }: {
+      sessionId: string;
+      studentId: string;
+      status: string | null;
+    }) => coachService.updateSessionStudentAttendance(sessionId, studentId, status),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: ["coach", "sessions", variables.sessionId, "attendance"],
+      });
+    },
+  });
+}
+
+/**
  * Hook untuk mengambil seluruh daftar riwayat presensi pelatih (GET /api/v1/pwa/coach/attendance).
  */
 export function useCoachAttendanceHistory() {
@@ -739,5 +763,4 @@ export function useCoachRejectInjury() {
     },
   });
 }
-
 
