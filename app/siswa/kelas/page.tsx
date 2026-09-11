@@ -3,11 +3,8 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertCircle,
   ArrowLeft,
   ChevronRight,
-  RefreshCw,
-  Users,
 } from "lucide-react";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { getSquadStudentPhoto } from "@/lib/api/squads/squads.catalog";
@@ -18,6 +15,7 @@ import { useClassUiStore } from "@/store/class-ui-store";
 import { useTranslation } from "@/store/i18n-store";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { ClassHeroCard } from "./_components/class-hero-card";
+import { ClassStatusCard } from "./_components/class-status-card";
 import { StaffCard } from "./_components/staff-card";
 import { StaffDetailSheet } from "./_components/staff-detail-sheet";
 
@@ -120,28 +118,23 @@ export default function StudentClassPage() {
             <ClassPageSkeleton />
           </div>
         ) : isError ? (
-          <div className="flex flex-col items-center justify-center rounded-3xl border border-rose-100 bg-white p-8 text-center shadow-xs">
-            <AlertCircle className="mb-3 size-9 text-rose-300" aria-hidden="true" />
-            <p className="text-sm font-semibold text-slate-700">{t("student_class_load_error")}</p>
-            <button
-              type="button"
-              onClick={() => void refetch()}
-              disabled={isFetching}
-              className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0A2A4A]/25 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <RefreshCw
-                className={`size-3.5 ${isFetching ? "animate-spin" : ""}`}
-                aria-hidden="true"
-              />
-              {t("student_class_retry")}
-            </button>
-          </div>
+          <ClassStatusCard
+            tone="error"
+            title={t("student_class_load_error")}
+            description={t("student_class_load_error_desc")}
+            actionLabel={t("student_class_retry")}
+            onAction={() => void refetch()}
+            actionPending={isFetching}
+            actionDisabled={isFetching}
+          />
         ) : !team ? (
-          <div className="flex flex-col items-center justify-center rounded-3xl border border-slate-100 bg-white p-8 text-center shadow-xs">
-            <Users className="mb-3 size-10 text-slate-300" aria-hidden="true" />
-            <p className="text-sm font-semibold text-slate-700">{t("student_class_empty_title")}</p>
-            <p className="mt-1 text-xs text-slate-400">{t("student_class_empty_desc")}</p>
-          </div>
+          <ClassStatusCard
+            tone="empty"
+            title={t("student_class_empty_title")}
+            description={t("student_class_empty_desc")}
+            actionLabel={t("student_class_empty_action")}
+            onAction={handleBack}
+          />
         ) : (
           <>
             <ClassHeroCard

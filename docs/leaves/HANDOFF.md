@@ -1,6 +1,6 @@
 # Leaves — Technical Handoff
 
-**Terakhir diperbarui:** 10 September 2026  
+**Terakhir diperbarui:** 11 September 2026
 **Scope:** PWA siswa `/siswa/izin`  
 **Status integrasi:** live API untuk list, detail attachment, dan submit multipart.
 
@@ -40,6 +40,21 @@ POST /api/v1/pwa/student/leaves
 
 Authorization: Bearer <token>
 ```
+
+POST juga mengirim header idempotensi dari kontrak API:
+
+```text
+Idempotency-Key: <unique-request-id>
+```
+
+Klien membuat UUID untuk setiap payload/intent submit. Jika request yang sama
+diulang karena network error, key yang sama dipakai kembali; ketika payload
+berubah (tanggal, alasan, atau attachment), key baru dibuat. TTL dan aturan
+duplikasi pengajuan di hari yang sama tetap ditentukan oleh dashboard/backend.
+
+Key dibuat setelah validasi form berhasil, disimpan sementara di `useRef`
+berdasarkan fingerprint payload, lalu dihapus setelah submit sukses. Key tidak
+dipersist ke localStorage; refresh halaman akan memulai intent baru.
 
 Submit menggunakan `multipart/form-data`:
 
@@ -129,6 +144,7 @@ Draft form tidak dipersist ke localStorage karena `File` tidak aman untuk dipers
 ## UI dan interaksi
 
 - Date picker memakai `components/ui/date-picker.tsx` dan tampil satu kolom penuh (`w-full`) agar popover tidak menimpa field alasan.
+- Summary ketidakhadiran memakai kartu horizontal-kompak dan selalu menampilkan unit durasi (`8 hari`, `0 hari`) agar angka tidak ambigu.
 - Kartu kategori Sakit menggunakan aksen rose/pink; kategori Izin memakai aksen sky.
 - Preview attachment bukan modal tengah. `LeaveAttachmentSheet` memakai `BottomSheet` dengan:
   - lazy GET detail;
@@ -136,6 +152,7 @@ Draft form tidak dipersist ke localStorage karena `File` tidak aman untuk dipers
   - loading, error, retry, dan unavailable state;
   - tautan simpan/unduh bila URL tersedia.
 - Status list dipetakan ke `pending`, `approved`, atau `rejected` dari `status/status_code`.
+- Pesan error teknis seperti header idempotensi yang kosong dipetakan ke instruksi user-friendly; detail upload juga diberi pesan lokal.
 
 ## QA minimum
 
@@ -150,10 +167,14 @@ Draft form tidak dipersist ke localStorage karena `File` tidak aman untuk dipers
 9. Klik **Lihat Bukti / Foto Surat** → detail GET dan bottom sheet tampil.
 10. Uji attachment gambar, PDF, URL kosong, dan error detail.
 11. Submit sukses → toast muncul, form kembali ke list, dan query list ter-invalidate.
+12. Cek Network → POST memiliki header `Idempotency-Key`; retry payload identik mempertahankan key yang sama.
+13. Simulasikan error teknis idempotensi → alert tidak menampilkan istilah header/API mentah.
 
 ## Catatan / TODO
 
 - Kontrak backend saat ini tidak memiliki field kategori pada contoh POST Bruno; `kind` dipakai untuk aturan UI/attachment, sedangkan payload tetap mengikuti kontrak `start_date`, `end_date`, `reason`, dan attachment opsional.
+- Header idempotensi yang diwajibkan backend adalah `Idempotency-Key`. Jika kontrak backend berubah, sesuaikan `leaves.service.ts`.
+- Idempotency key tidak menentukan aturan bisnis “satu pengajuan per hari”; dashboard/backend tetap harus mengembalikan error validasi jika kebijakan tersebut aktif (misalnya window 1 hari), dan UI menampilkan pesan server.
 - Jika backend memiliki limit upload berbeda, sesuaikan `leaveAttachmentFileSchema` dan `IMAGE_TARGET_BYTES` secara bersamaan.
 - Preview URL relative diasumsikan berada di `/storage/`; bila backend mengembalikan path khusus, perbarui `getLeaveAttachmentUrl()`.
 - Production build repo masih memiliki error lama di modul QR (`qrcode` tidak ter-resolve) dan fetch Google Font saat network dibatasi; bukan berasal dari modul leaves.

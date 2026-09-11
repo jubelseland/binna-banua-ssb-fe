@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -28,6 +29,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { getLeaveDuration, getLeaveKind } from "@/lib/api/leaves/leaves.catalog";
+import { createLeaveIdempotencyKey } from "@/lib/api/leaves/leaves.service";
 import {
   leaveAttachmentFileSchema,
   leaveFormSchema,
@@ -132,6 +134,7 @@ export default function StudentLeaveRequestPage() {
     refetch,
   } = useStudentLeaves(user?.id);
   const createLeave = useCreateLeave();
+  const submitAttemptRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const sakitCount = records
     .filter((record) => getLeaveKind(record) === "SAKIT")
@@ -225,13 +228,31 @@ export default function StudentLeaveRequestPage() {
       return;
     }
 
+    const submitPayload = {
+      start_date: parsed.data.start_date,
+      end_date: parsed.data.end_date,
+      reason: parsed.data.reason,
+      attachment: parsed.data.attachment,
+    };
+    const attachmentFingerprint = submitPayload.attachment
+      ? `${submitPayload.attachment.name}:${submitPayload.attachment.size}:${submitPayload.attachment.lastModified}`
+      : "none";
+    const fingerprint = [
+      kind,
+      submitPayload.start_date,
+      submitPayload.end_date,
+      submitPayload.reason,
+      attachmentFingerprint,
+    ].join("|");
+    const previousAttempt = submitAttemptRef.current;
+    const idempotencyKey = previousAttempt?.fingerprint === fingerprint
+      ? previousAttempt.key
+      : createLeaveIdempotencyKey();
+    submitAttemptRef.current = { fingerprint, key: idempotencyKey };
+
     try {
-      await createLeave.mutateAsync({
-        start_date: parsed.data.start_date,
-        end_date: parsed.data.end_date,
-        reason: parsed.data.reason,
-        attachment: parsed.data.attachment,
-      });
+      await createLeave.mutateAsync({ payload: submitPayload, idempotencyKey });
+      submitAttemptRef.current = null;
       closeForm();
       toast.success(t("student_leave_toast_success"), {
         description: t("student_leave_submit_success_desc"),
@@ -239,10 +260,13 @@ export default function StudentLeaveRequestPage() {
       });
     } catch (error) {
       const rawMessage = error instanceof Error ? error.message : "";
-      toast.error(t("student_leave_submit_error"), {
-        description: /attachment failed to upload/i.test(rawMessage)
+      const description = /idempotency(?:[- ]?key)?|header.*wajib|header.*required/i.test(rawMessage)
+        ? t("student_leave_submit_retry")
+        : /attachment failed to upload/i.test(rawMessage)
           ? t("student_leave_upload_rejected")
-          : rawMessage || undefined,
+          : rawMessage || undefined;
+      toast.error(t("student_leave_submit_error"), {
+        description,
       });
     }
   };
@@ -272,18 +296,23 @@ export default function StudentLeaveRequestPage() {
 
       {view === "list" ? (
         <main className="mx-auto w-full max-w-xl space-y-5 px-4 pt-5 sm:px-5">
-          <section aria-label={t("student_leave_summary_label")} className="grid grid-cols-3 gap-2.5">
+          <section aria-label={t("student_leave_summary_label")} className="grid grid-cols-3 gap-2 sm:gap-2.5">
             {[
               { label: t("leave_type_sick"), value: sakitCount, icon: HeartPulse, style: "bg-rose-50 text-rose-500" },
               { label: t("leave_type_permit"), value: izinCount, icon: FileText, style: "bg-amber-50 text-amber-600" },
               { label: t("leave_type_alpha"), value: 0, icon: CircleX, style: "bg-rose-50 text-rose-500" },
             ].map((stat) => (
-              <div key={stat.label} className="rounded-[20px] border border-slate-200/80 bg-white p-3 shadow-[0_5px_18px_rgba(15,23,42,0.04)] sm:p-4">
-                <div className={`mb-3 flex size-8 items-center justify-center rounded-xl ${stat.style}`}>
+              <div key={stat.label} className="flex min-h-[82px] items-center gap-2 rounded-2xl border border-slate-200/80 bg-white p-2.5 shadow-[0_5px_18px_rgba(15,23,42,0.04)] sm:min-h-[88px] sm:gap-2.5 sm:p-3">
+                <div className={`flex size-8 shrink-0 items-center justify-center rounded-xl ${stat.style}`}>
                   <stat.icon className="size-4" aria-hidden="true" />
                 </div>
-                <strong className="block text-xl font-black leading-none text-slate-950">{stat.value}</strong>
-                <span className="mt-1.5 block truncate text-[9px] font-black uppercase tracking-[0.12em] text-slate-400">{stat.label}</span>
+                <div className="min-w-0">
+                  <strong className="flex items-baseline gap-1 text-lg font-black leading-none text-slate-950 sm:text-xl">
+                    {stat.value}
+                    <span className="text-[9px] font-bold lowercase tracking-normal text-slate-400">{t("student_leave_summary_days")}</span>
+                  </strong>
+                  <span className="mt-1 block truncate text-[8px] font-black uppercase tracking-[0.12em] text-slate-400 sm:text-[9px]">{stat.label}</span>
+                </div>
               </div>
             ))}
           </section>

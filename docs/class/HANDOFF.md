@@ -1,6 +1,6 @@
 # Class — Technical Handoff
 
-**Terakhir diperbarui:** 10 September 2026  
+**Terakhir diperbarui:** 11 September 2026  
 **Scope:** PWA siswa `/siswa/kelas`  
 **Status integrasi:** live API. Satu siswa = satu kelas aktif.  
 **Tidak ada** halaman pelatih yang memakai kontrak ini. `/pelatih/kelas` masih dummy accordion.
