@@ -27,6 +27,8 @@ import type { DictionaryKey } from "@/lib/i18n/dictionaries";
 import { useSessionMaterial } from "@/lib/api/materials/use-materials";
 import type { TrainingMaterial } from "@/lib/api/materials/materials.schemas";
 import { looksLikeHtml, stripHtml } from "@/lib/api/materials/materials.catalog";
+import { useStudentTeam } from "@/lib/api/teams/use-teams";
+import { createStudentCoachNameMap } from "@/lib/api/students/student-session.utils";
 
 // =========================================================
 // TYPES & CONSTANTS
@@ -105,22 +107,101 @@ function resolveSessionTime(sch: any): string {
   return "-";
 }
 
-function resolveSessionCoach(sch: any): string {
-  if (typeof sch.coach === "string" && sch.coach.trim() && !isUuid(sch.coach)) {
-    return sch.coach.trim();
+function resolveSessionCoach(
+  sch: any,
+  coachNamesById?: ReadonlyMap<string, string>,
+): string {
+  const readName = (value: unknown): string | null => {
+    if (typeof value === "string") {
+      const name = value.trim();
+      return name && !isUuid(name) ? name : null;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const name = readName(item);
+        if (name) return name;
+      }
+      return null;
+    }
+    if (!value || typeof value !== "object") return null;
+
+    const person = value as Record<string, any>;
+    const directName =
+      person.full_name ||
+      person.name ||
+      person.coach_name ||
+      person.nama ||
+      person.display_name ||
+      person.nama_lengkap;
+    if (typeof directName === "string") {
+      const name = directName.trim();
+      if (name && !isUuid(name)) return name;
+    }
+
+    const relatedPeople = [
+      person.user,
+      person.profile,
+      person.coach_profile,
+      person.user_profile,
+      person.employee,
+      person.staff,
+      person.coach,
+      person.account,
+      person.identity,
+      person.person,
+      person.data,
+    ];
+
+    for (const relatedPerson of relatedPeople) {
+      const name = readName(relatedPerson);
+      if (name) return name;
+    }
+    return null;
+  };
+
+  const candidates = [
+    sch.coach,
+    sch.coach_profile,
+    sch.trainer,
+    sch.instructor,
+    sch.pelatih,
+    sch.squad?.coach,
+    sch.squad?.head_coach,
+    sch.team?.coach,
+    sch.batch?.coach,
+    sch.coach_name,
+    sch.coach_full_name,
+    sch.trainer_name,
+    sch.pelatih_name,
+    sch.nama_pelatih,
+  ];
+
+  for (const candidate of candidates) {
+    const name = readName(candidate);
+    if (name) return name;
   }
-  if (sch.coach && typeof sch.coach === "object") {
-    const name = sch.coach.name || sch.coach.nama;
-    if (typeof name === "string" && name.trim() && !isUuid(name)) return name.trim();
+
+  const coachIds = [
+    sch.coach_profile_id,
+    sch.coach_id,
+    sch.employee_id,
+    sch.coach_profile?.id,
+    sch.coach?.id,
+    sch.squad_id,
+    sch.squad?.id,
+    sch.team_id,
+    sch.team?.id,
+  ];
+
+  for (const coachId of coachIds) {
+    if (coachId == null || typeof coachId === "object") continue;
+    const mappedName = coachNamesById?.get(String(coachId));
+    if (mappedName) return mappedName;
   }
-  if (sch.coach_profile && typeof sch.coach_profile === "object") {
-    const name = sch.coach_profile.name || sch.coach_profile.user?.name;
-    if (typeof name === "string" && name.trim() && !isUuid(name)) return name.trim();
-  }
-  const fallback = sch.coach_name || sch.nama_pelatih;
-  if (typeof fallback === "string" && fallback.trim() && !isUuid(fallback)) {
-    return fallback.trim();
-  }
+
+  const teamCoachName = coachNamesById?.get("__default__");
+  if (teamCoachName) return teamCoachName;
+
   return "-";
 }
 
@@ -766,6 +847,14 @@ export default function StudentSchedulePage() {
 
   // PROFIL SISWA AKTIF UNTUK RESOLVE KELAS SISWA
   const { data: studentProfile } = useStudentProfile();
+  const { data: studentTeam } = useStudentTeam({
+    id: undefined,
+    name: undefined,
+  });
+  const coachNamesById = useMemo(
+    () => createStudentCoachNameMap(studentTeam),
+    [studentTeam],
+  );
 
   const studentClassName = useMemo(() => {
     let p = studentProfile as any;
@@ -936,7 +1025,7 @@ export default function StudentSchedulePage() {
         kuName = kuName.replace(/\p{Extended_Pictographic}/gu, "").replace(/\s+/g, " ").trim() || "-";
       }
 
-      const coach = resolveSessionCoach(sch);
+      const coach = resolveSessionCoach(sch, coachNamesById);
       const materi = resolveSessionMateri(sch);
 
       let periodName = "-";
@@ -965,7 +1054,7 @@ export default function StudentSchedulePage() {
         status,
       };
     });
-  }, [rawSessionsList, todayIso, studentClassName]);
+  }, [rawSessionsList, todayIso, studentClassName, coachNamesById]);
 
   // AKTIF PERIODE INFO (DARI DATA API NYATA, TIDAK ADA DUMMY)
   const activePeriodInfo = useMemo(() => {

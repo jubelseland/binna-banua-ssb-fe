@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { MobileDock } from "@/components/layouts/mobile-dock";
+
 import {
   ArrowLeft,
   Search,
@@ -41,8 +41,10 @@ interface Student {
 
 export interface SquadItem {
   id: string;
-  ku: string; // "U 7" | "U 10" | "U 12" | "U 13" | "U 15" | "U 17"
-  teamName: string; // "Tim Pagi", "Tim Sore", "Tim Utama", etc.
+  ku: string; 
+  age_class_id?: string | number;
+  ageClassId?: string | number;
+  teamName: string; 
   shortName: string;
   name: string;
   ageCategory: string;
@@ -571,7 +573,7 @@ function AttendanceContent() {
   }, []);
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
+    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-36 select-none font-sans">
       {/* 1. TACTICAL DARK HEADER */}
       <div className="relative bg-[#0D47A1] px-5 pt-8 pb-16 overflow-hidden shadow-lg border-b border-[#0D47A1]/50 rounded-b-[32px]">
         {/* Glow Effects */}
@@ -884,21 +886,52 @@ function AttendanceContent() {
         )}
       </div>
 
-      {/* SPACE UNTUK FLOATING BUTTON */}
-      <div className="h-48" />
-
-      {/* 5. FLOATING SAVE BUTTON */}
-      <div className="fixed bottom-[104px] left-0 right-0 z-40 flex justify-center pointer-events-none px-5">
+      {/* 5. FLOATING SAVE BUTTON — fixed to bottom */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 flex justify-center pointer-events-none">
         <div className="w-full max-w-md pointer-events-auto">
-          <button
-            onClick={handleSave}
-            className="w-full bg-[#0D47A1] hover:bg-blue-800 text-white font-bold py-3.5 rounded-2xl shadow-[0_8px_25px_rgba(13,71,161,0.3)] transition-all flex items-center justify-center space-x-2 border border-blue-500/50 active:scale-[0.98] cursor-pointer"
-          >
-            <Save className="w-5 h-5" />
-            <span className="text-[14px]">
-              {t("coach_std_attendance_save_btn")} ({currentSquad.shortName})
-            </span>
-          </button>
+          <div className="bg-white/80 backdrop-blur-xl border-t border-slate-200/60 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {/* Progress bar */}
+            <div className="mb-2.5 flex items-center space-x-3">
+              <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-500 ease-out"
+                  style={{
+                    width: `${currentSquad.students.length > 0 ? (Object.keys(currentAttendance).length / currentSquad.students.length) * 100 : 0}%`,
+                    background: Object.keys(currentAttendance).length === currentSquad.students.length
+                      ? 'linear-gradient(90deg, #10b981, #059669)'
+                      : 'linear-gradient(90deg, #3b82f6, #1d4ed8)',
+                  }}
+                />
+              </div>
+              <span className="text-[11px] font-bold text-slate-500 tabular-nums flex-shrink-0">
+                {Object.keys(currentAttendance).length}/{currentSquad.students.length}
+              </span>
+            </div>
+
+            {/* Save button */}
+            <button
+              onClick={handleSave}
+              disabled={Object.keys(currentAttendance).length === 0}
+              className={`w-full font-bold py-3.5 rounded-2xl transition-all flex items-center justify-center space-x-2.5 active:scale-[0.97] cursor-pointer ${
+                Object.keys(currentAttendance).length === currentSquad.students.length
+                  ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-[0_6px_20px_rgba(16,185,129,0.35)] border border-emerald-400/50'
+                  : Object.keys(currentAttendance).length > 0
+                  ? 'bg-[#0D47A1] hover:bg-blue-800 text-white shadow-[0_6px_20px_rgba(13,71,161,0.3)] border border-blue-500/40'
+                  : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed shadow-none'
+              }`}
+            >
+              {Object.keys(currentAttendance).length === currentSquad.students.length ? (
+                <Check className="w-5 h-5" />
+              ) : (
+                <Save className="w-5 h-5" />
+              )}
+              <span className="text-[14px]">
+                {Object.keys(currentAttendance).length === currentSquad.students.length
+                  ? `Simpan Absensi (${currentSquad.shortName}) ✓`
+                  : `${t("coach_std_attendance_save_btn")} (${currentSquad.shortName})`}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1119,7 +1152,7 @@ function AttendanceContent() {
         </div>
       )}
 
-      <MobileDock />
+
     </div>
   );
 }

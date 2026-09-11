@@ -1,4 +1,5 @@
 import { fetchApi } from "@/lib/api/core/api";
+import { usePwaUserStore } from "@/store/pwa-user-store";
 import { extractMaterialFromSession } from "./materials.catalog";
 import { getMockMaterial } from "./materials.mock";
 import type {
@@ -8,9 +9,9 @@ import type {
 } from "./materials.schemas";
 
 /**
- * Live path uses student session detail:
+ * Live path uses coach or student session detail:
+ *   GET /api/v1/pwa/coach/sessions/:id
  *   GET /api/v1/pwa/student/sessions/:id
- * Set false only for offline demo. Jangan overlay mock saat API sudah bisa diambil.
  */
 const MATERI_API_ENABLED = true;
 
@@ -40,16 +41,33 @@ function emptyMaterial(sessionId: string, hint?: MaterialSessionHint): TrainingM
   };
 }
 
+function getSessionActor() {
+  const user = usePwaUserStore.getState().user;
+  const isEmployee =
+    user?.active_actor === "employee" ||
+    (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
+
+  if (isEmployee) return "employee";
+  if (user?.active_actor === "student") return "student";
+  return "coach";
+}
+
 async function fetchSessionDetail(sessionId: string) {
+  const actor = getSessionActor();
+  const primaryUrl = `/api/v1/pwa/${actor}/sessions/${sessionId}`;
+  const fallbackUrl = `/pwa/${actor}/sessions/${sessionId}`;
+
   try {
-    return await fetchApi<unknown>(`/api/v1/pwa/student/sessions/${sessionId}`, {
+    return await fetchApi<unknown>(primaryUrl, {
       method: "GET",
+      headers: { "X-Active-Actor": actor },
       requireAuth: true,
     });
   } catch (err) {
     try {
-      return await fetchApi<unknown>(`/pwa/student/sessions/${sessionId}`, {
+      return await fetchApi<unknown>(fallbackUrl, {
         method: "GET",
+        headers: { "X-Active-Actor": actor },
         requireAuth: true,
       });
     } catch {

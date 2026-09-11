@@ -2,8 +2,14 @@
 
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { MobileDock } from "@/components/layouts/mobile-dock";
+
+import {
+  useCoachProfile,
+  useCoachSquads,
+  formatKelompokUsia,
+} from "@/lib/api/coach/use-coach";
 import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
+import { useEmployeeSessionFilters } from "@/lib/api/employee/use-employee";
 import { useSessionMaterial } from "@/lib/api/materials/use-materials";
 import { MateriDetailView } from "@/components/features/materi/materi-detail-view";
 import {
@@ -24,7 +30,6 @@ import {
   Clock,
   Search,
   X,
-  UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { usePwaUserStore } from "@/store/pwa-user-store";
@@ -69,6 +74,11 @@ export interface TrainingMaterial {
   dayName?: string;
   dateStr?: string;
   weekIndex?: number; // 0, 1, 2, 3
+  session?: any;
+  time?: string;
+  location?: string;
+  coach?: string;
+  ku?: string;
 }
 
 export interface MaterialGroup {
@@ -106,6 +116,15 @@ function getMondayOfWeek(date: Date): Date {
   return monday;
 }
 
+function isApiId(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  const normalized = String(value).trim();
+  return /^\d+$/.test(normalized) ||
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(normalized) ||
+    /^[0-9a-f]{32}$/i.test(normalized) ||
+    /^[0-9A-HJKMNP-TV-Z]{26}$/i.test(normalized);
+}
+
 function findDayInWeekRange(
   year: number,
   month: number,
@@ -122,283 +141,443 @@ function findDayInWeekRange(
   return targetDayOfWeek === 3 ? Math.min(startDay + 2, endDay) : Math.min(startDay + 5, endDay);
 }
 
-const DEFAULT_MATERIALS: TrainingMaterial[] = [
-  {
-    id: "mat-1",
-    title: "Teknik Dasar Passing & First Touch: Kontrol Kaki Bagian Dalam",
-    dayName: "Rabu",
-    weekIndex: 0,
-  },
-  {
-    id: "mat-2",
-    title: "Dribbling & Ball Mastery: Kontrol Rapat dan Kelincahan Melewati Lawan",
-    dayName: "Sabtu",
-    weekIndex: 0,
-  },
-  {
-    id: "mat-3",
-    title: "Shooting & Finishing: Akurasi Tendangan Punggung Kaki dan Penempatan Sudut",
-    dayName: "Rabu",
-    weekIndex: 1,
-  },
-  {
-    id: "mat-4",
-    title: "Taktik Bertahan: Zonal Marking, Body Shape, dan Disiplin Blok Pertahanan",
-    dayName: "Sabtu",
-    weekIndex: 1,
-  },
-  {
-    id: "mat-5",
-    title: "Transisi Cepat: Menyerang ke Bertahan (Counter-Pressing)",
-    dayName: "Rabu",
-    weekIndex: 2,
-  },
-  {
-    id: "mat-6",
-    title: "Small-Sided Games: Game Simulasi 4v4 & 7v7 dengan Batasan Sentuhan",
-    dayName: "Sabtu",
-    weekIndex: 2,
-  },
-  {
-    id: "mat-7",
-    title: "Set Piece & Corner Kick: Skema Bola Mati dan Umpan Silang",
-    dayName: "Rabu",
-    weekIndex: 3,
-  },
-  {
-    id: "mat-8",
-    title: "Agility & Footwork: Kelincahan Langkah, Koordinasi Tangga, dan Kecepatan Reaksi",
-    dayName: "Sabtu",
-    weekIndex: 3,
-  },
-];
 
-// Silabus Kurikulum Khusus berdasarkan Kelompok Usia & Tim
-const CURRICULUM_DATA: Record<string, TrainingMaterial[]> = {
-  // 1. Goal Keeper (Spesialis Kiper)
-  gk: [
-    {
-      id: "mat-gk-1",
-      title: "Teknik Dasar Menangkap: Posisi Tangan W & Kontrol Tangkapan Bola Bawah",
-      dayName: "Senin",
-      weekIndex: 0,
-    },
-    {
-      id: "mat-gk-2",
-      title: "Footwork & Diving: Gerak Kaki Cepat Menuju Sudut Gawang & Jatuhan Aman",
-      dayName: "Rabu",
-      weekIndex: 0,
-    },
-    {
-      id: "mat-gk-3",
-      title: "Distribusi Bola: Lemparan Cepat Overhand & Akurasi Tendangan Volley",
-      dayName: "Jumat",
-      weekIndex: 1,
-    },
-    {
-      id: "mat-gk-4",
-      title: "Antisipasi Bola Silang (Cross Balls) & Komunikasi Memimpin Lini Belakang",
-      dayName: "Senin",
-      weekIndex: 1,
-    },
-    {
-      id: "mat-gk-5",
-      title: "One-on-One Smothering: Mempersempit Sudut Tembak Penyerang Lawan",
-      dayName: "Rabu",
-      weekIndex: 2,
-    },
-    {
-      id: "mat-gk-6",
-      title: "Reflex & Double Saves: Kecepatan Reaksi Jarak Dekat & Recovery Tubuh",
-      dayName: "Jumat",
-      weekIndex: 2,
-    },
-    {
-      id: "mat-gk-7",
-      title: "Penempatan Posisi (Angle Play) Saat Serangan Balik Kilat Lawan",
-      dayName: "Senin",
-      weekIndex: 3,
-    },
-    {
-      id: "mat-gk-8",
-      title: "Simulasi Adu Penalti & Pengambilan Keputusan Bola Rebound",
-      dayName: "Rabu",
-      weekIndex: 3,
-    },
-  ],
 
-  // 2. U 7 (Fase Foundation / Grassroots)
-  "u7-utama": [
-    { id: "mat-u7-1", title: "Pengenalan Bola & Fun Dribbling: Kontrol Ceria Melewati Cone", dayName: "Selasa", weekIndex: 0 },
-    { id: "mat-u7-2", title: "Koordinasi Motorik Dasar: Lari Berkelok, Melompat, & Keseimbangan", dayName: "Kamis", weekIndex: 0 },
-    { id: "mat-u7-3", title: "Passing Ceria Berpasangan: Mengoper Menggunakan Kaki Terkuat", dayName: "Selasa", weekIndex: 1 },
-    { id: "mat-u7-4", title: "Mini Match 3v3 Fun: Pengenalan Arah Gawang & Kerja Sama Tim", dayName: "Kamis", weekIndex: 1 },
-    { id: "mat-u7-5", title: "Ball Mastery Dasar: Sentuhan Toe Taps & Bell Touches Ringan", dayName: "Selasa", weekIndex: 2 },
-    { id: "mat-u7-6", title: "Game Kucing-Kucingan: Menjaga Bola Tidak Direbut Teman", dayName: "Kamis", weekIndex: 2 },
-    { id: "mat-u7-7", title: "Shooting Gawang Kecil: Menendang Bola Diam dengan Target Sasaran", dayName: "Selasa", weekIndex: 3 },
-    { id: "mat-u7-8", title: "Festival Fun Football: Simulasi Pertandingan Ceria Antar Siswa", dayName: "Kamis", weekIndex: 3 },
-  ],
-  "u7-training": [
-    { id: "mat-u7t-1", title: "Gerak Lokomotor: Variasi Lari, Jinjit, & Kelincahan Tubuh", dayName: "Selasa", weekIndex: 0 },
-    { id: "mat-u7t-2", title: "Sentuhan Pertama: Menghentikan Bola Bergulir Menggunakan Sol Sepatu", dayName: "Kamis", weekIndex: 0 },
-    { id: "mat-u7t-3", title: "Dribbling Bebas dalam Kotak: Menjaga Bola Tetap Dekat dengan Kaki", dayName: "Selasa", weekIndex: 1 },
-    { id: "mat-u7t-4", title: "Game Tangkap Bola: Reaksi Mendengarkan Peluit Pelatih", dayName: "Kamis", weekIndex: 1 },
-    { id: "mat-u7t-5", title: "Passing Sasaran Cone: Akurasi Tendangan Lembut Jarak 3 Meter", dayName: "Selasa", weekIndex: 2 },
-    { id: "mat-u7t-6", title: "Latihan Melompat Rintangan Rendah & Menembak Bola", dayName: "Kamis", weekIndex: 2 },
-    { id: "mat-u7t-7", title: "Kontrol Bola Berarah: Berbelok Kiri & Kanan dengan Bola", dayName: "Selasa", weekIndex: 3 },
-    { id: "mat-u7t-8", title: "Permainan Mini 4v4: Mengenal Lapangan & Garis Tepi", dayName: "Kamis", weekIndex: 3 },
-  ],
+const getTeamBadgeDetails = () => ({
+  icon: Users,
+  iconBg: "bg-[#0D47A1] text-white",
+});
 
-  // 3. U 10 (Skill & Agility)
-  "u10-utama": [
-    { id: "mat-u10-1", title: "Passing Pendek Cepat & Kontrol Kaki Bagian Dalam", dayName: "Selasa", weekIndex: 0 },
-    { id: "mat-u10-2", title: "Dribbling Kelincahan: Tipuan Tubuh (Body Feint) Melewati Lawan", dayName: "Jumat", weekIndex: 0 },
-    { id: "mat-u10-3", title: "Shooting Akurat: Menembak Menggunakan Punggung Kaki ke Sudut", dayName: "Selasa", weekIndex: 1 },
-    { id: "mat-u10-4", title: "Taktik Bertahan 1v1: Menahan Lawan (Jockeying) & Tekel Bersih", dayName: "Jumat", weekIndex: 1 },
-    { id: "mat-u10-5", title: "Small-Sided Game 5v5: Rotasi Posisi Sederhana & Komunikasi", dayName: "Selasa", weekIndex: 2 },
-    { id: "mat-u10-6", title: "Transisi Serang ke Bertahan: Menutup Ruang Gerak Cepat", dayName: "Jumat", weekIndex: 2 },
-    { id: "mat-u10-7", title: "Umpan Satu Dua (Wall Pass): Menembus Pertahanan Rapat", dayName: "Selasa", weekIndex: 3 },
-    { id: "mat-u10-8", title: "Simulasi Game Turnamen: Mengatur Formasi 2-1-2", dayName: "Jumat", weekIndex: 3 },
-  ],
-  "u10-training": [
-    { id: "mat-u10t-1", title: "Kelincahan Tangga (Speed Ladder) & Kontrol Bola Pertama", dayName: "Rabu", weekIndex: 0 },
-    { id: "mat-u10t-2", title: "Ball Mastery Intensif: Inside-Outside & Roll Touch", dayName: "Sabtu", weekIndex: 0 },
-    { id: "mat-u10t-3", title: "Passing Berpasangan Dinamis: Mengoper Sambil Bergerak Maju", dayName: "Rabu", weekIndex: 1 },
-    { id: "mat-u10t-4", title: "Menendang Bola Pantul (Half-Volley) ke Arah Sasaran", dayName: "Sabtu", weekIndex: 1 },
-    { id: "mat-u10t-5", title: "Rondo 3v1: Menjaga Penguasaan Bola di Area Terbatas", dayName: "Rabu", weekIndex: 2 },
-    { id: "mat-u10t-6", title: "Fisik & Daya Tahan Kardio dengan Bola Sepak", dayName: "Sabtu", weekIndex: 2 },
-    { id: "mat-u10t-7", title: "Dribbling Slalom Kecepatan Tinggi & Eksekusi Tembakan", dayName: "Rabu", weekIndex: 3 },
-    { id: "mat-u10t-8", title: "Mini Game 4v4 Tanpa Kiper: Mengutamakan Akurasi Passing", dayName: "Sabtu", weekIndex: 3 },
-  ],
-
-  // 4. U 12 (Pre-Tactical & Game Intelligence)
-  "u12-utama": [
-    { id: "mat-1", title: "Teknik Dasar Passing & First Touch: Kontrol Kaki Bagian Dalam", dayName: "Senin", weekIndex: 0 },
-    { id: "mat-2", title: "Dribbling & Ball Mastery: Kontrol Rapat dan Kelincahan Melewati Lawan", dayName: "Rabu", weekIndex: 0 },
-    { id: "mat-3", title: "Shooting & Finishing: Akurasi Tendangan Punggung Kaki dan Sudut", dayName: "Jumat", weekIndex: 1 },
-    { id: "mat-4", title: "Taktik Bertahan: Zonal Marking, Body Shape, dan Blok Pertahanan", dayName: "Senin", weekIndex: 1 },
-    { id: "mat-5", title: "Transisi Cepat: Menyerang ke Bertahan (Counter-Pressing 5 Detik)", dayName: "Rabu", weekIndex: 2 },
-    { id: "mat-6", title: "Small-Sided Games: Game Simulasi 7v7 dengan Batasan Sentuhan", dayName: "Jumat", weekIndex: 2 },
-    { id: "mat-7", title: "Set Piece & Corner Kick: Skema Bola Mati dan Umpan Silang", dayName: "Senin", weekIndex: 3 },
-    { id: "mat-8", title: "Agility & Footwork: Kelincahan Langkah dan Kecepatan Reaksi", dayName: "Rabu", weekIndex: 3 },
-  ],
-  "u12-training": [
-    { id: "mat-12t-1", title: "Kombinasi Passing Segitiga: Mengalirkan Bola Cepat Satu Sentuhan", dayName: "Selasa", weekIndex: 0 },
-    { id: "mat-12t-2", title: "Kontrol Dada & Paha: Menguasai Bola Melambung Sebelum Lawan", dayName: "Kamis", weekIndex: 0 },
-    { id: "mat-12t-3", title: "Finishing Umpan Tarik (Cutback): Menempatkan Bola di Tiang Jauh", dayName: "Sabtu", weekIndex: 1 },
-    { id: "mat-12t-4", title: "Latihan Fisik SAQ: Speed, Agility & Quickness Tanpa Bola", dayName: "Selasa", weekIndex: 1 },
-    { id: "mat-12t-5", title: "Rondo 4v2: Pengambilan Keputusan Cepat di Bawah Tekanan", dayName: "Kamis", weekIndex: 2 },
-    { id: "mat-12t-6", title: "Teknik Merebut Bola (Interception) Memotong Jalur Operan", dayName: "Sabtu", weekIndex: 2 },
-    { id: "mat-12t-7", title: "Umpan Silang (Crossing) dari Sayap Menuju Penyerang Tengah", dayName: "Selasa", weekIndex: 3 },
-    { id: "mat-12t-8", title: "Game 6v6 Menyerang Cepat: Maksimal 3 Sentuhan per Pemain", dayName: "Kamis", weekIndex: 3 },
-  ],
-
-  // 5. U 13 - U 17 (Kompetisi & Taktik Tinggi)
-  "senior-utama": [
-    { id: "mat-su-1", title: "Build Up Play dari Belakang: Menghadapi High Pressing Lawan", dayName: "Senin", weekIndex: 0 },
-    { id: "mat-su-2", title: "Kombinasi Serangan Sayap & Overlapping Bek Kanan/Kiri", dayName: "Kamis", weekIndex: 0 },
-    { id: "mat-su-3", title: "Zonal Marking Kompak: Pengorganisasian Garis Pertahanan 4 Bek", dayName: "Senin", weekIndex: 1 },
-    { id: "mat-su-4", title: "Transisi Menyerang Kilat: Umpan Terobosan Membelah Pertahanan", dayName: "Kamis", weekIndex: 1 },
-    { id: "mat-su-5", title: "Finishing di Bawah Tekanan: Situasi 2v1 Menghadapi Kiper Lawan", dayName: "Senin", weekIndex: 2 },
-    { id: "mat-su-6", title: "Set Piece Ofensif & Defensif: Variasi Corner Kick & Free Kick", dayName: "Kamis", weekIndex: 2 },
-    { id: "mat-su-7", title: "Manajemen Ritme Permainan: Ball Retention di Area Pertahanan", dayName: "Senin", weekIndex: 3 },
-    { id: "mat-su-8", title: "Simulasi Game Penuh 11v11: Penerapan Formasi 4-3-3 Kompetisi", dayName: "Kamis", weekIndex: 3 },
-  ],
-  "senior-training": [
-    { id: "mat-st-1", title: "Kondisioning Aerobik Intensif & Interval Sprint Khusus Sepak Bola", dayName: "Selasa", weekIndex: 0 },
-    { id: "mat-st-2", title: "Long Passing Akurat: Umpan Diagonal Memindahkan Arah Serangan", dayName: "Jumat", weekIndex: 0 },
-    { id: "mat-st-3", title: "Duel Udara & Heading: Menghalau Bola Silang di Kotak Penalti", dayName: "Selasa", weekIndex: 1 },
-    { id: "mat-st-4", title: "Tekel Meluncur Bersih (Slide Tackle) & Pemulihan Posisi Cepat", dayName: "Jumat", weekIndex: 1 },
-    { id: "mat-st-5", title: "Possession Game 6v6 + 2 Netral: Mempertahankan Kepemilikan Bola", dayName: "Selasa", weekIndex: 2 },
-    { id: "mat-st-6", title: "Penyelesaian Akhir Bola Rebound & Second Ball Antisipasi", dayName: "Jumat", weekIndex: 2 },
-    { id: "mat-st-7", title: "Mobilitas & Fleksibilitas Fisik: Pencegahan Cedera Otot Paha", dayName: "Selasa", weekIndex: 3 },
-    { id: "mat-st-8", title: "Game Uji Tanding Internal: Evaluasi Fisik & Taktik Individu", dayName: "Jumat", weekIndex: 3 },
-  ],
-};
-
-function getCurriculumMaterials(ku: string, team: string): TrainingMaterial[] {
-  if (team === "gk") {
-    return CURRICULUM_DATA["gk"] || DEFAULT_MATERIALS;
-  }
-  const kuClean = ku.toLowerCase().replace(/\s+/g, "");
-  if (kuClean === "u7") {
-    return team === "training" ? CURRICULUM_DATA["u7-training"] : CURRICULUM_DATA["u7-utama"];
-  }
-  if (kuClean === "u10") {
-    return team === "training" ? CURRICULUM_DATA["u10-training"] : CURRICULUM_DATA["u10-utama"];
-  }
-  if (kuClean === "u12") {
-    return team === "training" ? CURRICULUM_DATA["u12-training"] : CURRICULUM_DATA["u12-utama"];
-  }
-  // U 13, U 15, U 17
-  return team === "training" ? CURRICULUM_DATA["senior-training"] : CURRICULUM_DATA["senior-utama"];
+function formatTeamCardName(value: string): string {
+  return value
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\bteam\b/gi, "Tim")
+    .split(" ")
+    .map((word) => {
+      if (/^u[- ]?\d+$/i.test(word)) return word.replace(/^u/i, "U");
+      return word ? `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()}` : word;
+    })
+    .join(" ");
 }
-
-// Helper detail visual berdasarkan tipe tim (Tim Utama, Training, Goal Keeper)
-const getTeamBadgeDetails = (teamName: string) => {
-  const lower = teamName.toLowerCase();
-  if (lower.includes("utama")) {
-    return {
-      icon: Trophy,
-      label: "Tim Utama",
-      tag: "Skuad Inti",
-      accentBg: "bg-blue-50 text-blue-700 border-blue-200",
-      iconBg: "bg-gradient-to-br from-blue-600 to-indigo-700 text-white",
-    };
-  }
-  if (lower.includes("train")) {
-    return {
-      icon: Flame,
-      label: "Training",
-      tag: "Pengembangan",
-      accentBg: "bg-amber-50 text-amber-800 border-amber-200",
-      iconBg: "bg-gradient-to-br from-amber-500 to-orange-600 text-white",
-    };
-  }
-  return {
-    icon: ShieldCheck,
-    label: "Goal Keeper",
-    tag: "Khusus Kiper",
-    accentBg: "bg-purple-50 text-purple-700 border-purple-200",
-    iconBg: "bg-gradient-to-br from-purple-600 to-violet-700 text-white",
-  };
-};
 
 export default function CoachMateriPage() {
   const router = useRouter();
 
   const user = usePwaUserStore((state) => state.user);
+  const { data: coachProfile } = useCoachProfile();
+  const currentCoachName = coachProfile?.full_name || coachProfile?.name || "";
+
   const isStaff =
     user?.active_actor === "employee" ||
     (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
 
-  // Skuad aktif (Staff = bebas pilih tim manapun, Coach = fiks U 12 Tim Utama)
-  const [selectedSquadId, setSelectedSquadId] = useState<string>("u12-utama");
-  const [isSquadModalOpen, setIsSquadModalOpen] = useState(false);
+  const { data: apiSquads } = useCoachSquads();
 
-  const currentSquad = useMemo<SquadItem>(() => {
-    if (!isStaff) {
-      return ALL_SSB_SQUADS[0]; // Fiks U 12 Tim Utama
+  // Metadata filter employee hanya dipakai saat actor aktif memang employee.
+  // Coach memakai data skuad dan sesi dari endpoint coach agar tidak mengirim
+  // request employee yang ditolak API sebagai INVALID_ACTOR_CONTEXT.
+  const { data: rawSessionFilters } = useEmployeeSessionFilters(
+    undefined,
+    { enabled: isStaff }
+  );
+
+  const ageClassMap = useMemo(() => {
+    const map = new Map<string, string>();
+    const apiClasses =
+      rawSessionFilters?.age_classes ||
+      rawSessionFilters?.data?.age_classes ||
+      rawSessionFilters?.age_groups ||
+      rawSessionFilters?.data?.age_groups ||
+      rawSessionFilters?.classes ||
+      rawSessionFilters?.data?.classes;
+
+    if (Array.isArray(apiClasses)) {
+      apiClasses.forEach((ageClass: any) => {
+        const rawName =
+          ageClass?.name ||
+          ageClass?.title ||
+          ageClass?.code ||
+          (ageClass?.age ? `U ${ageClass.age}` : "");
+        if (ageClass?.id && rawName) {
+          map.set(
+            String(ageClass.id),
+            formatKelompokUsia(String(rawName)).replace(/^U-?/i, "U ")
+          );
+        }
+      });
     }
-    return ALL_SSB_SQUADS.find((s) => s.id === selectedSquadId) || ALL_SSB_SQUADS[0];
-  }, [isStaff, selectedSquadId]);
 
-  // Filter kelompok usia di dalam bottom sheet
-  const [kuFilter, setKuFilter] = useState<string>(currentSquad.ku);
+    return map;
+  }, [rawSessionFilters]);
+
+  const dynamicKuOptions = useMemo(() => {
+    const options: { id?: string | number; label: string; value: string }[] = [
+      { label: "Semua", value: "ALL", id: undefined },
+    ];
+    const seen = new Set<string>();
+    const apiClasses =
+      rawSessionFilters?.age_classes ||
+      rawSessionFilters?.data?.age_classes ||
+      rawSessionFilters?.age_groups ||
+      rawSessionFilters?.data?.age_groups ||
+      rawSessionFilters?.classes ||
+      rawSessionFilters?.data?.classes;
+
+    if (Array.isArray(apiClasses) && apiClasses.length > 0) {
+      apiClasses.forEach((ageClass: any) => {
+        const rawName =
+          ageClass?.name ||
+          ageClass?.title ||
+          ageClass?.code ||
+          (ageClass?.age ? `U ${ageClass.age}` : `ID-${ageClass?.id}`);
+        const formatted = formatKelompokUsia(String(rawName)).replace(/^U-?/i, "U ");
+        if (formatted && !seen.has(formatted)) {
+          seen.add(formatted);
+          options.push({ id: ageClass?.id, label: formatted, value: formatted });
+        }
+      });
+      return options;
+    }
+
+    const squadsSource = isStaff
+      ? rawSessionFilters?.squads ||
+        rawSessionFilters?.data?.squads ||
+        (Array.isArray(rawSessionFilters?.data) ? rawSessionFilters.data : null) ||
+        (Array.isArray(rawSessionFilters) ? rawSessionFilters : null)
+      : apiSquads;
+
+    if (Array.isArray(squadsSource)) {
+      squadsSource.forEach((squad: any) => {
+        const ageClassId = squad?.age_class_id || squad?.age_class?.id;
+        const rawName =
+          (ageClassId ? ageClassMap.get(String(ageClassId)) : undefined) ||
+          squad?.age_class?.name ||
+          squad?.age_class?.code ||
+          squad?.age_class_name ||
+          (typeof squad?.age_class === "string" ? squad.age_class : null) ||
+          squad?.age_group ||
+          squad?.age_category ||
+          squad?.ku;
+        if (rawName) {
+          const formatted = formatKelompokUsia(String(rawName)).replace(/^U-?/i, "U ");
+          if (formatted && !seen.has(formatted)) {
+            seen.add(formatted);
+            options.push({ id: ageClassId, label: formatted, value: formatted });
+          }
+        }
+      });
+    }
+
+    return options;
+  }, [isStaff, rawSessionFilters, apiSquads, ageClassMap]);
+
+  const availableSquads: SquadItem[] = useMemo(() => {
+    const rawList = isStaff
+      ? rawSessionFilters?.squads ||
+        rawSessionFilters?.data?.squads ||
+        (Array.isArray(rawSessionFilters?.data) ? rawSessionFilters.data : null) ||
+        (Array.isArray(rawSessionFilters) ? rawSessionFilters : null)
+      : apiSquads;
+
+    if (!Array.isArray(rawList) || rawList.length === 0) return [];
+
+    return rawList.map((squad: any, index: number) => {
+      const ageClassId = String(squad?.age_class_id || squad?.age_class?.id || "").trim();
+      let ku = ageClassId ? ageClassMap.get(ageClassId) : undefined;
+
+      if (!ku) {
+        const rawKu =
+          squad?.age_class?.name ||
+          squad?.age_class?.code ||
+          squad?.age_class_name ||
+          (typeof squad?.age_class === "string" ? squad.age_class : null) ||
+          squad?.age_group ||
+          squad?.age_category ||
+          squad?.ku;
+        if (rawKu) ku = formatKelompokUsia(String(rawKu)).replace(/^U-?/i, "U ");
+      }
+
+      if (!ku && squad?.name) {
+        const match = String(squad.name).match(/U[- ]?(\d+)/i);
+        if (match) ku = `U ${match[1]}`;
+      }
+
+      const teamName =
+        squad?.name ||
+        squad?.team_name ||
+        (ku ? `${ku} (Tim ${index + 1})` : `Tim ${index + 1}`);
+      const coachName =
+        squad?.coach?.full_name ||
+        squad?.coach?.name ||
+        squad?.coach_name ||
+        squad?.head_coach ||
+        squad?.instructor ||
+        "";
+
+      return {
+        id: String(squad.id || `sq-${index}`),
+        ku: ku || "",
+        ageClassId: ageClassId || undefined,
+        age_class_id: ageClassId || undefined,
+        teamName,
+        shortName: squad?.short_name || teamName,
+        name: squad?.name || teamName,
+        ageCategory:
+          squad?.age_category ||
+          squad?.age_class?.description ||
+          squad?.description ||
+          (ku ? `Kelompok Usia ${ku}` : ""),
+        schedule: squad?.schedule || squad?.training_schedule || squad?.days_schedule || "",
+        field: squad?.field || squad?.location || "",
+        headCoach: coachName,
+        students: Array.isArray(squad?.students) ? squad.students : [],
+      };
+    });
+  }, [isStaff, rawSessionFilters, apiSquads, ageClassMap]);
+
+  const [selectedSquadId, setSelectedSquadId] = useState<string>("");
+  const [selectedAgeClassId, setSelectedAgeClassId] = useState<string | number | undefined>(undefined);
+  const [isSquadModalOpen, setIsSquadModalOpen] = useState(false);
+  const [kuFilter, setKuFilter] = useState<string>("ALL");
   const [modalSearch, setModalSearch] = useState("");
 
   useEffect(() => {
+    if (isStaff && availableSquads.length > 0 && !selectedSquadId) {
+      const firstSquad = availableSquads[0];
+      setSelectedSquadId(firstSquad.id);
+      if (firstSquad.ageClassId) setSelectedAgeClassId(firstSquad.ageClassId);
+    }
+  }, [availableSquads, isStaff, selectedSquadId]);
+
+  const apiQueryParams = useMemo(() => {
+    const params: Record<string, string | number> = {};
+    let resolvedAgeClassId = selectedAgeClassId;
+
+    if (!resolvedAgeClassId && kuFilter && kuFilter !== "ALL") {
+      const selectedOption = dynamicKuOptions.find(
+        (option) =>
+          option.value.toLowerCase() === kuFilter.toLowerCase() ||
+          option.label.toLowerCase() === kuFilter.toLowerCase()
+      );
+      if (selectedOption?.id) resolvedAgeClassId = selectedOption.id;
+    }
+
+    let resolvedSquadId: string | number | undefined;
+    if (selectedSquadId && selectedSquadId !== "ALL" && selectedSquadId !== "u12-utama") {
+      const selectedSquad = availableSquads.find(
+        (squad) => String(squad.id) === String(selectedSquadId)
+      );
+      if (selectedSquad && isApiId(selectedSquad.id)) {
+        resolvedSquadId = selectedSquad.id;
+        if (!resolvedAgeClassId && selectedSquad.ageClassId) {
+          resolvedAgeClassId = selectedSquad.ageClassId;
+        }
+      } else if (isApiId(selectedSquadId)) {
+        resolvedSquadId = selectedSquadId;
+      }
+    }
+
+    if (resolvedAgeClassId && isApiId(resolvedAgeClassId)) {
+      params.age_class_id = resolvedAgeClassId;
+    }
+    if (resolvedSquadId && isApiId(resolvedSquadId)) {
+      params.squad_id = resolvedSquadId;
+    }
+
+    return params;
+  }, [availableSquads, dynamicKuOptions, kuFilter, selectedAgeClassId, selectedSquadId]);
+
+  // Gunakan endpoint dan parameter sesi yang sama dengan halaman Jadwal Latihan.
+  const {
+    data: apiSchedulesData,
+    isLoading: isSchedulesLoading,
+    refetch: refetchSchedules,
+  } = useCoachSchedules(apiQueryParams);
+
+  // Unpack array sesi jika dibungkus dalam data, sessions, schedules, dll.
+  const rawSessionsList = useMemo<any[]>(() => {
+    if (!apiSchedulesData) return [];
+    if (Array.isArray(apiSchedulesData)) return apiSchedulesData;
+    const obj = apiSchedulesData as any;
+    if (Array.isArray(obj.data)) return obj.data;
+    if (Array.isArray(obj.sessions)) return obj.sessions;
+    if (Array.isArray(obj.schedules)) return obj.schedules;
+    if (Array.isArray(obj.items)) return obj.items;
+    if (obj.data && typeof obj.data === "object") {
+      if (Array.isArray(obj.data.data)) return obj.data.data;
+      if (Array.isArray(obj.data.sessions)) return obj.data.sessions;
+      if (Array.isArray(obj.data.schedules)) return obj.data.schedules;
+      if (Array.isArray(obj.data.items)) return obj.data.items;
+    }
+    return [];
+  }, [apiSchedulesData]);
+
+  const squadMap = useMemo(() => {
+    const map = new Map<string, any>();
+    if (Array.isArray(apiSquads)) {
+      apiSquads.forEach((sq: any) => {
+        if (sq.id != null) map.set(String(sq.id), sq);
+      });
+    }
+    return map;
+  }, [apiSquads]);
+
+  const coachPrimarySquad = useMemo(() => {
+    if (Array.isArray(apiSquads) && apiSquads.length > 0) {
+      const first = apiSquads[0];
+      const validKu = (val: any) => {
+        if (!val || typeof val !== "string") return "";
+        if (/^[a-z0-9_-]+_[0-9]+/i.test(val) || val.startsWith("tim_")) return "";
+        return formatKelompokUsia(val);
+      };
+      const rawKu =
+        validKu(first.age_group) ||
+        validKu(first.kelompok_usia) ||
+        validKu(first.age_class) ||
+        validKu(coachProfile?.kelompok_usia) ||
+        "";
+      const ku = rawKu || "";
+      const title = first.name || (ku ? `Kelas ${ku}` : "Skuad Binaan");
+      return { ku, title, squad: first };
+    }
+    if (coachProfile?.kelompok_usia) {
+      const ku = formatKelompokUsia(String(coachProfile.kelompok_usia));
+      return { ku, title: `Kelas ${ku}`, squad: null };
+    }
+    return null;
+  }, [apiSquads, coachProfile?.kelompok_usia]);
+
+  const resolveSquadName = (sch: any) => {
+    if (!sch) return null;
+    const squadId = sch.squad_id != null ? String(sch.squad_id) : null;
+
+    // Ambil objek skuad dari relasi sesi atau dari daftar skuad pelatih (squadMap)
+    let matchedSquad = sch.squad || (squadId ? squadMap.get(squadId) : null);
+    if (!matchedSquad && Array.isArray(apiSquads) && apiSquads.length > 0 && squadId) {
+      matchedSquad = apiSquads.find((sq: any) => String(sq.id) === squadId);
+    }
+
+    // Helper validasi kelompok usia murni (misal: "U-12", "12", "KU-10")
+    const extractValidKu = (val: any): string | null => {
+      if (!val || typeof val !== "string") return null;
+      if (/^[a-z0-9_-]+_[0-9]+/i.test(val) || val.toLowerCase().startsWith("tim_")) return null;
+      const formatted = formatKelompokUsia(val);
+      return formatted || null;
+    };
+
+    // Helper membersihkan nama skuad/tim dari kemungkinan slug database
+    const cleanSquadName = (val: any): string | null => {
+      if (!val || typeof val !== "string") return null;
+      let trimmed = val.trim();
+      if (/^tim_([a-z]+)_[0-9]+/i.test(trimmed)) {
+        const match = trimmed.match(/^tim_([a-z]+)/i);
+        if (match && match[1]) {
+          trimmed = `Tim ${match[1].charAt(0).toUpperCase() + match[1].slice(1)}`;
+        }
+      }
+      return trimmed || null;
+    };
+
+    // 1. Ambil Kelompok Usia (Prioritas: squad.age_group, sch.age_group, dst)
+    const directKu =
+      extractValidKu(matchedSquad?.age_group) ||
+      extractValidKu(sch.squad?.age_group) ||
+      extractValidKu(sch.age_group) ||
+      extractValidKu(matchedSquad?.kelompok_usia) ||
+      extractValidKu(matchedSquad?.age_category) ||
+      extractValidKu(sch.kelompok_usia) ||
+      extractValidKu(sch.batch?.name) ||
+      extractValidKu(sch.batch_name) ||
+      extractValidKu(coachProfile?.kelompok_usia);
+
+    // 2. Ambil Nama Tim / Skuad (Prioritas: squad.name)
+    const rawSquadTitle =
+      matchedSquad?.name ||
+      matchedSquad?.nama ||
+      matchedSquad?.title ||
+      sch.squad?.name ||
+      sch.squad_name ||
+      null;
+
+    const squadTitle = cleanSquadName(rawSquadTitle);
+
+    // 3. Format hasil tampilan
+    if (directKu && squadTitle) {
+      if (!squadTitle.toLowerCase().includes(directKu.toLowerCase())) {
+        return `${directKu} (${squadTitle})`;
+      }
+      return squadTitle;
+    }
+
+    if (directKu) {
+      return directKu;
+    }
+
+    if (squadTitle) {
+      return squadTitle;
+    }
+
+    if (coachPrimarySquad) {
+      return coachPrimarySquad.title;
+    }
+
+    if (squadId) {
+      return `Skuad #${squadId}`;
+    }
+
+    return null;
+  };
+
+  // Judul Skuad yang ditampilkan pada Kartu Pelatih "Skuad Binaan Anda"
+  const displayedCoachSquadTitle = useMemo(() => {
+    // 1. Dari sesi pertama yang sedang aktif (via resolveSquadName)
+    if (rawSessionsList && rawSessionsList.length > 0) {
+      const resolved = resolveSquadName(rawSessionsList[0]);
+      if (resolved) return resolved;
+    }
+
+    // 2. Dari coachPrimarySquad (jika API skuad memiliki data)
+    if (coachPrimarySquad?.title) {
+      return coachPrimarySquad.title;
+    }
+
+    // 3. Dari profil pelatih (kelompok usia)
+    if (coachProfile?.kelompok_usia) {
+      const ku = formatKelompokUsia(String(coachProfile.kelompok_usia));
+      return `Kelas ${ku}`;
+    }
+
+    return "Skuad Binaan";
+  }, [rawSessionsList, resolveSquadName, coachPrimarySquad, coachProfile]);
+
+  // Skuad aktif (Staff = data API, Coach = fallback skuad binaan)
+  const currentSquad = useMemo<SquadItem | null>(() => {
+    if (isStaff && availableSquads.length > 0) {
+      return availableSquads.find((squad) => squad.id === selectedSquadId) || availableSquads[0];
+    }
+    return isStaff ? null : ALL_SSB_SQUADS[0];
+  }, [availableSquads, isStaff, selectedSquadId]);
+
+  useEffect(() => {
     if (isSquadModalOpen) {
-      setKuFilter(currentSquad.ku);
+      setKuFilter(currentSquad?.ku || "ALL");
       setModalSearch("");
     }
-  }, [isSquadModalOpen, currentSquad.ku]);
-
-  const kuOptions = ["ALL", "U 7", "U 10", "U 12", "U 13", "U 15", "U 17"];
+  }, [isSquadModalOpen, currentSquad?.ku]);
 
   const modalFilteredSquads = useMemo(() => {
-    return ALL_SSB_SQUADS.filter((sq) => {
-      const matchKu = kuFilter === "ALL" || sq.ku === kuFilter;
+    return availableSquads.filter((sq) => {
+      const matchAgeClassId = Boolean(
+        selectedAgeClassId &&
+        sq.ageClassId &&
+        String(sq.ageClassId) === String(selectedAgeClassId)
+      );
+      const matchKuName =
+        kuFilter === "ALL" ||
+        sq.ku.toLowerCase() === kuFilter.toLowerCase() ||
+        sq.ku.replace(/\s+/g, "").toLowerCase() === kuFilter.replace(/\s+/g, "").toLowerCase();
+      const matchKu = kuFilter === "ALL" ? true : matchAgeClassId || matchKuName;
       const q = modalSearch.toLowerCase().trim();
       const matchSearch =
         q === "" ||
@@ -409,10 +588,11 @@ export default function CoachMateriPage() {
         sq.headCoach.toLowerCase().includes(q);
       return matchKu && matchSearch;
     });
-  }, [kuFilter, modalSearch]);
+  }, [availableSquads, kuFilter, modalSearch, selectedAgeClassId]);
 
   const handleSelectSquad = (squad: SquadItem) => {
     setSelectedSquadId(squad.id);
+    setSelectedAgeClassId(squad.ageClassId);
     setIsSquadModalOpen(false);
     toast.info(`Memuat silabus: ${squad.shortName}`, {
       description: `Materi latihan untuk ${squad.name}`,
@@ -420,17 +600,7 @@ export default function CoachMateriPage() {
     });
   };
 
-  // Kurikulum aktif menyesuaikan squad terpilih
-  const activeCurriculum = useMemo(() => {
-    const ku = currentSquad.ku;
-    const teamLower = currentSquad.teamName.toLowerCase();
-    const teamKey = teamLower.includes("utama")
-      ? "utama"
-      : teamLower.includes("train")
-      ? "training"
-      : "gk";
-    return getCurriculumMaterials(ku, teamKey);
-  }, [currentSquad]);
+
 
   // Default saat pertama dibuka langsung menampilkan "Semua"
   const [filterScope, setFilterScope] = useState<FilterScope>("all");
@@ -463,8 +633,111 @@ export default function CoachMateriPage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Fetch coach schedules from backend API
-  const { data: apiSchedules } = useCoachSchedules({ sort: "-session_date" });
+  // Transformasi sesi backend ke format TrainingMaterial
+  const allApiMaterials = useMemo<TrainingMaterial[]>(() => {
+    if (!rawSessionsList || rawSessionsList.length === 0) return [];
+
+    const mapped = rawSessionsList
+      .filter((sch: any) => {
+        if (!isStaff) return true;
+        if (kuFilter === "ALL") return true;
+        const schKu = sch.batch?.name || sch.batch_name || sch.ku || sch.age_group || "";
+        return !currentSquad?.ku || schKu.toLowerCase().includes(currentSquad.ku.toLowerCase()) || !schKu;
+      })
+      .map((sch: any) => {
+        const rawDate = sch.session_date || sch.date || sch.tanggal;
+        let d = new Date();
+        if (rawDate) {
+          const parsed = new Date(rawDate);
+          if (!isNaN(parsed.getTime())) {
+            d = parsed;
+          }
+        }
+
+        const cleanTitle = (val: any) => {
+          if (typeof val !== "string") return null;
+          const cleaned = val.replace(/<[^>]*>/g, "").trim();
+          return cleaned && cleaned !== "-" ? cleaned : null;
+        };
+
+        const nested =
+          sch.training_material ||
+          sch.material ||
+          sch.materi_detail ||
+          sch.module ||
+          sch.syllabus;
+
+        const rawTitle =
+          cleanTitle(sch.training_focus) ||
+          cleanTitle(sch.trainingFocus) ||
+          cleanTitle(sch.focus) ||
+          cleanTitle(nested?.training_focus) ||
+          cleanTitle(nested?.title) ||
+          cleanTitle(nested?.name) ||
+          cleanTitle(nested?.topic) ||
+          cleanTitle(sch.topic) ||
+          cleanTitle(sch.materi) ||
+          cleanTitle(sch.materi_latihan) ||
+          cleanTitle(sch.material_title) ||
+          cleanTitle(sch.title) ||
+          cleanTitle(sch.notes) ||
+          cleanTitle(sch.description) ||
+          "Sesi Latihan";
+
+        const dayName = DAY_NAMES[d.getDay()] || "Latihan";
+        const dateStr = `${d.getDate()} ${MONTH_SHORT_NAMES[d.getMonth()]}`;
+
+        const time =
+          sch.start_time && sch.end_time
+            ? `${sch.start_time} - ${sch.end_time}`
+            : typeof sch.time === "string"
+            ? sch.time
+            : undefined;
+
+        const location =
+          typeof sch.location === "string"
+            ? sch.location
+            : sch.location?.name || sch.field || sch.venue;
+
+        const coach =
+          sch.coach_profile?.full_name ||
+          sch.coach_profile?.name ||
+          sch.coach_profile?.coach_name ||
+          sch.coach_profile?.employee?.full_name ||
+          sch.coach_profile?.user?.name ||
+          sch.coach?.name ||
+          sch.coach?.full_name ||
+          sch.coach_name ||
+          "Belum ditentukan";
+
+        const ku =
+          resolveSquadName(sch) ||
+          sch.batch?.name ||
+          sch.batch_name ||
+          sch.squad?.name ||
+          sch.age_group ||
+          (coachPrimarySquad ? coachPrimarySquad.title : undefined);
+
+        return {
+          id: String(sch.id),
+          title: rawTitle,
+          dayName,
+          dateStr,
+          session: sch,
+          time,
+          location,
+          coach,
+          ku,
+        };
+      });
+
+    // Urutkan materi dari tanggal paling awal / hari ini ke depan (Ascending)
+    return mapped.sort((a, b) => {
+      const da = new Date(a.session?.session_date || a.session?.date || 0).getTime();
+      const db = new Date(b.session?.session_date || b.session?.date || 0).getTime();
+      return da - db;
+    });
+  }, [rawSessionsList, isStaff, kuFilter, currentSquad?.ku, currentCoachName, coachProfile, resolveSquadName, coachPrimarySquad]);
 
   // Navigation handlers
   const handlePrevWeek = () => {
@@ -520,87 +793,12 @@ export default function CoachMateriPage() {
     return "Bulanan";
   }, [filterScope]);
 
-  // Grouping materi
+  // Grouping materi 100% dari API
   const groupedSections = useMemo<MaterialGroup[]>(() => {
-    // -----------------------------------------------------------------------
-    // 1. MODE SEMUA: Ambil data 1 periode dengan pembatas di setiap bulannya
-    // -----------------------------------------------------------------------
-    if (filterScope === "all") {
-      const currentYear = new Date().getFullYear();
-      const isSecondHalf = new Date().getMonth() >= 6;
-      const periodMonths = isSecondHalf
-        ? [
-            { name: "Juli", shortName: "Jul", monthIndex: 6 },
-            { name: "Agustus", shortName: "Agu", monthIndex: 7 },
-            { name: "September", shortName: "Sep", monthIndex: 8 },
-            { name: "Oktober", shortName: "Okt", monthIndex: 9 },
-            { name: "November", shortName: "Nov", monthIndex: 10 },
-            { name: "Desember", shortName: "Des", monthIndex: 11 },
-          ]
-        : [
-            { name: "Januari", shortName: "Jan", monthIndex: 0 },
-            { name: "Februari", shortName: "Feb", monthIndex: 1 },
-            { name: "Maret", shortName: "Mar", monthIndex: 2 },
-            { name: "April", shortName: "Apr", monthIndex: 3 },
-            { name: "Mei", shortName: "Mei", monthIndex: 4 },
-            { name: "Juni", shortName: "Jun", monthIndex: 5 },
-          ];
-
-      return periodMonths.map((mObj, mIdx) => {
-        const items: TrainingMaterial[] = [];
-
-        // Ambil materi dari API jadwal jika ada di bulan ini
-        if (Array.isArray(apiSchedules)) {
-          apiSchedules.forEach((sch) => {
-            if (sch.session_date) {
-              const d = new Date(sch.session_date);
-              if (d.getMonth() === mObj.monthIndex) {
-                const note = sch.notes?.trim();
-                if (note && !items.some((it) => it.title.toLowerCase() === note.toLowerCase())) {
-                  items.push({
-                    id: `api-${sch.id}`,
-                    title: note,
-                    dayName: DAY_NAMES[d.getDay()],
-                    dateStr: `${d.getDate()} ${mObj.shortName}`,
-                  });
-                }
-              }
-            }
-          });
-        }
-
-        // Ambil kurikulum materi yang teralokasi di bulan ini
-        const baseIndex = (mIdx * 2) % activeCurriculum.length;
-        const defaultPair = [
-          activeCurriculum[baseIndex],
-          activeCurriculum[(baseIndex + 1) % activeCurriculum.length],
-        ];
-
-        defaultPair.forEach((defItem) => {
-          if (!items.some((it) => it.title.toLowerCase() === defItem.title.toLowerCase())) {
-            const targetDay = defItem.dayName === "Sabtu" ? 6 : 3;
-            const dayNum = findDayInWeekRange(currentYear, mObj.monthIndex, 1, 7, targetDay);
-            items.push({
-              ...defItem,
-              dateStr: `${dayNum} ${mObj.shortName}`,
-            });
-          }
-        });
-
-        const lastDay = new Date(currentYear, mObj.monthIndex + 1, 0).getDate();
-        const dateLabel = `1 - ${lastDay} ${mObj.shortName}`;
-
-        return {
-          id: `all-month-${mObj.name}`,
-          title: `Bulan ${mObj.name}`,
-          dateLabel,
-          items,
-        };
-      }).filter((g) => g.items.length > 0);
-    }
+    if (allApiMaterials.length === 0) return [];
 
     // -----------------------------------------------------------------------
-    // 2. MODE MINGGUAN: Materi dalam rentang 7 hari aktif
+    // 1. MODE MINGGUAN: Materi dalam rentang 7 hari aktif
     // -----------------------------------------------------------------------
     if (filterScope === "weekly") {
       const startIso = formatToIsoDate(currentWeekMonday);
@@ -608,40 +806,19 @@ export default function CoachMateriPage() {
       endOfWeek.setDate(currentWeekMonday.getDate() + 6);
       const endIso = formatToIsoDate(endOfWeek);
 
-      const itemsInWeek: TrainingMaterial[] = [];
-
-      // API schedules matching this week
-      if (Array.isArray(apiSchedules)) {
-        apiSchedules.forEach((sch) => {
-          const sDate = sch.session_date;
-          const note = sch.notes?.trim();
-          if (sDate >= startIso && sDate <= endIso && note) {
-            const d = new Date(sDate);
-            const dayName = DAY_NAMES[d.getDay()] || "Latihan";
-            itemsInWeek.push({
-              id: `api-${sch.id}`,
-              title: note,
-              dayName,
-              dateStr: `${d.getDate()} ${MONTH_SHORT_NAMES[d.getMonth()]}`,
-            });
-          }
+      const itemsInWeek = allApiMaterials
+        .filter((m) => {
+          const sDate = m.session?.session_date || m.session?.date;
+          if (!sDate) return false;
+          const d = new Date(sDate);
+          const iso = formatToIsoDate(d);
+          return iso >= startIso && iso <= endIso;
+        })
+        .sort((a, b) => {
+          const da = new Date(a.session?.session_date || a.session?.date || 0).getTime();
+          const db = new Date(b.session?.session_date || b.session?.date || 0).getTime();
+          return da - db;
         });
-      }
-
-      // Default curriculum for this week slot
-      const weekSlot = Math.floor((currentWeekMonday.getDate() - 1) / 7) % 4;
-      const weekDefaults = activeCurriculum.filter((m) => m.weekIndex === weekSlot);
-      weekDefaults.forEach((item) => {
-        if (!itemsInWeek.some((m) => m.title.toLowerCase() === item.title.toLowerCase())) {
-          const offset = item.dayName === "Sabtu" ? 5 : 2; // Rabu +2, Sabtu +5
-          const itemDate = new Date(currentWeekMonday);
-          itemDate.setDate(currentWeekMonday.getDate() + offset);
-          itemsInWeek.push({
-            ...item,
-            dateStr: `${itemDate.getDate()} ${MONTH_SHORT_NAMES[itemDate.getMonth()]}`,
-          });
-        }
-      });
 
       if (itemsInWeek.length === 0) return [];
 
@@ -655,70 +832,100 @@ export default function CoachMateriPage() {
     }
 
     // -----------------------------------------------------------------------
-    // 3. MODE BULANAN: Materi per minggu dalam 1 bulan
+    // 2. MODE BULANAN: Materi per minggu dalam 1 bulan terpilih
     // -----------------------------------------------------------------------
-    const selectedYear = currentMonthDate.getFullYear();
-    const selectedMonth = currentMonthDate.getMonth();
-    const shortMonth = MONTH_SHORT_NAMES[selectedMonth];
-    const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+    if (filterScope === "monthly") {
+      const selectedYear = currentMonthDate.getFullYear();
+      const selectedMonth = currentMonthDate.getMonth();
+      const shortMonth = MONTH_SHORT_NAMES[selectedMonth];
+      const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
 
-    const weekDefs = [
-      { index: 0, title: "Minggu 1", dateRange: `1 - 7 ${shortMonth}` },
-      { index: 1, title: "Minggu 2", dateRange: `8 - 14 ${shortMonth}` },
-      { index: 2, title: "Minggu 3", dateRange: `15 - 21 ${shortMonth}` },
-      { index: 3, title: "Minggu 4", dateRange: `22 - ${daysInMonth} ${shortMonth}` },
-    ];
+      const weekDefs = [
+        { index: 0, title: "Minggu 1", dateRange: `1 - 7 ${shortMonth}` },
+        { index: 1, title: "Minggu 2", dateRange: `8 - 14 ${shortMonth}` },
+        { index: 2, title: "Minggu 3", dateRange: `15 - 21 ${shortMonth}` },
+        { index: 3, title: "Minggu 4", dateRange: `22 - ${daysInMonth} ${shortMonth}` },
+      ];
 
-    return weekDefs.map((wDef) => {
-      const items: TrainingMaterial[] = [];
-      const startDay = wDef.index * 7 + 1;
-      const endDay = wDef.index === 3 ? daysInMonth : (wDef.index + 1) * 7;
-
-      // Check API schedules
-      if (Array.isArray(apiSchedules)) {
-        apiSchedules.forEach((sch) => {
-          if (sch.session_date) {
-            const d = new Date(sch.session_date);
-            if (d.getFullYear() === selectedYear && d.getMonth() === selectedMonth) {
+      return weekDefs
+        .map((wDef) => {
+          const items = allApiMaterials
+            .filter((m) => {
+              const sDate = m.session?.session_date || m.session?.date;
+              if (!sDate) return false;
+              const d = new Date(sDate);
+              if (d.getFullYear() !== selectedYear || d.getMonth() !== selectedMonth) return false;
               const dayNum = d.getDate();
               const weekIndex = Math.min(Math.floor((dayNum - 1) / 7), 3);
-              if (weekIndex === wDef.index) {
-                const note = sch.notes?.trim();
-                if (note && !items.some((m) => m.title.toLowerCase() === note.toLowerCase())) {
-                  items.push({
-                    id: `api-${sch.id}`,
-                    title: note,
-                    dayName: DAY_NAMES[d.getDay()],
-                    dateStr: `${d.getDate()} ${shortMonth}`,
-                  });
-                }
-              }
-            }
-          }
+              return weekIndex === wDef.index;
+            })
+            .sort((a, b) => {
+              const da = new Date(a.session?.session_date || a.session?.date || 0).getTime();
+              const db = new Date(b.session?.session_date || b.session?.date || 0).getTime();
+              return da - db;
+            });
+
+          return {
+            id: `month-week-${wDef.index}`,
+            title: wDef.title,
+            dateLabel: wDef.dateRange,
+            items,
+          };
+        })
+        .filter((g) => g.items.length > 0);
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. MODE SEMUA: Kelompokkan semua sesi API berdasarkan bulan
+    // Urutkan dari bulan berjalan (bulan ini / hari ini) ke depan (Ascending)
+    // -----------------------------------------------------------------------
+    const monthMap = new Map<string, { title: string; dateLabel: string; items: TrainingMaterial[]; sortKey: number }>();
+
+    allApiMaterials.forEach((item) => {
+      const sDate = item.session?.session_date || item.session?.date;
+      const d = sDate ? new Date(sDate) : new Date();
+      const y = d.getFullYear();
+      const m = d.getMonth();
+      const key = `${y}-${m}`;
+      const sortKey = y * 100 + m;
+
+      if (!monthMap.has(key)) {
+        const lastDay = new Date(y, m + 1, 0).getDate();
+        monthMap.set(key, {
+          title: `Bulan ${MONTH_NAMES[m]} ${y}`,
+          dateLabel: `1 - ${lastDay} ${MONTH_SHORT_NAMES[m]}`,
+          items: [],
+          sortKey,
         });
       }
+      monthMap.get(key)!.items.push(item);
+    });
 
-      // Add default materials for this week
-      const defaults = activeCurriculum.filter((m) => m.weekIndex === wDef.index);
-      defaults.forEach((defItem) => {
-        if (!items.some((m) => m.title.toLowerCase() === defItem.title.toLowerCase())) {
-          const targetDay = defItem.dayName === "Sabtu" ? 6 : 3;
-          const dayNum = findDayInWeekRange(selectedYear, selectedMonth, startDay, endDay, targetDay);
-          items.push({
-            ...defItem,
-            dateStr: `${dayNum} ${shortMonth}`,
-          });
-        }
-      });
+    const now = new Date();
+    const currentMonthKey = now.getFullYear() * 100 + now.getMonth();
 
-      return {
-        id: `month-week-${wDef.index}`,
-        title: wDef.title,
-        dateLabel: wDef.dateRange,
-        items,
-      };
-    }).filter((g) => g.items.length > 0);
-  }, [filterScope, currentWeekMonday, currentMonthDate, apiSchedules, weekRangeTitle, activeCurriculum]);
+    return Array.from(monthMap.values())
+      .sort((a, b) => {
+        // Bulan ini dan bulan-bulan berikutnya (>= currentMonthKey) tampil pertama secara urut dari yang terdekat
+        const aIsUpcoming = a.sortKey >= currentMonthKey;
+        const bIsUpcoming = b.sortKey >= currentMonthKey;
+        if (aIsUpcoming && bIsUpcoming) return a.sortKey - b.sortKey;
+        if (aIsUpcoming && !bIsUpcoming) return -1;
+        if (!aIsUpcoming && bIsUpcoming) return 1;
+        // Riwayat masa lampau (< currentMonthKey) tampil setelahnya
+        return a.sortKey - b.sortKey;
+      })
+      .map((g) => ({
+        id: `all-month-${g.sortKey}`,
+        title: g.title,
+        dateLabel: g.dateLabel,
+        items: g.items.sort((a, b) => {
+          const da = new Date(a.session?.session_date || a.session?.date || 0).getTime();
+          const db = new Date(b.session?.session_date || b.session?.date || 0).getTime();
+          return da - db;
+        }),
+      }));
+  }, [allApiMaterials, filterScope, currentWeekMonday, currentMonthDate, weekRangeTitle]);
 
   // Total count
   const totalCount = useMemo(() => {
@@ -753,16 +960,41 @@ export default function CoachMateriPage() {
             materi: selectedMaterial.title,
             dayName: selectedMaterial.dayName ? selectedMaterial.dayName.replace(/^Hari\s+/i, "") : "Hari Latihan",
             fullDate: selectedMaterial.dateStr || "Sesi Reguler",
-            time: currentSquad.schedule.split("•")[1]?.trim() || "16:00 WITA",
-            location: currentSquad.field,
-            coach: currentSquad.headCoach,
-            ku: `${currentSquad.ku} (${currentSquad.teamName})`,
+            time:
+              selectedMaterial.time ||
+              (selectedMaterial.session?.start_time && selectedMaterial.session?.end_time
+                ? `${selectedMaterial.session.start_time} - ${selectedMaterial.session.end_time}`
+                : "-"),
+            location:
+              selectedMaterial.location ||
+              selectedMaterial.session?.location ||
+              selectedMaterial.session?.field ||
+              "-",
+            coach:
+              selectedMaterial.coach ||
+              selectedMaterial.session?.coach_profile?.full_name ||
+              selectedMaterial.session?.coach_profile?.name ||
+              selectedMaterial.session?.coach_profile?.coach_name ||
+              selectedMaterial.session?.coach_profile?.employee?.full_name ||
+              selectedMaterial.session?.coach?.name ||
+              "Belum ditentukan",
+            ku:
+              selectedMaterial.ku ||
+              resolveSquadName(selectedMaterial.session) ||
+              selectedMaterial.session?.batch?.name ||
+              selectedMaterial.session?.squad?.name ||
+              displayedCoachSquadTitle,
+            training_focus_description:
+              selectedMaterial.session?.training_focus_description ||
+              selectedMaterial.session?.trainingFocusDescription ||
+              (selectedMaterial as any).training_focus_description,
+            session: selectedMaterial.session,
           }}
           material={materialDetail}
           isLoading={isMaterialLoading}
         />
 
-        <MobileDock />
+
       </div>
     );
   }
@@ -907,7 +1139,7 @@ export default function CoachMateriPage() {
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0D47A1] to-blue-600 text-white flex flex-col items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
                   <Users className="w-4 h-4" />
                   <span className="text-[8px] font-black tracking-wider uppercase opacity-90 -mt-0.5">
-                    {currentSquad.ku}
+                    {currentSquad?.ku || "ALL"}
                   </span>
                 </div>
                 <div className="min-w-0 flex-1">
@@ -921,11 +1153,19 @@ export default function CoachMateriPage() {
                     </span>
                   </div>
                   <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
-                    {currentSquad.ku} <span className="text-[#0D47A1] font-bold">({currentSquad.teamName})</span>
+                    {currentSquad ? (
+                      <>
+                        {currentSquad.ku} <span className="text-[#0D47A1] font-bold">({formatTeamCardName(currentSquad.teamName)})</span>
+                      </>
+                    ) : (
+                      <span>Semua Skuad / Tim</span>
+                    )}
                   </h3>
-                  <p className="text-[10px] text-slate-500 font-medium truncate">
-                    Pelatih: <span className="text-slate-700 font-semibold">{currentSquad.headCoach}</span> • {currentSquad.students.length} Siswa
-                  </p>
+                  {currentSquad?.students && currentSquad.students.length > 0 && (
+                    <p className="text-[10px] text-slate-500 font-medium truncate">
+                      {currentSquad.students.length} Siswa
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -937,11 +1177,8 @@ export default function CoachMateriPage() {
           ) : (
             <div className="w-full bg-slate-50/80 border border-slate-200/90 rounded-2xl p-2.5 sm:p-3 shadow-2xs flex items-center justify-between gap-3">
               <div className="flex items-center space-x-3 min-w-0 flex-1">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 text-white flex flex-col items-center justify-center shrink-0 shadow-xs">
-                  <Trophy className="w-3.5 h-3.5 text-amber-400 mb-0.5" />
-                  <span className="text-[9px] font-black tracking-tight leading-none text-white">
-                    {currentSquad.ku}
-                  </span>
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Trophy className="w-5 h-5 text-amber-400" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center space-x-1.5 mb-0.5">
@@ -950,11 +1187,15 @@ export default function CoachMateriPage() {
                       <span>Skuad Binaan Anda</span>
                     </span>
                   </div>
-                  <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
-                    {currentSquad.ku} <span className="text-slate-600 font-bold">({currentSquad.teamName})</span>
-                  </h3>
+                  {isSchedulesLoading ? (
+                    <div className="h-4 w-32 bg-slate-200 animate-pulse rounded my-0.5" />
+                  ) : (
+                    <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
+                      {displayedCoachSquadTitle}
+                    </h3>
+                  )}
                   <p className="text-[10px] text-slate-500 font-medium truncate">
-                    Pelatih: <span className="text-slate-700 font-semibold">{currentSquad.headCoach}</span>
+                    Pelatih: <span className="text-slate-700 font-semibold">{currentCoachName || "Belum ditentukan"}</span>
                   </p>
                 </div>
               </div>
@@ -1005,10 +1246,10 @@ export default function CoachMateriPage() {
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="min-w-0">
               <h3 className="font-bold text-slate-800 text-xs sm:text-sm truncate">
-                Silabus {currentSquad.ku} • {currentSquad.teamName}
+                Silabus {displayedCoachSquadTitle || "Materi Sesi"}
               </h3>
               <p className="text-[10px] text-slate-500 font-medium">
-                Filter: {currentScopeLabel} • Pelatih: {currentSquad.headCoach}
+                Filter: {currentScopeLabel} • Pelatih: {currentCoachName || "Belum ditentukan"}
               </p>
             </div>
             <span className="bg-slate-100 text-slate-600 text-[10px] sm:text-[11px] font-bold px-2.5 py-0.5 rounded-full flex-shrink-0">
@@ -1016,16 +1257,35 @@ export default function CoachMateriPage() {
             </span>
           </div>
 
-          {groupedSections.length === 0 ? (
+          {isSchedulesLoading ? (
+            <div className="bg-white border border-slate-200/80 rounded-3xl p-8 text-center space-y-3 shadow-xs">
+              <div className="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center mx-auto border border-sky-100 animate-pulse">
+                <BookOpen className="w-6 h-6 animate-bounce" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-slate-800">Memuat Materi Sesi...</h4>
+                <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
+                  Sedang mengambil data materi sesi latihan dari server...
+                </p>
+              </div>
+            </div>
+          ) : groupedSections.length === 0 ? (
             <div className="bg-white border border-slate-200/80 rounded-3xl p-8 text-center space-y-3 shadow-xs">
               <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-100">
                 <BookOpen className="w-7 h-7" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-800">Tidak Ada Materi</h4>
+                <h4 className="text-sm font-bold text-slate-800">Tidak Ada Materi Latihan</h4>
                 <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
-                  Tidak ada agenda materi latihan pada filter yang dipilih.
+                  Belum ada agenda materi sesi latihan yang ditemukan dari server untuk filter ini.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => refetchSchedules()}
+                  className="mt-3.5 inline-flex items-center space-x-1.5 text-xs font-bold text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100 px-3.5 py-2 rounded-xl border border-sky-200 transition-all cursor-pointer active:scale-95 shadow-2xs"
+                >
+                  <span>Segarkan Data API</span>
+                </button>
               </div>
             </div>
           ) : (
@@ -1089,10 +1349,10 @@ export default function CoachMateriPage() {
       </div>
 
       {/* ========================================================= */}
-      {/* BOTTOM SHEET PEMILIHAN KELOMPOK USIA & TIM (SEPERTI EDIT PROFIL) */}
+      {/* BOTTOM SHEET PEMILIHAN KELOMPOK USIA & TIM (SAMA DENGAN JADWAL) */}
       {/* ========================================================= */}
       {isStaff && isSquadModalOpen && (
-        <div className="fixed inset-0 z-[100] flex justify-center pointer-events-auto">
+        <div className="fixed inset-0 z-[100] flex flex-col justify-end">
           {/* Backdrop */}
           <div
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
@@ -1100,9 +1360,9 @@ export default function CoachMateriPage() {
           />
 
           {/* Sheet Container: match max-w-md mobile view flush to bottom */}
-          <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10">
+          <div className="relative w-full max-w-md mx-auto h-full flex flex-col justify-end pointer-events-none z-10">
             <div
-              className="bg-white w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.25)] border-t border-slate-100 max-h-[88vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
+              className="bg-white w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.25)] border-t border-slate-100 max-h-[85vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Drag Handle */}
@@ -1142,26 +1402,29 @@ export default function CoachMateriPage() {
 
               {/* Filter Kelompok Usia Pills */}
               <div className="flex items-center border-b border-slate-100 px-5 py-2.5 bg-slate-50/70 gap-2 shrink-0 overflow-x-auto no-scrollbar">
-                {kuOptions.map((ku) => {
-                  const isActive = kuFilter === ku;
+                {dynamicKuOptions.map((option) => {
+                  const isActive = kuFilter === option.value;
                   return (
                     <button
-                      key={ku}
+                      key={option.value}
                       type="button"
-                      onClick={() => setKuFilter(ku)}
+                      onClick={() => {
+                        setKuFilter(option.value);
+                        setSelectedAgeClassId(option.id);
+                      }}
                       className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center space-x-1 shrink-0 ${
                         isActive
                           ? "bg-[#0D47A1] text-white shadow-xs ring-2 ring-blue-500/20"
                           : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 hover:text-slate-800"
                       }`}
                     >
-                      {ku === "ALL" ? (
+                      {option.value === "ALL" ? (
                         <>
                           <Layers className="w-3 h-3 mr-1 opacity-80" />
                           <span>Semua</span>
                         </>
                       ) : (
-                        <span>{ku}</span>
+                        <span>{option.label}</span>
                       )}
                     </button>
                   );
@@ -1183,7 +1446,7 @@ export default function CoachMateriPage() {
                     <button
                       type="button"
                       onClick={() => setModalSearch("")}
-                      className="absolute right-2.5 text-slate-400 hover:text-slate-600 p-0.5 rounded-full"
+                      className="absolute right-2.5 text-slate-400 hover:text-slate-600 p-0.5 rounded-full cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1191,11 +1454,11 @@ export default function CoachMateriPage() {
                 </div>
               </div>
 
-              {/* Squads List (Scrollable) */}
+              {/* Squads List */}
               <div className="overflow-y-auto px-5 py-3 space-y-2.5 flex-1">
                 {modalFilteredSquads.map((squad) => {
                   const isSelected = squad.id === selectedSquadId;
-                  const badgeInfo = getTeamBadgeDetails(squad.teamName);
+                  const badgeInfo = getTeamBadgeDetails();
                   const TeamIcon = badgeInfo.icon;
 
                   return (
@@ -1232,13 +1495,8 @@ export default function CoachMateriPage() {
                                 isSelected ? "text-blue-950" : "text-slate-800"
                               }`}
                             >
-                              {squad.teamName}
+                              {formatTeamCardName(squad.teamName || squad.name)}
                             </h4>
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${badgeInfo.accentBg}`}
-                            >
-                              {badgeInfo.tag}
-                            </span>
                           </div>
 
                           {isSelected ? (
@@ -1250,23 +1508,25 @@ export default function CoachMateriPage() {
                           )}
                         </div>
 
-                        <p className="text-[11px] text-slate-500 font-medium truncate mb-2">
-                          {squad.name}
-                        </p>
+                        {squad.name && squad.name !== squad.teamName && (
+                          <p className="text-[11px] text-slate-500 font-medium truncate mb-2">
+                            {squad.name}
+                          </p>
+                        )}
 
                         <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-600">
-                          <span className="font-semibold text-blue-700 bg-blue-50/90 px-2 py-0.5 rounded-md border border-blue-100 flex items-center space-x-1">
+                          {squad.schedule && (
+                            <span className="font-semibold text-blue-700 bg-blue-50/90 px-2 py-0.5 rounded-md border border-blue-100 flex items-center space-x-1">
                             <Clock className="w-3 h-3 text-blue-600" />
                             <span>{squad.schedule.split("•")[0]?.trim()}</span>
-                          </span>
-                          <span className="text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60 flex items-center space-x-1 truncate max-w-[130px]">
-                            <UserCheck className="w-3 h-3 text-slate-500 flex-shrink-0" />
-                            <span className="truncate">{squad.headCoach}</span>
-                          </span>
-                          <span className="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60 flex items-center space-x-1">
+                            </span>
+                          )}
+                          {Array.isArray(squad.students) && squad.students.length > 0 && (
+                            <span className="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60 flex items-center space-x-1">
                             <Users className="w-3 h-3 text-slate-500" />
                             <span>{squad.students.length} Siswa</span>
-                          </span>
+                            </span>
+                          )}
                         </div>
                       </div>
                     </button>
@@ -1289,7 +1549,7 @@ export default function CoachMateriPage() {
                 <span className="flex items-center space-x-1.5 font-semibold text-slate-600 text-xs">
                   <Layers className="w-3.5 h-3.5 text-slate-400" />
                   <span>
-                    Menampilkan {modalFilteredSquads.length} dari {ALL_SSB_SQUADS.length} Tim
+                    Menampilkan {modalFilteredSquads.length} dari {availableSquads.length} Tim
                   </span>
                 </span>
                 <button
@@ -1305,8 +1565,8 @@ export default function CoachMateriPage() {
         </div>
       )}
 
-      {/* BILAH NAVIGASI RESMI */}
-      <MobileDock />
+
+
     </div>
   );
 }
