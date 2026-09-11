@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useTranslation } from "@/store/i18n-store";
 import { useDebounce } from "@/lib/hooks/use-debounce";
+import { useSectionBack } from "@/lib/nav/use-section-back";
 import type { MerchProduct } from "@/lib/data/merchandise";
 import type { MarketplaceProduct } from "@/lib/api/marketplace/marketplace.schemas";
 import { CategoryPills } from "@/components/features/merchandise/category-pills";
@@ -39,6 +40,7 @@ import {
 
 export default function MerchandisePage() {
   const router = useRouter();
+  const { goBack } = useSectionBack();
   const { t, lang } = useTranslation();
   const [q, setQ] = useState("");
   const debouncedQ = useDebounce(q, 550);
@@ -131,7 +133,7 @@ export default function MerchandisePage() {
       <div className="bg-white/80 backdrop-blur-xl px-4 py-3.5 sticky top-0 z-30 border-b border-slate-100/80 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => router.back()}
+            onClick={goBack}
             className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 active:scale-[0.96] transition-colors"
           >
             <ArrowLeft className="w-[18px] h-[18px] stroke-[2.2]" />

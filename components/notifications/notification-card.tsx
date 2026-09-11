@@ -273,15 +273,13 @@ export function NotificationCard({
             <AnimatePresence initial={false}>
               {unread ? (
                 <motion.span
-                  key="unread-badge"
-                  initial={{ scale: 0.7, opacity: 0, y: -4 }}
-                  animate={{ scale: 1, opacity: 1, y: 0 }}
-                  exit={{ scale: 0.7, opacity: 0, y: -4 }}
-                  className="inline-flex items-center gap-1 rounded-full bg-sky-500 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-[0_0_0_3px_rgba(14,165,233,0.16)]"
-                >
-                  <span className="size-1.5 rounded-full bg-white" aria-hidden="true" />
-                  {t("student_notif_unread_badge")}
-                </motion.span>
+                  key="unread-dot"
+                  initial={{ scale: 0.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.6, opacity: 0 }}
+                  className="size-2 shrink-0 rounded-full bg-sky-500 shadow-[0_0_0_3px_rgba(14,165,233,0.18)]"
+                  aria-label={t("student_notif_unread_badge")}
+                />
               ) : null}
             </AnimatePresence>
           </div>

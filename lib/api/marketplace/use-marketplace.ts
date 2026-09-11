@@ -45,15 +45,29 @@ export function useMarketplaceProducts(params?: MarketplaceProductListParams) {
 
 export function useMarketplaceProductImage(path?: string | null) {
   const resolved = resolveMarketplaceMediaUrl(path) || null;
-  return useQuery({
+  const direct =
+    Boolean(resolved) &&
+    (resolved.startsWith("http://") ||
+      resolved.startsWith("https://") ||
+      resolved.startsWith("data:") ||
+      resolved.startsWith("blob:") ||
+      resolved.startsWith("/"));
+
+  const query = useQuery({
     queryKey: marketplaceQueryKeys.image(resolved || "none"),
-    enabled: Boolean(resolved),
+    enabled: Boolean(resolved) && !direct,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       if (!resolved) return null;
       return marketplaceService.loadProductImage(resolved);
     },
   });
+
+  if (direct) {
+    return { data: resolved, isPending: false as const };
+  }
+
+  return query;
 }
 
 export function useMarketplaceProduct(productId?: string | null) {

@@ -32,11 +32,13 @@ import {
   getCartTotal,
 } from "@/lib/api/marketplace/marketplace.catalog";
 import { ProductImage } from "@/components/features/merchandise/product-image";
+import { useSectionBack } from "@/lib/nav/use-section-back";
 
 export default function CartPage() {
   const router = useRouter();
+  const { goBack } = useSectionBack();
   const { lang, t } = useTranslation();
-  const { data: cart, isLoading } = useMarketplaceCart();
+  const { data: cart, isLoading, isError, refetch } = useMarketplaceCart();
   const createOrder = useCreateMarketplaceOrder();
   const updateCartItem = useUpdateMarketplaceCartItem();
   const removeCartItem = useRemoveMarketplaceCartItem();
@@ -77,7 +79,11 @@ export default function CartPage() {
       });
       const orderId = response.data?.id;
       if (!orderId) throw new Error("missing-order");
-      await clearCart.mutateAsync();
+      try {
+        await clearCart.mutateAsync();
+      } catch {
+        // Order already exists; don't block payment if cart clear fails.
+      }
       toast.success(t("student_merch_cart_toast_success"), {
         description: t("student_merch_cart_toast_desc"),
       });
@@ -96,7 +102,7 @@ export default function CartPage() {
     <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-8">
       <div className="bg-[#f8f7ff]/90 backdrop-blur-md px-4 pt-6 pb-3 sticky top-0 z-30 flex items-center justify-between">
         <button
-          onClick={() => router.back()}
+          onClick={goBack}
           className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow-sm active:scale-95 transition"
         >
           <ArrowLeft className="w-5 h-5 text-slate-700" />
@@ -113,6 +119,18 @@ export default function CartPage() {
       <div className="px-4 max-w-lg mx-auto w-full flex-1 space-y-4">
         {isLoading ? (
           <div className="bg-white rounded-[24px] border border-slate-100 h-40 animate-pulse" />
+        ) : isError ? (
+          <div className="bg-white rounded-[24px] border border-slate-100 p-8 text-center">
+            <p className="text-sm font-bold text-slate-800">Gagal memuat keranjang</p>
+            <p className="text-xs text-slate-500 mt-1">Coba muat ulang. Data keranjang sudah ada di server.</p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="mt-5 h-11 px-6 rounded-full bg-[#4f46e5] text-white text-sm font-bold active:scale-95"
+            >
+              Coba lagi
+            </button>
+          </div>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center justify-center pt-16 pb-10 text-center">
             <div className="w-24 h-24 bg-white rounded-[28px] border border-slate-100 flex items-center justify-center mb-6 shadow-sm">
@@ -158,13 +176,7 @@ export default function CartPage() {
                             {name}
                           </h3>
                           <p className="text-xs text-slate-500 mt-1 truncate">
-                            {[
-                              item.variant?.name ||
-                                t("student_merch_cart_variant_default"),
-                              size,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
+                            {[item.variant?.name?.trim(), size].filter(Boolean).join(" · ")}
                           </p>
                         </div>
                         <button

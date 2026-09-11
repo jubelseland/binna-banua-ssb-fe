@@ -23,10 +23,12 @@ import {
   toProductView,
 } from "../_utils/product-view";
 import { ProductImage } from "../_components/product-image";
+import { useSectionBack } from "@/lib/nav/use-section-back";
 
 export default function MerchandiseDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const { goBack } = useSectionBack();
   const { lang } = useTranslation();
   const { data: rawProduct, isLoading } = useMarketplaceProduct(params.id);
   const { data: catalog = [] } = useMarketplaceProducts();
@@ -170,7 +172,7 @@ export default function MerchandiseDetailPage() {
     <div className="min-h-screen bg-[#f8f7ff] pb-8">
       <div className="sticky top-0 z-30 bg-[#f8f7ff]/90 backdrop-blur-md px-4 py-3 flex items-center justify-between">
         <button
-          onClick={() => router.back()}
+          onClick={goBack}
           className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center active:scale-95 transition shadow-sm"
         >
           <ArrowLeft className="w-5 h-5 text-slate-700" />

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useRouter, useParams } from "next/navigation";
+import { useParams } from "next/navigation";
 import { 
   ArrowLeft, 
   Share2, 
@@ -16,6 +16,7 @@ import {
 import { AnnouncementShareSheet } from "@/components/features/announcements/announcement-share-sheet";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useTranslation } from "@/store/i18n-store";
+import { useSectionBack } from "@/lib/nav/use-section-back";
 
 // Simulasi data fetch berdasarkan ID
 const getNotificationDetail = (id: string) => {
@@ -52,7 +53,7 @@ const getNotificationDetail = (id: string) => {
 };
 
 export default function AnnouncementDetailPage() {
-  const router = useRouter();
+  const { goBack } = useSectionBack();
   const { t } = useTranslation();
   const params = useParams();
   const id = params?.id as string;
@@ -103,7 +104,7 @@ export default function AnnouncementDetailPage() {
       {/* TOP HEADER - CLEAN & ELEGANT */}
       <div className="bg-white px-5 pt-7 pb-4 sticky top-0 z-30 shadow-xs border-b border-slate-100 flex items-center justify-between">
         <button
-          onClick={() => router.back()}
+          onClick={goBack}
           className="w-10 h-10 rounded-full bg-slate-50 hover:bg-slate-100 active:scale-95 flex items-center justify-center text-slate-600 transition-all cursor-pointer border border-slate-100"
         >
           <ArrowLeft className="w-5 h-5" />

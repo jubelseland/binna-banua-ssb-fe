@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const idSchema = z.union([z.string(), z.number()]).transform((v) => String(v));
+const optionalIdSchema = idSchema.nullish();
 
 const moneySchema = z
   .union([z.number(), z.string()])
@@ -135,44 +136,54 @@ export const createMarketplaceOrderPayloadSchema = z.object({
 
 export const marketplaceOrderItemSchema = z
   .object({
-    id: idSchema.optional(),
-    product_id: idSchema.optional(),
-    marketplace_product_id: idSchema.optional(),
-    variant_id: idSchema.optional(),
-    marketplace_product_variant_id: idSchema.optional(),
-    variant_size_id: idSchema.optional(),
-    marketplace_product_variant_size_id: idSchema.optional(),
+    id: optionalIdSchema,
+    product_id: optionalIdSchema,
+    marketplace_product_id: optionalIdSchema,
+    variant_id: optionalIdSchema,
+    marketplace_product_variant_id: optionalIdSchema,
+    variant_size_id: optionalIdSchema,
+    marketplace_product_variant_size_id: optionalIdSchema,
     name: z.string().nullable().optional(),
     product_name: z.string().nullable().optional(),
-    product_name_snapshot: localizedTextSchema.optional(),
+    product_name_snapshot: localizedTextSchema.nullish(),
     variant_name_snapshot: z.string().nullable().optional(),
     size_snapshot: z.string().nullable().optional(),
     image: z.string().nullable().optional(),
     image_url: z.string().nullable().optional(),
     image_path: z.string().nullable().optional(),
     quantity: z.number().optional().default(1),
-    price: moneySchema.optional(),
-    unit_price: moneySchema.optional(),
-    unit_price_snapshot: moneySchema.optional(),
-    subtotal: moneySchema.optional(),
+    price: moneySchema.nullish(),
+    unit_price: moneySchema.nullish(),
+    unit_price_snapshot: moneySchema.nullish(),
+    subtotal: moneySchema.nullish(),
     size: z.string().nullable().optional(),
     color: z.string().nullable().optional(),
     product: z
       .object({
-        id: idSchema.optional(),
+        id: optionalIdSchema,
         image_path: z.string().nullable().optional(),
         name: localizedTextSchema.optional(),
+        price: moneySchema.optional(),
       })
       .passthrough()
-      .optional(),
+      .nullish(),
     variant: z
       .object({
-        id: idSchema.optional(),
+        id: optionalIdSchema,
         image_path: z.string().nullable().optional(),
         name: z.string().nullable().optional(),
       })
       .passthrough()
-      .optional(),
+      .nullish(),
+    variant_size: z
+      .object({
+        id: optionalIdSchema,
+        size: z.string().nullable().optional(),
+        price: moneySchema.optional(),
+        image_path: z.string().nullable().optional(),
+      })
+      .passthrough()
+      .nullish(),
   })
   .passthrough();
 
@@ -180,13 +191,13 @@ export const marketplaceOrderSchema = z
   .object({
     id: idSchema,
     order_number: z.string().nullable().optional(),
-    buyer_user_id: idSchema.optional(),
-    status: z.string().optional().default("checkout"),
-    total: moneySchema.optional(),
-    total_amount: moneySchema.optional(),
-    grand_total: moneySchema.optional(),
-    items: z.array(marketplaceOrderItemSchema).optional(),
-    order_items: z.array(marketplaceOrderItemSchema).optional(),
+    buyer_user_id: optionalIdSchema,
+    status: z.string().nullable().optional().default("checkout"),
+    total: moneySchema.nullish(),
+    total_amount: moneySchema.nullish(),
+    grand_total: moneySchema.nullish(),
+    items: z.array(marketplaceOrderItemSchema).nullish(),
+    order_items: z.array(marketplaceOrderItemSchema).nullish(),
     created_at: z.string().nullable().optional(),
     paid_at: z.string().nullable().optional(),
     completed_at: z.string().nullable().optional(),
@@ -224,40 +235,40 @@ export type MarketplaceOrderListResponse = z.infer<typeof marketplaceOrderListRe
 export const marketplaceCartItemSchema = z
   .object({
     id: idSchema,
-    marketplace_product_id: idSchema.optional(),
-    product_id: idSchema.optional(),
-    marketplace_product_variant_id: idSchema.optional(),
-    variant_id: idSchema.optional(),
-    marketplace_product_variant_size_id: idSchema.optional(),
-    variant_size_id: idSchema.optional(),
+    marketplace_product_id: optionalIdSchema,
+    product_id: optionalIdSchema,
+    marketplace_product_variant_id: optionalIdSchema,
+    variant_id: optionalIdSchema,
+    marketplace_product_variant_size_id: optionalIdSchema,
+    variant_size_id: optionalIdSchema,
     quantity: z.number().optional().default(1),
-    price: moneySchema.optional(),
-    unit_price: moneySchema.optional(),
+    price: moneySchema.nullish(),
+    unit_price: moneySchema.nullish(),
     product: z
       .object({
-        id: idSchema.optional(),
+        id: optionalIdSchema,
         image_path: z.string().nullable().optional(),
         name: localizedTextSchema.optional(),
         price: moneySchema.optional(),
       })
       .passthrough()
-      .optional(),
+      .nullish(),
     variant: z
       .object({
-        id: idSchema.optional(),
+        id: optionalIdSchema,
         image_path: z.string().nullable().optional(),
         name: z.string().nullable().optional(),
       })
       .passthrough()
-      .optional(),
+      .nullish(),
     variant_size: z
       .object({
-        id: idSchema.optional(),
-        size: z.string().optional(),
+        id: optionalIdSchema,
+        size: z.string().nullable().optional(),
         price: moneySchema.optional(),
       })
       .passthrough()
-      .optional(),
+      .nullish(),
   })
   .passthrough();
 

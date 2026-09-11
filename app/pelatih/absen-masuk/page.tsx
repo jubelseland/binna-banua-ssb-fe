@@ -34,9 +34,11 @@ import {
 } from "@/lib/api/employee/use-employee";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { schedulesService } from "@/lib/api/schedules/schedules.service";
+import { useSectionBack } from "@/lib/nav/use-section-back";
 
 function CoachAttendanceDashboardContent() {
   const router = useRouter();
+  const { goBack } = useSectionBack();
   const searchParams = useSearchParams();
   const urlSessionId =
     searchParams.get("sessionId") ||
@@ -786,7 +788,7 @@ function CoachAttendanceDashboardContent() {
 
         <div className="relative z-10 flex items-center mb-6">
           <button
-            onClick={() => router.back()}
+            onClick={goBack}
             className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center text-white transition-all shadow-sm border border-white/10 cursor-pointer"
           >
             <ArrowLeft className="w-5 h-5" />

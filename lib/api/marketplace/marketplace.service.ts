@@ -3,6 +3,7 @@ import { getApiBaseUrl } from "@/lib/auth/config";
 import { tokenStore } from "@/lib/auth/token";
 import {
   rememberMarketplaceMediaFromProduct,
+  rememberMarketplaceMediaUrl,
   resolveMarketplaceMediaUrl,
 } from "./marketplace.catalog";
 import {
@@ -16,7 +17,9 @@ import {
 import {
   marketplaceCategoryListResponseSchema,
   marketplaceCartResponseSchema,
-  marketplaceFavoriteListResponseSchema,
+  marketplaceCartItemSchema,
+  marketplaceOrderItemSchema,
+  marketplaceOrderSchema,
   marketplaceOrderListResponseSchema,
   marketplaceOrderResponseSchema,
   marketplaceProductDetailResponseSchema,
@@ -173,16 +176,18 @@ async function mutateFirst<T>(
 ) {
   let lastError: unknown;
   for (const path of paths) {
+    let raw: unknown;
     try {
-      const raw = await fetchApi<unknown>(path, {
+      raw = await fetchApi<unknown>(path, {
         method,
         body: body === undefined ? undefined : JSON.stringify(body),
         requireAuth: true,
       });
-      return parse(raw);
     } catch (err) {
       lastError = err;
+      continue;
     }
+    return parse(raw);
   }
   throw lastError instanceof Error ? lastError : new Error("Gagal memproses marketplace.");
 }
@@ -232,6 +237,105 @@ function imageCandidates(path: string) {
   }
   urls.push(`${base}/storage/${trimmed}`, `${base}/${trimmed}`);
   return [...new Set(urls)];
+}
+
+function rememberCartMedia(items: { product?: { image_path?: string | null } | null; variant?: { image_path?: string | null } | null }[] = []) {
+  for (const item of items) {
+    rememberMarketplaceMediaUrl(item.product?.image_path);
+    rememberMarketplaceMediaUrl(item.variant?.image_path);
+  }
+}
+
+function parseCartResponse(raw: unknown) {
+  const parsed = marketplaceCartResponseSchema.safeParse(raw);
+  if (parsed.success) {
+    rememberCartMedia(parsed.data.data?.items);
+    return parsed.data;
+  }
+
+  if (!raw || typeof raw !== "object") {
+    throw new Error("Gagal memuat keranjang.");
+  }
+
+  const envelope = raw as Record<string, unknown>;
+  const data = envelope.data;
+  if (!data || typeof data !== "object") {
+    return { success: true as const, message: "Berhasil", data: { items: [] } };
+  }
+
+  const cart = data as Record<string, unknown>;
+  const itemsRaw = Array.isArray(cart.items) ? cart.items : [];
+  const items = itemsRaw.flatMap((item) => {
+    const next = marketplaceCartItemSchema.safeParse(item);
+    return next.success ? [next.data] : [];
+  });
+  rememberCartMedia(items);
+  return {
+    success: true as const,
+    message: typeof envelope.message === "string" ? envelope.message : "Berhasil",
+    data: { ...cart, items },
+    meta: envelope.meta ?? null,
+  };
+}
+
+function salvageOrderItems(rawItems: unknown) {
+  if (!Array.isArray(rawItems)) return [];
+  return rawItems.flatMap((item) => {
+    const parsed = marketplaceOrderItemSchema.safeParse(item);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+function salvageOrder(raw: unknown) {
+  const parsed = marketplaceOrderSchema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  if (!raw || typeof raw !== "object") return null;
+  const record = raw as Record<string, unknown>;
+  if (record.id == null) return null;
+  const items = salvageOrderItems(record.order_items ?? record.items);
+  const fallback = marketplaceOrderSchema.safeParse({
+    ...record,
+    items,
+    order_items: items,
+  });
+  return fallback.success ? fallback.data : null;
+}
+
+function parseOrderResponse(raw: unknown): MarketplaceOrderResponse {
+  const parsed = marketplaceOrderResponseSchema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  if (!raw || typeof raw !== "object") {
+    throw new Error("Gagal memuat pesanan.");
+  }
+  const envelope = raw as Record<string, unknown>;
+  const order = salvageOrder(envelope.data);
+  if (!order) throw new Error("Gagal memuat pesanan.");
+  return {
+    success: true,
+    message: typeof envelope.message === "string" ? envelope.message : "Berhasil",
+    data: order,
+    meta: envelope.meta ?? null,
+  };
+}
+
+function parseOrderList(raw: unknown): MarketplaceOrderListResponse {
+  const parsed = marketplaceOrderListResponseSchema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  if (!raw || typeof raw !== "object") {
+    throw new Error("Gagal memuat riwayat pesanan.");
+  }
+  const envelope = raw as Record<string, unknown>;
+  const rows = Array.isArray(envelope.data) ? envelope.data : [];
+  const data = rows.flatMap((row) => {
+    const order = salvageOrder(row);
+    return order ? [order] : [];
+  });
+  return {
+    success: true,
+    message: typeof envelope.message === "string" ? envelope.message : "Berhasil",
+    data,
+    meta: envelope.meta ?? null,
+  };
 }
 
 async function fetchAsImage(url: string) {
@@ -293,8 +397,17 @@ export const marketplaceService = {
   loadProductImage: async (path: string) => {
     const trimmed = path.trim();
     if (!trimmed) return null;
-    if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) {
+    if (
+      trimmed.startsWith("data:") ||
+      trimmed.startsWith("blob:") ||
+      trimmed.startsWith("/")
+    ) {
       return trimmed;
+    }
+
+    const publicUrl = resolveMarketplaceMediaUrl(trimmed);
+    if (publicUrl.startsWith("http://") || publicUrl.startsWith("https://")) {
+      return publicUrl;
     }
 
     for (const url of imageCandidates(trimmed)) {
@@ -306,8 +419,7 @@ export const marketplaceService = {
       }
     }
 
-    const publicUrl = resolveMarketplaceMediaUrl(trimmed);
-    return publicUrl.startsWith("http://") || publicUrl.startsWith("https://") ? publicUrl : null;
+    return null;
   },
 
   listOrders: async () => {
@@ -324,7 +436,7 @@ export const marketplaceService = {
     for (const path of ORDER_CREATE_PATHS) {
       try {
         const raw = await getJson<unknown>(path);
-        return marketplaceOrderListResponseSchema.parse(raw);
+        return parseOrderList(raw);
       } catch (err) {
         lastError = err;
       }
@@ -348,12 +460,14 @@ export const marketplaceService = {
 
     let lastError: unknown;
     for (const path of ORDER_CREATE_PATHS) {
+      let raw: unknown;
       try {
-        const raw = await postJson<unknown>(path, body);
-        return marketplaceOrderResponseSchema.parse(raw);
+        raw = await postJson<unknown>(path, body);
       } catch (err) {
         lastError = err;
+        continue;
       }
+      return parseOrderResponse(raw);
     }
     throw lastError instanceof Error ? lastError : new Error("Gagal membuat pesanan.");
   },
@@ -371,7 +485,7 @@ export const marketplaceService = {
     for (const path of ORDER_DETAIL_PATHS(orderId)) {
       try {
         const raw = await getJson<unknown>(path);
-        return marketplaceOrderResponseSchema.parse(raw);
+        return parseOrderResponse(raw);
       } catch (err) {
         lastError = err;
       }
@@ -392,7 +506,7 @@ export const marketplaceService = {
     for (const path of ORDER_CANCEL_PATHS(orderId)) {
       try {
         const raw = await postJson<unknown>(path);
-        return marketplaceOrderResponseSchema.parse(raw);
+        return parseOrderResponse(raw);
       } catch (err) {
         lastError = err;
       }
@@ -419,7 +533,7 @@ export const marketplaceService = {
   },
 
   getCart: async () => {
-    return getFirst(CART_PATHS, (raw) => marketplaceCartResponseSchema.parse(raw));
+    return getFirst(CART_PATHS, parseCartResponse);
   },
 
   addCartItem: async (payload: AddMarketplaceCartItemPayload) => {
