@@ -11,9 +11,9 @@ import { MateriDetailView } from "@/components/features/materi/materi-detail-vie
 import { CoachSessionQrModal } from "@/components/features/schedules/coach-session-qr-modal";
 import { AdminRescheduleModal } from "@/components/features/schedules/admin-reschedule-modal";
 import { AdminCancelSessionModal } from "@/components/features/schedules/admin-cancel-session-modal";
-import { useEmployeeSessionFilters } from "@/lib/api/employee/use-employee";
+import { useEmployeeSessionFilters, useEmployeeSquads } from "@/lib/api/employee/use-employee";
 import { usePwaUserStore } from "@/store/pwa-user-store";
-import { type SquadItem } from "../absensi/page";
+import { type SquadItem } from "@/lib/api/coach/coach-attendance.types";
 import {
   ArrowLeft,
   Calendar,
@@ -272,24 +272,23 @@ function resolveSessionStatus(sch: any): "scheduled" | "opened" | "completed" | 
 // =========================================================
 
 function StatusLegend() {
-  const { t } = useTranslation();
   return (
-    <div className="flex items-center justify-center flex-wrap gap-x-3.5 gap-y-1 text-[11px] font-medium text-slate-500 pt-2.5 mt-1 border-t border-slate-200/50">
+    <div className="flex items-center justify-center flex-wrap gap-x-4 sm:gap-x-5 gap-y-2 text-xs font-medium text-slate-600 pt-3.5 mt-2 border-t border-slate-100">
       <div className="flex items-center space-x-1.5">
-        <span className="w-2 h-2 rounded-full bg-sky-500" />
-        <span>{t("student_schedule_status_material")}</span>
+        <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB] shrink-0" />
+        <span>Terjadwal</span>
       </div>
       <div className="flex items-center space-x-1.5">
-        <span className="w-2 h-2 rounded-full bg-amber-500" />
-        <span>{t("student_schedule_status_opened")}</span>
+        <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B] shrink-0" />
+        <span>Berlangsung</span>
       </div>
       <div className="flex items-center space-x-1.5">
-        <span className="w-2 h-2 rounded-full bg-emerald-500" />
-        <span>{t("student_schedule_status_completed")}</span>
+        <span className="w-2.5 h-2.5 rounded-full bg-[#10B981] shrink-0" />
+        <span>Selesai</span>
       </div>
       <div className="flex items-center space-x-1.5">
-        <span className="w-2 h-2 rounded-full bg-rose-500" />
-        <span>{t("student_schedule_status_cancelled")}</span>
+        <span className="w-2.5 h-2.5 rounded-full bg-[#EF4444] shrink-0" />
+        <span>Di Batalkan</span>
       </div>
     </div>
   );
@@ -557,14 +556,7 @@ function CoachSessionCard({
           <span>{item.location}</span>
         </div>
 
-        <div className="flex items-center text-slate-700 font-semibold pt-0.5">
-          <Users className="w-4 h-4 text-indigo-500 mr-2 flex-shrink-0" />
-          <span>
-            Kelompok Usia: <strong className="text-slate-900">{ageClassName}</strong>
-          </span>
-        </div>
-
-        <div className="flex items-center text-slate-700 font-semibold pt-0.5">
+        <div className="flex items-center text-slate-700 font-semibold pt-1">
           <User className="w-4 h-4 text-amber-500 mr-2 flex-shrink-0" />
           <span>
             {t("student_schedule_coach_label")}:{" "}
@@ -576,7 +568,7 @@ function CoachSessionCard({
           <button
             type="button"
             onClick={() => onOpenMateri(item)}
-            className="flex items-center w-full text-left text-slate-700 font-semibold pt-0.5 rounded-xl hover:bg-sky-50/80 active:scale-[0.99] transition-all cursor-pointer -mx-1 px-1 py-1"
+            className="flex items-center w-full text-left text-slate-700 font-semibold pt-1 rounded-xl hover:bg-sky-50/80 active:scale-[0.99] transition-all cursor-pointer -mx-1 px-1 py-1 group"
             aria-label={t("student_schedule_materi_open")}
           >
             <BookOpen className="w-4 h-4 text-sky-500 mr-2 flex-shrink-0" />
@@ -586,16 +578,24 @@ function CoachSessionCard({
                 {item.materi}
               </strong>
             </span>
-            <ChevronRight className="w-4 h-4 text-sky-500 flex-shrink-0 ml-1" />
+            <ChevronRight className="w-4 h-4 text-sky-500 flex-shrink-0 ml-1 group-hover:translate-x-0.5 transition-transform" />
           </button>
         ) : (
-          <div className="flex items-center text-slate-700 font-semibold pt-0.5">
+          <div className="flex items-center text-slate-700 font-semibold pt-1">
             <BookOpen className="w-4 h-4 text-sky-500 mr-2 flex-shrink-0" />
             <span>
               {t("student_schedule_materi_label")}: <strong className="text-slate-900">{item.materi}</strong>
             </span>
           </div>
         )}
+      </div>
+
+      {/* Bottom Skuad Tag */}
+      <div className="pt-3 mt-3 border-t border-slate-50 flex items-center">
+        <span className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1 rounded-xl">
+          <Users className="w-3.5 h-3.5 text-slate-500" />
+          {item.ku || ageClassName}
+        </span>
       </div>
 
       <div className="pt-3 mt-3 border-t border-slate-100 space-y-2.5">
@@ -791,6 +791,7 @@ export default function TeacherSchedulePage() {
     undefined,
     { enabled: isStaff }
   );
+  const { data: employeeSquads = [] } = useEmployeeSquads(undefined, { enabled: isStaff });
 
   // Map ID kelompok usia ke nama terformat (misal: "01a0785e-..." -> "U 13")
   const ageClassMap = useMemo(() => {
@@ -815,8 +816,6 @@ export default function TeacherSchedulePage() {
     }
     return map;
   }, [rawSessionFilters]);
-
-
 
   // 1. Opsi Kelompok Usia Dinamis (Pills) MURNI dari data API (tanpa opsi statis)
   const dynamicKuOptions = useMemo(() => {
@@ -853,10 +852,12 @@ export default function TeacherSchedulePage() {
 
     // 2. Ambil dari daftar skuad API (untuk pelatih maupun staf jika age_classes terpisah tidak ada)
     const squadsSource = isStaff
-      ? rawSessionFilters?.squads ||
-        rawSessionFilters?.data?.squads ||
-        (Array.isArray(rawSessionFilters?.data) ? rawSessionFilters.data : null) ||
-        (Array.isArray(rawSessionFilters) ? rawSessionFilters : null)
+      ? (Array.isArray(employeeSquads) && employeeSquads.length > 0
+          ? employeeSquads
+          : rawSessionFilters?.squads ||
+            rawSessionFilters?.data?.squads ||
+            (Array.isArray(rawSessionFilters?.data) ? rawSessionFilters.data : null) ||
+            (Array.isArray(rawSessionFilters) ? rawSessionFilters : null))
       : apiSquads;
 
     if (Array.isArray(squadsSource) && squadsSource.length > 0) {
@@ -889,15 +890,17 @@ export default function TeacherSchedulePage() {
     }
 
     return list;
-  }, [isStaff, rawSessionFilters, apiSquads, ageClassMap]);
+  }, [isStaff, employeeSquads, rawSessionFilters, apiSquads, ageClassMap]);
 
   // 2. Daftar Skuad / Tim Dinamis MURNI dari respons API backend
   const availableSquads: SquadItem[] = useMemo(() => {
     const rawList = isStaff
-      ? rawSessionFilters?.squads ||
-        rawSessionFilters?.data?.squads ||
-        (Array.isArray(rawSessionFilters?.data) ? rawSessionFilters.data : null) ||
-        (Array.isArray(rawSessionFilters) ? rawSessionFilters : null)
+      ? (Array.isArray(employeeSquads) && employeeSquads.length > 0
+          ? employeeSquads
+          : rawSessionFilters?.squads ||
+            rawSessionFilters?.data?.squads ||
+            (Array.isArray(rawSessionFilters?.data) ? rawSessionFilters.data : null) ||
+            (Array.isArray(rawSessionFilters) ? rawSessionFilters : null))
       : apiSquads;
 
     if (Array.isArray(rawList) && rawList.length > 0) {
@@ -1064,10 +1067,15 @@ export default function TeacherSchedulePage() {
         String(sq.ageClassId) === String(selectedAgeClassId)
       );
 
+      const normSqKu = (sq.ku || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const normFilter = (kuFilter || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
       const matchKuName =
         kuFilter === "ALL" ||
-        sq.ku.toLowerCase() === kuFilter.toLowerCase() ||
-        sq.ku.replace(/\s+/g, "").toLowerCase() === kuFilter.replace(/\s+/g, "").toLowerCase();
+        !kuFilter ||
+        normSqKu === normFilter ||
+        (sq.teamName && sq.teamName.toLowerCase().replace(/[^a-z0-9]/g, "").includes(normFilter)) ||
+        (sq.name && sq.name.toLowerCase().replace(/[^a-z0-9]/g, "").includes(normFilter));
 
       const matchKu = kuFilter === "ALL" ? true : (matchAgeClassId || matchKuName);
 
@@ -1725,9 +1733,9 @@ export default function TeacherSchedulePage() {
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-8 select-none font-sans">
-      {/* HEADER UTAMA */}
-      <div className="bg-white px-4 sm:px-5 pt-5 pb-3.5 sticky top-0 z-30 shadow-xs border-b border-slate-100 transition-all">
-        <div className="flex items-center justify-between gap-2">
+      {/* HEADER UTAMA (SATU CONTAINER PUTIH UNIFIED) */}
+      <div className="bg-white px-4 sm:px-5 pt-5 pb-4 sticky top-0 z-30 shadow-xs border-b border-slate-100 transition-all">
+        <div className="flex items-center justify-between gap-2 max-w-lg mx-auto w-full">
           <div className="flex items-center space-x-2.5 sm:space-x-3.5 min-w-0 flex-1">
             <button
               onClick={() => {
@@ -1767,91 +1775,90 @@ export default function TeacherSchedulePage() {
                   />
                 </button>
 
-              {isDropdownOpen && (
-                <div className="absolute right-0 top-full mt-2 w-52 bg-white rounded-2xl shadow-xl border border-slate-100 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
-                  <div className="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-50">
-                    Filter Kalender
+                {isDropdownOpen && (
+                  <div className="absolute right-0 top-full mt-2 w-52 bg-white rounded-2xl shadow-xl border border-slate-100 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-50">
+                      Filter Kalender
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        setFilterScope("weekly");
+                        setSelectedDay(null);
+                        setIsDropdownOpen(false);
+                        toast.info("Mode kalender: Mingguan", { duration: 800 });
+                      }}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-left hover:bg-slate-50 transition-colors cursor-pointer ${
+                        filterScope === "weekly" ? "text-sky-600 font-bold bg-sky-50/50" : "text-slate-700 font-medium"
+                      }`}
+                    >
+                      <div className="flex items-center space-x-2.5">
+                        <Calendar className="w-4 h-4 text-sky-500" />
+                        <div>
+                          <span>Mingguan</span>
+                          <span className="block text-[10px] text-slate-400 font-normal">Per rentang 7 hari</span>
+                        </div>
+                      </div>
+                      {filterScope === "weekly" && <Check className="w-4 h-4 text-sky-600" />}
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setFilterScope("monthly");
+                        setSelectedDay(null);
+                        setIsDropdownOpen(false);
+                        toast.info("Mode kalender: Bulanan", { duration: 800 });
+                      }}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-left hover:bg-slate-50 transition-colors cursor-pointer ${
+                        filterScope === "monthly" ? "text-sky-600 font-bold bg-sky-50/50" : "text-slate-700 font-medium"
+                      }`}
+                    >
+                      <div className="flex items-center space-x-2.5">
+                        <CalendarDays className="w-4 h-4 text-sky-500" />
+                        <div>
+                          <span>Bulanan</span>
+                          <span className="block text-[10px] text-slate-400 font-normal">Sesi dalam satu bulan</span>
+                        </div>
+                      </div>
+                      {filterScope === "monthly" && <Check className="w-4 h-4 text-sky-600" />}
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setFilterScope("period");
+                        setSelectedDay(null);
+                        setIsDropdownOpen(false);
+                        toast.info("Mode kalender: Periode Aktif", { duration: 800 });
+                      }}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-left hover:bg-slate-50 transition-colors cursor-pointer ${
+                        filterScope === "period" ? "text-emerald-600 font-bold bg-emerald-50/50" : "text-slate-700 font-medium"
+                      }`}
+                    >
+                      <div className="flex items-center space-x-2.5">
+                        <Trophy className="w-4 h-4 text-emerald-500" />
+                        <div>
+                          <span>Per Periode</span>
+                          <span className="block text-[10px] text-slate-400 font-normal">Semester & musim aktif</span>
+                        </div>
+                      </div>
+                      {filterScope === "period" && <Check className="w-4 h-4 text-emerald-600" />}
+                    </button>
                   </div>
-
-                  <button
-                    onClick={() => {
-                      setFilterScope("weekly");
-                      setSelectedDay(null);
-                      setIsDropdownOpen(false);
-                      toast.info("Mode kalender: Mingguan", { duration: 800 });
-                    }}
-                    className={`w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-left hover:bg-slate-50 transition-colors cursor-pointer ${
-                      filterScope === "weekly" ? "text-sky-600 font-bold bg-sky-50/50" : "text-slate-700 font-medium"
-                    }`}
-                  >
-                    <div className="flex items-center space-x-2.5">
-                      <Calendar className="w-4 h-4 text-sky-500" />
-                      <div>
-                        <span>Mingguan</span>
-                        <span className="block text-[10px] text-slate-400 font-normal">Per rentang 7 hari</span>
-                      </div>
-                    </div>
-                    {filterScope === "weekly" && <Check className="w-4 h-4 text-sky-600" />}
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setFilterScope("monthly");
-                      setSelectedDay(null);
-                      setIsDropdownOpen(false);
-                      toast.info("Mode kalender: Bulanan", { duration: 800 });
-                    }}
-                    className={`w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-left hover:bg-slate-50 transition-colors cursor-pointer ${
-                      filterScope === "monthly" ? "text-sky-600 font-bold bg-sky-50/50" : "text-slate-700 font-medium"
-                    }`}
-                  >
-                    <div className="flex items-center space-x-2.5">
-                      <CalendarDays className="w-4 h-4 text-sky-500" />
-                      <div>
-                        <span>Bulanan</span>
-                        <span className="block text-[10px] text-slate-400 font-normal">Sesi dalam satu bulan</span>
-                      </div>
-                    </div>
-                    {filterScope === "monthly" && <Check className="w-4 h-4 text-sky-600" />}
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setFilterScope("period");
-                      setSelectedDay(null);
-                      setIsDropdownOpen(false);
-                      toast.info("Mode kalender: Periode Aktif", { duration: 800 });
-                    }}
-                    className={`w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-left hover:bg-slate-50 transition-colors cursor-pointer ${
-                      filterScope === "period" ? "text-emerald-600 font-bold bg-emerald-50/50" : "text-slate-700 font-medium"
-                    }`}
-                  >
-                    <div className="flex items-center space-x-2.5">
-                      <Trophy className="w-4 h-4 text-emerald-500" />
-                      <div>
-                        <span>Per Periode</span>
-                        <span className="block text-[10px] text-slate-400 font-normal">Semester & musim aktif</span>
-                      </div>
-                    </div>
-                    {filterScope === "period" && <Check className="w-4 h-4 text-emerald-600" />}
-                  </button>
-                </div>
-              )}
+                )}
               </div>
             </div>
           )}
         </div>
-      </div>
 
-      {/* SQUAD SELECTOR CARD (COACH & STAFF) */}
-      {!selectedMateriSession && (
-        <div className="bg-white border-b border-slate-100 px-4 sm:px-5 py-2.5 shadow-2xs">
-          <div className="max-w-lg mx-auto w-full">
+        {/* SQUAD SELECTOR & KALENDER (DALAM SATU CONTAINER HEADER PUTIH) */}
+        {!selectedMateriSession && (
+          <div className="mt-3.5 space-y-3 max-w-lg mx-auto w-full animate-in fade-in duration-200">
+            {/* SQUAD SELECTOR CARD (COACH & STAFF) */}
             {isStaff ? (
               <button
                 type="button"
                 onClick={() => setIsSquadModalOpen(true)}
-                className="w-full text-left bg-gradient-to-r from-blue-50/80 via-white to-blue-50/50 hover:from-blue-100/80 hover:to-blue-50 border border-blue-200/90 hover:border-blue-400 rounded-2xl p-2.5 sm:p-3 transition-all shadow-2xs hover:shadow-xs cursor-pointer group flex items-center justify-between gap-3"
+                className="w-full text-left bg-gradient-to-r from-blue-50/90 via-white to-blue-50/60 hover:from-blue-100/80 hover:to-white border border-blue-200 hover:border-blue-300 rounded-2xl p-3 transition-all shadow-xs hover:shadow-md cursor-pointer group flex items-center justify-between gap-3"
               >
                 <div className="flex items-center space-x-3 min-w-0 flex-1">
                   <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0D47A1] to-blue-600 text-white flex flex-col items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
@@ -1861,33 +1868,38 @@ export default function TeacherSchedulePage() {
                     </span>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center space-x-1.5 mb-0.5">
-                      <span className="px-1.5 py-0.5 rounded-md bg-blue-100/70 border border-blue-200 text-[9px] font-extrabold text-[#0D47A1] flex items-center space-x-1">
-                        <Sparkles className="w-2.5 h-2.5 text-blue-600" />
+                    <div className="flex items-center space-x-1.5 mb-1 flex-wrap gap-y-1">
+                      <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-blue-100/80 border border-blue-200 text-[10px] font-bold text-[#0D47A1] whitespace-nowrap shrink-0">
+                        <Sparkles className="w-3 h-3 text-blue-600 shrink-0" />
                         <span>Akses Staff</span>
                       </span>
                       <span className="text-[10px] text-slate-400 font-medium truncate">
                         • Ketuk untuk ganti skuad
                       </span>
                     </div>
-                    <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
+                    <h3 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight truncate">
                       {currentSquad ? (
                         <>
-                          {currentSquad.ku} <span className="text-[#0D47A1] font-bold">({currentSquad.teamName})</span>
+                          <span className="font-extrabold text-slate-900">{currentSquad.ku}</span>
+                          {currentSquad.teamName && (
+                            <span className="text-[#0D47A1] font-semibold ml-1">
+                              ({currentSquad.teamName})
+                            </span>
+                          )}
                         </>
                       ) : (
                         <span>Semua Skuad / Tim</span>
                       )}
                     </h3>
                     {currentSquad?.students && currentSquad.students.length > 0 && (
-                      <p className="text-[10px] text-slate-500 font-medium truncate">
-                        {currentSquad.students.length} Siswa
+                      <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">
+                        {currentSquad.students.length} Siswa Terdaftar
                       </p>
                     )}
                   </div>
                 </div>
 
-                <div className="flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-white group-hover:bg-[#0D47A1] text-[#0D47A1] group-hover:text-white border border-blue-200 text-[11px] font-bold transition-all shrink-0 shadow-2xs">
+                <div className="flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-white group-hover:bg-[#0D47A1] text-[#0D47A1] group-hover:text-white border border-blue-200 group-hover:border-[#0D47A1] text-[11px] font-bold transition-all shrink-0 shadow-2xs">
                   <span>Ganti</span>
                   <ChevronDown className="w-3.5 h-3.5 group-hover:translate-y-0.5 transition-transform" />
                 </div>
@@ -1921,43 +1933,41 @@ export default function TeacherSchedulePage() {
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
 
-        {/* KALENDER STRIP MINGGUAN / BULANAN */}
-        {!selectedMateriSession && (
-          <div className="mt-4">
+            {/* KALENDER STRIP MINGGUAN / BULANAN */}
             {filterScope === "weekly" && (
               <div className="bg-slate-50/80 border border-slate-100 rounded-3xl p-4 shadow-xs">
                 <div className="flex items-center justify-between mb-3 px-1">
                   <button
+                    type="button"
                     onClick={handlePrevWeek}
-                    className="w-9 h-9 rounded-full bg-slate-200/60 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all cursor-pointer"
+                    className="w-9 h-9 rounded-full bg-slate-200/60 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all cursor-pointer shrink-0"
                     aria-label="Minggu Sebelumnya"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
 
-                  <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+                  <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight text-center select-none">
                     {weekRangeTitle}
                   </h2>
 
                   <button
+                    type="button"
                     onClick={handleNextWeek}
-                    className="w-9 h-9 rounded-full bg-slate-200/60 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all cursor-pointer"
+                    className="w-9 h-9 rounded-full bg-slate-200/60 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all cursor-pointer shrink-0"
                     aria-label="Minggu Berikutnya"
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
                 </div>
 
-                <div className="grid grid-cols-7 gap-1">
+                <div className="grid grid-cols-7 gap-1 text-center">
                   {weekDays.map((item) => {
                     const isSelected = selectedDay === item.dateIso;
                     return (
                       <button
                         key={item.dateIso}
+                        type="button"
                         onClick={() => {
                           if (isSelected) {
                             setSelectedDay(null);
@@ -1969,34 +1979,38 @@ export default function TeacherSchedulePage() {
                             });
                           }
                         }}
-                        className={`flex flex-col items-center justify-center py-3 px-1 rounded-2xl transition-all cursor-pointer relative ${
+                        className={`flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl transition-all cursor-pointer select-none ${
                           isSelected
                             ? "bg-slate-950 text-white shadow-md scale-[1.03]"
                             : "hover:bg-slate-200/50"
                         }`}
                       >
                         <span
-                          className={`text-[11px] font-semibold mb-1 ${
+                          className={`text-[11px] font-semibold mb-1 transition-colors ${
                             isSelected ? "text-slate-300" : "text-slate-500"
                           }`}
                         >
                           {item.dayShort}
                         </span>
-                        <span className="text-sm sm:text-base font-bold tracking-tight">
+                        <span className={`text-sm sm:text-base font-extrabold leading-none ${
+                          isSelected ? "text-white" : "text-slate-800"
+                        }`}>
                           {item.dateNum}
                         </span>
 
                         <span
-                          className={`w-1.5 h-1.5 rounded-full mt-1.5 transition-all ${
-                            item.dayStatus === "opened"
-                              ? "bg-amber-500"
+                          className={`w-1.5 h-1.5 rounded-full mt-2 transition-all shrink-0 ${
+                            item.dayStatus === "material"
+                              ? "bg-[#2563EB]"
+                              : item.dayStatus === "opened"
+                              ? "bg-[#F59E0B]"
                               : item.dayStatus === "completed"
-                              ? "bg-emerald-500"
+                              ? "bg-[#10B981]"
                               : item.dayStatus === "cancelled"
-                              ? "bg-rose-500"
-                              : item.dayStatus === "material"
-                              ? "bg-sky-500"
-                              : "bg-transparent"
+                              ? "bg-[#EF4444]"
+                              : isSelected
+                              ? "bg-slate-400"
+                              : "bg-slate-300"
                           }`}
                         />
                       </button>
@@ -2058,6 +2072,7 @@ export default function TeacherSchedulePage() {
             )}
           </div>
         )}
+      </div>
 
       {/* BODY KONTEN */}
       {selectedMateriSession ? (
@@ -2076,39 +2091,65 @@ export default function TeacherSchedulePage() {
           isLoading={isMaterialLoading}
         />
       ) : (
-        <div className="p-5 max-w-lg mx-auto w-full space-y-5">
-          <div className="space-y-4 animate-in fade-in duration-200">
-            {isSchedulesLoading ? (
-              <div className="bg-white border border-slate-100 rounded-3xl p-8 text-center space-y-3 shadow-xs animate-pulse">
-                <div className="w-12 h-12 bg-slate-100 rounded-full mx-auto" />
-                <div className="h-4 w-32 bg-slate-200 rounded mx-auto" />
-                <div className="h-3 w-48 bg-slate-100 rounded mx-auto" />
+        <div className="p-5 max-w-lg mx-auto w-full space-y-4">
+          {isSchedulesLoading ? (
+            <div className="bg-white border border-slate-100 rounded-3xl p-8 text-center space-y-3 shadow-xs animate-pulse">
+              <div className="w-12 h-12 bg-slate-100 rounded-full mx-auto" />
+              <div className="h-4 w-32 bg-slate-200 rounded mx-auto" />
+              <div className="h-3 w-48 bg-slate-100 rounded mx-auto" />
+            </div>
+          ) : filteredSessions.length === 0 ? (
+            <div className="bg-white border border-slate-200/80 rounded-3xl p-8 text-center space-y-3 shadow-xs">
+              <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-100">
+                <CalendarDays className="w-7 h-7" />
               </div>
-            ) : filteredSessions.length === 0 ? (
-              <div className="bg-white border border-slate-200/80 rounded-3xl p-8 text-center space-y-3 shadow-xs">
-                <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-100">
-                  <CalendarDays className="w-7 h-7" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-800">Tidak Ada Jadwal Latihan</h3>
-                  <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
-                    Tidak ada agenda latihan yang ditemukan pada filter kalender yang sedang aktif.
-                  </p>
+              <div>
+                <h3 className="text-sm font-bold text-slate-800">Tidak Ada Jadwal Latihan</h3>
+                <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
+                  Tidak ada agenda latihan yang ditemukan pada filter kalender yang sedang aktif.
+                </p>
+              </div>
+
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
+                {selectedDay && (
+                  <button
+                    onClick={() => setSelectedDay(null)}
+                    className="text-xs font-bold bg-slate-900 text-white px-3.5 py-2 rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
+                  >
+                    Lihat Semua Hari
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-2 px-1 pb-1">
+                <div className="flex items-center space-x-2 min-w-0">
+                  <h3 className="font-bold text-slate-800 text-xs sm:text-sm truncate">
+                    Agenda Sesi Lapangan
+                  </h3>
+                  <span className="bg-slate-100 text-slate-600 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full flex-shrink-0">
+                    {filteredSessions.length} Sesi
+                  </span>
                 </div>
 
-                <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
-                  {selectedDay && (
-                    <button
-                      onClick={() => setSelectedDay(null)}
-                      className="text-xs font-bold bg-slate-900 text-white px-3.5 py-2 rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
-                    >
-                      Lihat Semua Hari
-                    </button>
-                  )}
-                </div>
+                {selectedDay ? (
+                  <button
+                    onClick={() => setSelectedDay(null)}
+                    className="inline-flex items-center space-x-1 bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-semibold px-2.5 py-1 rounded-full border border-sky-200/70 transition-colors cursor-pointer flex-shrink-0"
+                    title="Reset filter dan tampilkan semua jadwal"
+                  >
+                    <span>Filter: {selectedDay}</span>
+                    <X className="w-3 h-3 text-sky-500 ml-1" />
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-slate-400 font-medium flex-shrink-0">
+                    Semua Jadwal
+                  </span>
+                )}
               </div>
-            ) : (
-              filteredSessions.map((session) => (
+
+              {filteredSessions.map((session) => (
                 <CoachSessionCard
                   key={session.id}
                   item={session}
@@ -2125,9 +2166,9 @@ export default function TeacherSchedulePage() {
                   onViewAttendance={(item) => router.push(`/pelatih/absensi?session_id=${encodeURIComponent(item.id)}&view=true`)}
                   onShowQr={handleShowQr}
                 />
-              ))
-            )}
-          </div>
+              ))}
+            </>
+          )}
         </div>
       )}
 
@@ -2256,6 +2297,12 @@ export default function TeacherSchedulePage() {
                       type="button"
                       onClick={() => {
                         setSelectedSquadId(squad.id);
+                        if (squad.ageClassId) {
+                          setSelectedAgeClassId(squad.ageClassId);
+                        }
+                        if (squad.ku && squad.ku !== "-") {
+                          setKuFilter(squad.ku);
+                        }
                         setIsSquadModalOpen(false);
                         toast.success(`Jadwal beralih ke ${squad.ku} (${squad.teamName})`);
                       }}

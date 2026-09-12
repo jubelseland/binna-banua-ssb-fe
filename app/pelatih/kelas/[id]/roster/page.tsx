@@ -16,190 +16,341 @@ import {
   formatKelompokUsia,
   useCoachSquadDetail,
   useCoachSquadStudents,
-  useStaffOrCoachProfile,
+  useCoachSquads,
+  useCoachProfile,
+  useCoachSessions,
 } from "@/lib/api/coach/use-coach";
+import {
+  useEmployeeSquadDetail,
+  useEmployeeSquadStudents,
+  useEmployeeSquads,
+  useEmployeeSessionFilters,
+  useEmployeeSessions,
+} from "@/lib/api/employee/use-employee";
+import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
+import { getApiStudents } from "@/lib/api/coach/coach-attendance.utils";
 import type { TeamPlayer } from "@/lib/api/teams/teams.schemas";
 import { useSectionBack } from "@/lib/nav/use-section-back";
+import { usePwaUserStore } from "@/store/pwa-user-store";
 
-interface PresetPlayer {
-  id: string;
-  name: string;
-  number: number;
-  position: string;
-  is_captain?: boolean;
-  photo_url?: string | null;
+function isUuid(val?: string | null): boolean {
+  if (!val || typeof val !== "string") return false;
+  const trimmed = val.trim();
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) return true;
+  if (/^[0-9a-f]{32}$/i.test(trimmed)) return true;
+  if (/^[0-9A-HJKMNP-TV-Z]{26}$/i.test(trimmed)) return true;
+  return false;
 }
 
-// Data Skuad & Kelas bawaan (selaras dengan halaman /pelatih/kelas)
-const PRESET_CLASSES: Record<
-  string,
-  {
-    title: string;
-    ku: string;
-    ageRange: string;
-    headCoach: string;
-    assistantCoach: string;
-    schedule: string;
-    players: PresetPlayer[];
+function extractPersonName(val: any): string | null {
+  if (!val) return null;
+  if (typeof val === "string") {
+    const t = val.trim();
+    if (t && t !== "null" && t !== "undefined" && !isUuid(t)) {
+      return t;
+    }
+    return null;
   }
-> = {
-  "ku-7": {
-    title: "Kelas KU-7 (Foundation)",
-    ku: "KU-7",
-    ageRange: "Usia 6 - 7 Tahun (Grassroot Foundation)",
-    headCoach: "Bima Sakti",
-    assistantCoach: "Paul Labile Pogba",
-    schedule: "Senin & Rabu • 15:30 WITA",
-    players: [
-      { id: "p-01", name: "Muhammad Al-Fatih", number: 10, position: "Striker", is_captain: true },
-      { id: "p-02", name: "Kenzo Pratama", number: 7, position: "Sayap Kanan" },
-      { id: "p-03", name: "Raffa Ardiansyah", number: 1, position: "Kiper" },
-      { id: "p-04", name: "Zidane Putra Ramadhan", number: 8, position: "Gelandang Tengah" },
-      { id: "p-05", name: "Gibran Maulana", number: 4, position: "Bek Tengah" },
-      { id: "p-06", name: "Arka Danendra", number: 6, position: "Gelandang Bertahan" },
-      { id: "p-07", name: "Elvano Putra", number: 11, position: "Sayap Kiri" },
-      { id: "p-08", name: "Malik Ibrahim", number: 2, position: "Bek Kanan" },
-      { id: "p-09", name: "Fatih Al-Ghifari", number: 3, position: "Bek Kiri" },
-      { id: "p-10", name: "Bintang Nusantara", number: 9, position: "Striker" },
-      { id: "p-11", name: "Alvaro Rayyan", number: 5, position: "Bek Tengah" },
-      { id: "p-12", name: "Daffa Ibnu", number: 12, position: "Gelandang" },
-      { id: "p-13", name: "Azka Virendra", number: 14, position: "Bek" },
-      { id: "p-14", name: "Rayhan Syahputra", number: 20, position: "Kiper Cadangan" },
-      { id: "p-15", name: "Kenzie Alvaro", number: 17, position: "Penyerang" },
-      { id: "p-16", name: "Naufal Atharizz", number: 18, position: "Gelandang" },
-      { id: "p-17", name: "Faizan Malik", number: 19, position: "Sayap Kiri" },
-      { id: "p-18", name: "Bryan Kevin", number: 21, position: "Bek" },
-      { id: "p-19", name: "Athariz Calief", number: 22, position: "Gelandang" },
-      { id: "p-20", name: "Ilyas Al-Baqir", number: 23, position: "Striker" },
-      { id: "p-21", name: "Arkhan Kaka Jr.", number: 24, position: "Sayap Kanan" },
-      { id: "p-22", name: "Reyhan Satria", number: 25, position: "Bek Kiri" },
-    ],
-  },
-  "ku-10": {
-    title: "Kelas KU-10 (Development)",
-    ku: "KU-10",
-    ageRange: "Usia 8 - 10 Tahun (Skill & Technique)",
-    headCoach: "Indra Sjafri",
-    assistantCoach: "Nova Arianto",
-    schedule: "Selasa & Jumat • 15:30 WITA",
-    players: [
-      { id: "p-101", name: "Andik Vermansyah", number: 10, position: "Striker", is_captain: true },
-      { id: "p-102", name: "Bima Sakti Jr.", number: 8, position: "Gelandang" },
-      { id: "p-103", name: "Kurniawan Dwi", number: 9, position: "Striker" },
-      { id: "p-104", name: "Ponaryo Pratama", number: 11, position: "Gelandang" },
-      { id: "p-105", name: "Charis Yulianto", number: 4, position: "Bek Tengah" },
-      { id: "p-106", name: "Markus Horison Jr.", number: 1, position: "Kiper" },
-      { id: "p-107", name: "Savion Predovic", number: 7, position: "Sayap Kanan" },
-      { id: "p-108", name: "Rizky Ridho Jr.", number: 5, position: "Bek Tengah" },
-      { id: "p-109", name: "Pratama Arhan Jr.", number: 12, position: "Bek Kiri" },
-      { id: "p-110", name: "Marselino Ferdinan Jr.", number: 6, position: "Gelandang" },
-    ],
-  },
-  "ku-12": {
-    title: "Kelas KU-12 & KU-13 (Tactical)",
-    ku: "KU-12",
-    ageRange: "Usia 11 - 13 Tahun (Tactical & Squad)",
-    headCoach: "Coach Shin Tae-yong",
-    assistantCoach: "Choi Ju-young",
-    schedule: "Senin, Rabu & Jumat • 07:00 WITA",
-    players: [
-      { id: "p-201", name: "Asnawi Mangkualam", number: 14, position: "Bek Kanan", is_captain: true },
-      { id: "p-202", name: "Witan Sulaeman", number: 8, position: "Sayap Kanan" },
-      { id: "p-203", name: "Egy Maulana Vikri", number: 10, position: "Sayap Kiri" },
-      { id: "p-204", name: "Ernando Ari", number: 1, position: "Kiper" },
-      { id: "p-205", name: "Justin Hubner", number: 23, position: "Bek Tengah" },
-      { id: "p-206", name: "Ivar Jenner", number: 6, position: "Gelandang Bertahan" },
-      { id: "p-207", name: "Rafael Struick", number: 9, position: "Striker" },
-      { id: "p-208", name: "Thom Haye", number: 19, position: "Gelandang Pengatur" },
-    ],
-  },
-};
+  if (typeof val === "object") {
+    return (
+      extractPersonName(val.full_name) ||
+      extractPersonName(val.name) ||
+      extractPersonName(val.coach_name) ||
+      extractPersonName(val.nama) ||
+      extractPersonName(val.nama_lengkap) ||
+      extractPersonName(val.display_name) ||
+      extractPersonName(val.user?.full_name) ||
+      extractPersonName(val.user?.name) ||
+      extractPersonName(val.profile?.full_name) ||
+      extractPersonName(val.profile?.name) ||
+      extractPersonName(val.coach_profile?.full_name) ||
+      extractPersonName(val.coach_profile?.name) ||
+      extractPersonName(val.employee?.full_name) ||
+      extractPersonName(val.employee?.name) ||
+      extractPersonName(val.coach?.name) ||
+      extractPersonName(val.head_coach?.name) ||
+      null
+    );
+  }
+  return null;
+}
 
 export default function CoachClassRosterPage() {
   const params = useParams();
   const { goBack } = useSectionBack();
   const { t } = useTranslation();
 
-  const rawId = typeof params?.id === "string" ? params.id : Array.isArray(params?.id) ? params.id[0] : "ku-7";
-  const normalizedId = rawId.toLowerCase().trim();
+  const user = usePwaUserStore((state) => state.user);
+  const isEmployee =
+    user?.active_actor === "employee" ||
+    (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
 
+  const rawId = typeof params?.id === "string" ? params.id : Array.isArray(params?.id) ? params.id[0] : "";
 
+  // 1. Ambil daftar skuad umum & filter
+  const { data: rawEmployeeSquads, isLoading: isEmpSquadsLoading } = useEmployeeSquads(undefined, { enabled: isEmployee });
+  const { data: rawCoachSquads, isLoading: isCoachSquadsLoading } = useCoachSquads({ enabled: !isEmployee });
+  const { data: rawEmpFilters } = useEmployeeSessionFilters(undefined, { enabled: isEmployee });
+  const { data: coachProfile } = useCoachProfile();
+  const { data: rawEmpSessions } = useEmployeeSessions(undefined, { enabled: isEmployee });
+  const { data: rawCoachSessions } = useCoachSessions(undefined, { enabled: !isEmployee });
+  const { data: rawSchedules } = useCoachSchedules();
 
-  // 1. GET {{baseUrl}}{{apiBasePath}}/pwa/coach/squads/{{squadId}}
-  const { data: squadDetail } = useCoachSquadDetail(rawId);
+  // Cari skuad dari list
+  const matchingSquad = useMemo(() => {
+    const pool = [
+      ...(Array.isArray(rawEmployeeSquads) ? rawEmployeeSquads : []),
+      ...(Array.isArray(rawEmployeeSquads?.data) ? rawEmployeeSquads.data : []),
+      ...(Array.isArray(rawCoachSquads) ? rawCoachSquads : []),
+      ...(Array.isArray(rawCoachSquads?.data) ? rawCoachSquads.data : []),
+      ...(Array.isArray(rawEmpFilters?.squads) ? rawEmpFilters.squads : []),
+    ];
+    return (
+      pool.find((s: any, idx: number) =>
+        String(s.id) === String(rawId) ||
+        String(s.squad_id) === String(rawId) ||
+        String(idx + 1) === String(rawId)
+      ) || null
+    );
+  }, [rawEmployeeSquads, rawCoachSquads, rawEmpFilters, rawId]);
 
-  // 2. GET {{baseUrl}}{{apiBasePath}}/pwa/coach/squads/{{squadId}}/students
-  const { data: squadStudents, isLoading: isStudentsLoading } = useCoachSquadStudents(rawId);
+  const realSquadId = matchingSquad?.id || matchingSquad?.squad_id || rawId;
 
-  const { data: coachProfile } = useStaffOrCoachProfile();
-  const coachName = coachProfile?.full_name || coachProfile?.name || "Pelatih";
+  // 2. Ambil data detail Skuad dari API Employee atau Coach
+  const { data: rawEmpSquadDetail, isLoading: isEmpDetailLoading } = useEmployeeSquadDetail(realSquadId, {
+    enabled: isEmployee && Boolean(realSquadId),
+  });
+  const { data: rawCoachSquadDetail, isLoading: isCoachDetailLoading } = useCoachSquadDetail(realSquadId, {
+    enabled: !isEmployee && Boolean(realSquadId),
+  });
+  const squadDetail = isEmployee ? rawEmpSquadDetail : rawCoachSquadDetail;
 
-  // Preset fallback
-  const preset = PRESET_CLASSES[normalizedId] || {
-    title: `Kelas ${rawId.toUpperCase()}`,
-    ku: rawId.toUpperCase(),
-    ageRange: "Kelompok Usia SSB",
-    headCoach: "Pelatih Skuad",
-    assistantCoach: "Asisten Pelatih",
-    schedule: "Jadwal Latihan Reguler",
-    players: PRESET_CLASSES["ku-7"].players,
-  };
+  // 3. Ambil data siswa/pemain skuad murni dari API
+  const { data: rawEmpStudents, isLoading: isEmpStudentsLoading } = useEmployeeSquadStudents(realSquadId, {
+    enabled: isEmployee && Boolean(realSquadId),
+  });
+  const { data: rawCoachStudents, isLoading: isCoachStudentsLoading } = useCoachSquadStudents(realSquadId, {
+    enabled: !isEmployee && Boolean(realSquadId),
+  });
+  const squadStudents = isEmployee ? rawEmpStudents : rawCoachStudents;
+  const isStudentsLoading = isEmployee ? (isEmpStudentsLoading || isEmpSquadsLoading) : (isCoachStudentsLoading || isCoachSquadsLoading);
 
-  // Format penamaan kelompok usia tanpa huruf K (misal U-7)
-  const rawKu =
-    squadDetail?.age_group ||
-    squadDetail?.age_class ||
-    squadDetail?.code ||
-    preset.ku;
-  const ageClassFormatted = formatKelompokUsia(rawKu);
+  // Map kelompok usia
+  const ageClassMap = useMemo(() => {
+    const map = new Map<string, string>();
+    const rawAgeClasses =
+      rawEmpFilters?.age_classes ||
+      rawEmpFilters?.data?.age_classes ||
+      rawEmpFilters?.ageClasses ||
+      [];
 
-  const squadTitle = squadDetail?.name || preset.title;
-  const headCoach =
-    squadDetail?.head_coach?.name ||
-    squadDetail?.coach?.name ||
-    preset.headCoach ||
-    coachName;
-  const schedule = squadDetail?.schedule || preset.schedule;
-
-  // Kombinasikan data live API jika ada, atau gunakan preset lokal
-  const players: TeamPlayer[] = useMemo(() => {
-    if (Array.isArray(squadStudents) && squadStudents.length > 0) {
-      return squadStudents.map((item: any, idx: number) => ({
-        id: String(item.id || item.student?.id || `stu-${idx}`),
-        student_id: item.student_id || item.student?.id,
-        name: item.name || item.student?.name || `Pemain ${idx + 1}`,
-        position:
-          item.position ||
-          item.posisi ||
-          (idx === 0
-            ? "Kiper"
-            : idx % 3 === 0
-            ? "Bek"
-            : idx % 2 === 0
-            ? "Gelandang"
-            : "Striker"),
-        number: item.jersey_number || item.number || idx + 1,
-        is_captain: Boolean(item.is_captain || idx === 0),
-        photo_url:
-          item.photo_path ||
-          item.photo_url ||
-          item.student?.photo_path ||
-          item.student?.photo_url ||
-          null,
-        is_me: false,
-      }));
+    if (Array.isArray(rawAgeClasses)) {
+      rawAgeClasses.forEach((ac: any) => {
+        const id = String(ac.id || ac.age_class_id || "").trim();
+        const name = ac.name || ac.title || ac.code || "";
+        if (id && name) {
+          map.set(id, name);
+        }
+      });
     }
-    return preset.players.map((p) => ({
-      id: p.id,
-      student_id: p.id,
-      name: p.name,
-      position: p.position,
-      number: p.number,
-      is_captain: Boolean(p.is_captain),
-      is_me: false,
-      photo_url: p.photo_url ?? null,
-    }));
-  }, [squadStudents, preset]);
+    return map;
+  }, [rawEmpFilters]);
+
+  // Map ID pelatih ke nama pelatih
+  const coachMap = useMemo(() => {
+    const map = new Map<string, string>();
+
+    const activeCoachProfile = coachProfile as any;
+    if (activeCoachProfile?.id) {
+      const pName = activeCoachProfile.full_name || activeCoachProfile.name;
+      if (pName && !isUuid(pName)) map.set(String(activeCoachProfile.id), pName.trim());
+    }
+    if (activeCoachProfile?.coach_profile_id) {
+      const pName = activeCoachProfile.full_name || activeCoachProfile.name;
+      if (pName && !isUuid(pName)) map.set(String(activeCoachProfile.coach_profile_id), pName.trim());
+    }
+
+    const filterCoaches =
+      rawEmpFilters?.coaches ||
+      rawEmpFilters?.data?.coaches ||
+      rawEmpFilters?.coach_profiles ||
+      rawEmpFilters?.employees ||
+      rawEmpFilters?.data?.employees;
+
+    if (Array.isArray(filterCoaches)) {
+      filterCoaches.forEach((c: any) => {
+        const cName =
+          c?.full_name ||
+          c?.name ||
+          c?.coach_name ||
+          c?.employee?.full_name ||
+          c?.employee?.name ||
+          c?.user?.name;
+        if (cName && typeof cName === "string" && !isUuid(cName)) {
+          if (c.id) map.set(String(c.id), cName.trim());
+          if (c.coach_profile_id) map.set(String(c.coach_profile_id), cName.trim());
+          if (c.coach_id) map.set(String(c.coach_id), cName.trim());
+        }
+      });
+    }
+
+    return map;
+  }, [coachProfile, rawEmpFilters]);
+
+  // Format penamaan kelompok usia
+  const squadMerged = squadDetail || matchingSquad;
+  const rawAgeClassId = String(
+    squadMerged?.age_class_id ||
+    squadMerged?.ageClassId ||
+    squadMerged?.age_class?.id ||
+    ""
+  ).trim();
+
+  const mappedAgeName = rawAgeClassId ? ageClassMap.get(rawAgeClassId) : "";
+
+  const rawKu =
+    squadMerged?.age_class?.name ||
+    squadMerged?.age_class?.title ||
+    squadMerged?.ageClass?.name ||
+    squadMerged?.ageClass?.title ||
+    squadMerged?.age_class_name ||
+    squadMerged?.ageClassName ||
+    mappedAgeName ||
+    (typeof squadMerged?.age_class === "string" && !squadMerged.age_class.startsWith("01")
+      ? squadMerged.age_class
+      : "") ||
+    squadMerged?.age_group ||
+    squadMerged?.ku ||
+    "";
+
+  const ageClassFormatted = rawKu ? formatKelompokUsia(rawKu) : "Kelompok Usia SSB";
+  const squadTitle = squadMerged?.name || squadMerged?.title || squadMerged?.squad_name || `Skuad #${rawId}`;
+
+  // Ekstrak nama pelatih dari skuad murni API
+  const headCoach = useMemo(() => {
+    // 1. Direct coach
+    const directCoach =
+      extractPersonName(squadMerged?.head_coach) ||
+      extractPersonName(squadMerged?.coach) ||
+      extractPersonName(squadMerged?.coach_name) ||
+      extractPersonName(squadMerged?.instructor) ||
+      extractPersonName(squadMerged?.trainer) ||
+      extractPersonName(squadMerged?.pelatih);
+
+    if (directCoach && !isUuid(directCoach)) return directCoach;
+
+    // 2. Coaches array
+    if (Array.isArray(squadMerged?.coaches) && squadMerged.coaches.length > 0) {
+      const c = extractPersonName(squadMerged.coaches[0]);
+      if (c && !isUuid(c)) return c;
+    }
+
+    // 3. Staffs array
+    if (Array.isArray(squadMerged?.staffs) && squadMerged.staffs.length > 0) {
+      const s = extractPersonName(squadMerged.staffs[0]);
+      if (s && !isUuid(s)) return s;
+    }
+
+    // 4. coachMap by ID
+    const targetCoachId = squadMerged?.coach_profile_id ?? squadMerged?.coach_id ?? squadMerged?.employee_id;
+    if (targetCoachId && coachMap.has(String(targetCoachId))) {
+      const mapped = coachMap.get(String(targetCoachId));
+      if (mapped && !isUuid(mapped)) return mapped;
+    }
+
+    // 5. From sessions
+    const allSessions = [
+      ...(Array.isArray(rawEmpSessions) ? rawEmpSessions : []),
+      ...(Array.isArray(rawEmpSessions?.data) ? rawEmpSessions.data : []),
+      ...(Array.isArray(rawCoachSessions) ? rawCoachSessions : []),
+      ...(Array.isArray(rawCoachSessions?.data) ? rawCoachSessions.data : []),
+      ...(Array.isArray(rawSchedules) ? rawSchedules : []),
+      ...(Array.isArray(rawSchedules?.data) ? rawSchedules.data : []),
+    ];
+
+    const matchSess = allSessions.find(
+      (s: any) => String(s.squad_id || s.squad?.id || s.batch_id) === String(realSquadId)
+    );
+
+    if (matchSess) {
+      const sessCoach =
+        extractPersonName(matchSess.coach) ||
+        extractPersonName(matchSess.coach_profile) ||
+        extractPersonName(matchSess.head_coach) ||
+        extractPersonName(matchSess.coach_name);
+      if (sessCoach && !isUuid(sessCoach)) return sessCoach;
+    }
+
+    return "Belum ditentukan";
+  }, [squadMerged, coachMap, rawEmpSessions, rawCoachSessions, rawSchedules, realSquadId]);
+
+  const schedule =
+    squadMerged?.schedule ||
+    squadMerged?.training_days ||
+    squadMerged?.training_schedule ||
+    "Sesuai Jadwal Latihan";
+
+  // Data pemain murni dari response API (tanpa dummy)
+  const players: TeamPlayer[] = useMemo(() => {
+    const studentMap = new Map<string, TeamPlayer>();
+
+    // Ambil dari seluruh sumber API terverifikasi
+    const apiSources = [
+      ...getApiStudents(squadStudents),
+      ...getApiStudents(squadDetail),
+      ...getApiStudents(matchingSquad),
+      ...getApiStudents(matchingSquad?.students),
+      ...getApiStudents(squadMerged?.students),
+      ...getApiStudents(squadMerged?.players),
+      ...getApiStudents(squadMerged?.members),
+    ];
+
+    apiSources.forEach((std, idx) => {
+      if (std?.id && !studentMap.has(std.id)) {
+        studentMap.set(std.id, {
+          id: std.id,
+          student_id: std.id,
+          name: std.name,
+          position: std.position || "-",
+          number: std.jerseyNumber,
+          is_captain: idx === 0,
+          is_me: false,
+          photo_url: null,
+        });
+      }
+    });
+
+    // Jika array squadStudents asli berisi data objek
+    if (studentMap.size === 0 && Array.isArray(squadStudents) && squadStudents.length > 0) {
+      squadStudents.forEach((item: any, idx: number) => {
+        const studentObj = item.student || item.student_profile || item.user || item.player || item;
+        const studentId = String(item.student_id || studentObj.id || item.id || `stu-${idx}`);
+        const studentName =
+          studentObj.full_name ||
+          studentObj.name ||
+          studentObj.nama ||
+          studentObj.nama_lengkap ||
+          item.name ||
+          item.student_name ||
+          `Pemain #${idx + 1}`;
+
+        if (!studentMap.has(studentId)) {
+          studentMap.set(studentId, {
+            id: studentId,
+            student_id: studentId,
+            name: studentName,
+            position: item.position || studentObj.position || "-",
+            number: Number(item.jersey_number || studentObj.jersey_number || item.number || 0) || undefined,
+            is_captain: Boolean(item.is_captain || studentObj.is_captain),
+            is_me: false,
+            photo_url: studentObj.photo_path || studentObj.photo_url || item.photo_path || null,
+          });
+        }
+      });
+    }
+
+    return Array.from(studentMap.values());
+  }, [squadStudents, squadDetail, matchingSquad, squadMerged]);
 
   return (
     <div className="flex flex-col w-full min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
@@ -224,11 +375,10 @@ export default function CoachClassRosterPage() {
         </div>
       </div>
 
-      {/* 2. BODY CONTENT (PERSIS LIST TIM & TRAINING DASHBOARD SISWA) */}
+      {/* 2. BODY CONTENT */}
       <div className="p-4 sm:p-5 max-w-lg mx-auto w-full space-y-5">
-        {/* HERO BANNER TIM (Persis Banner Gold/Amber di Halaman Siswa Tim) */}
+        {/* HERO BANNER TIM */}
         <div className="rounded-3xl p-5 text-white bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-600 shadow-lg shadow-amber-500/20 relative overflow-hidden">
-          {/* Background Ambient Glow */}
           <div className="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none" />
 
           <div className="flex items-center gap-4 relative z-10">
@@ -259,7 +409,7 @@ export default function CoachClassRosterPage() {
           </div>
         </div>
 
-        {/* 3. DAFTAR PEMAIN (TEAM PLAYER CARDS) */}
+        {/* 3. DAFTAR PEMAIN (MURNI DATA API) */}
         <div className="space-y-3">
           <div className="flex justify-between items-center px-1">
             <span className="text-xs font-black text-slate-800 tracking-tight">
@@ -272,16 +422,16 @@ export default function CoachClassRosterPage() {
 
           {isStudentsLoading ? (
             <div className="space-y-3">
-              {Array.from({ length: 5 }).map((_, i) => (
+              {Array.from({ length: 4 }).map((_, i) => (
                 <div key={i} className="h-16 bg-white rounded-2xl border border-slate-100 animate-pulse" />
               ))}
             </div>
           ) : players.length === 0 ? (
             <div className="bg-white rounded-3xl p-8 text-center border border-slate-100 text-slate-400 shadow-xs">
               <Users className="w-10 h-10 mx-auto mb-2 text-slate-300" />
-              <p className="text-xs font-bold text-slate-700">Pemain Tidak Ditemukan</p>
+              <p className="text-xs font-bold text-slate-700">Belum Ada Pemain Terdaftar</p>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Belum ada pemain yang terdaftar dalam kelas ini.
+                Daftar pemain akan muncul di sini setelah siswa ditambahkan ke skuad ini di sistem.
               </p>
             </div>
           ) : (

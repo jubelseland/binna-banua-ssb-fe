@@ -11,7 +11,7 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
   const { requireAuth = true, sameOrigin = false, ...customOptions } = options;
   const headers = new Headers(customOptions.headers);
 
-  // Selalu set Content-Type JSON jika belum ada
+  // Selalu set Content-Type JSON jika belum ada dan bukan FormData
   if (!headers.has("Content-Type") && !(customOptions.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
@@ -35,7 +35,19 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
   }
 
   const baseUrl = getApiBaseUrl();
-  const normalizedEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  let normalizedEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+
+  // Pastikan selalu menggunakan prefix /api/v1 untuk semua request ke backend
+  if (!sameOrigin) {
+    if (!normalizedEndpoint.startsWith("/api/v1")) {
+      if (normalizedEndpoint.startsWith("/api/")) {
+        normalizedEndpoint = normalizedEndpoint.replace(/^\/api/, "/api/v1");
+      } else {
+        normalizedEndpoint = `/api/v1${normalizedEndpoint}`;
+      }
+    }
+  }
+
   const url = sameOrigin ? normalizedEndpoint : `${baseUrl}${normalizedEndpoint}`;
 
   const response = await fetch(url, {
@@ -56,29 +68,32 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
 
   // Jika gagal, tangkap pesan error
   let errorMessage = "Terjadi kesalahan pada server.";
-  let errorData: any = null;
+  const statusCode = response.status;
   try {
-    errorData = await response.json();
-    
-    const rawErrors = errorData.errors || errorData.data?.errors || (typeof errorData.data === 'object' ? errorData.data : null);
-    if (rawErrors && typeof rawErrors === 'object') {
-      const allMsgs: string[] = [];
-      Object.entries(rawErrors).forEach(([field, val]) => {
-        if (Array.isArray(val)) {
-          allMsgs.push(`${field}: ${val.join(", ")}`);
-        } else if (typeof val === 'string') {
-          allMsgs.push(`${field}: ${val}`);
+    const errorData = await response.json();
+    if (errorData) {
+      const rawErrors = errorData.errors || errorData.data?.errors;
+      if (rawErrors && typeof rawErrors === "object") {
+        const msgs: string[] = [];
+        Object.entries(rawErrors).forEach(([field, val]) => {
+          if (Array.isArray(val)) {
+            msgs.push(`${val.join(", ")}`);
+          } else if (typeof val === "string") {
+            msgs.push(val);
+          }
+        });
+        if (msgs.length > 0) {
+          errorMessage = msgs.join(". ");
+        } else if (errorData.message) {
+          errorMessage = String(errorData.message);
         }
-      });
-      if (allMsgs.length > 0) {
-        errorMessage = allMsgs.join(" | ");
       } else if (errorData.message) {
-        errorMessage = errorData.message;
+        errorMessage = String(errorData.message);
+      } else if (errorData.error) {
+        errorMessage = String(errorData.error);
       }
-    } else if (errorData.message) {
-      errorMessage = errorData.message;
     }
-  } catch (e) {
+  } catch {
     errorMessage = response.statusText || errorMessage;
   }
 
@@ -86,11 +101,9 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
   if (response.status === 401) {
     tokenStore.clear();
     usePwaUserStore.getState().clearSession();
-    // Opsional: force redirect to login jika di client side, tapi cukup clear session dulu.
   }
 
   const apiError: any = new Error(errorMessage);
-  apiError.status = response.status;
-  apiError.data = errorData;
+  apiError.status = statusCode;
   throw apiError;
 }

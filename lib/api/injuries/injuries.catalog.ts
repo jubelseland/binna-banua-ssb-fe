@@ -60,7 +60,7 @@ export const INJURY_SEVERITY_STYLES: Record<InjurySeverity, string> = {
 
 export const INJURY_STATUS_STYLES: Record<InjuryStatus, string> = {
   pending: "bg-amber-50 text-amber-800 border-amber-200/60",
-  reviewed: "bg-sky-50 text-sky-800 border-sky-200/60",
+  reviewed: "bg-emerald-50 text-emerald-800 border-emerald-200/60",
   recovering: "bg-orange-50 text-orange-800 border-orange-200/60",
   recovered: "bg-emerald-50 text-emerald-800 border-emerald-200/60",
   rejected: "bg-rose-50 text-rose-800 border-rose-200/60",

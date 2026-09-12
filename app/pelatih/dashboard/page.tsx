@@ -12,6 +12,7 @@ import {
   useStaffOrCoachProfile,
   useCoachStudentLeaves,
 } from "@/lib/api/coach/use-coach";
+import { useCoachInjuries } from "@/lib/api/injuries/use-injuries";
 import { useNotificationUnreadCount } from "@/lib/api/notifications/use-notifications";
 import { useTranslation } from "@/store/i18n-store";
 import { DashboardHeader } from "@/components/features/coach/dashboard/dashboard-header";
@@ -65,10 +66,14 @@ export default function TeacherDashboardPage() {
   }, [rawSchedules]);
 
   const { data: rawStudentLeaves, isLoading: isStudentLeavesLoading } = useCoachStudentLeaves();
-  const studentLeaves = useMemo<DashboardLeave[]>(
-    () => unwrapRecords(rawStudentLeaves) as DashboardLeave[],
-    [rawStudentLeaves]
-  );
+  const studentLeaves = useMemo<DashboardLeave[]>(() => {
+    const list = unwrapRecords(rawStudentLeaves) as DashboardLeave[];
+    return [...list].sort((a, b) => {
+      const timeA = new Date(a.created_at || a.start_date || a.date || 0).getTime();
+      const timeB = new Date(b.created_at || b.start_date || b.date || 0).getTime();
+      return timeB - timeA;
+    });
+  }, [rawStudentLeaves]);
   const pendingLeavesCount = useMemo(
     () =>
       studentLeaves.filter((leave) => {
@@ -77,6 +82,16 @@ export default function TeacherDashboardPage() {
       }).length,
     [studentLeaves]
   );
+
+  const { data: rawCoachInjuries = [] } = useCoachInjuries();
+  const pendingInjuriesCount = useMemo(() => {
+    const list = Array.isArray(rawCoachInjuries)
+      ? rawCoachInjuries
+      : Array.isArray((rawCoachInjuries as any)?.data)
+      ? (rawCoachInjuries as any).data
+      : [];
+    return list.filter((r: any) => String(r.status || "").toLowerCase().trim() === "pending").length;
+  }, [rawCoachInjuries]);
 
   const closestDate = schedules[0]?.session_date;
   const scheduleTitle = closestDate === today
@@ -112,6 +127,7 @@ export default function TeacherDashboardPage() {
       <main className="px-5 -mt-5 relative z-20 space-y-6">
         <QuickActions
           pendingLeavesCount={pendingLeavesCount}
+          pendingInjuriesCount={pendingInjuriesCount}
           onOpenAttendance={() => router.push("/pelatih/absensi")}
           onOpenLeaves={() => router.push("/pelatih/izin")}
           onOpenMaterials={() => router.push("/pelatih/materi")}

@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronDown, Calendar, Sparkles } from "lucide-react";
+import { ChevronDown, Calendar } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 
 export interface CoachStaff {
@@ -14,7 +14,6 @@ export interface ClassGroup {
   ageRange: string;
   totalStudents: number;
   schedule: string;
-  isUserClass?: boolean;
   staffs: CoachStaff[];
 }
 
@@ -23,13 +22,10 @@ interface KelasCardProps {
   isOpen: boolean;
   onToggle: (id: string) => void;
   renderActions?: React.ReactNode;
-  userClassLabel?: string;
 }
 
-export function KelasCard({ item, isOpen, onToggle, renderActions, userClassLabel }: KelasCardProps) {
+export function KelasCard({ item, isOpen, onToggle, renderActions }: KelasCardProps) {
   const { t } = useTranslation();
-  
-  const finalUserClassLabel = userClassLabel || t("class_your_child");
 
   return (
     <div
@@ -47,28 +43,14 @@ export function KelasCard({ item, isOpen, onToggle, renderActions, userClassLabe
         }`}
       >
         <div className="flex items-center space-x-3.5 pr-2 min-w-0">
-          <div
-            className={`w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 transition-colors ${
-              item.isUserClass
-                ? "bg-amber-50 text-amber-600 border border-amber-200/80 font-bold"
-                : "bg-slate-100 text-slate-700 border border-slate-200/60"
-            }`}
-          >
-            {item.isUserClass ? "⭐" : "👥"}
+          <div className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 transition-colors bg-sky-50 text-sky-600 border border-sky-100 text-base font-bold">
+            👥
           </div>
 
           <div className="flex flex-col min-w-0">
-            <div className="flex items-center space-x-2 flex-wrap gap-y-1">
-              <span className="text-sm sm:text-base font-bold text-slate-800 truncate">
-                {item.title}
-              </span>
-              {item.isUserClass && (
-                <span className="bg-amber-50 text-amber-700 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-amber-200 flex items-center gap-1 flex-shrink-0">
-                  <Sparkles className="w-3 h-3 text-amber-500 fill-amber-500" />
-                  {finalUserClassLabel}
-                </span>
-              )}
-            </div>
+            <span className="text-sm sm:text-base font-bold text-slate-800 truncate">
+              {item.title}
+            </span>
             <span className="text-xs text-slate-500 font-medium mt-0.5 truncate">
               {item.ageRange}
             </span>

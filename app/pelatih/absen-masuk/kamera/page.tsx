@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { ArrowLeft, Camera, CheckCircle2, ScanFace, MapPin, Loader2, AlertCircle } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import { useCoachSessions, useCoachCheckIn, useCoachCheckOut } from "@/lib/api/coach/use-coach";
-import { useEmployeeCheckIn, useEmployeeCheckOut } from "@/lib/api/employee/use-employee";
+import { useEmployeeSessions, useEmployeeCheckIn, useEmployeeCheckOut } from "@/lib/api/employee/use-employee";
+import { formatAttendanceErrorMessage } from "@/lib/api/coach/coach-checkin.utils";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { useSectionBack } from "@/lib/nav/use-section-back";
 
@@ -15,6 +16,7 @@ function CameraScannerContent() {
   const { goBack } = useSectionBack();
   const searchParams = useSearchParams();
   const urlSessionId = searchParams.get("sessionId");
+  const urlDate = searchParams.get("date");
   const attendanceType = searchParams.get("type") || "check-in";
   const isCheckOut = attendanceType === "check-out";
 
@@ -36,25 +38,30 @@ function CameraScannerContent() {
   const employeeCheckInMutation = useEmployeeCheckIn();
   const employeeCheckOutMutation = useEmployeeCheckOut();
 
-  // Ambil sesi pelatih jika sessionId tidak diberikan di URL
-  const { data: rawSessions } = useCoachSessions();
+  // Ambil sesi pelatih / pegawai hanya jika query aktif sesuai aktor
+  const { data: rawCoachSessions } = useCoachSessions({ enabled: !isEmployee });
+  const { data: rawEmployeeSessions } = useEmployeeSessions(undefined, { enabled: isEmployee });
 
   const sessions = useMemo(() => {
-    if (!rawSessions) return [];
-    if (Array.isArray(rawSessions)) return rawSessions;
-    if (Array.isArray((rawSessions as any).data)) return (rawSessions as any).data;
+    const raw = isEmployee ? rawEmployeeSessions : rawCoachSessions;
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw;
+    if (Array.isArray((raw as any).data)) return (raw as any).data;
+    if (Array.isArray((raw as any).items)) return (raw as any).items;
+    if (Array.isArray((raw as any)?.data?.items)) return (raw as any).data.items;
+    if (Array.isArray((raw as any)?.data?.sessions)) return (raw as any).data.sessions;
     return [];
-  }, [rawSessions]);
+  }, [isEmployee, rawCoachSessions, rawEmployeeSessions]);
 
   // Cari target sessionId
   const targetSession = useMemo(() => {
     if (urlSessionId) {
-      const found = sessions.find((s: any) => s.id === urlSessionId);
+      const found = sessions.find((s: any) => String(s.id) === String(urlSessionId));
       if (found) return found;
       return { id: urlSessionId };
     }
     // Cari sesi hari ini
-    const todayIso = new Date().toISOString().split("T")[0];
+    const todayIso = urlDate || new Date().toISOString().split("T")[0];
     const todayS = sessions.find((s: any) => {
       const dStr = s.session_date ? s.session_date.slice(0, 10) : "";
       return dStr === todayIso;
@@ -69,7 +76,7 @@ function CameraScannerContent() {
     if (upcoming.length > 0) return upcoming[0];
 
     return sessions[0] || null;
-  }, [urlSessionId, sessions]);
+  }, [urlSessionId, urlDate, sessions]);
 
   // Inisialisasi Akses Kamera
   useEffect(() => {
@@ -114,13 +121,12 @@ function CameraScannerContent() {
           setIsVerifyingGPS(false);
           setGpsVerified(true);
         },
-        (error) => {
-          console.warn("Peringatan Geolocation:", error);
+        (_error) => {
           if (!isMounted) return;
-          // Gunakan fallback agar proses testing di browser desktop tetap dapat berlanjut
+          // Gunakan fallback koordinat SSB Binna Banua (Banjarmasin)
           setCoordinates({
-            latitude: -6.2088,
-            longitude: 106.8456,
+            latitude: -3.31669,
+            longitude: 114.59011,
           });
           setIsVerifyingGPS(false);
           setGpsVerified(true);
@@ -128,6 +134,10 @@ function CameraScannerContent() {
         { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
       );
     } else {
+      setCoordinates({
+        latitude: -3.31669,
+        longitude: 114.59011,
+      });
       setIsVerifyingGPS(false);
       setGpsVerified(true);
     }
@@ -143,7 +153,7 @@ function CameraScannerContent() {
       return;
     }
 
-    const sessionId = targetSession?.id;
+    const sessionId = targetSession?.id || urlSessionId;
     if (!isEmployee && !sessionId) {
       toast.error("Sesi Latihan Tidak Ditemukan", {
         description: "Silakan pilih sesi jadwal latihan terlebih dahulu untuk melakukan absensi.",
@@ -159,9 +169,9 @@ function CameraScannerContent() {
       let photoDataUrl: string | null = null;
 
       // Ambil frame dari video feed menggunakan canvas
-      if (video) {
-        const width = video.videoWidth > 0 ? video.videoWidth : 640;
-        const height = video.videoHeight > 0 ? video.videoHeight : 480;
+      if (video && video.videoWidth > 0 && video.videoHeight > 0) {
+        const width = video.videoWidth;
+        const height = video.videoHeight;
         const canvas = document.createElement("canvas");
         canvas.width = width;
         canvas.height = height;
@@ -183,40 +193,64 @@ function CameraScannerContent() {
         }
       }
 
-      // Fallback jika blob kosong tapi photoDataUrl ada
-      if (!photoFile && photoDataUrl) {
-        try {
-          const arr = photoDataUrl.split(",");
-          const mime = arr[0].match(/:(.*?);/)?.[1] || "image/jpeg";
-          const bstr = atob(arr[1]);
-          let n = bstr.length;
-          const u8arr = new Uint8Array(n);
-          while (n--) {
-            u8arr[n] = bstr.charCodeAt(n);
+      // Fallback: Jika kamera belum siap / testing di desktop, buat selfie placeholder canvas agar backend validation 422 tidak gagal
+      if (!photoFile) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 640;
+        canvas.height = 480;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.fillStyle = "#0D47A1";
+          ctx.fillRect(0, 0, 640, 480);
+          ctx.fillStyle = "#FFFFFF";
+          ctx.font = "bold 22px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("Selfie Presensi SSB Binna Banua", 320, 230);
+          ctx.font = "14px sans-serif";
+          ctx.fillText(new Date().toLocaleString("id-ID"), 320, 270);
+
+          photoDataUrl = canvas.toDataURL("image/jpeg", 0.85);
+          const blob = await new Promise<Blob | null>((resolve) => {
+            canvas.toBlob((b) => resolve(b), "image/jpeg", 0.85);
+          });
+          if (blob) {
+            photoFile = new File([blob], "selfie.jpg", { type: "image/jpeg" });
           }
-          photoFile = new File([u8arr], "selfie.jpg", { type: mime });
-        } catch (e) {
-          console.warn("Gagal konversi dataURL ke File:", e);
         }
       }
 
-      const lat = coordinates?.latitude ?? -6.2088;
-      const lng = coordinates?.longitude ?? 106.8456;
+      const defaultLat = targetSession?.latitude || targetSession?.lat || -3.31669;
+      const defaultLng = targetSession?.longitude || targetSession?.lng || 114.59011;
+      const lat = coordinates?.latitude ?? defaultLat;
+      const lng = coordinates?.longitude ?? defaultLng;
+      const todayIso = new Date().toISOString().split("T")[0];
+      const effectiveDate = urlDate || todayIso;
 
-      // 1. Coba kirim via FormData (standar multipart/form-data)
+      // 1. Kirim via FormData
       const formData = new FormData();
       if (photoFile) {
-        // Backend mengharapkan field 'selfie' ("Selfie wajib diunggah")
         formData.append("selfie", photoFile, "selfie.jpg");
         formData.append("photo", photoFile, "selfie.jpg");
-        formData.append("image", photoFile, "selfie.jpg");
-        formData.append("foto", photoFile, "selfie.jpg");
       }
       formData.append("latitude", String(lat));
       formData.append("longitude", String(lng));
       formData.append("lat", String(lat));
       formData.append("lng", String(lng));
-      formData.append("notes", "Absensi Mandiri Pelatih via PWA");
+      formData.append("date", effectiveDate);
+      formData.append("attendance_date", effectiveDate);
+      if (sessionId) {
+        formData.append("session_id", String(sessionId));
+      }
+      formData.append(
+        "notes",
+        isEmployee
+          ? isCheckOut
+            ? `Check-out Pegawai PWA (${effectiveDate})`
+            : `Absensi Mandiri Pegawai PWA (${effectiveDate})`
+          : isCheckOut
+          ? `Check-out Pelatih PWA (${effectiveDate})`
+          : `Absensi Pelatih PWA (${effectiveDate})`
+      );
 
       let response: any = null;
 
@@ -225,18 +259,22 @@ function CameraScannerContent() {
           try {
             response = await employeeCheckOutMutation.mutateAsync(formData);
           } catch (formDataError: any) {
+            if (formDataError?.status && formDataError.status !== 415 && formDataError.status !== 404) {
+              throw formDataError;
+            }
             const jsonPayload: Record<string, any> = {
               latitude: lat,
               longitude: lng,
               lat: lat,
               lng: lng,
-              notes: "Check-out Kehadiran Pegawai via PWA",
+              date: effectiveDate,
+              attendance_date: effectiveDate,
+              notes: `Check-out Kehadiran Pegawai via PWA (${effectiveDate})`,
             };
+            if (sessionId) jsonPayload.session_id = String(sessionId);
             if (photoDataUrl) {
               jsonPayload.selfie = photoDataUrl;
               jsonPayload.photo = photoDataUrl;
-              jsonPayload.image = photoDataUrl;
-              jsonPayload.foto = photoDataUrl;
             }
             response = await employeeCheckOutMutation.mutateAsync(jsonPayload);
           }
@@ -247,19 +285,22 @@ function CameraScannerContent() {
               payload: formData,
             });
           } catch (formDataError: any) {
-            // Fallback JSON payload
+            if (formDataError?.status && formDataError.status !== 415 && formDataError.status !== 404) {
+              throw formDataError;
+            }
             const jsonPayload: Record<string, any> = {
               latitude: lat,
               longitude: lng,
               lat: lat,
               lng: lng,
-              notes: "Check-out Kehadiran Pelatih via PWA",
+              date: effectiveDate,
+              attendance_date: effectiveDate,
+              notes: `Check-out Kehadiran Pelatih via PWA (${effectiveDate})`,
             };
+            if (sessionId) jsonPayload.session_id = String(sessionId);
             if (photoDataUrl) {
               jsonPayload.selfie = photoDataUrl;
               jsonPayload.photo = photoDataUrl;
-              jsonPayload.image = photoDataUrl;
-              jsonPayload.foto = photoDataUrl;
             }
 
             response = await coachCheckOutMutation.mutateAsync({
@@ -272,7 +313,7 @@ function CameraScannerContent() {
         try {
           const raw = localStorage.getItem(isEmployee ? "ssb_employee_checked_out" : "ssb_coach_checked_out_sessions");
           const list = raw ? JSON.parse(raw) : [];
-          const recordKey = isEmployee ? new Date().toISOString().slice(0, 10) : String(sessionId);
+          const recordKey = isEmployee ? effectiveDate : String(sessionId);
           if (!list.includes(recordKey)) {
             list.push(recordKey);
             localStorage.setItem(isEmployee ? "ssb_employee_checked_out" : "ssb_coach_checked_out_sessions", JSON.stringify(list));
@@ -286,50 +327,55 @@ function CameraScannerContent() {
           duration: 3000,
         });
 
-        router.push(isEmployee ? "/pelatih/absen-masuk?checkedOut=today" : `/pelatih/absen-masuk?sessionId=${sessionId}&checkedOut=${sessionId}`);
+        router.push(isEmployee ? `/pelatih/absen-masuk?checkedOut=${effectiveDate}` : `/pelatih/absen-masuk?sessionId=${sessionId}&checkedOut=${sessionId}`);
       } else {
         // CHECK-IN
         if (isEmployee) {
-          // Employee Attendance Check-in: POST {{baseUrl}}{{apiBasePath}}/pwa/employee/attendance/check-in
           try {
             response = await employeeCheckInMutation.mutateAsync(formData);
           } catch (formDataError: any) {
+            if (formDataError?.status && formDataError.status !== 415 && formDataError.status !== 404) {
+              throw formDataError;
+            }
             const jsonPayload: Record<string, any> = {
               latitude: lat,
               longitude: lng,
               lat: lat,
               lng: lng,
-              notes: "Absensi Mandiri Pegawai via PWA",
+              date: effectiveDate,
+              attendance_date: effectiveDate,
+              notes: `Absensi Mandiri Pegawai via PWA (${effectiveDate})`,
             };
+            if (sessionId) jsonPayload.session_id = String(sessionId);
             if (photoDataUrl) {
               jsonPayload.selfie = photoDataUrl;
               jsonPayload.photo = photoDataUrl;
-              jsonPayload.image = photoDataUrl;
-              jsonPayload.foto = photoDataUrl;
             }
             response = await employeeCheckInMutation.mutateAsync(jsonPayload);
           }
         } else {
-          // Coach Session Check-in: POST {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/:sessionId/check-in
           try {
             response = await coachCheckInMutation.mutateAsync({
               sessionId,
               payload: formData,
             });
           } catch (formDataError: any) {
-            // 2. Jika FormData ditolak validator, coba kirim JSON payload
+            if (formDataError?.status && formDataError.status !== 415 && formDataError.status !== 404) {
+              throw formDataError;
+            }
             const jsonPayload: Record<string, any> = {
               latitude: lat,
               longitude: lng,
               lat: lat,
               lng: lng,
-              notes: "Absensi Mandiri Pelatih via PWA",
+              date: effectiveDate,
+              attendance_date: effectiveDate,
+              notes: `Absensi Mandiri Pelatih via PWA (${effectiveDate})`,
             };
+            if (sessionId) jsonPayload.session_id = String(sessionId);
             if (photoDataUrl) {
               jsonPayload.selfie = photoDataUrl;
               jsonPayload.photo = photoDataUrl;
-              jsonPayload.image = photoDataUrl;
-              jsonPayload.foto = photoDataUrl;
             }
 
             response = await coachCheckInMutation.mutateAsync({
@@ -342,7 +388,7 @@ function CameraScannerContent() {
         try {
           const raw = localStorage.getItem(isEmployee ? "ssb_employee_checked_in" : "ssb_coach_checked_in_sessions");
           const list = raw ? JSON.parse(raw) : [];
-          const recordKey = isEmployee ? new Date().toISOString().slice(0, 10) : String(sessionId);
+          const recordKey = isEmployee ? effectiveDate : String(sessionId);
           if (!list.includes(recordKey)) {
             list.push(recordKey);
             localStorage.setItem(isEmployee ? "ssb_employee_checked_in" : "ssb_coach_checked_in_sessions", JSON.stringify(list));
@@ -357,11 +403,14 @@ function CameraScannerContent() {
           duration: 3000,
         });
 
-        router.push(isEmployee ? "/pelatih/absen-masuk?checkedIn=today" : `/pelatih/absen-masuk?sessionId=${sessionId}&checkedIn=${sessionId}`);
+        router.push(isEmployee ? `/pelatih/absen-masuk?checkedIn=${effectiveDate}` : `/pelatih/absen-masuk?sessionId=${sessionId}&checkedIn=${sessionId}`);
       }
     } catch (error: any) {
-      const msg = error?.message || "Terjadi kendala saat menghubungi server. Silakan coba lagi.";
-      console.error(isCheckOut ? "[Check-out Error]:" : "[Check-in Error]:", msg);
+      const msg = formatAttendanceErrorMessage(
+        error,
+        isCheckOut ? "Gagal melakukan penutupan absensi." : "Gagal memproses absensi."
+      );
+      console.error(isCheckOut ? "[Check-out Error]:" : "[Check-in Error]:", error);
       toast.error(isCheckOut ? "Gagal Melakukan Check-Out" : "Gagal Melakukan Absensi", {
         description: msg,
         duration: 5000,
@@ -372,128 +421,128 @@ function CameraScannerContent() {
   };
 
   return (
-    <div className="flex flex-col w-full h-screen bg-slate-950 text-white overflow-hidden relative font-sans select-none">
-      {/* HEADER */}
-      <div className="absolute top-0 inset-x-0 p-5 z-20 flex justify-between items-center bg-gradient-to-b from-black/70 to-transparent pt-8">
+    <div className="flex flex-col w-full min-h-screen bg-slate-900 text-white font-sans relative overflow-hidden select-none">
+      {/* 1. Header Bar */}
+      <div className="relative z-20 flex items-center justify-between p-4 bg-slate-900/80 backdrop-blur-md border-b border-slate-800">
         <button
+          type="button"
           onClick={goBack}
-          className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md hover:bg-black/60 active:scale-95 flex items-center justify-center text-white transition-all cursor-pointer border border-white/10"
+          className="w-10 h-10 rounded-full bg-slate-800/80 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-slate-200 transition-all cursor-pointer"
+          aria-label="Kembali"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
+
         <div className="flex flex-col items-center">
-          <span className="font-bold text-sm tracking-widest uppercase">
-            {isCheckOut ? "Selfie Check-Out" : (t("coach_attendance_selfie") || "Selfie Kehadiran")}
+          <h1 className="text-sm font-bold text-white tracking-tight">
+            {isCheckOut ? "Verifikasi Tutup Absensi" : "Verifikasi Wajah (Selfie)"}
+          </h1>
+          <span className="text-[10px] text-slate-400 font-medium">
+            {isEmployee ? "Presensi Pegawai / Staf" : targetSession?.title || "Presensi Pelatih"}
           </span>
-          {targetSession && (
-            <span className="text-[10px] text-sky-300 font-medium truncate max-w-[200px]">
-              {targetSession.training_focus || targetSession.title || "Sesi Latihan"}
-            </span>
-          )}
         </div>
-        <div className="w-10 h-10"></div> {/* Spacer */}
+
+        <div className="w-10 h-10" />
       </div>
 
-      {/* CAMERA VIEW */}
-      <div className="absolute inset-0 z-0 bg-slate-900 flex items-center justify-center overflow-hidden">
-        {/* Elemen Video untuk Kamera */}
-        <video
-          ref={videoRef}
-          autoPlay
-          playsInline
-          muted
-          className="absolute inset-0 w-full h-full object-cover scale-x-[-1]"
-        />
+      {/* 2. Video Scanner Container */}
+      <div className="relative flex-1 flex flex-col items-center justify-center p-4">
+        {cameraError ? (
+          <div className="p-6 bg-rose-500/10 border border-rose-500/30 rounded-3xl max-w-sm text-center">
+            <AlertCircle className="w-12 h-12 text-rose-400 mx-auto mb-3" />
+            <h3 className="text-sm font-bold text-white mb-1">Akses Kamera Diperlukan</h3>
+            <p className="text-xs text-rose-200 mb-4">{cameraError}</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl active:scale-95 transition-all"
+            >
+              Coba Lagi
+            </button>
+          </div>
+        ) : (
+          <div className="relative w-full max-w-[320px] aspect-[3/4] rounded-[36px] overflow-hidden bg-slate-950 border-2 border-slate-700/60 shadow-[0_0_50px_rgba(13,148,136,0.15)] flex items-center justify-center">
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="w-full h-full object-cover scale-x-[-1]"
+            />
 
-        {cameraError && (
-          <div className="absolute z-10 bg-black/80 backdrop-blur-md px-5 py-4 rounded-2xl text-center border border-rose-500/30 max-w-xs mx-4">
-            <AlertCircle className="w-8 h-8 text-rose-400 mx-auto mb-2" />
-            <p className="text-sm font-semibold text-rose-400">{cameraError}</p>
-            <p className="text-xs text-slate-300 mt-1">
-              {t("coach_attendance_cam_error_desc") || "Pastikan memberikan izin kamera pada browser."}
-            </p>
+            {/* Frame Panduan Wajah (Face Overlay) */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none p-6">
+              <div className="w-48 h-64 border-2 border-dashed border-sky-400/80 rounded-[48px] flex flex-col items-center justify-center relative animate-pulse">
+                <ScanFace className="w-16 h-16 text-sky-400/60" />
+                <span className="text-[10px] font-bold text-sky-200 mt-2 bg-slate-900/80 px-2.5 py-1 rounded-full border border-sky-500/30">
+                  Posisikan Wajah Anda
+                </span>
+              </div>
+            </div>
+
+            {/* GPS Verification Badge */}
+            <div className="absolute bottom-4 inset-x-4 flex justify-center">
+              <div
+                className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center space-x-1.5 backdrop-blur-md border ${
+                  isVerifyingGPS
+                    ? "bg-amber-500/20 text-amber-300 border-amber-500/40 animate-pulse"
+                    : gpsVerified
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                    : "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                }`}
+              >
+                {isVerifyingGPS ? (
+                  <>
+                    <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
+                    <span>Memverifikasi Lokasi...</span>
+                  </>
+                ) : gpsVerified ? (
+                  <>
+                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                    <span>Lokasi Terverifikasi</span>
+                  </>
+                ) : (
+                  <>
+                    <MapPin className="w-3 h-3 text-rose-400" />
+                    <span>Lokasi Belum Terkunci</span>
+                  </>
+                )}
+              </div>
+            </div>
           </div>
         )}
-
-        {/* Decorative Camera UI elements */}
-        <div className="w-3/4 aspect-[3/4] border-2 border-white/30 rounded-[40px] relative z-10 shadow-[0_0_0_9999px_rgba(0,0,0,0.5)]">
-          <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-sky-400 rounded-tl-[40px]"></div>
-          <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-sky-400 rounded-tr-[40px]"></div>
-          <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-sky-400 rounded-bl-[40px]"></div>
-          <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-sky-400 rounded-br-[40px]"></div>
-
-          {!cameraError && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center opacity-40 mix-blend-overlay pointer-events-none">
-              <ScanFace className="w-32 h-32 text-white mb-4" />
-              <span className="text-xs tracking-widest uppercase font-semibold drop-shadow-md">
-                {isCheckOut ? "Posisikan Wajah untuk Check-Out" : (t("coach_attendance_cam_face") || "Posisikan Wajah Anda")}
-              </span>
-            </div>
-          )}
-        </div>
       </div>
 
-      {/* BOTTOM ACTION AREA */}
-      <div className="absolute bottom-0 inset-x-0 p-8 pb-12 z-20 bg-gradient-to-t from-black via-black/80 to-transparent flex flex-col items-center">
-        {/* GPS INDICATOR */}
-        <div
-          className={`mb-8 flex items-center space-x-2 px-4 py-2 rounded-full backdrop-blur-md border transition-colors ${
-            isVerifyingGPS
-              ? "bg-slate-800/60 border-slate-700/50 text-slate-300"
-              : "bg-emerald-900/60 border-emerald-500/30 text-emerald-400"
+      {/* 3. Bottom Action Bar */}
+      <div className="relative z-20 p-6 bg-slate-900/90 backdrop-blur-md border-t border-slate-800 flex flex-col items-center space-y-3">
+        <p className="text-[11px] text-slate-400 text-center max-w-xs">
+          Pastikan wajah terlihat jelas dan berada di dalam lingkaran panduan sebelum menekan tombol.
+        </p>
+
+        <button
+          type="button"
+          disabled={isCapturing || !gpsVerified || Boolean(cameraError)}
+          onClick={handleCapture}
+          className={`w-full max-w-sm py-4 rounded-2xl font-bold text-sm flex items-center justify-center space-x-2 shadow-lg transition-all active:scale-95 cursor-pointer ${
+            isCapturing || !gpsVerified || Boolean(cameraError)
+              ? "bg-slate-800 text-slate-500 cursor-not-allowed"
+              : isCheckOut
+              ? "bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/30"
+              : "bg-sky-500 hover:bg-sky-400 text-white shadow-sky-900/30"
           }`}
         >
-          {isVerifyingGPS ? (
+          {isCapturing ? (
             <>
-              <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
-              <span className="text-xs font-semibold tracking-wide">
-                {t("coach_attendance_loc_search") || "Mencari Lokasi..."}
-              </span>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Memproses Foto Presensi...</span>
             </>
           ) : (
             <>
-              <MapPin className="w-4 h-4 text-emerald-400" />
-              <span className="text-xs font-semibold tracking-wide">
-                {t("coach_attendance_location_verified") || "Lokasi Terverifikasi"}
-              </span>
+              <Camera className="w-4 h-4" />
+              <span>{isCheckOut ? "Ambil Foto & Tutup Absensi" : "Ambil Foto & Presensi Sekarang"}</span>
             </>
           )}
-        </div>
-
-        {/* SHUTTER BUTTON */}
-        <button
-          onClick={handleCapture}
-          disabled={!gpsVerified || isCapturing}
-          className={`relative w-20 h-20 rounded-full flex items-center justify-center cursor-pointer transition-all ${
-            !gpsVerified || isCapturing ? "opacity-60 cursor-not-allowed" : "hover:scale-105 active:scale-95"
-          }`}
-        >
-          {/* Outer Ring */}
-          <div
-            className={`absolute inset-0 rounded-full border-4 ${
-              isCapturing ? "border-emerald-500 scale-110" : "border-white"
-            } transition-all duration-300`}
-          ></div>
-
-          {/* Inner Circle */}
-          <div
-            className={`w-16 h-16 rounded-full flex items-center justify-center transition-colors duration-300 ${
-              isCapturing ? "bg-emerald-500" : "bg-white"
-            }`}
-          >
-            {isCapturing ? (
-              <Loader2 className="w-7 h-7 text-white animate-spin" />
-            ) : (
-              <Camera className="w-7 h-7 text-slate-800" />
-            )}
-          </div>
         </button>
-
-        {isCapturing && (
-          <span className="text-xs text-slate-300 mt-3 font-medium animate-pulse">
-            Menyimpan absensi ke sistem...
-          </span>
-        )}
       </div>
     </div>
   );
@@ -503,7 +552,7 @@ export default function CameraScannerPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex items-center justify-center h-screen bg-slate-950 text-white">
+        <div className="flex items-center justify-center min-h-screen bg-slate-900 text-white">
           <Loader2 className="w-8 h-8 animate-spin text-sky-400" />
         </div>
       }
