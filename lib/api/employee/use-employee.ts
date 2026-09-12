@@ -265,10 +265,287 @@ export function useEmployeeSessions(
   return useQuery({
     queryKey: ["employee", "sessions", params],
     queryFn: async () => {
-      const response = await employeeService.getSessions(params);
-      return response?.data ?? response;
+      try {
+        const response = await employeeService.getSessions(params);
+        let data = response?.data ?? response;
+        if (Array.isArray(data)) return data;
+        if (data && typeof data === "object") {
+          if (Array.isArray(data.sessions)) return data.sessions;
+          if (Array.isArray(data.data)) return data.data;
+          if (Array.isArray(data.items)) return data.items;
+        }
+        return Array.isArray(response) ? response : [];
+      } catch {
+        return [];
+      }
     },
     enabled: options?.enabled ?? true,
     staleTime: 1000 * 60 * 2,
   });
 }
+
+/**
+ * Hook query untuk mengambil detail satu sesi latihan employee
+ * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/:id
+ */
+export function useEmployeeSessionDetail(
+  id?: string | number | null,
+  options?: { enabled?: boolean }
+) {
+  const sessId = id ? String(id).trim() : "";
+  return useQuery({
+    queryKey: ["employee", "sessions", "detail", sessId],
+    queryFn: async () => {
+      if (!sessId) return null;
+      try {
+        const response = await employeeService.getSessionDetail(sessId);
+        return response?.data ?? response;
+      } catch {
+        return null;
+      }
+    },
+    enabled: Boolean(sessId) && (options?.enabled ?? true),
+    staleTime: 1000 * 60 * 2,
+  });
+}
+
+/**
+ * Hook query untuk mengambil daftar skuad / kelas employee
+ * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/squads
+ */
+export function useEmployeeSquads(params?: Record<string, any>, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ["employee", "squads", params],
+    queryFn: async () => {
+      try {
+        const response = await employeeService.getSquads(params);
+        let data = response?.data ?? response;
+        if (Array.isArray(data)) return data;
+        if (data && typeof data === "object") {
+          if (Array.isArray(data.data)) return data.data;
+          if (Array.isArray(data.squads)) return data.squads;
+          if (Array.isArray(data.items)) return data.items;
+        }
+        return Array.isArray(response) ? response : [];
+      } catch (error) {
+        if (isAxiosError(error)) {
+          console.warn("Gagal mengambil skuad employee:", error.response?.data?.message || error.message);
+          return [];
+        }
+        return [];
+      }
+    },
+    enabled: options?.enabled ?? true,
+    staleTime: 1000 * 60 * 2,
+  });
+}
+
+/**
+ * Hook query untuk mengambil detail satu skuad employee
+ * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/squads/:id
+ */
+export function useEmployeeSquadDetail(squadId?: string | number | null, options?: { enabled?: boolean }) {
+  const id = squadId ? String(squadId).trim() : "";
+  return useQuery({
+    queryKey: ["employee", "squads", id, "detail"],
+    queryFn: async () => {
+      if (!id) return null;
+      try {
+        const response = await employeeService.getSquadDetail(id);
+        return response?.data ?? response;
+      } catch (error) {
+        return null;
+      }
+    },
+    enabled: Boolean(id) && (options?.enabled ?? true),
+    staleTime: 1000 * 60 * 2,
+  });
+}
+
+/**
+ * Hook query untuk mengambil daftar siswa skuad employee
+ * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/squads/:id/students
+ */
+export function useEmployeeSquadStudents(squadId?: string | number | null, options?: { enabled?: boolean }) {
+  const id = squadId ? String(squadId).trim() : "";
+  return useQuery({
+    queryKey: ["employee", "squads", id, "students"],
+    queryFn: async () => {
+      if (!id) return [];
+      try {
+        const response = await employeeService.getSquadStudents(id);
+        let data = response?.data ?? response;
+        if (Array.isArray(data)) return data;
+        if (data && typeof data === "object") {
+          if (Array.isArray(data.data)) return data.data;
+          if (Array.isArray(data.students)) return data.students;
+          if (Array.isArray(data.squad_students)) return data.squad_students;
+          if (Array.isArray(data.players)) return data.players;
+          if (Array.isArray(data.members)) return data.members;
+          if (Array.isArray(data.items)) return data.items;
+          if (Array.isArray(data.roster)) return data.roster;
+        }
+        return Array.isArray(response) ? response : [];
+      } catch (error) {
+        return [];
+      }
+    },
+    enabled: Boolean(id) && (options?.enabled ?? true),
+    staleTime: 1000 * 60 * 2,
+  });
+}
+
+/**
+ * Hook query untuk mengambil data absensi sesi latihan employee
+ * GET {{baseUrl}}{{apiBasePath}}/employee/sessions/{{sessionId}}/attendance
+ */
+export function useEmployeeSessionAttendance(
+  sessionId?: string | number | null,
+  options?: { enabled?: boolean }
+) {
+  const id = sessionId ? String(sessionId).trim() : "";
+  return useQuery({
+    queryKey: ["employee", "sessions", id, "attendance"],
+    queryFn: async () => {
+      if (!id) return null;
+      try {
+        const response = await employeeService.getAttendance(id);
+        return response?.data ?? response;
+      } catch (error) {
+        if (isAxiosError(error)) {
+          console.warn(`Gagal mengambil absensi sesi employee #${id}:`, error.response?.data?.message || error.message);
+          return null;
+        }
+        return null;
+      }
+    },
+    enabled: Boolean(id) && (options?.enabled ?? true),
+    staleTime: 1000 * 60 * 2,
+  });
+}
+
+/**
+ * Hook mutasi untuk menyimpan / memperbarui data absensi sesi latihan employee
+ * POST {{baseUrl}}{{apiBasePath}}/employee/sessions/{{sessionId}}/attendance
+ */
+export function useUpdateEmployeeSessionAttendance() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      sessionId,
+      payload,
+      studentId,
+      status,
+    }: {
+      sessionId: string | number;
+      payload?: any;
+      studentId?: string | number;
+      status?: string | null;
+    }) => {
+      if (studentId) {
+        return await employeeService.updateStudentAttendance(sessionId, studentId, status ?? payload);
+      }
+      return await employeeService.saveAttendance(sessionId, payload);
+    },
+    onSuccess: (_, variables) => {
+      const sid = String(variables.sessionId);
+      queryClient.invalidateQueries({ queryKey: ["employee", "sessions", sid, "attendance"] });
+      queryClient.invalidateQueries({ queryKey: ["coach", "sessions", sid, "attendance"] });
+      queryClient.invalidateQueries({ queryKey: ["coach", "sessions", sid] });
+      queryClient.invalidateQueries({ queryKey: ["employee", "sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["schedules"] });
+    },
+  });
+}
+
+/**
+ * Hook query untuk mengambil daftar pengajuan izin siswa untuk employee (GET /api/v1/pwa/employee/student-leaves)
+ */
+export function useEmployeeStudentLeaves(params?: Record<string, any>, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ["employee", "student-leaves", params],
+    queryFn: async () => {
+      try {
+        const response: any = await employeeService.getStudentLeaves(params);
+        if (!response) return [];
+        if (Array.isArray(response)) return response;
+        if (Array.isArray(response.data)) return response.data;
+        if (response.data && Array.isArray(response.data.data)) return response.data.data;
+        if (Array.isArray(response.student_leaves)) return response.student_leaves;
+        if (response.data && Array.isArray(response.data.student_leaves)) return response.data.student_leaves;
+        if (Array.isArray(response.leaves)) return response.leaves;
+        if (response.data && Array.isArray(response.data.leaves)) return response.data.leaves;
+        if (Array.isArray(response.items)) return response.items;
+        if (response.data && Array.isArray(response.data.items)) return response.data.items;
+        return response.data ?? response;
+      } catch (error) {
+        console.warn("Gagal mengambil data izin siswa employee:", error);
+        return [];
+      }
+    },
+    enabled: options?.enabled ?? true,
+    staleTime: 30 * 1000,
+  });
+}
+
+/**
+ * Hook query untuk mengambil detail pengajuan izin siswa untuk employee (GET /api/v1/pwa/employee/student-leaves/:id)
+ */
+export function useEmployeeStudentLeaveDetail(
+  id: string | number | null | undefined,
+  options?: { enabled?: boolean }
+) {
+  return useQuery({
+    queryKey: ["employee", "student-leaves", id],
+    queryFn: async () => {
+      if (!id) return null;
+      try {
+        const response: any = await employeeService.getStudentLeaveDetail(id);
+        if (!response) return null;
+        return response.data ?? response;
+      } catch (error) {
+        console.warn(`Gagal mengambil detail izin siswa #${id}:`, error);
+        return null;
+      }
+    },
+    enabled: Boolean(id) && (options?.enabled ?? true),
+    staleTime: 30 * 1000,
+  });
+}
+
+/**
+ * Hook mutasi untuk menyetujui pengajuan izin siswa oleh employee
+ */
+export function useEmployeeApproveStudentLeave() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: string | number | { id: string | number; notes?: string }) => {
+      const id = typeof args === "object" ? args.id : args;
+      const notes = typeof args === "object" ? args.notes : undefined;
+      return await employeeService.approveStudentLeave(id, notes);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["employee", "student-leaves"] });
+      queryClient.invalidateQueries({ queryKey: ["coach", "student-leaves"] });
+    },
+  });
+}
+
+/**
+ * Hook mutasi untuk menolak pengajuan izin siswa oleh employee
+ */
+export function useEmployeeRejectStudentLeave() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: string | number | { id: string | number; reason?: string; notes?: string }) => {
+      const id = typeof args === "object" ? args.id : args;
+      const reason = typeof args === "object" ? (args.reason || args.notes) : undefined;
+      return await employeeService.rejectStudentLeave(id, reason);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["employee", "student-leaves"] });
+      queryClient.invalidateQueries({ queryKey: ["coach", "student-leaves"] });
+    },
+  });
+}
+

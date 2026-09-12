@@ -54,26 +54,11 @@ function getSessionActor() {
 
 async function fetchSessionDetail(sessionId: string) {
   const actor = getSessionActor();
-  const primaryUrl = `/api/v1/pwa/${actor}/sessions/${sessionId}`;
-  const fallbackUrl = `/pwa/${actor}/sessions/${sessionId}`;
-
-  try {
-    return await fetchApi<unknown>(primaryUrl, {
-      method: "GET",
-      headers: { "X-Active-Actor": actor },
-      requireAuth: true,
-    });
-  } catch (err) {
-    try {
-      return await fetchApi<unknown>(fallbackUrl, {
-        method: "GET",
-        headers: { "X-Active-Actor": actor },
-        requireAuth: true,
-      });
-    } catch {
-      throw err;
-    }
-  }
+  return await fetchApi<unknown>(`/api/v1/pwa/${actor}/sessions/${sessionId}`, {
+    method: "GET",
+    headers: { "X-Active-Actor": actor },
+    requireAuth: true,
+  });
 }
 
 export const materialsService = {

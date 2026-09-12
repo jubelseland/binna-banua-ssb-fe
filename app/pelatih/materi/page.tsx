@@ -9,7 +9,7 @@ import {
   formatKelompokUsia,
 } from "@/lib/api/coach/use-coach";
 import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
-import { useEmployeeSessionFilters } from "@/lib/api/employee/use-employee";
+import { useEmployeeSessionFilters, useEmployeeSquads } from "@/lib/api/employee/use-employee";
 import { useSessionMaterial } from "@/lib/api/materials/use-materials";
 import { MateriDetailView } from "@/components/features/materi/materi-detail-view";
 import {
@@ -33,40 +33,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { usePwaUserStore } from "@/store/pwa-user-store";
-import { ALL_SSB_SQUADS, type SquadItem } from "../absensi/page";
+import { type SquadItem } from "@/lib/api/coach/coach-attendance.types";
 
 export type FilterScope = "all" | "weekly" | "monthly";
-
-export const AGE_CATEGORIES = ["U 7", "U 10", "U 12", "U 13", "U 15", "U 17"] as const;
-
-export const TEAM_OPTIONS = [
-  {
-    id: "utama",
-    label: "Tim Utama",
-    subLabel: "Skuad Inti Kompetisi",
-    icon: Trophy,
-    iconBg: "bg-blue-500 text-white",
-    activeIconBg: "bg-[#0D47A1] text-white",
-  },
-  {
-    id: "training",
-    label: "Training",
-    subLabel: "Sesi Pengembangan",
-    icon: Flame,
-    iconBg: "bg-amber-500 text-white",
-    activeIconBg: "bg-amber-600 text-white",
-  },
-  {
-    id: "gk",
-    label: "Goal Keeper",
-    subLabel: "Khusus Kiper",
-    icon: ShieldCheck,
-    iconBg: "bg-purple-600 text-white",
-    activeIconBg: "bg-purple-700 text-white",
-  },
-] as const;
-
-export type TeamOptionId = (typeof TEAM_OPTIONS)[number]["id"];
 
 export interface TrainingMaterial {
   id: string;
@@ -181,6 +150,7 @@ export default function CoachMateriPage() {
     undefined,
     { enabled: isStaff }
   );
+  const { data: employeeSquads = [] } = useEmployeeSquads(undefined, { enabled: isStaff });
 
   const ageClassMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -241,10 +211,12 @@ export default function CoachMateriPage() {
     }
 
     const squadsSource = isStaff
-      ? rawSessionFilters?.squads ||
-        rawSessionFilters?.data?.squads ||
-        (Array.isArray(rawSessionFilters?.data) ? rawSessionFilters.data : null) ||
-        (Array.isArray(rawSessionFilters) ? rawSessionFilters : null)
+      ? (Array.isArray(employeeSquads) && employeeSquads.length > 0
+          ? employeeSquads
+          : rawSessionFilters?.squads ||
+            rawSessionFilters?.data?.squads ||
+            (Array.isArray(rawSessionFilters?.data) ? rawSessionFilters.data : null) ||
+            (Array.isArray(rawSessionFilters) ? rawSessionFilters : null))
       : apiSquads;
 
     if (Array.isArray(squadsSource)) {
@@ -270,14 +242,16 @@ export default function CoachMateriPage() {
     }
 
     return options;
-  }, [isStaff, rawSessionFilters, apiSquads, ageClassMap]);
+  }, [isStaff, employeeSquads, rawSessionFilters, apiSquads, ageClassMap]);
 
   const availableSquads: SquadItem[] = useMemo(() => {
     const rawList = isStaff
-      ? rawSessionFilters?.squads ||
-        rawSessionFilters?.data?.squads ||
-        (Array.isArray(rawSessionFilters?.data) ? rawSessionFilters.data : null) ||
-        (Array.isArray(rawSessionFilters) ? rawSessionFilters : null)
+      ? (Array.isArray(employeeSquads) && employeeSquads.length > 0
+          ? employeeSquads
+          : rawSessionFilters?.squads ||
+            rawSessionFilters?.data?.squads ||
+            (Array.isArray(rawSessionFilters?.data) ? rawSessionFilters.data : null) ||
+            (Array.isArray(rawSessionFilters) ? rawSessionFilters : null))
       : apiSquads;
 
     if (!Array.isArray(rawList) || rawList.length === 0) return [];
@@ -551,13 +525,13 @@ export default function CoachMateriPage() {
     return "Skuad Binaan";
   }, [rawSessionsList, resolveSquadName, coachPrimarySquad, coachProfile]);
 
-  // Skuad aktif (Staff = data API, Coach = fallback skuad binaan)
+  // Skuad aktif (dari data API)
   const currentSquad = useMemo<SquadItem | null>(() => {
-    if (isStaff && availableSquads.length > 0) {
+    if (availableSquads.length > 0) {
       return availableSquads.find((squad) => squad.id === selectedSquadId) || availableSquads[0];
     }
-    return isStaff ? null : ALL_SSB_SQUADS[0];
-  }, [availableSquads, isStaff, selectedSquadId]);
+    return null;
+  }, [availableSquads, selectedSquadId]);
 
   useEffect(() => {
     if (isSquadModalOpen) {
@@ -573,10 +547,14 @@ export default function CoachMateriPage() {
         sq.ageClassId &&
         String(sq.ageClassId) === String(selectedAgeClassId)
       );
+      const normSqKu = (sq.ku || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const normFilter = (kuFilter || "").toLowerCase().replace(/[^a-z0-9]/g, "");
       const matchKuName =
         kuFilter === "ALL" ||
-        sq.ku.toLowerCase() === kuFilter.toLowerCase() ||
-        sq.ku.replace(/\s+/g, "").toLowerCase() === kuFilter.replace(/\s+/g, "").toLowerCase();
+        !kuFilter ||
+        normSqKu === normFilter ||
+        (sq.teamName && sq.teamName.toLowerCase().replace(/[^a-z0-9]/g, "").includes(normFilter)) ||
+        (sq.name && sq.name.toLowerCase().replace(/[^a-z0-9]/g, "").includes(normFilter));
       const matchKu = kuFilter === "ALL" ? true : matchAgeClassId || matchKuName;
       const q = modalSearch.toLowerCase().trim();
       const matchSearch =
@@ -1133,7 +1111,7 @@ export default function CoachMateriPage() {
             <button
               type="button"
               onClick={() => setIsSquadModalOpen(true)}
-              className="w-full text-left bg-gradient-to-r from-blue-50/80 via-white to-blue-50/50 hover:from-blue-100/80 hover:to-blue-50 border border-blue-200/90 hover:border-blue-400 rounded-2xl p-2.5 sm:p-3 transition-all shadow-2xs hover:shadow-xs cursor-pointer group flex items-center justify-between gap-3"
+              className="w-full text-left bg-gradient-to-r from-blue-50/90 via-white to-blue-50/60 hover:from-blue-100/80 hover:to-white border border-blue-200 hover:border-blue-300 rounded-2xl p-3 transition-all shadow-xs hover:shadow-md cursor-pointer group flex items-center justify-between gap-3"
             >
               <div className="flex items-center space-x-3 min-w-0 flex-1">
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0D47A1] to-blue-600 text-white flex flex-col items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
@@ -1143,33 +1121,38 @@ export default function CoachMateriPage() {
                   </span>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center space-x-1.5 mb-0.5">
-                    <span className="px-1.5 py-0.5 rounded-md bg-blue-100/70 border border-blue-200 text-[9px] font-extrabold text-[#0D47A1] flex items-center space-x-1">
-                      <Sparkles className="w-2.5 h-2.5 text-blue-600" />
-                      <span>Akses Staff</span>
+                  <div className="flex items-center space-x-1.5 mb-1 flex-nowrap">
+                    <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-blue-100/80 border border-blue-200 text-[10px] font-bold text-[#0D47A1] whitespace-nowrap shrink-0">
+                      <Sparkles className="w-3 h-3 text-blue-600 shrink-0" />
+                      <span className="whitespace-nowrap">Akses Staff</span>
                     </span>
                     <span className="text-[10px] text-slate-400 font-medium truncate">
                       • Ketuk untuk ganti skuad
                     </span>
                   </div>
-                  <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight truncate">
                     {currentSquad ? (
                       <>
-                        {currentSquad.ku} <span className="text-[#0D47A1] font-bold">({formatTeamCardName(currentSquad.teamName)})</span>
+                        <span className="font-extrabold text-slate-900">{currentSquad.ku}</span>
+                        {currentSquad.teamName && (
+                          <span className="text-[#0D47A1] font-semibold ml-1">
+                            ({formatTeamCardName(currentSquad.teamName)})
+                          </span>
+                        )}
                       </>
                     ) : (
                       <span>Semua Skuad / Tim</span>
                     )}
                   </h3>
                   {currentSquad?.students && currentSquad.students.length > 0 && (
-                    <p className="text-[10px] text-slate-500 font-medium truncate">
-                      {currentSquad.students.length} Siswa
+                    <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">
+                      {currentSquad.students.length} Siswa Terdaftar
                     </p>
                   )}
                 </div>
               </div>
 
-              <div className="flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-white group-hover:bg-[#0D47A1] text-[#0D47A1] group-hover:text-white border border-blue-200 text-[11px] font-bold transition-all shrink-0 shadow-2xs">
+              <div className="flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-white group-hover:bg-[#0D47A1] text-[#0D47A1] group-hover:text-white border border-blue-200 group-hover:border-[#0D47A1] text-[11px] font-bold transition-all shrink-0 shadow-2xs">
                 <span>Ganti</span>
                 <ChevronDown className="w-3.5 h-3.5 group-hover:translate-y-0.5 transition-transform" />
               </div>
@@ -1198,18 +1181,17 @@ export default function CoachMateriPage() {
                     Pelatih: <span className="text-slate-700 font-semibold">{currentCoachName || "Belum ditentukan"}</span>
                   </p>
                 </div>
-              </div>
 
-              <div className="flex items-center space-x-1 px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-[10px] font-bold text-slate-600 shrink-0 shadow-2xs">
-                <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                <span>Pelatih Skuad</span>
+                <div className="flex items-center space-x-1 px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-[10px] font-bold text-slate-600 shrink-0 shadow-2xs">
+                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                  <span>Pelatih Skuad</span>
+                </div>
               </div>
             </div>
           )}
         </div>
       </div>
 
-      {/* BODY CONTENT */}
       <div className="p-4 sm:p-5 max-w-lg mx-auto w-full space-y-4">
         {/* NAVIGASI RENTANG WAKTU (HANYA MUNCUL DI MODE MINGGUAN & BULANAN) */}
         {filterScope !== "all" && (

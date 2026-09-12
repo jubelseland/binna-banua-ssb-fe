@@ -1,0 +1,186 @@
+"use client";
+
+import React from "react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  Users,
+  ChevronDown,
+  ShieldCheck,
+} from "lucide-react";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { id as dayPickerId } from "react-day-picker/locale";
+import { useTranslation } from "@/store/i18n-store";
+import type { SquadItem } from "@/lib/api/coach/coach-attendance.types";
+import { isoToDate, dateToIso } from "@/lib/api/coach/coach-attendance.utils";
+
+interface AttendanceHeaderProps {
+  onBack: () => void;
+  isStaff: boolean;
+  selectedDate: string;
+  onSelectDate: (date: string) => void;
+  isCalendarOpen: boolean;
+  setIsCalendarOpen: (open: boolean) => void;
+  todayFormatted: string;
+  currentSquad: SquadItem;
+  sessionId: string | null;
+  scheduledDates?: Date[];
+  onOpenSquadModal: () => void;
+}
+
+export function AttendanceHeader({
+  onBack,
+  isStaff,
+  selectedDate,
+  onSelectDate,
+  isCalendarOpen,
+  setIsCalendarOpen,
+  todayFormatted,
+  currentSquad,
+  sessionId,
+  scheduledDates = [],
+  onOpenSquadModal,
+}: AttendanceHeaderProps) {
+  const { t } = useTranslation();
+
+  return (
+    <div className="relative bg-[#0D47A1] px-5 pt-8 pb-16 overflow-hidden shadow-lg border-b border-[#0D47A1]/50 rounded-b-[32px]">
+      <div className="absolute top-0 right-0 w-48 h-48 bg-white/5 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-blue-400/20 rounded-full blur-2xl pointer-events-none" />
+
+      {/* Title Bar */}
+      <div className="flex items-center space-x-3.5 relative z-10 mb-6">
+        <button
+          onClick={onBack}
+          className="w-10 h-10 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 flex items-center justify-center text-white transition-all cursor-pointer"
+          aria-label="Kembali"
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <div>
+          <div className="flex items-center space-x-2">
+            <h1 className="text-xl font-bold text-white tracking-tight">{t("coach_std_attendance_title")}</h1>
+            {isStaff && (
+              <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/30 text-[10px] font-bold text-emerald-200">
+                <ShieldCheck className="w-3 h-3 text-emerald-300" />
+                <span>Akses Staff</span>
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] text-blue-200 font-medium mt-0.5">
+            {isStaff ? "Kontrol absensi seluruh kelompok usia & tim SSB" : t("coach_std_attendance_desc")}
+          </p>
+        </div>
+      </div>
+
+      {/* Date & Squad Picker Row */}
+      <div className="space-y-3 relative z-10">
+        <div className="flex space-x-3">
+          {/* Interactive Calendar Popover */}
+          <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="flex-1 bg-white/10 border border-white/20 hover:bg-white/20 active:scale-[0.98] rounded-2xl p-2.5 flex items-center space-x-3 transition-all cursor-pointer text-left group focus:outline-none"
+                aria-label="Pilih Tanggal Absensi"
+              >
+                <div className="w-8 h-8 rounded-xl bg-white/10 group-hover:bg-white/20 flex items-center justify-center transition-colors flex-shrink-0">
+                  <CalendarDays className="w-4 h-4 text-blue-100 group-hover:scale-105 transition-transform" />
+                </div>
+                <div className="flex flex-col min-w-0 flex-1 pr-1">
+                  <span className="text-[9px] text-blue-200 font-semibold uppercase tracking-wide truncate">
+                    {t("coach_std_attendance_date_label")}
+                  </span>
+                  <span className="text-sm font-bold text-white leading-tight truncate">{todayFormatted}</span>
+                </div>
+                <ChevronDown className="w-4 h-4 text-blue-200 group-hover:text-white transition-transform flex-shrink-0" />
+              </button>
+            </PopoverTrigger>
+
+            <PopoverContent
+              className="w-auto p-0 border-0 shadow-2xl rounded-2xl overflow-hidden z-70 bg-white"
+              align="start"
+              side="bottom"
+              sideOffset={8}
+              onOpenAutoFocus={(e) => e.preventDefault()}
+              onCloseAutoFocus={(e) => e.preventDefault()}
+            >
+              <Calendar
+                mode="single"
+                locale={dayPickerId}
+                captionLayout="dropdown"
+                selected={isoToDate(selectedDate)}
+                defaultMonth={isoToDate(selectedDate)}
+                className="w-full p-3"
+                classNames={{
+                  root: "w-full",
+                  months: "w-full",
+                  month: "w-full",
+                }}
+                modifiers={{
+                  scheduled: scheduledDates || [],
+                }}
+                modifiersClassNames={{
+                  scheduled: "font-bold text-blue-700 relative after:content-[''] after:absolute after:bottom-1 after:left-1/2 after:-translate-x-1/2 after:w-1.5 after:h-1.5 after:bg-blue-600 after:rounded-full data-[selected-single=true]:after:bg-white",
+                }}
+                onSelect={(date) => {
+                  if (!date) return;
+                  onSelectDate(dateToIso(date));
+                  setIsCalendarOpen(false);
+                }}
+              />
+              <div className="px-3 pb-2.5 pt-1 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                <div className="flex items-center space-x-1.5">
+                  <span className="w-2 h-2 rounded-full bg-blue-600 inline-block" />
+                  <span className="font-medium text-slate-600">Ada Jadwal Latihan</span>
+                </div>
+                <span className="text-[10px] text-slate-400 font-medium">
+                  {scheduledDates.length} Sesi Terjadwal
+                </span>
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          {/* Squad Selector */}
+          <button
+            type="button"
+            onClick={onOpenSquadModal}
+            className="flex-1 bg-white/10 border border-white/20 hover:bg-white/20 active:scale-[0.98] rounded-2xl p-2.5 flex items-center space-x-3 transition-all cursor-pointer text-left group focus:outline-none"
+            aria-label="Pilih Kelas / Tim"
+          >
+            <div className="w-8 h-8 rounded-xl bg-white/10 group-hover:bg-white/20 flex items-center justify-center transition-colors flex-shrink-0">
+              <Users className="w-4 h-4 text-blue-100 group-hover:scale-105 transition-transform" />
+            </div>
+            <div className="flex flex-col flex-1 min-w-0 pr-1">
+              <span className="text-[9px] text-blue-200 font-semibold uppercase tracking-wide truncate">
+                {t("coach_std_attendance_class_label")}
+              </span>
+              <span className="text-sm font-bold text-white leading-tight truncate">
+                {currentSquad.name && currentSquad.name !== "-" ? currentSquad.name : (currentSquad.shortName || "-")}
+              </span>
+            </div>
+            <ChevronDown className="w-4 h-4 text-blue-200 group-hover:text-white transition-transform flex-shrink-0" />
+          </button>
+        </div>
+
+        {/* Sub-info banner */}
+        <div className="bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 flex items-center justify-between text-[11px] text-blue-100 font-medium">
+          <div className="flex items-center space-x-1.5 truncate">
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="truncate">
+              {currentSquad.ku && currentSquad.ku !== "-"
+                ? currentSquad.name && currentSquad.name !== "-" && !currentSquad.name.toLowerCase().includes(currentSquad.ku.toLowerCase())
+                  ? `${currentSquad.ku} • ${currentSquad.name}`
+                  : currentSquad.ku
+                : currentSquad.name || "-"}
+            </span>
+          </div>
+          <span className="text-[10px] text-blue-200/80 font-normal flex-shrink-0 ml-2">
+            {currentSquad.students.length} Pemain
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}

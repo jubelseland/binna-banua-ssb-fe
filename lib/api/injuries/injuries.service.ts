@@ -84,6 +84,24 @@ function asStudentDetail(item: any, message = "OK"): StudentInjuryDetailResponse
   };
 }
 
+function isUuidString(str?: string | null): boolean {
+  if (!str || typeof str !== "string") return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str.trim());
+}
+
+function calculateAgeFromBirthDate(birthDateStr?: string | null): number | null {
+  if (!birthDateStr || typeof birthDateStr !== "string") return null;
+  const birth = new Date(birthDateStr);
+  if (isNaN(birth.getTime())) return null;
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
+    age--;
+  }
+  return age >= 3 && age <= 60 ? age : null;
+}
+
 export function normalizeInjuryReport(item: any) {
   const student = item.student || item.user || {};
   const studentName =
@@ -93,15 +111,91 @@ export function normalizeInjuryReport(item: any) {
     student.nama ||
     "Siswa";
 
+  // 1. Akumulasi / kalkulasi kelompok usia dari birth_date
+  const rawBirthDate =
+    item.birth_date ||
+    item.date_of_birth ||
+    item.tanggal_lahir ||
+    item.dob ||
+    student.birth_date ||
+    student.date_of_birth ||
+    student.tanggal_lahir ||
+    student.dob ||
+    student.profile?.birth_date ||
+    student.profile?.date_of_birth ||
+    student.profile?.tanggal_lahir ||
+    student.student_profile?.birth_date ||
+    student.student_profile?.date_of_birth ||
+    student.student_profile?.tanggal_lahir ||
+    item.user?.birth_date ||
+    item.user?.date_of_birth ||
+    item.user?.tanggal_lahir ||
+    null;
+
+  const calculatedAge = calculateAgeFromBirthDate(rawBirthDate);
+  const calculatedKu = calculatedAge ? `U-${calculatedAge}` : "";
+
+  // 2. Data kelompok usia dan skuad dari API
   const squad = item.squad || student.squad || {};
-  const studentClass =
-    item.student_class ||
-    squad.name ||
-    squad.nama ||
+  const ageClass =
+    item.age_class ||
+    student.age_class ||
+    squad.age_class ||
+    item.ageClass ||
+    student.ageClass ||
+    squad.ageClass ||
+    {};
+
+  let rawAgeClassName =
+    ageClass.name ||
+    ageClass.title ||
+    ageClass.code ||
+    item.age_class_name ||
+    student.age_class_name ||
+    squad.age_class_name ||
+    item.age_group ||
+    student.age_group ||
     student.age_category ||
     student.ku ||
     item.ku ||
-    "KU-SSB";
+    "";
+
+  if (isUuidString(rawAgeClassName)) {
+    rawAgeClassName = "";
+  }
+
+  // Prioritaskan hasil kalkulasi dari birth_date jika tersedia
+  let ageClassName = "";
+  if (calculatedKu) {
+    ageClassName = calculatedKu;
+  } else if (rawAgeClassName) {
+    if (/^\d+$/.test(rawAgeClassName.trim())) {
+      ageClassName = `U-${rawAgeClassName.trim()}`;
+    } else {
+      ageClassName = rawAgeClassName;
+    }
+  }
+
+  const squadName =
+    (squad.name && !isUuidString(squad.name) ? squad.name : "") ||
+    (squad.title && !isUuidString(squad.title) ? squad.title : "") ||
+    (squad.nama && !isUuidString(squad.nama) ? squad.nama : "") ||
+    (item.squad_name && !isUuidString(item.squad_name) ? item.squad_name : "") ||
+    (student.squad_name && !isUuidString(student.squad_name) ? student.squad_name : "") ||
+    "";
+
+  let studentClass = "";
+  if (ageClassName && squadName && !squadName.toLowerCase().includes(ageClassName.toLowerCase())) {
+    studentClass = `${ageClassName} - ${squadName}`;
+  } else if (ageClassName) {
+    studentClass = ageClassName;
+  } else if (squadName) {
+    studentClass = squadName;
+  } else if (item.student_class && !isUuidString(item.student_class)) {
+    studentClass = item.student_class;
+  } else {
+    studentClass = "-";
+  }
 
   const studentAvatar =
     item.student_avatar ||
@@ -124,14 +218,70 @@ export function normalizeInjuryReport(item: any) {
   else if (severity.includes("berat") || severity.includes("severe") || severity.includes("high")) severity = "berat";
   else severity = "sedang";
 
-  let status = String(item.status_code || item.status || "pending").toLowerCase();
-  if (status.includes("recover") && (status.includes("ed") || status.includes("sembuh") || status.includes("pulih"))) {
-    status = "recovered";
-  } else if (status.includes("recovering") || status.includes("rawat") || status.includes("pemulihan")) {
-    status = "recovering";
-  } else if (status.includes("reject") || status.includes("tolak")) {
+  let rawStatus = "";
+  if (typeof item.status === "string") {
+    rawStatus = item.status;
+  } else if (typeof item.status === "object" && item.status !== null) {
+    rawStatus = item.status.code || item.status.status || item.status.name || item.status.title || "";
+  } else if (typeof item.status_code === "string") {
+    rawStatus = item.status_code;
+  } else if (typeof item.approval_status === "string") {
+    rawStatus = item.approval_status;
+  } else {
+    rawStatus = String(item.status || item.status_code || "pending");
+  }
+
+  const s = rawStatus.toLowerCase().trim();
+  let status = "pending";
+
+  if (
+    s === "pending" ||
+    s === "menunggu" ||
+    s === "menunggu_persetujuan" ||
+    s === "menunggu persetujuan" ||
+    s === "unreviewed" ||
+    s === "antrian" ||
+    s === "draft" ||
+    s === "submitted" ||
+    s.includes("menunggu") ||
+    s.includes("unreviewed") ||
+    s.includes("unapproved")
+  ) {
+    status = "pending";
+  } else if (
+    s === "rejected" ||
+    s === "ditolak" ||
+    s === "declined" ||
+    s === "batal" ||
+    s.includes("tolak") ||
+    s.includes("reject") ||
+    s.includes("decline")
+  ) {
     status = "rejected";
-  } else if (status.includes("review") || status.includes("tinjau") || status.includes("proses") || status.includes("approve") || status.includes("setuju")) {
+  } else if (
+    s === "recovered" ||
+    s === "sembuh" ||
+    s === "pulih"
+  ) {
+    status = "recovered";
+  } else if (
+    s === "recovering" ||
+    s === "rawat" ||
+    s === "pemulihan" ||
+    s.includes("pemulihan")
+  ) {
+    status = "recovering";
+  } else if (
+    s === "reviewed" ||
+    s === "approved" ||
+    s === "disetujui" ||
+    s === "accepted" ||
+    s === "diterima" ||
+    s === "verified" ||
+    s === "verified_by_coach" ||
+    item.is_approved === true ||
+    item.is_approved === 1
+  ) {
     status = "reviewed";
   } else {
     status = "pending";
@@ -258,8 +408,8 @@ export const injuriesService = {
   },
 
   /**
-   * Mengambil daftar laporan cedera untuk pelatih
-   * GET {{baseUrl}}{{apiBasePath}}/pwa/coach/injuries
+   * Mengambil daftar laporan cedera untuk pelatih / employee
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/injuries
    */
   listCoach: async () => {
     if (!INJURY_API_ENABLED) {
@@ -269,17 +419,33 @@ export const injuriesService = {
     try {
       let res: any;
       try {
-        res = await fetchApi<any>("/api/v1/pwa/coach/injuries", {
+        res = await fetchApi<any>("/api/v1/pwa/employee/injuries", {
           method: "GET",
-          headers: { "X-Active-Actor": "coach" },
+          headers: { "X-Active-Actor": "employee" },
           requireAuth: true,
         });
       } catch {
-        res = await fetchApi<any>("/pwa/coach/injuries", {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
+        try {
+          res = await fetchApi<any>("/pwa/employee/injuries", {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          try {
+            res = await fetchApi<any>("/api/v1/pwa/coach/injuries", {
+              method: "GET",
+              headers: { "X-Active-Actor": "coach" },
+              requireAuth: true,
+            });
+          } catch {
+            res = await fetchApi<any>("/pwa/coach/injuries", {
+              method: "GET",
+              headers: { "X-Active-Actor": "coach" },
+              requireAuth: true,
+            });
+          }
+        }
       }
 
       const list = Array.isArray(res)
@@ -298,140 +464,98 @@ export const injuriesService = {
       if (list && list.length === 0) {
         return asList([]);
       }
-      return wait(asList(listMockInjuries()));
+      return asList([]);
     } catch (error) {
-      console.warn("Gagal memuat API cedera pelatih, beralih ke cache/mock:", error);
-      return wait(asList(listMockInjuries()));
+      console.warn("Gagal memuat API cedera:", error);
+      return asList([]);
     }
   },
 
   /**
    * Mengambil detail satu laporan cedera
-   * GET {{baseUrl}}{{apiBasePath}}/pwa/coach/injuries/:id
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/injuries/:id
    */
   getDetail: async (id: string | number) => {
     try {
       let res: any;
       try {
-        res = await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}`, {
+        res = await fetchApi<any>(`/api/v1/pwa/employee/injuries/${id}`, {
           method: "GET",
-          headers: { "X-Active-Actor": "coach" },
+          headers: { "X-Active-Actor": "employee" },
           requireAuth: true,
         });
       } catch {
-        res = await fetchApi<any>(`/pwa/coach/injuries/${id}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
+        try {
+          res = await fetchApi<any>(`/pwa/employee/injuries/${id}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          try {
+            res = await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}`, {
+              method: "GET",
+              headers: { "X-Active-Actor": "coach" },
+              requireAuth: true,
+            });
+          } catch {
+            res = await fetchApi<any>(`/pwa/coach/injuries/${id}`, {
+              method: "GET",
+              headers: { "X-Active-Actor": "coach" },
+              requireAuth: true,
+            });
+          }
+        }
       }
 
       const item = res?.data ?? res;
-      if (item && item.id) {
+      if (item && (item.id || item.student_name || item.name)) {
         return asMutation(normalizeInjuryReport(item));
-      }
-      const local = listMockInjuries().find((i) => String(i.id) === String(id));
-      if (local) {
-        return wait(asMutation(local));
       }
       return asMutation(normalizeInjuryReport(item));
     } catch (error) {
-      const local = listMockInjuries().find((i) => String(i.id) === String(id));
-      if (local) {
-        return wait(asMutation(local));
-      }
       throw error;
     }
   },
 
   /**
    * Menyetujui laporan cedera siswa
-   * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/injuries/:id/approve
+   * POST {{baseUrl}}{{apiBasePath}}/pwa/employee/injuries/:id/approve
    */
   approve: async (id: string | number, payload?: { note?: string; notes?: string }) => {
-    const text = payload?.note || payload?.notes || "Disetujui oleh Pelatih";
-    const body = JSON.stringify({ note: text, notes: text, reason: text });
-    try {
-      let res: any;
-      try {
-        res = await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}/approve`, {
-          method: "POST",
-          body,
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        try {
-          res = await fetchApi<any>(`/pwa/coach/injuries/${id}/approve`, {
-            method: "POST",
-            body,
-            headers: { "X-Active-Actor": "coach" },
-            requireAuth: true,
-          });
-        } catch {
-          res = await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}/status`, {
-            method: "PATCH",
-            body: JSON.stringify({ status: "reviewed" }),
-            headers: { "X-Active-Actor": "coach" },
-            requireAuth: true,
-          });
-        }
-      }
+    const text = payload?.note || payload?.notes;
+    const body = text ? JSON.stringify({ note: text }) : undefined;
+    const res = await fetchApi<any>(`/api/v1/pwa/employee/injuries/${id}/approve`, {
+      method: "POST",
+      body,
+      headers: { "X-Active-Actor": "employee" },
+      requireAuth: true,
+    });
 
-      return asMutation(
-        res?.data ? normalizeInjuryReport(res.data) : (res as any),
-        "Laporan cedera disetujui."
-      );
-    } catch {
-      const local = listMockInjuries().find((item) => String(item.id) === String(id));
-      if (!local) throw new Error("Laporan cedera gagal disetujui.");
-      return wait(asMutation(updateMockInjuryStatus(String(id), "reviewed"), "Laporan cedera disetujui."));
-    }
+    return asMutation(
+      res?.data ? normalizeInjuryReport(res.data) : (res as any),
+      "Laporan cedera disetujui."
+    );
   },
 
   /**
    * Menolak laporan cedera siswa
-   * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/injuries/:id/reject
+   * POST {{baseUrl}}{{apiBasePath}}/pwa/employee/injuries/:id/reject
    */
   reject: async (id: string | number, payload?: { reason?: string; note?: string; notes?: string }) => {
-    const text = payload?.reason || payload?.note || payload?.notes || "Ditolak oleh Pelatih";
-    const body = JSON.stringify({ reason: text, note: text, notes: text });
-    try {
-      let res: any;
-      try {
-        res = await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}/reject`, {
-          method: "POST",
-          body,
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        try {
-          res = await fetchApi<any>(`/pwa/coach/injuries/${id}/reject`, {
-            method: "POST",
-            body,
-            headers: { "X-Active-Actor": "coach" },
-            requireAuth: true,
-          });
-        } catch {
-          res = await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}/status`, {
-            method: "PATCH",
-            body: JSON.stringify({ status: "rejected", reason: text }),
-            headers: { "X-Active-Actor": "coach" },
-            requireAuth: true,
-          });
-        }
-      }
+    const text = payload?.reason || payload?.note || payload?.notes;
+    const body = text ? JSON.stringify({ reason: text }) : undefined;
+    const res = await fetchApi<any>(`/api/v1/pwa/employee/injuries/${id}/reject`, {
+      method: "POST",
+      body,
+      headers: { "X-Active-Actor": "employee" },
+      requireAuth: true,
+    });
 
-      return asMutation(
-        res?.data ? normalizeInjuryReport(res.data) : (res as any),
-        "Laporan cedera ditolak."
-      );
-    } catch {
-      const local = listMockInjuries().find((item) => String(item.id) === String(id));
-      if (!local) throw new Error("Laporan cedera gagal ditolak.");
-      return wait(asMutation(updateMockInjuryStatus(String(id), "rejected"), "Laporan cedera ditolak."));
-    }
+    return asMutation(
+      res?.data ? normalizeInjuryReport(res.data) : (res as any),
+      "Laporan cedera ditolak."
+    );
   },
 
   create: async (payload: CreateInjuryPayload | SubmitInjuryPayload) => {

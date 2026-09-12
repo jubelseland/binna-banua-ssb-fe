@@ -1,88 +1,54 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { fetchApi } from "@/lib/api/core/api";
 
+async function fetchCoachApi<T>(path: string, options: any = {}): Promise<T> {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const v1Path = normalizedPath.startsWith("/api/v1") ? normalizedPath : `/api/v1${normalizedPath}`;
+
+  const mergedHeaders = {
+    "X-Active-Actor": "coach",
+    ...(options.headers || {}),
+  };
+
+  return await fetchApi<T>(v1Path, {
+    ...options,
+    headers: mergedHeaders,
+    requireAuth: options.requireAuth ?? true,
+  });
+}
+
 export const coachService = {
   /**
-   * Mengambil profil lengkap pelatih (/api/v1/pwa/coach/me).
+   * Mengambil profil lengkap pelatih (/api/v1/pwa/coach/me atau /pwa/coach/me).
    */
   getProfile: async () => {
-    try {
-      return await fetchApi<any>("/api/v1/pwa/coach/me", {
-        method: "GET",
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>("/api/v1/coach/me", {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        try {
-          return await fetchApi<any>("/pwa/coach/me", {
-            method: "GET",
-            headers: { "X-Active-Actor": "coach" },
-            requireAuth: true,
-          });
-        } catch {
-          throw err;
-        }
-      }
-    }
+    return await fetchCoachApi<any>("/pwa/coach/me", {
+      method: "GET",
+    });
   },
 
   /**
-   * Memperbarui profil pelatih (/api/v1/pwa/coach/me).
+   * Memperbarui profil pelatih.
    */
   updateProfile: async (data: Record<string, any> | FormData) => {
     const isFormData = typeof FormData !== "undefined" && data instanceof FormData;
     const body = isFormData ? data : JSON.stringify(data);
 
     try {
-      return await fetchApi<any>("/api/v1/pwa/coach/me", {
+      return await fetchCoachApi<any>("/pwa/coach/me", {
         method: "PATCH",
         body,
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
       });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>("/api/v1/pwa/coach/me", {
-          method: "PUT",
-          body,
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        try {
-          return await fetchApi<any>("/api/v1/coach/me", {
-            method: "PATCH",
-            body,
-            headers: { "X-Active-Actor": "coach" },
-            requireAuth: true,
-          });
-        } catch {
-          try {
-            return await fetchApi<any>("/pwa/coach/me", {
-              method: "PATCH",
-              body,
-              headers: { "X-Active-Actor": "coach" },
-              requireAuth: true,
-            });
-          } catch {
-            throw err;
-          }
-        }
-      }
+    } catch {
+      return await fetchCoachApi<any>("/pwa/coach/me", {
+        method: "PUT",
+        body,
+      });
     }
   },
 
   /**
    * Mengunggah foto profil pelatih (/api/v1/pwa/coach/me/photo).
-   * Method: POST
-   * Body: FormData dengan key 'photo'
    */
   uploadPhoto: async (file: File | FormData) => {
     let body: FormData;
@@ -93,103 +59,37 @@ export const coachService = {
       body.append("photo", file);
     }
 
-    try {
-      return await fetchApi<any>("/api/v1/pwa/coach/me/photo", {
-        method: "POST",
-        body,
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>("/api/v1/coach/me/photo", {
-          method: "POST",
-          body,
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        try {
-          return await fetchApi<any>("/pwa/coach/me/photo", {
-            method: "POST",
-            body,
-            headers: { "X-Active-Actor": "coach" },
-            requireAuth: true,
-          });
-        } catch {
-          throw err;
-        }
-      }
-    }
+    return await fetchCoachApi<any>("/pwa/coach/me/photo", {
+      method: "POST",
+      body,
+    });
   },
 
   /**
-   * Mengambil daftar skuad yang ditugaskan ke pelatih (/api/v1/pwa/coach/squads).
+   * Mengambil daftar skuad yang ditugaskan ke pelatih (/api/v1/pwa/coach/squads atau /pwa/coach/squads).
    */
   getSquads: async () => {
-    try {
-      return await fetchApi<any>("/api/v1/pwa/coach/squads", {
-        method: "GET",
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>("/pwa/coach/squads", {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchCoachApi<any>("/pwa/coach/squads", {
+      method: "GET",
+    });
   },
 
   /**
-   * Mengambil detail skuad (/api/v1/pwa/coach/squads/:id).
+   * Mengambil detail skuad (/api/v1/pwa/coach/squads/:id atau /pwa/coach/squads/:id).
    */
   getSquadDetail: async (squadId: string) => {
-    try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/squads/${squadId}`, {
-        method: "GET",
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`/pwa/coach/squads/${squadId}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchCoachApi<any>(`/pwa/coach/squads/${squadId}`, {
+      method: "GET",
+    });
   },
 
   /**
-   * Mengambil daftar siswa/pemain dalam skuad pelatih (/api/v1/pwa/coach/squads/:id/students).
+   * Mengambil daftar siswa/pemain dalam skuad pelatih (/api/v1/pwa/coach/squads/:id/students atau /pwa/coach/squads/:id/students).
    */
   getSquadStudents: async (squadId: string) => {
-    try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/squads/${squadId}/students`, {
-        method: "GET",
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`/pwa/coach/squads/${squadId}/students`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchCoachApi<any>(`/pwa/coach/squads/${squadId}/students`, {
+      method: "GET",
+    });
   },
 
   /**
@@ -208,46 +108,18 @@ export const coachService = {
       if (qs) query = `?${qs}`;
     }
 
-    try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/sessions${query}`, {
-        method: "GET",
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`/pwa/coach/sessions${query}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchCoachApi<any>(`/pwa/coach/sessions${query}`, {
+      method: "GET",
+    });
   },
 
   /**
    * Mengambil detail satu sesi latihan pelatih (/api/v1/pwa/coach/sessions/:sessionId).
    */
   getSessionDetail: async (sessionId: string) => {
-    try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}`, {
-        method: "GET",
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`/pwa/coach/sessions/${sessionId}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchCoachApi<any>(`/pwa/coach/sessions/${sessionId}`, {
+      method: "GET",
+    });
   },
 
   /**
@@ -255,24 +127,16 @@ export const coachService = {
    */
   getSessionAttendance: async (sessionId: string) => {
     try {
-      return await fetchApi<any>(`/api/pwa/coach/sessions/${sessionId}/attendance`, {
+      return await fetchCoachApi<any>(`/pwa/coach/sessions/${sessionId}/attendance`, {
         method: "GET",
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
-        sameOrigin: true,
       });
-    } catch (err: any) {
-      try {
-        return null;
-      } catch {
-        return null;
-      }
+    } catch {
+      return null;
     }
   },
 
   /**
    * Memperbarui status absensi satu siswa pada sesi latihan.
-   * PATCH {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/:sessionId/attendance/:studentId
    */
   updateSessionStudentAttendance: async (
     sessionId: string,
@@ -290,20 +154,16 @@ export const coachService = {
 
     for (const nextStatus of [...new Set(statuses)]) {
       try {
-        return await fetchApi<any>(`/api/pwa/coach/sessions/${sessionId}/attendance/${studentId}`, {
+        return await fetchCoachApi<any>(`/pwa/coach/sessions/${sessionId}/attendance/${studentId}`, {
           method: "PATCH",
           body: JSON.stringify({
             status: nextStatus,
             attendance_status: nextStatus,
             student_id: studentId,
           }),
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-          sameOrigin: true,
         });
       } catch (error) {
         lastError = error;
-        if ((error as { status?: number })?.status !== 422) throw error;
       }
     }
 
@@ -315,62 +175,61 @@ export const coachService = {
    */
   getAttendanceHistory: async () => {
     try {
-      return await fetchApi<any>("/api/v1/pwa/coach/attendance", {
+      return await fetchCoachApi<any>("/pwa/coach/attendance", {
         method: "GET",
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
       });
     } catch {
-      try {
-        return await fetchApi<any>("/pwa/coach/attendance", {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        return [];
-      }
+      return [];
     }
   },
 
   /**
    * Absensi / Check-in Pelatih pada sesi latihan
-   * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/{{sessionId}}/check-in
    */
   checkInSession: async (sessionId: string, data?: Record<string, any> | FormData) => {
     const isFormData = typeof FormData !== "undefined" && data instanceof FormData;
     const body = isFormData ? data : (data ? JSON.stringify(data) : JSON.stringify({}));
 
-    return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/check-in`, {
-      method: "POST",
-      body,
-      headers: { "X-Active-Actor": "coach" },
-      requireAuth: true,
-    });
+    try {
+      return await fetchCoachApi<any>(`/pwa/coach/sessions/${sessionId}/check-in`, {
+        method: "POST",
+        body,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404) {
+        throw err;
+      }
+      try {
+        return await fetchCoachApi<any>(`/coach/sessions/${sessionId}/check-in`, {
+          method: "POST",
+          body,
+        });
+      } catch {
+        throw err;
+      }
+    }
   },
 
   /**
    * Absensi / Check-out Pelatih pada sesi latihan
-   * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/{{sessionId}}/check-out
    */
   checkOutSession: async (sessionId: string, data?: Record<string, any> | FormData) => {
     const isFormData = typeof FormData !== "undefined" && data instanceof FormData;
     const body = isFormData ? data : (data ? JSON.stringify(data) : JSON.stringify({}));
 
     try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/check-out`, {
+      return await fetchCoachApi<any>(`/pwa/coach/sessions/${sessionId}/check-out`, {
         method: "POST",
         body,
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
       });
     } catch (err: any) {
+      if (err?.status && err.status !== 404) {
+        throw err;
+      }
       try {
-        return await fetchApi<any>(`/pwa/coach/sessions/${sessionId}/check-out`, {
+        return await fetchCoachApi<any>(`/coach/sessions/${sessionId}/check-out`, {
           method: "POST",
           body,
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
         });
       } catch {
         throw err;
@@ -380,7 +239,6 @@ export const coachService = {
 
   /**
    * Mengambil daftar pengajuan izin siswa untuk pelatih
-   * GET {{baseUrl}}{{apiBasePath}}/pwa/coach/student-leaves
    */
   getStudentLeaves: async (params?: Record<string, any>) => {
     let query = "";
@@ -396,87 +254,54 @@ export const coachService = {
     }
 
     try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/student-leaves${query}`, {
+      return await fetchCoachApi<any>(`/pwa/employee/student-leaves${query}`, {
         method: "GET",
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
+        headers: { "X-Active-Actor": "employee" },
       });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`/pwa/coach/student-leaves${query}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
+    } catch {
+      return await fetchCoachApi<any>(`/pwa/coach/student-leaves${query}`, {
+        method: "GET",
+      });
     }
   },
 
   /**
    * Mengambil detail satu pengajuan izin siswa
-   * GET {{baseUrl}}{{apiBasePath}}/pwa/coach/student-leaves/:id
    */
   getStudentLeaveDetail: async (id: string | number) => {
     try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/student-leaves/${id}`, {
+      return await fetchCoachApi<any>(`/pwa/employee/student-leaves/${id}`, {
         method: "GET",
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
+        headers: { "X-Active-Actor": "employee" },
       });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`/pwa/coach/student-leaves/${id}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
+    } catch {
+      return await fetchCoachApi<any>(`/pwa/coach/student-leaves/${id}`, {
+        method: "GET",
+      });
     }
   },
 
   /**
    * Menyetujui pengajuan izin siswa
-   * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/student-leaves/:id/approve
    */
   approveStudentLeave: async (id: string | number, notes?: string) => {
     const body = notes ? JSON.stringify({ notes, reason: notes }) : JSON.stringify({});
     try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/student-leaves/${id}/approve`, {
+      return await fetchCoachApi<any>(`/pwa/employee/student-leaves/${id}/approve`, {
         method: "POST",
         body,
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
+        headers: { "X-Active-Actor": "employee" },
       });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`/pwa/coach/student-leaves/${id}/approve`, {
-          method: "POST",
-          body,
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        try {
-          return await fetchApi<any>(`/api/v1/pwa/coach/student-leaves/${id}`, {
-            method: "PATCH",
-            body: JSON.stringify({ status: "approved", notes }),
-            headers: { "X-Active-Actor": "coach" },
-            requireAuth: true,
-          });
-        } catch {
-          throw err;
-        }
-      }
+    } catch {
+      return await fetchCoachApi<any>(`/pwa/coach/student-leaves/${id}/approve`, {
+        method: "POST",
+        body,
+      });
     }
   },
 
   /**
    * Menolak pengajuan izin siswa
-   * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/student-leaves/:id/reject
    */
   rejectStudentLeave: async (id: string | number, reason?: string) => {
     const text = reason || "Ditolak oleh Pelatih";
@@ -486,137 +311,59 @@ export const coachService = {
       rejection_reason: text,
     });
     try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/student-leaves/${id}/reject`, {
+      return await fetchCoachApi<any>(`/pwa/employee/student-leaves/${id}/reject`, {
         method: "POST",
         body: payload,
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
+        headers: { "X-Active-Actor": "employee" },
       });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`/pwa/coach/student-leaves/${id}/reject`, {
-          method: "POST",
-          body: payload,
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        try {
-          return await fetchApi<any>(`/api/v1/pwa/coach/student-leaves/${id}`, {
-            method: "PATCH",
-            body: JSON.stringify({ status: "rejected", reason: text, notes: text }),
-            headers: { "X-Active-Actor": "coach" },
-            requireAuth: true,
-          });
-        } catch {
-          throw err;
-        }
-      }
+    } catch {
+      return await fetchCoachApi<any>(`/pwa/coach/student-leaves/${id}/reject`, {
+        method: "POST",
+        body: payload,
+      });
     }
   },
 
   /**
    * Mengambil daftar laporan cedera siswa untuk pelatih
-   * GET {{baseUrl}}{{apiBasePath}}/pwa/coach/injuries
    */
   getInjuries: async (params?: Record<string, any>) => {
     const query = params ? `?${new URLSearchParams(params).toString()}` : "";
-    try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/injuries${query}`, {
-        method: "GET",
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`/pwa/coach/injuries${query}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchCoachApi<any>(`/pwa/coach/injuries${query}`, {
+      method: "GET",
+    });
   },
 
   /**
    * Mengambil detail laporan cedera siswa untuk pelatih
-   * GET {{baseUrl}}{{apiBasePath}}/pwa/coach/injuries/:id
    */
   getInjuryDetail: async (id: string | number) => {
-    try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}`, {
-        method: "GET",
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`/pwa/coach/injuries/${id}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchCoachApi<any>(`/pwa/coach/injuries/${id}`, {
+      method: "GET",
+    });
   },
 
   /**
    * Menyetujui laporan cedera siswa untuk pelatih
-   * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/injuries/:id/approve
    */
   approveInjury: async (id: string | number, note?: string) => {
     const text = note || "Disetujui oleh Pelatih";
     const body = JSON.stringify({ note: text, notes: text, reason: text });
-    try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}/approve`, {
-        method: "POST",
-        body,
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`/pwa/coach/injuries/${id}/approve`, {
-          method: "POST",
-          body,
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchCoachApi<any>(`/pwa/coach/injuries/${id}/approve`, {
+      method: "POST",
+      body,
+    });
   },
 
   /**
    * Menolak laporan cedera siswa untuk pelatih
-   * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/injuries/:id/reject
    */
   rejectInjury: async (id: string | number, reason?: string) => {
     const text = reason || "Ditolak oleh Pelatih";
     const body = JSON.stringify({ reason: text, note: text, notes: text });
-    try {
-      return await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}/reject`, {
-        method: "POST",
-        body,
-        headers: { "X-Active-Actor": "coach" },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      try {
-        return await fetchApi<any>(`/pwa/coach/injuries/${id}/reject`, {
-          method: "POST",
-          body,
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchCoachApi<any>(`/pwa/coach/injuries/${id}/reject`, {
+      method: "POST",
+      body,
+    });
   },
 };
