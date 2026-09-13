@@ -1,22 +1,29 @@
 # Akun Siswa — Technical Handoff
 
-**Terakhir diperbarui:** 11 September 2026  
-**Scope:** PWA siswa `/siswa/dashboard/akun`  
-**Status:** UI akun sudah dirapikan; upload dokumen masih draft lokal dan belum terhubung ke API.
+**Terakhir diperbarui:** 13 September 2026
+**Scope:** PWA siswa `/siswa/dashboard/akun`
+**Status:** UI akun terpisah menjadi modul lokal; dokumen siswa sudah memakai endpoint tipe, daftar, upload, detail, dan download backend.
 
 ## Ringkasan
 
-Halaman akun siswa sebelumnya menampung projection data, fallback guardian, state modal, upload foto, navigasi, dan seluruh JSX dalam satu file besar. Sekarang route page menjadi komposisi tipis dan tanggung jawab UI/data lokal dipisah berdasarkan fitur.
+Route akun menjadi komposisi tipis. Projection data akun, state modal, upload foto, dan aksi halaman tetap di page; UI per bagian berada di `_components`; normalisasi dan validasi yang hanya diperlukan akun berada di `_utils`; kontrak dokumen siswa berada di `lib/api/students`.
 
-Flow akun saat ini:
+Flow dokumen saat ini:
 
 1. Siswa membuka `/siswa/dashboard/akun`.
-2. Tombol back memakai navigasi hierarkis deterministic ke `/siswa/dashboard`.
-3. Tab `Data Pribadi` menampilkan statistik, biodata, kontak, dan dokumen.
-4. Tab `Data Orang Tua` menampilkan data ayah/ibu/wali.
-5. Tambah dokumen membuka `BottomSheet` shared, bukan modal centered dengan scrollbar.
-6. Upload dokumen berjalan dalam tiga step: region → kategori → detail/file.
-7. Dokumen baru hanya masuk state halaman sebagai draft sementara. Tidak ada request upload ke server.
+2. Halaman meminta katalog tipe dari `GET /api/v1/pwa/student/documents/types` dan dokumen yang sudah tersimpan dari `GET /api/v1/pwa/student/documents`.
+3. Siswa memilih `Indonesia (WNI)` atau `Luar negeri (WNA)`; pilihan ini tidak mengikuti bahasa aplikasi.
+4. Kartu dan sheet hanya menampilkan tipe yang sesuai:
+   - WNI: `family_card` dan `birth_certificate`.
+   - WNA: `passport` dan `foreign_birth_certificate`.
+5. Siswa wajib memilih satu tipe yang tersedia dari daftar server.
+6. Siswa memilih file PDF/JPG/PNG maksimal 10 MB.
+7. Client mengirim multipart dengan `document_type` berisi `document_type_code` dan `file` berisi file pilihan.
+8. Setelah berhasil, query tipe dan daftar dokumen di-invalidate sehingga status kartu kembali mengikuti server setelah refresh maupun navigasi ulang.
+9. Jika dokumen sudah tersedia, satu status `Lengkap` ditampilkan di header kartu. Baris dokumen menjadi tombol `Lihat` yang langsung membuka preview di bottom sheet.
+10. Detail diambil dari endpoint per dokumen. Preview memiliki area scroll khusus, tombol expand ke fullscreen, dan aksi unduh melalui endpoint download terproteksi.
+
+Tidak ada input nama dokumen, input negara penerbit, banner penjelasan, atau draft lokal. Bahasa aplikasi hanya menentukan label `id/en`; region dokumen adalah validasi bisnis lokal untuk mencegah `family_card`, `passport`, dan dua birth certificate tampil bersamaan.
 
 ## Struktur file
 
@@ -30,31 +37,139 @@ app/siswa/dashboard/akun/
 │   ├── account-header.tsx
 │   ├── account-settings.tsx
 │   ├── contact-card.tsx
+│   ├── document-detail-sheet.tsx
+│   ├── document-region-option.tsx
+│   ├── document-type-icon.tsx
 │   ├── document-upload-sheet.tsx
 │   ├── documents-card.tsx
 │   ├── guardian-card.tsx
 │   ├── personal-data-card.tsx
-│   └── stats-card.tsx
+│   ├── stats-card.tsx
+│   └── ...
 └── _utils/
     ├── documents.ts
     └── student-account-view.ts
 
 components/ui/bottom-sheet.tsx
+lib/api/students/
+├── student-documents.adapter.ts
+├── student-documents.schemas.ts
+├── student-documents.service.ts
+└── use-student-documents.ts
 lib/nav/section-back.ts
 lib/nav/use-section-back.ts
-lib/api/students/
 lib/i18n/dictionaries/student/profile.ts
 ```
 
 ### Batas ownership
 
-- `_components` hanya berisi komponen visual dan interaksi yang spesifik untuk akun siswa.
-- `_utils` berisi normalisasi view-model akun dan katalog dokumen yang hanya dipakai flow akun.
-- `page.tsx` memegang state orchestration: tab aktif, modal edit, preview foto, dan draft dokumen.
-- `lib/nav` memegang aturan back lintas section.
-- `lib/api/students` tetap menjadi tempat schema, service, dan hook transport API.
-- Jangan memindahkan state UI akun ke `lib` kecuali benar-benar dipakai lintas halaman.
-- Jangan memasukkan interface upload UI yang memiliki `File` ke API schema. Saat backend tersedia, buat transport schema terpisah di `lib/api/students`.
+- `_components` hanya berisi visual dan interaksi khusus akun siswa.
+- `_utils` hanya berisi helper presentation, validasi file, dan mapping tipe dokumen berdasarkan region yang tidak menjadi kontrak backend.
+- `page.tsx` memegang orchestration state: tab, modal edit, preview foto, dan pembukaan sheet.
+- `lib/api/students` memegang schema transport, adapter response, service request, dan React Query hook dokumen.
+- `StudentDocumentUploadInput` hanya menjadi input transport (`documentType` + `File`); schema response tidak mencampur object `File` dengan data server.
+- State UI akun tidak dipindahkan ke `lib` karena belum dipakai lintas halaman.
+
+## Kontrak API dokumen
+
+### GET tipe dokumen
+
+```text
+GET /api/v1/pwa/student/documents/types
+```
+
+Response yang dikonsumsi:
+
+```ts
+{
+  success: boolean;
+  message: string;
+  data: Array<{
+    document_type_code: string;
+    document_type: string | null;
+    document_type_labels: { id?: string; en?: string } | null;
+    is_uploaded: boolean;
+    document_id: string | number | null;
+  }>;
+  meta: unknown;
+}
+```
+
+Client memilih label sesuai bahasa aplikasi dengan fallback berurutan: label bahasa aktif, `document_type`, lalu nama yang dibentuk dari `document_type_code`.
+
+### GET dokumen siswa
+
+```text
+GET /api/v1/pwa/student/documents
+```
+
+Response daftar dokumen dipakai sebagai sumber kebenaran tambahan untuk status upload. Endpoint tipe tetap menjadi sumber katalog pilihan; adapter mencocokkan `document_type_code` atau label `document_type` dari daftar aktual dengan katalog tipe. Jika dokumen sudah tersimpan, region akun di-infer dari kode tipe sehingga kartu tidak kembali ke empty state setelah refresh.
+
+### POST upload dokumen
+
+```text
+POST /api/v1/pwa/student/documents
+Content-Type: multipart/form-data
+```
+
+Multipart fields:
+
+```text
+document_type = family_card | birth_certificate | passport | foreign_birth_certificate | kode dari endpoint types
+file          = binary file
+```
+
+Browser tidak mengatur header `Content-Type` secara manual supaya boundary multipart dibuat oleh `fetch`.
+
+### Detail dokumen
+
+```text
+GET /api/v1/pwa/student/documents/{documentId}
+```
+
+Detail dipanggil ketika siswa menekan baris dokumen yang sudah diunggah. `file_path` hanya dipakai sebagai signed URL untuk preview; metadata seperti nama file, tipe MIME, ukuran, dan waktu upload ditampilkan di sheet.
+
+### Download dokumen
+
+```text
+GET /api/v1/pwa/student/documents/{documentId}/download
+```
+
+Client memanggil endpoint download dengan token auth dan `X-Active-Actor`, membaca response sebagai binary blob, lalu memulai download dengan nama file server/original name yang sudah disanitasi.
+
+### Endpoint yang terlihat tetapi belum dipakai UI
+
+Bruno juga menunjukkan endpoint update dokumen:
+
+```text
+POST /api/v1/pwa/student/documents/{documentId}
+```
+
+Endpoint update belum dihubungkan karena UI saat ini belum menyediakan ganti file.
+
+## UX bottom sheet
+
+`DocumentUploadSheet` memakai `components/ui/bottom-sheet.tsx`, bukan modal centered. Flow sengaja dibuat tiga langkah pendek agar mobile tidak membutuhkan scrollbar internal:
+
+```text
+Pilih Indonesia (WNI) atau luar negeri (WNA)
+    ↓
+Pilih jenis dokumen dari server yang sudah difilter
+    ↓
+Pilih file dan unggah
+```
+
+Prinsip yang dipertahankan:
+
+- region dokumen wajib dipilih secara eksplisit, bukan diturunkan dari bahasa aplikasi;
+- tipe dokumen wajib dipilih melalui tombol list, bukan diketik;
+- tipe yang sudah `is_uploaded: true` ditampilkan sebagai lengkap dan tidak dipilih ulang melalui create upload;
+- tombol back berpindah file → tipe → region;
+- close, Escape, dan drag down ditangani oleh primitive shared;
+- tidak ada `overflow-y-auto` atau sticky footer yang membuat konten terpotong;
+- validasi extension tetap menjadi fallback ketika browser mengirim MIME kosong;
+- error tipe API, retry, error file, dan error upload ditampilkan di konteksnya;
+- reduced-motion dan focus-visible state tetap digunakan.
 
 ## Navigasi back
 
@@ -64,220 +179,75 @@ Route akun memakai:
 const { goBack } = useSectionBack();
 ```
 
-Mapping yang berlaku di `lib/nav/section-back.ts`:
+Mapping deterministic di `lib/nav/section-back.ts`:
 
 ```text
 /siswa/dashboard/akun → /siswa/dashboard
 ```
 
-Implementasi memakai `router.push(href)`, bukan `router.back()`. Tujuannya supaya tombol tidak tergantung pada history browser, tidak kembali ke halaman login/halaman eksternal, dan tidak macet ketika akun dibuka melalui deep link atau refresh.
+Implementasi memakai `router.push(href)`, bukan `router.back()`, sehingga deep link, refresh, atau history eksternal tidak membuat tombol macet atau kembali ke halaman yang tidak relevan.
 
-Jika nanti dibuat subhalaman akun, tambahkan mapping exact/prefix di `section-back.ts` sebelum memakai tombol yang sama.
+## Security dan privacy
 
-## Upload dokumen: keputusan UX
+Dokumen seperti KK, akta, passport, dan national ID berisi PII. Client hanya melakukan validasi UX; backend tetap wajib:
 
-### Kenapa region dipilih lebih dulu
-
-`Indonesia` dan `Internasional` di sini berarti **sistem dokumen yang dipakai**, bukan kewarganegaraan siswa. Region hanya membantu menampilkan istilah yang familiar tanpa mencampur KTP, KK, passport, dan family register dalam satu daftar besar.
-
-### Urutan flow
-
-```text
-Pilih region
-    ↓
-Pilih jenis dokumen
-    ↓
-Isi nama + negara penerbit + pilih file
-    ↓
-Simpan sebagai draft sementara
-```
-
-`DocumentUploadSheet` menggunakan `components/ui/bottom-sheet.tsx` yang sudah menjadi primitive shared. Tidak ada `overflow-y-auto`, tidak ada scroll container internal, dan tidak ada sticky footer yang membuat isi terpotong oleh area scroll. Konten dipecah menjadi beberapa step pendek agar tetap nyaman di viewport mobile.
-
-Bottom sheet juga mendukung:
-
-- tombol close dari primitive shared;
-- tombol back antar-step;
-- drag handle untuk swipe down;
-- tombol Escape;
-- focus-visible state pada kontrol utama;
-- reduced-motion class pada transisi lokal.
-
-### Katalog kategori
-
-Nilai internal saat ini:
-
-```ts
-type StudentDocumentRegion = "indonesia" | "international";
-type StudentDocumentCategory =
-  | "identity"
-  | "birth"
-  | "family"
-  | "address"
-  | "other";
-```
-
-Indonesia:
-
-1. `KTP / KIA`
-2. `Kartu Keluarga (KK)`
-3. `Akta kelahiran`
-4. `Bukti alamat`
-5. `Dokumen lain`
-
-Internasional:
-
-1. `Passport / national ID`
-2. `Birth certificate`
-3. `Family / guardian proof`
-4. `Proof of address`
-5. `Other official document`
-
-Nama kategori, deskripsi, dan copy region memiliki versi Indonesia/English di `lib/i18n/dictionaries/student/profile.ts` atau katalog lokal `app/siswa/dashboard/akun/_utils/documents.ts` sesuai ownership-nya.
-
-### Data dan validasi UI saat ini
-
-Draft lokal berbentuk:
-
-```ts
-interface StudentDocumentDraft {
-  id: string;
-  region: StudentDocumentRegion;
-  category: StudentDocumentCategory;
-  label: string;
-  issuingCountry: string;
-  fileName: string;
-  fileSize: number;
-  fileType: string;
-  file: File;
-}
-```
-
-Aturan UI:
-
-- negara penerbit wajib diisi saat menyimpan;
-- region Indonesia mengisi default `Indonesia`, tetapi tetap bisa diedit;
-- nama dokumen otomatis mengikuti kategori dan dapat diedit;
-- file yang diterima: PDF, JPG, PNG;
-- batas ukuran: 10 MB;
-- validasi memeriksa MIME type dan extension karena beberapa browser/mobile bisa mengirim MIME kosong atau generik;
-- draft hilang ketika halaman di-refresh atau unmount karena belum ada persistence.
-
-Kartu dokumen di halaman utama hanya menampilkan daftar draft yang sudah ditambahkan. Banner penjelasan kategori sudah dihapus agar halaman akun tidak penuh informasi sekunder.
-
-## Kontrak backend yang perlu disepakati
-
-Belum ada endpoint dokumen di `lib/api/students`. Jangan mengganti draft lokal menjadi `FormData` request sebelum kontrak dengan backend/official disepakati.
-
-Kontrak minimal yang disarankan:
-
-### Request
-
-Gunakan salah satu pola berikut:
-
-1. multipart upload langsung ke endpoint siswa; atau
-2. presigned upload lalu endpoint metadata dokumen.
-
-Metadata yang perlu dipertahankan:
-
-```text
-region             indonesia | international
-category           identity | birth | family | address | other
-label              nama yang terlihat oleh official
-issuing_country    ISO country code atau nilai yang disepakati
-```
-
-Jangan mengandalkan `label` sebagai satu-satunya klasifikasi. `category` harus tetap menjadi nilai machine-readable agar dashboard official/admin dapat memfilter dokumen.
-
-### Response
-
-Response server idealnya mengembalikan:
-
-```text
-id
-region
-category
-label
-issuing_country
-original_filename
-mime_type
-size
-status             pending | approved | rejected
-rejection_reason   nullable
-uploaded_at
-download_url       signed/private URL atau endpoint download terproteksi
-```
-
-Status dokumen sebaiknya dimiliki server, bukan dibuat dari state UI. UI siswa nantinya dapat menampilkan `Menunggu review`, `Disetujui`, atau `Perlu diperbaiki`.
-
-### Security dan privacy
-
-Dokumen seperti KTP, KK, akta, passport, dan national ID berisi PII. Backend perlu:
-
-- validasi MIME, extension, dan ukuran di server;
+- memvalidasi MIME, extension, ukuran, dan isi file;
 - menyimpan file di private storage;
-- authorization berdasarkan student/guardian yang sedang login;
-- signed URL atau endpoint download terproteksi;
-- nama file server-side yang tidak memakai input mentah pengguna;
-- validasi antivirus/content bila tersedia;
-- audit siapa yang upload, review, dan mengunduh;
-- tidak mengembalikan URL storage permanen ke client.
-
-## Rencana integrasi API berikutnya
-
-Saat endpoint tersedia:
-
-1. Tambahkan `students.documents.schemas.ts` di `lib/api/students`.
-2. Pisahkan type transport server dari `StudentDocumentDraft` yang memiliki `File`.
-3. Tambahkan method service untuk list/upload/delete atau presigned flow.
-4. Tambahkan hook React Query dan query key dokumen siswa.
-5. Ganti `documents` state lokal di `page.tsx` dengan query server.
-6. Pertahankan `DocumentUploadSheet` sebagai UI; ubah `onAdd` menjadi callback mutation/upload.
-7. Tambahkan loading, retry, status review, rejected reason, dan empty/error state.
-8. Hapus copy “draft sementara” setelah upload benar-benar terkirim.
+- mengotorisasi student/actor aktif;
+- menggunakan signed URL atau endpoint download terproteksi;
+- memakai nama file server-side;
+- melakukan antivirus/content validation bila tersedia;
+- mencatat upload, review, dan download.
 
 ## QA checklist
 
-### Akun dan navigasi
+### API dan upload
 
-- Login siswa lalu buka `/siswa/dashboard/akun`.
-- Klik back; tujuan harus `/siswa/dashboard`.
-- Buka route langsung atau refresh, lalu klik back; tidak boleh bergantung pada history.
-- Tab pribadi dan orang tua tetap bisa berpindah.
-- Edit foto, biodata, guardian, language, dan logout tidak regress.
+- Response `types` dengan empat item tetap dipertahankan sebagai kontrak server.
+- Response daftar `documents` yang berisi dokumen tersimpan mengubah status kartu menjadi uploaded.
+- Pilihan WNI hanya menampilkan `family_card` + `birth_certificate`.
+- Pilihan WNA hanya menampilkan `passport` + `foreign_birth_certificate`.
+- Toggle bahasa mengganti label dari `document_type_labels.id/en`.
+- Mengganti bahasa tidak mengganti region dokumen.
+- Tipe yang diklik dikirim sebagai `document_type_code`, bukan label tampilan.
+- Multipart POST berisi tepat field `document_type` dan `file`.
+- File PDF/JPG/PNG valid diterima; MIME kosong dengan extension valid tetap diterima.
+- File tipe lain atau lebih dari 10 MB ditolak sebelum request.
+- Sukses upload menutup sheet dan me-refresh status dari query tipe serta daftar dokumen backend.
+- Satu status `Lengkap` hanya muncul di header ketika semua tipe region sudah terunggah; row tidak mengulang status yang sama.
+- Row dokumen yang sudah diunggah menampilkan affordance `Lihat` dan dapat dibuka dengan keyboard atau touch.
+- Detail sheet mengambil `{documentId}` dari katalog/list, tidak dari label tampilan.
+- Detail sheet tidak memiliki scrollbar internal pada mode detail. Baris dokumen langsung membuka preview dengan satu area scroll khusus agar PDF atau gambar panjang tetap bisa dibaca tanpa membuat seluruh sheet berantakan.
+- Tombol expand di pojok preview mengubah sheet ke fullscreen dengan transisi ukuran yang halus; scrollbar disembunyikan tanpa mematikan gesture scroll.
+- Download membaca response binary, menghasilkan nama file yang aman, dan menampilkan toast sukses/gagal.
+- Detail/download 401 menghapus session seperti request terproteksi lain.
+- Error API menampilkan pesan dan tombol retry; tidak ada state loading yang menggantung.
 
-### Bottom sheet
+### Bottom sheet dan akun
 
-- Buka `Tambah` dari kartu dokumen.
-- Step pertama hanya menampilkan pilihan Indonesia/Internasional.
-- Pilih Indonesia; kategori KTP/KIA, KK, akta terlihat.
-- Pilih Internasional; kategori passport/national ID dan birth certificate terlihat.
-- Back dari kategori kembali ke region.
-- Back dari detail kembali ke kategori.
+- Sheet tidak memiliki scrollbar internal.
+- Kartu tanpa region menampilkan empty state informatif, bukan pilihan WNI/WNA.
+- Buka `Tambah` tanpa region menampilkan validasi region sebagai langkah pertama di bottom sheet.
+- Bahasa English pada akun Indonesia tidak memindahkan siswa ke WNA.
+- WNI tidak melihat Passport atau `foreign_birth_certificate`.
+- WNA tidak melihat Family Card atau `birth_certificate` Indonesia.
+- Back dari tipe kembali ke region; back dari file kembali ke tipe.
+- Pilih tipe membuka langkah file.
+- Back dari file kembali ke pilihan tipe.
 - Close, drag down, dan Escape menutup sheet.
-- Tidak ada `overflow-y-auto` atau scrollbar internal.
-- Cek viewport mobile pendek dan landscape; tidak ada konten penting yang tertutup.
+- Tipe yang sudah uploaded tidak bisa dikirim ulang lewat create flow.
+- Back dari akun selalu ke `/siswa/dashboard`, termasuk setelah refresh/deep link.
+- Tab pribadi/orang tua dan modal biodata/guardian tetap berfungsi.
 
-### Upload
+## Verifikasi
 
-- Simpan tanpa file → error yang jelas.
-- Simpan tanpa negara penerbit → error yang jelas.
-- File PDF/JPG/PNG valid → masuk daftar draft.
-- Extension valid dengan MIME kosong → tetap diterima.
-- File tipe lain atau lebih dari 10 MB → ditolak.
-- Refresh halaman → draft hilang; ini masih perilaku yang diharapkan sebelum API/persistence tersedia.
-- Toggle Indonesia/English → heading, step label, kategori, error, dan CTA ikut berubah.
+Jalankan dari root project:
 
-## Verifikasi terakhir
+```bash
+npx tsc --noEmit --pretty false
+npx eslint app/siswa/dashboard/akun lib/api/students/student-documents.adapter.ts lib/api/students/student-documents.schemas.ts lib/api/students/student-documents.service.ts lib/api/students/use-student-documents.ts lib/i18n/dictionaries/student/profile.ts
+npm run build
+git diff --check
+```
 
-- ESLint area akun: pass.
-- `git diff --check`: pass.
-- `GET http://localhost:3000/siswa/dashboard/akun`: HTTP 200.
-- `npm run build`: proses compile berhasil, tetapi typecheck project masih gagal pada error lama di `lib/api/marketplace/marketplace.service.ts` (`marketplaceFavoriteListResponseSchema`) dan nullability di `lib/api/marketplace/use-marketplace.ts`.
-
-## Catatan penting
-
-- Handoff ini mendokumentasikan UI yang sudah ada, bukan kontrak API yang sudah live.
-- Jangan menganggap draft lokal sebagai upload berhasil.
-- Jangan memindahkan `StudentDocumentDraft` ke `lib/types.ts`; saat transport API disepakati, buat schema/domain type di `lib/api/students`.
-- Existing changes di area akun dipertahankan; tidak ada commit otomatis yang dibuat oleh handoff ini.
+Endpoint upload memerlukan sesi siswa yang valid, jadi verifikasi request aktual dilakukan lewat Bruno atau browser yang sudah login. Jangan menganggap HTTP 200 dari halaman tanpa request API sebagai bukti upload.

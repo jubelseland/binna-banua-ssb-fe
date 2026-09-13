@@ -117,6 +117,17 @@ export function getLeaveAttachmentUrl(leave: StudentLeave) {
   return `${baseUrl}/storage/${normalizedPath}`;
 }
 
+/**
+ * Signed object-storage URLs may return `Content-Disposition: attachment`.
+ * Route the preview through our same-origin media handler so PDFs/images are
+ * rendered inline instead of triggering a browser download.
+ */
+export function getLeaveAttachmentPreviewUrl(leave: StudentLeave) {
+  const attachmentUrl = getLeaveAttachmentUrl(leave);
+  if (!attachmentUrl || /^(blob:|data:)/i.test(attachmentUrl)) return attachmentUrl;
+  return `/api/pwa-media?url=${encodeURIComponent(attachmentUrl)}`;
+}
+
 export function isLeaveAttachmentPdf(leave: StudentLeave) {
   const mime = getLeaveAttachmentMime(leave).toLocaleLowerCase();
   const name = getLeaveAttachmentName(leave).toLocaleLowerCase();
