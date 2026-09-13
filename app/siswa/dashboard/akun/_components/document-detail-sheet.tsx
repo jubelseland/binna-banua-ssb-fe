@@ -1,12 +1,16 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element -- preview uses private, dynamic signed URLs. */
+
+import { useState } from "react";
 import {
   AlertCircle,
   Download,
-  ExternalLink,
   FileText,
   Image as ImageIcon,
   Loader2,
+  Maximize2,
+  Minimize2,
   RefreshCw,
 } from "lucide-react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
@@ -33,10 +37,17 @@ export function DocumentDetailSheet({
   onDownload,
 }: DocumentDetailSheetProps) {
   const { lang, t } = useTranslation();
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const isImage = detail?.mimeType?.startsWith("image/") ?? false;
 
   return (
-    <BottomSheet open onClose={onClose} labelledBy="student-document-detail-title">
+    <BottomSheet
+      open
+      onClose={onClose}
+      labelledBy="student-document-detail-title"
+      fullScreen={isFullscreen}
+      className={`overflow-hidden transition-[height,border-radius] duration-300 ease-out ${isFullscreen ? "h-dvh rounded-none border-0" : ""}`}
+    >
       <div className="pr-10">
         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">
           {t("profile_documents_kicker")}
@@ -73,14 +84,15 @@ export function DocumentDetailSheet({
         </div>
       ) : detail ? (
         <div className="mt-5 space-y-4">
-          {isImage && detail.filePath ? (
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-2">
-              <img
-                src={detail.filePath}
-                alt={detail.originalName || detail.label}
-                className="max-h-56 w-full rounded-xl object-contain"
-              />
-            </div>
+          {detail.filePath ? (
+            <DocumentPreview
+              detail={detail}
+              isImage={isImage}
+              isFullscreen={isFullscreen}
+              previewLabel={t("profile_documents_preview_label")}
+              previewHint={t("profile_documents_preview_hint")}
+              onToggleFullscreen={() => setIsFullscreen((current) => !current)}
+            />
           ) : (
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
               <div className="flex items-start gap-3">
@@ -94,23 +106,12 @@ export function DocumentDetailSheet({
                   <p className="mt-1 text-xs leading-relaxed text-slate-400">
                     {t("profile_documents_pdf_preview_desc")}
                   </p>
-                  {detail.filePath ? (
-                    <a
-                      href={detail.filePath}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-bold text-slate-700 shadow-sm ring-1 ring-slate-200 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/25"
-                    >
-                      {t("profile_documents_open")}
-                      <ExternalLink className="size-3.5" aria-hidden="true" />
-                    </a>
-                  ) : null}
                 </div>
               </div>
             </div>
           )}
 
-          <dl className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-100 bg-white">
+          {!isFullscreen && <dl className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-100 bg-white">
             <DetailField
               className="col-span-2"
               label={t("profile_documents_file_name")}
@@ -123,17 +124,13 @@ export function DocumentDetailSheet({
               label={t("profile_documents_uploaded_at")}
               value={formatUploadedAt(detail.createdAt, lang)}
             />
-          </dl>
+          </dl>}
 
-          <button
-            type="button"
-            onClick={onDownload}
-            disabled={isDownloading}
-            className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(5,150,105,0.2)] transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/30 disabled:cursor-wait disabled:opacity-70"
-          >
-            {isDownloading ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
-            {isDownloading ? t("profile_documents_downloading") : t("profile_documents_download")}
-          </button>
+          <DocumentDownloadButton
+            isDownloading={isDownloading}
+            label={isDownloading ? t("profile_documents_downloading") : t("profile_documents_download")}
+            onDownload={onDownload}
+          />
         </div>
       ) : (
         <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4" role="alert">
@@ -152,6 +149,81 @@ export function DocumentDetailSheet({
         </div>
       )}
     </BottomSheet>
+  );
+}
+
+function DocumentPreview({
+  detail,
+  isImage,
+  isFullscreen,
+  previewLabel,
+  previewHint,
+  onToggleFullscreen,
+}: {
+  detail: StudentDocumentDetailView;
+  isImage: boolean;
+  isFullscreen: boolean;
+  previewLabel: string;
+  previewHint: string;
+  onToggleFullscreen: () => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <div
+        className={`relative overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-slate-100 p-2 shadow-inner [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${isFullscreen ? "h-[calc(100dvh-205px)]" : "h-[min(44dvh,360px)]"}`}
+        aria-label={previewLabel}
+      >
+        {isImage ? (
+          <img
+            src={detail.filePath || ""}
+            alt={detail.originalName || detail.label}
+            className="h-auto min-h-full w-full rounded-xl object-contain"
+          />
+        ) : (
+          <iframe
+            src={detail.filePath || ""}
+            title={detail.originalName || detail.label}
+            className="h-[900px] min-h-full w-full rounded-xl border-0 bg-white"
+          />
+        )}
+
+        <button
+          type="button"
+          onClick={onToggleFullscreen}
+          aria-label={isFullscreen ? "Kembalikan ukuran preview" : "Perbesar preview"}
+          aria-pressed={isFullscreen}
+          title={isFullscreen ? "Kembalikan ukuran" : "Perbesar preview"}
+          className="absolute bottom-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full border border-white/80 bg-slate-950/75 text-white shadow-lg backdrop-blur-sm transition-all duration-300 hover:scale-105 hover:bg-slate-950 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-400/50 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100"
+        >
+          {isFullscreen ? <Minimize2 className="size-4" aria-hidden="true" /> : <Maximize2 className="size-4" aria-hidden="true" />}
+        </button>
+      </div>
+      {!isFullscreen && (
+        <p className="text-center text-[11px] font-medium text-slate-400">{previewHint}</p>
+      )}
+    </div>
+  );
+}
+
+function DocumentDownloadButton({
+  isDownloading,
+  label,
+  onDownload,
+}: {
+  isDownloading: boolean;
+  label: string;
+  onDownload: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onDownload}
+      disabled={isDownloading}
+      className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(5,150,105,0.2)] transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/30 disabled:cursor-wait disabled:opacity-70"
+    >
+      {isDownloading ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
+      {label}
+    </button>
   );
 }
 

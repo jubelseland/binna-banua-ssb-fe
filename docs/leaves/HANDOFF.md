@@ -1,6 +1,6 @@
 # Leaves — Technical Handoff
 
-**Terakhir diperbarui:** 11 September 2026
+**Terakhir diperbarui:** 13 September 2026
 **Scope:** PWA siswa `/siswa/izin`  
 **Status integrasi:** live API untuk list, detail attachment, dan submit multipart.
 
@@ -20,6 +20,7 @@ Alur siswa saat ini:
 ```text
 app/siswa/izin/page.tsx
 app/siswa/izin/_components/leave-attachment-sheet.tsx
+app/api/pwa-media/route.ts
 components/cards/IzinCard.tsx
 components/ui/date-picker.tsx
 components/ui/bottom-sheet.tsx
@@ -148,7 +149,7 @@ Draft form tidak dipersist ke localStorage karena `File` tidak aman untuk dipers
 - Kartu kategori Sakit menggunakan aksen rose/pink; kategori Izin memakai aksen sky.
 - Preview attachment bukan modal tengah. `LeaveAttachmentSheet` memakai `BottomSheet` dengan:
   - lazy GET detail;
-  - preview gambar native atau PDF iframe;
+  - preview gambar native atau PDF iframe melalui `/api/pwa-media?url=...` agar signed URL R2 dengan `Content-Disposition: attachment` tetap dirender inline;
   - loading, error, retry, dan unavailable state;
   - tautan simpan/unduh bila URL tersedia.
 - Status list dipetakan ke `pending`, `approved`, atau `rejected` dari `status/status_code`.
@@ -169,6 +170,7 @@ Draft form tidak dipersist ke localStorage karena `File` tidak aman untuk dipers
 11. Submit sukses → toast muncul, form kembali ke list, dan query list ter-invalidate.
 12. Cek Network → POST memiliki header `Idempotency-Key`; retry payload identik mempertahankan key yang sama.
 13. Simulasikan error teknis idempotensi → alert tidak menampilkan istilah header/API mentah.
+14. Gunakan attachment PDF signed URL → bottom sheet menampilkan preview inline dan tidak memulai download otomatis; unduh hanya lewat tombol unduh.
 
 ## Catatan / TODO
 

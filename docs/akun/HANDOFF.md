@@ -20,8 +20,8 @@ Flow dokumen saat ini:
 6. Siswa memilih file PDF/JPG/PNG maksimal 10 MB.
 7. Client mengirim multipart dengan `document_type` berisi `document_type_code` dan `file` berisi file pilihan.
 8. Setelah berhasil, query tipe dan daftar dokumen di-invalidate sehingga status kartu kembali mengikuti server setelah refresh maupun navigasi ulang.
-9. Jika dokumen sudah tersedia, satu status `Lengkap` ditampilkan di header kartu. Baris dokumen menjadi tombol `Lihat` yang membuka detail di bottom sheet.
-10. Detail diambil dari endpoint per dokumen. Siswa bisa membuka preview file atau mengunduhnya melalui endpoint download terproteksi.
+9. Jika dokumen sudah tersedia, satu status `Lengkap` ditampilkan di header kartu. Baris dokumen menjadi tombol `Lihat` yang langsung membuka preview di bottom sheet.
+10. Detail diambil dari endpoint per dokumen. Preview memiliki area scroll khusus, tombol expand ke fullscreen, dan aksi unduh melalui endpoint download terproteksi.
 
 Tidak ada input nama dokumen, input negara penerbit, banner penjelasan, atau draft lokal. Bahasa aplikasi hanya menentukan label `id/en`; region dokumen adalah validasi bisnis lokal untuk mencegah `family_card`, `passport`, dan dua birth certificate tampil bersamaan.
 
@@ -127,7 +127,7 @@ Browser tidak mengatur header `Content-Type` secara manual supaya boundary multi
 GET /api/v1/pwa/student/documents/{documentId}
 ```
 
-Detail dipanggil ketika siswa menekan baris dokumen yang sudah diunggah. `file_path` hanya dipakai sebagai signed URL untuk preview atau membuka file; metadata seperti nama file, tipe MIME, ukuran, dan waktu upload ditampilkan di sheet.
+Detail dipanggil ketika siswa menekan baris dokumen yang sudah diunggah. `file_path` hanya dipakai sebagai signed URL untuk preview; metadata seperti nama file, tipe MIME, ukuran, dan waktu upload ditampilkan di sheet.
 
 ### Download dokumen
 
@@ -217,7 +217,8 @@ Dokumen seperti KK, akta, passport, dan national ID berisi PII. Client hanya mel
 - Satu status `Lengkap` hanya muncul di header ketika semua tipe region sudah terunggah; row tidak mengulang status yang sama.
 - Row dokumen yang sudah diunggah menampilkan affordance `Lihat` dan dapat dibuka dengan keyboard atau touch.
 - Detail sheet mengambil `{documentId}` dari katalog/list, tidak dari label tampilan.
-- Detail sheet tidak memiliki scrollbar internal; gambar ditampilkan sebagai preview, sedangkan PDF memiliki aksi `Buka file` dan `Unduh dokumen`.
+- Detail sheet tidak memiliki scrollbar internal pada mode detail. Baris dokumen langsung membuka preview dengan satu area scroll khusus agar PDF atau gambar panjang tetap bisa dibaca tanpa membuat seluruh sheet berantakan.
+- Tombol expand di pojok preview mengubah sheet ke fullscreen dengan transisi ukuran yang halus; scrollbar disembunyikan tanpa mematikan gesture scroll.
 - Download membaca response binary, menghasilkan nama file yang aman, dan menampilkan toast sukses/gagal.
 - Detail/download 401 menghapus session seperti request terproteksi lain.
 - Error API menampilkan pesan dan tombol retry; tidak ada state loading yang menggantung.

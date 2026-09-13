@@ -58,10 +58,12 @@ const PREFIX_PARENT: Array<[prefix: string, parent: string]> = [
   ["/siswa/turnamen/", "/siswa/turnamen"],
   ["/siswa/cidera/", "/siswa/cidera"],
   ["/siswa/pengumuman/", "/siswa/dashboard"],
+  ["/siswa/banner/", "/siswa/dashboard"],
   ["/pelatih/absen-masuk/kamera", "/pelatih/absen-masuk"],
   ["/pelatih/kelas/", "/pelatih/kelas"],
   ["/pelatih/cidera/", "/pelatih/cidera"],
   ["/pelatih/pengumuman/", "/pelatih/dashboard"],
+  ["/pelatih/banner/", "/pelatih/dashboard"],
 ];
 
 export function sectionBackHref(pathname: string) {
