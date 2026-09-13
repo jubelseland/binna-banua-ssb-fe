@@ -26,7 +26,9 @@ import {
   useCoachInjuryDetail,
   useRejectInjury,
 } from "@/lib/api/injuries/use-injuries";
+import { useEffect } from "react";
 import { useTranslation } from "@/store/i18n-store";
+import { markSingleInjuryAsSeen } from "@/lib/utils/coach-notification-tracker";
 
 export default function CoachInjuryDetailPage() {
   const router = useRouter();
@@ -35,6 +37,12 @@ export default function CoachInjuryDetailPage() {
   const { data: report, isLoading, isError, refetch, isFetching } = useCoachInjuryDetail(params.id);
   const approveInjury = useApproveInjury();
   const rejectInjury = useRejectInjury();
+
+  useEffect(() => {
+    if (report) {
+      markSingleInjuryAsSeen(report);
+    }
+  }, [report]);
 
   const handleApprove = async () => {
     if (!report) return;

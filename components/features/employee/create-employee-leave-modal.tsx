@@ -84,7 +84,7 @@ export function CreateEmployeeLeaveModal({
 
       toast.success("Pengajuan Cuti Berhasil Dikirim!", {
         id: toastId,
-        description: "Permohonan cuti Anda akan ditinjau oleh pihak manajemen.",
+        description: "Permohonan cuti Anda akan segera ditinjau.",
         duration: 4000,
       });
 
@@ -98,7 +98,15 @@ export function CreateEmployeeLeaveModal({
       onSuccess?.();
       onClose();
     } catch (err: any) {
-      const msg = err?.message || "Gagal mengirim pengajuan cuti. Silakan coba lagi.";
+      let msg = err?.message || "Gagal mengirim pengajuan cuti. Silakan coba lagi.";
+      if (
+        err?.status === 409 ||
+        msg.includes("employee.") ||
+        msg.toLowerCase().includes("conflict") ||
+        msg.toLowerCase().includes("bertabrakan")
+      ) {
+        msg = "Anda sudah memiliki pengajuan cuti yang masih aktif atau bertabrakan pada rentang tanggal tersebut. Silakan pilih tanggal lain atau batalkan permohonan sebelumnya.";
+      }
       toast.error("Gagal Mengirim Cuti", {
         id: toastId,
         description: msg,

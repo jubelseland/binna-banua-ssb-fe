@@ -204,7 +204,7 @@ export function EditCoachProfileModal({
                   Edit Profil Pelatih
                 </h2>
                 <p className="text-xs text-slate-400 font-medium">
-                  Perbarui biodata pribadi dan dokumen resmi Anda
+                  Perbarui biodata pribadi dan informasi kontak Anda
                 </p>
               </div>
             </div>
@@ -369,21 +369,6 @@ export function EditCoachProfileModal({
                 </div>
               </div>
 
-              {/* NIK (KTP) */}
-              <div>
-                <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
-                  <CreditCard className="w-3.5 h-3.5 text-slate-500" />
-                  <span>NIK (Nomor Induk Kependudukan)</span>
-                </label>
-                <input
-                  type="text"
-                  maxLength={16}
-                  value={formData.nik}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, nik: e.target.value.replace(/\D/g, "") }))}
-                  placeholder="16 Digit NIK KTP"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-mono font-semibold placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden"
-                />
-              </div>
 
               {/* Nomor Telepon / WhatsApp */}
               <div>

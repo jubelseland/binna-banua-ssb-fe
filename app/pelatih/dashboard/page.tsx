@@ -11,7 +11,7 @@ import {
   useStaffOrCoachProfile,
   useCoachStudentLeaves,
 } from "@/lib/api/coach/use-coach";
-import { useEmployeeStudentLeaves, useEmployeeSessions } from "@/lib/api/employee/use-employee";
+import { useEmployeeStudentLeaves, useEmployeeSessions, useEmployeeLeaves } from "@/lib/api/employee/use-employee";
 import { useCoachInjuries } from "@/lib/api/injuries/use-injuries";
 import { useNotificationUnreadCount } from "@/lib/api/notifications/use-notifications";
 import { useTranslation } from "@/store/i18n-store";
@@ -31,6 +31,13 @@ import {
   unwrapRecords,
 } from "@/components/features/coach/dashboard/dashboard-helpers";
 import type { DashboardLeave, DashboardProfile, DashboardRecord, DashboardSchedule } from "@/components/features/coach/dashboard/types";
+import {
+  useUnreadInjuriesCount,
+  useUnreadStudentLeavesCount,
+  useUnreadEmployeeLeavesCount,
+  markInjuriesAsSeen,
+  markStudentLeavesAsSeen,
+} from "@/lib/utils/coach-notification-tracker";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
@@ -100,25 +107,26 @@ export default function TeacherDashboardPage() {
       return timeB - timeA;
     });
   }, [rawStudentLeaves]);
-  const pendingLeavesCount = useMemo(
-    () =>
-      studentLeaves.filter((leave) => {
-        const status = String(leave.status || "").toLowerCase().trim();
-        return !["approved", "disetujui", "accepted", "rejected", "ditolak"].includes(status);
-      }).length,
-    [studentLeaves]
-  );
+
+  const { data: rawEmpLeaves } = useEmployeeLeaves(undefined);
+  const employeeLeaves = useMemo<DashboardLeave[]>(() => {
+    return unwrapRecords(rawEmpLeaves) as DashboardLeave[];
+  }, [rawEmpLeaves]);
 
   const { data: rawCoachInjuries = [] } = useCoachInjuries();
-  const pendingInjuriesCount = useMemo(() => {
+  const injuriesList = useMemo(() => {
     const raw = rawCoachInjuries as unknown;
-    const list = Array.isArray(raw)
+    return Array.isArray(raw)
       ? raw.filter(isRecord)
       : isRecord(raw) && Array.isArray(raw.data)
       ? raw.data.filter(isRecord)
       : [];
-    return list.filter((record) => String(record.status || "").toLowerCase().trim() === "pending").length;
   }, [rawCoachInjuries]);
+
+  const unreadStudentLeaves = useUnreadStudentLeavesCount(studentLeaves);
+  const unreadEmployeeLeaves = useUnreadEmployeeLeavesCount(employeeLeaves);
+  const pendingLeavesCount = unreadStudentLeaves + unreadEmployeeLeaves;
+  const pendingInjuriesCount = useUnreadInjuriesCount(injuriesList);
 
   const closestDate = schedules[0]?.session_date;
   const scheduleTitle = closestDate === today

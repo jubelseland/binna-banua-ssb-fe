@@ -91,10 +91,10 @@ export default function CoachClassRosterPage() {
   const { data: rawEmployeeSquads, isLoading: isEmpSquadsLoading } = useEmployeeSquads(undefined, { enabled: isEmployee });
   const { data: rawCoachSquads, isLoading: isCoachSquadsLoading } = useCoachSquads({ enabled: !isEmployee });
   const { data: rawEmpFilters } = useEmployeeSessionFilters(undefined, { enabled: isEmployee });
-  const { data: coachProfile } = useCoachProfile();
+  const { data: coachProfile } = useCoachProfile({ enabled: !isEmployee });
   const { data: rawEmpSessions } = useEmployeeSessions(undefined, { enabled: isEmployee });
   const { data: rawCoachSessions } = useCoachSessions(undefined, { enabled: !isEmployee });
-  const { data: rawSchedules } = useCoachSchedules();
+  const { data: rawSchedules } = useCoachSchedules(undefined, { enabled: !isEmployee });
 
   // Cari skuad dari list
   const matchingSquad = useMemo(() => {
@@ -116,24 +116,29 @@ export default function CoachClassRosterPage() {
 
   const realSquadId = matchingSquad?.id || matchingSquad?.squad_id || rawId;
 
-  // 2. Ambil data detail Skuad dari API Employee atau Coach
+  // 2. Ambil data detail Skuad dari API Coach atau Employee
+  const { data: rawCoachSquadDetail, isLoading: isCoachDetailLoading } = useCoachSquadDetail(realSquadId, {
+    enabled: Boolean(realSquadId),
+  });
   const { data: rawEmpSquadDetail, isLoading: isEmpDetailLoading } = useEmployeeSquadDetail(realSquadId, {
     enabled: isEmployee && Boolean(realSquadId),
   });
-  const { data: rawCoachSquadDetail, isLoading: isCoachDetailLoading } = useCoachSquadDetail(realSquadId, {
-    enabled: !isEmployee && Boolean(realSquadId),
-  });
-  const squadDetail = isEmployee ? rawEmpSquadDetail : rawCoachSquadDetail;
+  const squadDetail = (rawCoachSquadDetail && Object.keys(rawCoachSquadDetail).length > 0)
+    ? rawCoachSquadDetail
+    : (rawEmpSquadDetail || matchingSquad);
 
   // 3. Ambil data siswa/pemain skuad murni dari API
+  const { data: rawCoachStudents, isLoading: isCoachStudentsLoading } = useCoachSquadStudents(realSquadId, {
+    enabled: Boolean(realSquadId),
+  });
   const { data: rawEmpStudents, isLoading: isEmpStudentsLoading } = useEmployeeSquadStudents(realSquadId, {
     enabled: isEmployee && Boolean(realSquadId),
   });
-  const { data: rawCoachStudents, isLoading: isCoachStudentsLoading } = useCoachSquadStudents(realSquadId, {
-    enabled: !isEmployee && Boolean(realSquadId),
-  });
-  const squadStudents = isEmployee ? rawEmpStudents : rawCoachStudents;
-  const isStudentsLoading = isEmployee ? (isEmpStudentsLoading || isEmpSquadsLoading) : (isCoachStudentsLoading || isCoachSquadsLoading);
+  const squadStudents =
+    (Array.isArray(rawCoachStudents) && rawCoachStudents.length > 0)
+      ? rawCoachStudents
+      : (Array.isArray(rawEmpStudents) && rawEmpStudents.length > 0 ? rawEmpStudents : []);
+  const isStudentsLoading = isCoachStudentsLoading || (isEmployee && isEmpStudentsLoading);
 
   // Map kelompok usia
   const ageClassMap = useMemo(() => {

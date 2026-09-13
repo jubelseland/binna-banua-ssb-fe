@@ -1,5 +1,6 @@
 import { fetchApi } from "@/lib/api/core/api";
 import { resolveAvatarUrl } from "@/lib/auth/config";
+import { usePwaUserStore } from "@/store/pwa-user-store";
 import {
   createMockInjury,
   listMockInjuries,
@@ -416,35 +417,38 @@ export const injuriesService = {
       return wait(asList(listMockInjuries()));
     }
 
+    const user = usePwaUserStore.getState().user;
+    const isEmployee = user?.active_actor === "employee" || user?.role === "employee" || user?.role === "admin";
+
     try {
       let res: any;
-      try {
-        res = await fetchApi<any>("/api/v1/pwa/employee/injuries", {
-          method: "GET",
-          headers: { "X-Active-Actor": "employee" },
-          requireAuth: true,
-        });
-      } catch {
+      if (isEmployee) {
         try {
-          res = await fetchApi<any>("/pwa/employee/injuries", {
+          res = await fetchApi<any>("/api/v1/pwa/employee/injuries", {
             method: "GET",
             headers: { "X-Active-Actor": "employee" },
             requireAuth: true,
           });
         } catch {
-          try {
-            res = await fetchApi<any>("/api/v1/pwa/coach/injuries", {
-              method: "GET",
-              headers: { "X-Active-Actor": "coach" },
-              requireAuth: true,
-            });
-          } catch {
-            res = await fetchApi<any>("/pwa/coach/injuries", {
-              method: "GET",
-              headers: { "X-Active-Actor": "coach" },
-              requireAuth: true,
-            });
-          }
+          res = await fetchApi<any>("/api/v1/pwa/coach/injuries", {
+            method: "GET",
+            headers: { "X-Active-Actor": "coach" },
+            requireAuth: true,
+          });
+        }
+      } else {
+        try {
+          res = await fetchApi<any>("/api/v1/pwa/coach/injuries", {
+            method: "GET",
+            headers: { "X-Active-Actor": "coach" },
+            requireAuth: true,
+          });
+        } catch {
+          res = await fetchApi<any>("/api/v1/pwa/employee/injuries", {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
         }
       }
 
@@ -473,38 +477,41 @@ export const injuriesService = {
 
   /**
    * Mengambil detail satu laporan cedera
-   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/injuries/:id
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/coach/injuries/:id atau /pwa/employee/injuries/:id
    */
   getDetail: async (id: string | number) => {
+    const user = usePwaUserStore.getState().user;
+    const isEmployee = user?.active_actor === "employee" || user?.role === "employee" || user?.role === "admin";
+
     try {
       let res: any;
-      try {
-        res = await fetchApi<any>(`/api/v1/pwa/employee/injuries/${id}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "employee" },
-          requireAuth: true,
-        });
-      } catch {
+      if (isEmployee) {
         try {
-          res = await fetchApi<any>(`/pwa/employee/injuries/${id}`, {
+          res = await fetchApi<any>(`/api/v1/pwa/employee/injuries/${id}`, {
             method: "GET",
             headers: { "X-Active-Actor": "employee" },
             requireAuth: true,
           });
         } catch {
-          try {
-            res = await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}`, {
-              method: "GET",
-              headers: { "X-Active-Actor": "coach" },
-              requireAuth: true,
-            });
-          } catch {
-            res = await fetchApi<any>(`/pwa/coach/injuries/${id}`, {
-              method: "GET",
-              headers: { "X-Active-Actor": "coach" },
-              requireAuth: true,
-            });
-          }
+          res = await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "coach" },
+            requireAuth: true,
+          });
+        }
+      } else {
+        try {
+          res = await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "coach" },
+            requireAuth: true,
+          });
+        } catch {
+          res = await fetchApi<any>(`/api/v1/pwa/employee/injuries/${id}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
         }
       }
 
@@ -520,17 +527,48 @@ export const injuriesService = {
 
   /**
    * Menyetujui laporan cedera siswa
-   * POST {{baseUrl}}{{apiBasePath}}/pwa/employee/injuries/:id/approve
+   * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/injuries/:id/approve
    */
   approve: async (id: string | number, payload?: { note?: string; notes?: string }) => {
-    const text = payload?.note || payload?.notes;
-    const body = text ? JSON.stringify({ note: text }) : undefined;
-    const res = await fetchApi<any>(`/api/v1/pwa/employee/injuries/${id}/approve`, {
-      method: "POST",
-      body,
-      headers: { "X-Active-Actor": "employee" },
-      requireAuth: true,
-    });
+    const text = payload?.note || payload?.notes || "Disetujui oleh Pelatih";
+    const body = JSON.stringify({ note: text, notes: text, reason: text });
+    const user = usePwaUserStore.getState().user;
+    const isEmployee = user?.active_actor === "employee" || user?.role === "employee" || user?.role === "admin";
+
+    let res: any;
+    if (isEmployee) {
+      try {
+        res = await fetchApi<any>(`/api/v1/pwa/employee/injuries/${id}/approve`, {
+          method: "POST",
+          body,
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        res = await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}/approve`, {
+          method: "POST",
+          body,
+          headers: { "X-Active-Actor": "coach" },
+          requireAuth: true,
+        });
+      }
+    } else {
+      try {
+        res = await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}/approve`, {
+          method: "POST",
+          body,
+          headers: { "X-Active-Actor": "coach" },
+          requireAuth: true,
+        });
+      } catch {
+        res = await fetchApi<any>(`/api/v1/pwa/employee/injuries/${id}/approve`, {
+          method: "POST",
+          body,
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      }
+    }
 
     return asMutation(
       res?.data ? normalizeInjuryReport(res.data) : (res as any),
@@ -540,17 +578,48 @@ export const injuriesService = {
 
   /**
    * Menolak laporan cedera siswa
-   * POST {{baseUrl}}{{apiBasePath}}/pwa/employee/injuries/:id/reject
+   * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/injuries/:id/reject
    */
   reject: async (id: string | number, payload?: { reason?: string; note?: string; notes?: string }) => {
-    const text = payload?.reason || payload?.note || payload?.notes;
-    const body = text ? JSON.stringify({ reason: text }) : undefined;
-    const res = await fetchApi<any>(`/api/v1/pwa/employee/injuries/${id}/reject`, {
-      method: "POST",
-      body,
-      headers: { "X-Active-Actor": "employee" },
-      requireAuth: true,
-    });
+    const text = payload?.reason || payload?.note || payload?.notes || "Ditolak oleh Pelatih";
+    const body = JSON.stringify({ reason: text, note: text, notes: text });
+    const user = usePwaUserStore.getState().user;
+    const isEmployee = user?.active_actor === "employee" || user?.role === "employee" || user?.role === "admin";
+
+    let res: any;
+    if (isEmployee) {
+      try {
+        res = await fetchApi<any>(`/api/v1/pwa/employee/injuries/${id}/reject`, {
+          method: "POST",
+          body,
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        res = await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}/reject`, {
+          method: "POST",
+          body,
+          headers: { "X-Active-Actor": "coach" },
+          requireAuth: true,
+        });
+      }
+    } else {
+      try {
+        res = await fetchApi<any>(`/api/v1/pwa/coach/injuries/${id}/reject`, {
+          method: "POST",
+          body,
+          headers: { "X-Active-Actor": "coach" },
+          requireAuth: true,
+        });
+      } catch {
+        res = await fetchApi<any>(`/api/v1/pwa/employee/injuries/${id}/reject`, {
+          method: "POST",
+          body,
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      }
+    }
 
     return asMutation(
       res?.data ? normalizeInjuryReport(res.data) : (res as any),

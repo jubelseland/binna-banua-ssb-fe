@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   XCircle,
-  AlertTriangle,
   FileText,
   CalendarDays,
   Filter,
@@ -21,6 +20,7 @@ import {
   Plus,
   Briefcase,
   Trash2,
+  Download,
 } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import { getApiBaseUrl } from "@/lib/auth/config";
@@ -37,6 +37,12 @@ import {
 } from "@/lib/api/employee/use-employee";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { CreateEmployeeLeaveModal } from "@/components/features/employee/create-employee-leave-modal";
+import {
+  useUnreadStudentLeavesCount,
+  useUnreadEmployeeLeavesCount,
+  markStudentLeavesAsSeen,
+  markEmployeeLeavesAsSeen,
+} from "@/lib/utils/coach-notification-tracker";
 
 type IzinStatus = "pending" | "disetujui" | "ditolak";
 
@@ -50,12 +56,21 @@ interface IzinRequest {
   date: string;
   status: IzinStatus;
   documentUrl?: string | null;
+  reviewNotes?: string | null;
   timestamp?: number;
 }
 
 function isUuidString(str?: string | null): boolean {
   if (!str || typeof str !== "string") return false;
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str.trim());
+}
+
+function getInlinePreviewUrl(rawUrl?: string | null): string {
+  if (!rawUrl?.trim()) return "#";
+  const trimmed = rawUrl.trim();
+  if (trimmed.startsWith("blob:") || trimmed.startsWith("data:")) return trimmed;
+  if (trimmed.startsWith("/api/pwa-media")) return trimmed;
+  return `/api/pwa-media?url=${encodeURIComponent(trimmed)}`;
 }
 
 function calculateAgeFromBirthDate(birthDateStr?: string | null): number | null {
@@ -249,6 +264,14 @@ function parseLeaveItem(item: any): IzinRequest {
     if (!isNaN(parsed)) timestamp = parsed;
   }
 
+  const rawReviewNotes =
+    item.review_notes ||
+    item.notes_review ||
+    item.rejection_reason ||
+    item.approval_notes ||
+    item.review_note ||
+    null;
+
   return {
     id: String(item.id),
     name: studentName,
@@ -259,6 +282,7 @@ function parseLeaveItem(item: any): IzinRequest {
     date: dateStr,
     status,
     documentUrl,
+    reviewNotes: rawReviewNotes,
     timestamp,
   };
 }
@@ -353,6 +377,14 @@ function parseEmployeeLeaveItem(item: any): IzinRequest {
     if (!isNaN(parsed)) timestamp = parsed;
   }
 
+  const rawEmpReviewNotes =
+    item.review_notes ||
+    item.notes_review ||
+    item.rejection_reason ||
+    item.approval_notes ||
+    item.review_note ||
+    null;
+
   return {
     id: String(item.id || Math.random()),
     name: empName,
@@ -363,8 +395,112 @@ function parseEmployeeLeaveItem(item: any): IzinRequest {
     date: dateStr,
     status,
     documentUrl,
+    reviewNotes: rawEmpReviewNotes,
     timestamp,
   };
+}
+
+function LeaveDocumentPreviewSection({
+  documentUrl,
+  title = "Berkas Lampiran Izin",
+  tone = "sky",
+}: {
+  documentUrl?: string | null;
+  title?: string;
+  tone?: "sky" | "blue";
+}) {
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+
+  if (!documentUrl) {
+    return (
+      <div className="space-y-1.5">
+        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+          Bukti Dokumen / Surat
+        </span>
+        <div className="p-3.5 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-center">
+          <p className="text-[11px] text-slate-400 font-medium">Tidak ada berkas lampiran yang diunggah.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const inlineUrl = getInlinePreviewUrl(documentUrl);
+  const isPdf = documentUrl.toLowerCase().includes(".pdf");
+  const isSky = tone === "sky";
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+          Bukti Dokumen / Surat
+        </span>
+        <span className="text-[10px] font-medium text-slate-400">
+          Pratinjau Dokumen
+        </span>
+      </div>
+
+      {/* Inline Preview Container */}
+      <div className="rounded-2xl border border-slate-200 bg-slate-100/80 overflow-hidden shadow-inner p-2.5 space-y-2.5">
+        {isPdf ? (
+          <div className="w-full h-72 rounded-xl overflow-hidden bg-white border border-slate-200">
+            <iframe
+              src={`${inlineUrl}#toolbar=0&navpanes=0`}
+              title={title}
+              className="w-full h-full"
+            />
+          </div>
+        ) : (
+          <div className="relative min-h-[180px] max-h-72 w-full flex items-center justify-center bg-white rounded-xl overflow-hidden border border-slate-200">
+            {loading && !loadError && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-50 text-slate-400 space-y-1.5">
+                <Loader2 className="w-6 h-6 animate-spin text-sky-500" />
+                <span className="text-[11px] font-medium">Memuat pratinjau berkas...</span>
+              </div>
+            )}
+
+            {loadError ? (
+              <div className="p-6 text-center space-y-1.5">
+                <FileText className="w-8 h-8 mx-auto text-slate-300" />
+                <p className="text-xs font-semibold text-slate-600">Pratinjau tidak dapat dimuat langsung</p>
+                <p className="text-[10px] text-slate-400">Silakan unduh dokumen untuk melihat isi berkas.</p>
+              </div>
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={inlineUrl}
+                alt={title}
+                onLoad={() => setLoading(false)}
+                onError={() => {
+                  setLoading(false);
+                  setLoadError(true);
+                }}
+                className={`max-h-72 w-full object-contain rounded-lg transition-opacity duration-200 ${
+                  loading ? "opacity-0" : "opacity-100"
+                }`}
+              />
+            )}
+          </div>
+        )}
+
+        {/* Tombol Unduh Dokumen */}
+        <a
+          href={documentUrl}
+          download
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center space-x-2 cursor-pointer shadow-xs active:scale-[0.99] ${
+            isSky
+              ? "bg-white hover:bg-sky-50 text-sky-700 border border-sky-200"
+              : "bg-white hover:bg-blue-50 text-blue-700 border border-blue-200"
+          }`}
+        >
+          <Download className="w-4 h-4" />
+          <span>Unduh Dokumen</span>
+        </a>
+      </div>
+    </div>
+  );
 }
 
 function StudentLeaveDetailModal({
@@ -376,11 +512,12 @@ function StudentLeaveDetailModal({
 }: {
   leaveId: string;
   onClose: () => void;
-  onApprove: (id: string, name: string) => Promise<void>;
-  onReject: (id: string, name: string) => Promise<void>;
+  onApprove: (id: string, name: string, notes?: string) => Promise<void>;
+  onReject: (id: string, name: string, reason?: string) => Promise<void>;
   isBusy: boolean;
 }) {
   const { data: rawDetail, isLoading } = useCoachStudentLeaveDetail(leaveId);
+  const [reviewNotes, setReviewNotes] = useState("");
 
   const detail: IzinRequest | null = useMemo(() => {
     if (!rawDetail) return null;
@@ -507,39 +644,40 @@ function StudentLeaveDetailModal({
                   </p>
                 </div>
 
-                {/* LAMPIRAN BERKAS / FOTO */}
-                {detail.documentUrl ? (
+                {/* CATATAN PENINJAUAN (INPUT ATAU RIWAYAT) */}
+                {detail.status === "pending" ? (
                   <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Bukti Dokumen / Surat</span>
-                      <a
-                        href={detail.documentUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[11px] font-bold text-sky-600 hover:text-sky-800 flex items-center"
-                      >
-                        <span>Buka File</span>
-                        <ExternalLink className="w-3 h-3 ml-1" />
-                      </a>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                        Catatan Peninjauan (review_notes)
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-medium">Opsional</span>
                     </div>
-                    <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center p-1">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={detail.documentUrl}
-                        alt="Surat Izin"
-                        className="max-h-56 w-full object-contain rounded-lg cursor-pointer"
-                        onClick={() => window.open(detail.documentUrl!, "_blank")}
-                        onError={(e) => {
-                          (e.target as any).style.display = "none";
-                        }}
-                      />
-                    </div>
+                    <textarea
+                      value={reviewNotes}
+                      onChange={(e) => setReviewNotes(e.target.value)}
+                      placeholder="Tambahkan catatan persetujuan atau alasan penolakan izin..."
+                      rows={2}
+                      className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-all resize-none"
+                    />
                   </div>
-                ) : (
-                  <div className="p-3 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-center">
-                    <p className="text-[11px] text-slate-400 font-medium">Tidak ada berkas lampiran yang diunggah.</p>
+                ) : detail.reviewNotes ? (
+                  <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-1">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      Catatan Peninjauan (review_notes)
+                    </span>
+                    <p className="text-xs text-slate-700 font-medium leading-relaxed bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                      &quot;{detail.reviewNotes}&quot;
+                    </p>
                   </div>
-                )}
+                ) : null}
+
+                {/* LAMPIRAN BERKAS / DOKUMEN */}
+                <LeaveDocumentPreviewSection
+                  documentUrl={detail.documentUrl}
+                  title="Berkas Lampiran Izin"
+                  tone="sky"
+                />
               </>
             ) : (
               <div className="py-8 text-center text-slate-400">
@@ -556,7 +694,7 @@ function StudentLeaveDetailModal({
                   type="button"
                   disabled={isBusy}
                   onClick={async () => {
-                    await onReject(detail.id, detail.name);
+                    await onReject(detail.id, detail.name, reviewNotes.trim() || undefined);
                     onClose();
                   }}
                   className="flex-1 py-2.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center space-x-1"
@@ -568,7 +706,7 @@ function StudentLeaveDetailModal({
                   type="button"
                   disabled={isBusy}
                   onClick={async () => {
-                    await onApprove(detail.id, detail.name);
+                    await onApprove(detail.id, detail.name, reviewNotes.trim() || undefined);
                     onClose();
                   }}
                   className="flex-2 py-2.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm cursor-pointer disabled:opacity-50 flex items-center justify-center space-x-1.5"
@@ -595,21 +733,28 @@ function StudentLeaveDetailModal({
 
 function EmployeeLeaveDetailModal({
   leaveId,
+  initialData,
   onClose,
   onCanceled,
 }: {
   leaveId: string;
+  initialData?: IzinRequest | null;
   onClose: () => void;
   onCanceled: () => void;
 }) {
-  const { data: rawDetail, isLoading } = useEmployeeLeaveDetail(leaveId);
+  const { data: rawDetail, isLoading: isQueryLoading } = useEmployeeLeaveDetail(leaveId, {
+    enabled: Boolean(leaveId && !initialData),
+  });
   const cancelMutation = useCancelEmployeeLeave();
   const [isCanceling, setIsCanceling] = useState(false);
 
   const detail: IzinRequest | null = useMemo(() => {
+    if (initialData) return initialData;
     if (!rawDetail) return null;
     return parseEmployeeLeaveItem(rawDetail);
-  }, [rawDetail]);
+  }, [initialData, rawDetail]);
+
+  const isLoading = !initialData && isQueryLoading;
 
   const handleCancel = async () => {
     if (!confirm("Apakah Anda yakin ingin membatalkan permohonan cuti ini?")) return;
@@ -724,41 +869,24 @@ function EmployeeLeaveDetailModal({
                   </p>
                 </div>
 
-                {/* LAMPIRAN BERKAS / SURAT */}
-                {detail.documentUrl ? (
-                  <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                        Bukti Dokumen / Surat
-                      </span>
-                      <a
-                        href={detail.documentUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[11px] font-bold text-sky-600 hover:text-sky-800 flex items-center"
-                      >
-                        <span>Buka File</span>
-                        <ExternalLink className="w-3 h-3 ml-1" />
-                      </a>
-                    </div>
-                    <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center p-1">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={detail.documentUrl}
-                        alt="Lampiran Cuti"
-                        className="max-h-56 w-full object-contain rounded-lg cursor-pointer"
-                        onClick={() => window.open(detail.documentUrl!, "_blank")}
-                        onError={(e) => {
-                          (e.target as any).style.display = "none";
-                        }}
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="p-3 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-center">
-                    <p className="text-[11px] text-slate-400 font-medium">Tidak ada berkas lampiran yang diunggah.</p>
+                {/* RIWAYAT CATATAN PENINJAUAN */}
+                {detail.reviewNotes && (
+                  <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-1">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      Catatan Peninjauan (review_notes)
+                    </span>
+                    <p className="text-xs text-slate-700 font-medium leading-relaxed bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                      &quot;{detail.reviewNotes}&quot;
+                    </p>
                   </div>
                 )}
+
+                {/* LAMPIRAN BERKAS / SURAT */}
+                <LeaveDocumentPreviewSection
+                  documentUrl={detail.documentUrl}
+                  title="Berkas Lampiran Cuti"
+                  tone="blue"
+                />
               </>
             ) : (
               <div className="py-8 text-center text-slate-400">
@@ -883,11 +1011,11 @@ export default function CoachIzinPage() {
     }
   };
 
-  const handleApprove = async (id: string, name: string) => {
+  const handleApprove = async (id: string, name: string, notes?: string) => {
     setProcessingId(id);
     const toastId = toast.loading(`Menyetujui izin ${name}...`);
     try {
-      await approveMutation.mutateAsync(id);
+      await approveMutation.mutateAsync({ id, notes: notes || "Disetujui oleh Pelatih" });
       toast.success(`Pengajuan izin ${name} berhasil disetujui.`, { id: toastId });
     } catch (err: any) {
       toast.error(err?.message || `Gagal menyetujui izin ${name}.`, { id: toastId });
@@ -896,11 +1024,11 @@ export default function CoachIzinPage() {
     }
   };
 
-  const handleReject = async (id: string, name: string) => {
+  const handleReject = async (id: string, name: string, reason?: string) => {
     setProcessingId(id);
     const toastId = toast.loading(`Menolak izin ${name}...`);
     try {
-      await rejectMutation.mutateAsync({ id, reason: "Ditolak oleh Pelatih" });
+      await rejectMutation.mutateAsync({ id, reason: reason || "Ditolak oleh Pelatih" });
       toast.info(`Pengajuan izin ${name} ditolak.`, { id: toastId });
     } catch (err: any) {
       toast.error(err?.message || `Gagal menolak izin ${name}.`, { id: toastId });
@@ -930,6 +1058,21 @@ export default function CoachIzinPage() {
       return String(b.id).localeCompare(String(a.id));
     });
   }, [currentRequests, activeTab, searchQuery]);
+
+  const unreadStudentCount = useUnreadStudentLeavesCount(studentRequests);
+  const unreadEmployeeCount = useUnreadEmployeeLeavesCount(employeeRequests);
+
+  useEffect(() => {
+    if (viewScope === "siswa" && studentRequests.length > 0) {
+      markStudentLeavesAsSeen(studentRequests);
+    }
+  }, [viewScope, studentRequests]);
+
+  useEffect(() => {
+    if (viewScope === "pegawai" && employeeRequests.length > 0) {
+      markEmployeeLeavesAsSeen(employeeRequests);
+    }
+  }, [viewScope, employeeRequests]);
 
   const studentPendingCount = useMemo(
     () => studentRequests.filter((r) => r.status === "pending").length,
@@ -1009,9 +1152,9 @@ export default function CoachIzinPage() {
             }`}
           >
             <span>Izin Siswa</span>
-            {studentPendingCount > 0 && (
+            {unreadStudentCount > 0 && (
               <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
-                {studentPendingCount}
+                {unreadStudentCount}
               </span>
             )}
           </button>
@@ -1026,15 +1169,11 @@ export default function CoachIzinPage() {
           >
             <Briefcase className="w-3.5 h-3.5" />
             <span>Cuti Pegawai</span>
-            {employeePendingCount > 0 ? (
+            {unreadEmployeeCount > 0 && (
               <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
-                {employeePendingCount}
+                {unreadEmployeeCount}
               </span>
-            ) : employeeRequests.length > 0 ? (
-              <span className="bg-blue-600 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
-                {employeeRequests.length}
-              </span>
-            ) : null}
+            )}
           </button>
         </div>
       </div>
@@ -1237,14 +1376,14 @@ export default function CoachIzinPage() {
                     </span>
                     {req.documentUrl && (
                       <a
-                        href={req.documentUrl}
+                        href={getInlinePreviewUrl(req.documentUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-600 hover:text-sky-700 bg-white hover:bg-sky-50 border border-sky-100 px-2 py-0.5 rounded-md transition-colors shadow-2xs"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-600 hover:text-sky-700 bg-white hover:bg-sky-50 border border-sky-100 px-2.5 py-0.5 rounded-lg transition-colors shadow-2xs cursor-pointer active:scale-95"
                       >
-                        <span>Lampiran</span>
-                        <ExternalLink className="w-2.5 h-2.5" />
+                        <span>Lihat Dokumen</span>
+                        <ExternalLink className="w-3 h-3" />
                       </a>
                     )}
                   </div>
@@ -1323,10 +1462,10 @@ export default function CoachIzinPage() {
                         }`}
                       />
                       {isPending
-                        ? "Menunggu peninjauan Manajemen"
+                        ? "Menunggu"
                         : isApproved
-                        ? "Disetujui oleh Manajemen"
-                        : "Permohonan Ditolak"}
+                        ? "Disetujui"
+                        : "Ditolak"}
                     </span>
                     <button
                       type="button"
@@ -1384,6 +1523,7 @@ export default function CoachIzinPage() {
       {selectedEmployeeLeaveId && (
         <EmployeeLeaveDetailModal
           leaveId={selectedEmployeeLeaveId}
+          initialData={employeeRequests.find((r) => r.id === selectedEmployeeLeaveId)}
           onClose={() => setSelectedEmployeeLeaveId(null)}
           onCanceled={() => refetchEmpLeaves()}
         />
@@ -1395,8 +1535,6 @@ export default function CoachIzinPage() {
         onClose={() => setIsCreateLeaveOpen(false)}
         onSuccess={() => refetchEmpLeaves()}
       />
-
-
     </div>
   );
 }

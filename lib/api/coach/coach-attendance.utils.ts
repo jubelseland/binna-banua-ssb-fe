@@ -286,6 +286,94 @@ export function resolveSquadInfo(source: any, squadsList?: any[], profile?: any,
   };
 }
 
+export function isUuid(val?: string | null): boolean {
+  if (!val || typeof val !== "string") return false;
+  const trimmed = val.trim();
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) return true;
+  if (/^[0-9a-f]{32}$/i.test(trimmed)) return true;
+  if (/^[0-9A-HJKMNP-TV-Z]{26}$/i.test(trimmed)) return true;
+  return false;
+}
+
+export function isSessionMatchingSquad(s: any, selSquad: any, selectedSquadId?: string | null): boolean {
+  if (!s || typeof s !== "object") return false;
+  if (!selectedSquadId && !selSquad?.id) return false;
+
+  const targetSquadId = String(selectedSquadId || selSquad?.id || selSquad?.squad_id || "").trim();
+
+  // 1. Ekstrak squad_id dari objek sesi
+  const sSquadId = String(
+    s?.squad_id ?? s?.squad?.id ?? s?.squadId ?? s?.batch_id ?? s?.batch?.id ?? s?.team_id ?? s?.team?.id ?? s?.class_id ?? s?.class?.id ?? ""
+  ).trim();
+
+  const targetIds = new Set<string>();
+  if (selectedSquadId) targetIds.add(String(selectedSquadId).trim().toLowerCase());
+  if (selSquad?.id) targetIds.add(String(selSquad.id).trim().toLowerCase());
+  if (selSquad?.squad_id) targetIds.add(String(selSquad.squad_id).trim().toLowerCase());
+  if (selSquad?.team_id) targetIds.add(String(selSquad.team_id).trim().toLowerCase());
+
+  // Jika kedua sisi memiliki ID skuad nyata dan cocok
+  if (sSquadId && targetIds.has(sSquadId.toLowerCase())) {
+    return true;
+  }
+
+  // Jika kedua ID adalah ID database valid (UUID atau angka > 0) dan keduanya berbeda
+  const isRealTargetId = isUuid(targetSquadId) || (!isNaN(Number(targetSquadId)) && Number(targetSquadId) > 0);
+  const isRealSessionSquadId = isUuid(sSquadId) || (!isNaN(Number(sSquadId)) && Number(sSquadId) > 0);
+
+  if (isRealTargetId && isRealSessionSquadId && sSquadId.toLowerCase() !== targetSquadId.toLowerCase()) {
+    return false;
+  }
+
+  // 2. Jika salah satu pihak menggunakan format relasi nama/KU atau ID placeholder
+  if (selSquad) {
+    // A. Cek Kelompok Usia (KU / Age Class)
+    const sAgeId = String(
+      s?.age_class_id ?? s?.ageClassId ?? s?.squad?.age_class_id ?? s?.squad?.age_class?.id ?? s?.batch?.age_class_id ?? s?.age_group_id ?? ""
+    ).trim();
+    const targetAgeId = String(selSquad.ageClassId || selSquad.age_class_id || "").trim();
+
+    const sKu = String(
+      s?.age_class?.name || s?.age_class?.code || s?.age_class_name || s?.squad?.age_class_name || s?.squad?.age_class?.name || s?.batch?.age_class?.name || s?.age_group || s?.ku || ""
+    ).trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    const targetKu = String(selSquad.ku || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+
+    const matchAgeId = Boolean(sAgeId && targetAgeId && sAgeId.toLowerCase() === targetAgeId.toLowerCase());
+    const matchKuText = Boolean(sKu && targetKu && (sKu === targetKu || sKu.includes(targetKu) || targetKu.includes(sKu)));
+    const mismatchKu = Boolean(sKu && targetKu && sKu !== "-" && targetKu !== "-" && sKu !== targetKu && !sKu.includes(targetKu) && !targetKu.includes(sKu));
+
+    if (mismatchKu) {
+      return false;
+    }
+
+    // B. Cek Nama Tim / Skuad
+    const sName = String(
+      s?.squad?.name || s?.squad?.short_name || s?.squad_name || s?.batch?.name || s?.team_name || s?.team?.name || s?.name || s?.title || ""
+    ).trim().toLowerCase();
+
+    const targetNames = [
+      String(selSquad.name || "").trim().toLowerCase(),
+      String(selSquad.teamName || "").trim().toLowerCase(),
+      String(selSquad.shortName || "").trim().toLowerCase(),
+    ].filter(Boolean);
+
+    // Jika ada nama tim di sesi, cek kecocokan nama tim
+    if (sName && targetNames.length > 0) {
+      const matchName = targetNames.some((tName) =>
+        tName && (sName === tName || sName.includes(tName) || tName.includes(sName))
+      );
+      if (matchName) return true;
+    }
+
+    // Jika KU cocok atau tidak ada pertentangan nama
+    if (matchAgeId || matchKuText || (!sKu && !sName)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 export function getTeamBadgeDetails(teamName = "") {
   const lower = teamName.toLowerCase();
   if (lower.includes("utama")) {

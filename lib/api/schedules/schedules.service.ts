@@ -45,22 +45,67 @@ export const schedulesService = {
     const apiPrefix = getApiPrefix();
     const actor = getSessionActor();
 
-    return await fetchApi<any>(`${apiPrefix}/sessions${query}`, {
-      method: "GET",
-      headers: { "X-Active-Actor": actor },
-      requireAuth: true,
-    });
+    try {
+      return await fetchApi<any>(`${apiPrefix}/sessions${query}`, {
+        method: "GET",
+        headers: { "X-Active-Actor": actor },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (actor === "employee" && (err?.status === 403 || err?.status === 404)) {
+        try {
+          return await fetchApi<any>(`/api/v1/pwa/employee/sessions/filters${query}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          return [];
+        }
+      }
+      if (actor === "coach" && (err?.status === 403 || err?.status === 404)) {
+        try {
+          return await fetchApi<any>(`/api/v1/pwa/employee/sessions${query}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          return [];
+        }
+      }
+      return [];
+    }
   },
 
   /**
    * Mengambil detail sesi latihan (/api/v1/pwa/coach/sessions/:sessionId).
    */
   getSessionDetail: async (sessionId: string) => {
-    return await fetchApi<any>(sessionEndpoint(sessionId), {
-      method: "GET",
-      headers: { "X-Active-Actor": getSessionActor() },
-      requireAuth: true,
-    });
+    try {
+      return await fetchApi<any>(sessionEndpoint(sessionId), {
+        method: "GET",
+        headers: { "X-Active-Actor": getSessionActor() },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status === 404 || err?.status === 403) {
+        const altEndpoint = getSessionActor() === "employee" 
+          ? `/api/v1/pwa/coach/sessions/${sessionId}`
+          : `/api/v1/pwa/employee/sessions/${sessionId}`;
+        const altActor = getSessionActor() === "employee" ? "coach" : "employee";
+        try {
+          return await fetchApi<any>(altEndpoint, {
+            method: "GET",
+            headers: { "X-Active-Actor": altActor },
+            requireAuth: true,
+          });
+        } catch {
+          return null;
+        }
+      }
+      return null;
+    }
   },
 
   /**

@@ -69,15 +69,15 @@ export default function TeacherClassesPage() {
     (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
 
   // 1. Ambil data skuad, filter, profil, dan sesi dari API
-  const { data: rawEmployeeSquads, isLoading: isLoadingEmpSquads } = useEmployeeSquads();
-  const { data: rawEmpFilters, isLoading: isLoadingFilters } = useEmployeeSessionFilters();
+  const { data: rawEmployeeSquads, isLoading: isLoadingEmpSquads } = useEmployeeSquads(undefined, { enabled: isEmployee });
+  const { data: rawEmpFilters, isLoading: isLoadingFilters } = useEmployeeSessionFilters(undefined, { enabled: isEmployee });
   const { data: rawCoachSquads, isLoading: isLoadingCoach } = useCoachSquads({ enabled: !isEmployee });
-  const { data: coachProfile } = useCoachProfile();
+  const { data: coachProfile } = useCoachProfile({ enabled: !isEmployee });
   const { data: rawEmpSessions } = useEmployeeSessions(undefined, { enabled: isEmployee });
   const { data: rawCoachSessions } = useCoachSessions(undefined, { enabled: !isEmployee });
-  const { data: rawSchedules } = useCoachSchedules();
+  const { data: rawSchedules } = useCoachSchedules(undefined, { enabled: !isEmployee });
 
-  const isLoading = isLoadingEmpSquads || isLoadingFilters || (!isEmployee && isLoadingCoach);
+  const isLoading = isEmployee ? (isLoadingEmpSquads || isLoadingFilters) : isLoadingCoach;
 
   // Map kelompok usia (Age Class) dari API filter / metadata
   const ageClassMap = useMemo(() => {
@@ -423,16 +423,8 @@ export default function TeacherClassesPage() {
     });
   }, [squadsList, ageClassMap, coachMap, sessionSquadCoachMap]);
 
-  // Akordion aktif: buka kelas pertama secara default HANYA saat data pertama kali termuat
+  // Akordion aktif: default tertutup saat pertama kali membuka halaman
   const [openClassId, setOpenClassId] = useState<string | null>(null);
-  const hasInitializedRef = React.useRef(false);
-
-  React.useEffect(() => {
-    if (classesData.length > 0 && !hasInitializedRef.current) {
-      setOpenClassId(classesData[0].id);
-      hasInitializedRef.current = true;
-    }
-  }, [classesData]);
 
   const handleToggle = (id: string) => {
     setOpenClassId((prev) => (prev === id ? null : id));
