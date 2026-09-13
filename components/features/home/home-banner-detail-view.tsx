@@ -1,10 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
 import { ArrowLeft, ImageOff, RefreshCw } from "lucide-react";
-import { useHomeBannerDetail } from "@/lib/api/home/use-home";
+import { AnnouncementRichText } from "@/components/features/announcements/announcement-rich-text";
 import { MobileDock } from "@/components/layouts/mobile-dock";
-import { stripHtml } from "@/lib/api/home/home.catalog";
+import { useHomeBannerDetail, useSsbProfile } from "@/lib/api/home/use-home";
 import { useSectionBack } from "@/lib/nav/use-section-back";
 
 interface HomeBannerDetailViewProps {
@@ -14,13 +13,16 @@ interface HomeBannerDetailViewProps {
 export function HomeBannerDetailView({ bannerId }: HomeBannerDetailViewProps) {
   const { goBack } = useSectionBack();
   const { data: banner, isLoading, isError, refetch } = useHomeBannerDetail(bannerId);
-  const description = useMemo(() => stripHtml(banner?.description || ""), [banner?.description]);
+  const { data: ssbProfile } = useSsbProfile();
 
   if (isLoading) {
     return (
       <div className="min-h-screen bg-[#edf1f5]">
-        <div className="h-[420px] animate-pulse bg-[#092c4d]" />
-        <div className="relative z-10 mx-4 -mt-10 h-52 animate-pulse bg-white" />
+        <div className="mx-auto max-w-lg px-4 pt-5">
+          <div className="h-10 w-10 animate-pulse rounded-2xl bg-slate-200" />
+          <div className="mt-7 h-64 animate-pulse rounded-[28px] bg-slate-200" />
+          <div className="mt-4 h-40 animate-pulse rounded-[28px] bg-white" />
+        </div>
       </div>
     );
   }
@@ -59,62 +61,76 @@ export function HomeBannerDetailView({ bannerId }: HomeBannerDetailViewProps) {
     );
   }
 
+  const ssbName = ssbProfile?.name?.trim() || "SSB Binna Banua";
+  const ssbLogo = ssbProfile?.image?.trim() || "/bb.png";
+
   return (
-    <div className="min-h-screen bg-[#edf1f5] pb-28 text-[#092c4d]">
-      <section className="relative min-h-[420px] overflow-hidden bg-[#092c4d] text-white">
-        {banner.image_path ? (
-          <img
-            src={banner.image_path}
-            alt={description || "Banner SSB Binna Banua"}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        ) : (
-          <div
-            className="absolute inset-0 bg-[#0c4265]"
-            style={{
-              backgroundImage:
-                "linear-gradient(135deg, rgba(255,255,255,.08) 1px, transparent 1px), linear-gradient(45deg, rgba(242,107,63,.16) 1px, transparent 1px)",
-              backgroundSize: "36px 36px",
-            }}
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#031a2d]/75 via-[#092c4d]/10 to-[#092c4d]" />
+    <div className="min-h-screen bg-white pb-28 text-[#092c4d]">
+      <header className="mx-auto flex max-w-lg items-center justify-between border-b border-slate-200/80 bg-white px-5 py-4">
+        <button
+          type="button"
+          onClick={goBack}
+          aria-label="Kembali"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-[#0d47a1] transition hover:bg-[#edf3ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f26b3f]"
+        >
+          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <img src={ssbLogo} alt={ssbName} className="h-8 w-8 rounded-full bg-white object-cover ring-1 ring-slate-200" />
+          <p className="truncate text-xs font-extrabold text-[#092c4d]">{ssbName}</p>
+        </div>
+        <span className="h-9 w-9" aria-hidden="true" />
+      </header>
 
-        <header className="relative z-10 flex items-center justify-between px-5 pb-2 pt-7">
-          <button
-            type="button"
-            onClick={goBack}
-            aria-label="Kembali"
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-[#092c4d]/35 text-white backdrop-blur transition hover:bg-[#092c4d]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f26b3f]"
-          >
-            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.28em] text-white/90">Home banner</p>
-          <span className="h-10 w-10" aria-hidden="true" />
-        </header>
-
-        <div className="relative z-10 mx-auto flex min-h-[340px] max-w-lg flex-col justify-end px-5 pb-10">
-          <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#ffb08e]">
-            <span className="h-5 w-1 rounded-full bg-[#f26b3f]" aria-hidden="true" />
-            <span>SSB Binna Banua</span>
-          </div>
-          <h1 className="mt-4 max-w-[18ch] text-3xl font-black leading-[0.98] tracking-[-0.05em] text-white sm:text-4xl">
-            Informasi utama SSB
+      <main className="mx-auto max-w-lg bg-white px-5 pb-10 sm:px-7">
+        <div className="pt-7">
+          <span className="inline-flex rounded-full bg-[#e7efff] px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#0d47a1]">
+            Banner beranda
+          </span>
+          <p className="mt-4 text-[11px] font-medium text-slate-400">
+            {ssbName} <span className="px-1" aria-hidden="true">·</span> Media {String(banner.sort_order + 1).padStart(2, "0")}
+          </p>
+          <h1 className="mt-4 text-[clamp(2rem,8vw,3.15rem)] font-black leading-[1.02] tracking-[-0.06em] text-[#102a43]">
+            Banner beranda
           </h1>
         </div>
-      </section>
 
-      <main className="relative z-10 mx-auto -mt-1 max-w-lg px-5 pt-7">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3 text-[10px] font-extrabold uppercase tracking-[0.18em] text-slate-400">
-          <span>Featured update</span>
-          <span>Sort {banner.sort_order + 1}</span>
-        </div>
-        {description && (
-          <article className="pt-6">
-            <p className="mb-4 text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#f26b3f]">Tentang banner ini</p>
-            <p className="text-base leading-relaxed text-slate-600">{description}</p>
-          </article>
+        <figure className="mt-7">
+          <div className="relative flex aspect-[1.65/1] items-center justify-center overflow-hidden rounded-[24px] bg-[#0d47a1] p-2 ring-1 ring-slate-200">
+            {banner.image_path ? (
+              <img
+                src={banner.image_path}
+                alt={`${ssbName} — banner beranda`}
+                className="h-full w-full object-contain"
+              />
+            ) : (
+              <div className="flex flex-col items-center gap-2 text-center text-white/85">
+                <ImageOff className="h-7 w-7" aria-hidden="true" />
+                <span className="text-xs font-semibold">Media banner belum tersedia</span>
+              </div>
+            )}
+          </div>
+          <figcaption className="mt-3 flex items-center justify-between gap-3 px-1 text-[11px] font-semibold text-slate-400">
+            <span>Tampil di halaman utama</span>
+            <span className={banner.is_active ? "text-emerald-600" : "text-slate-400"}>
+              {banner.is_active ? "Aktif" : "Tidak aktif"}
+            </span>
+          </figcaption>
+        </figure>
+
+        {banner.description && (
+          <section className="mt-8 border-t border-slate-200 pt-7">
+            <p className="mb-5 text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#e45d36]">Keterangan</p>
+            <AnnouncementRichText
+              content={banner.description}
+              className="text-[15px] leading-7 text-slate-600"
+            />
+          </section>
         )}
+
+        <p className="border-t border-slate-100 px-1 pb-6 pt-5 text-[10px] font-semibold text-slate-400">
+          SSB Binna Banua
+        </p>
       </main>
 
       <MobileDock />

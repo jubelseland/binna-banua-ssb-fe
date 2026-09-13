@@ -3,17 +3,16 @@
 import { useState } from "react";
 import {
   ArrowLeft,
-  CalendarDays,
   Check,
   Megaphone,
+  Paperclip,
   RefreshCw,
   Share2,
-  Users,
 } from "lucide-react";
 import { AnnouncementRichText } from "@/components/features/announcements/announcement-rich-text";
 import { AnnouncementShareSheet } from "@/components/features/announcements/announcement-share-sheet";
 import { MobileDock } from "@/components/layouts/mobile-dock";
-import { useAnnouncementDetail } from "@/lib/api/home/use-home";
+import { useAnnouncementDetail, useSsbProfile } from "@/lib/api/home/use-home";
 import {
   formatAnnouncementDate,
   getAnnouncementAudienceLabel,
@@ -32,8 +31,17 @@ interface AnnouncementDetailViewProps {
 function DetailLoading() {
   return (
     <div className="min-h-screen bg-[#edf1f5]">
-      <div className="h-[330px] animate-pulse bg-[#092c4d]" />
-      <div className="relative z-10 mx-4 -mt-12 h-72 animate-pulse rounded-[24px] bg-white" />
+      <div className="mx-auto max-w-lg px-4 pt-5">
+        <div className="flex items-center justify-between">
+          <div className="h-10 w-10 animate-pulse rounded-2xl bg-slate-200" />
+          <div className="h-3 w-28 animate-pulse rounded-full bg-slate-200" />
+          <div className="h-10 w-10 animate-pulse rounded-2xl bg-slate-200" />
+        </div>
+        <div className="mt-4 overflow-hidden rounded-[28px] bg-white shadow-sm">
+          <div className="h-64 animate-pulse bg-[#0d47a1]" />
+          <div className="h-72 animate-pulse bg-white" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -82,6 +90,7 @@ export function AnnouncementDetailView({ announcementId }: AnnouncementDetailVie
   const actor = usePwaUserStore((state) => state.user?.active_actor || state.user?.role);
   const [shareOpen, setShareOpen] = useState(false);
   const { data: announcement, isLoading, isError, refetch } = useAnnouncementDetail(announcementId);
+  const { data: ssbProfile } = useSsbProfile();
 
   if (isLoading) return <DetailLoading />;
 
@@ -102,98 +111,82 @@ export function AnnouncementDetailView({ announcementId }: AnnouncementDetailVie
   const title = getAnnouncementTitle(announcement, lang);
   const content = getAnnouncementContent(announcement, lang);
   const audience = getAnnouncementAudienceLabel(announcement, lang);
+  const ssbName = ssbProfile?.name?.trim() || "SSB Binna Banua";
+  const ssbLogo = ssbProfile?.image?.trim() || "/bb.png";
 
   return (
-    <div className="min-h-screen overflow-hidden bg-[#edf1f5] pb-28 text-[#092c4d]">
-      <section className="relative overflow-hidden bg-[#092c4d] text-white">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-20"
-          style={{
-            backgroundImage:
-              "linear-gradient(135deg, rgba(255,255,255,.08) 1px, transparent 1px), linear-gradient(45deg, rgba(255,255,255,.05) 1px, transparent 1px)",
-            backgroundSize: "34px 34px",
-          }}
-        />
-        <div className="pointer-events-none absolute -right-28 -top-32 h-72 w-72 rounded-full border-[28px] border-[#f26b3f]/15" />
+    <div className="min-h-screen bg-[#f4f7fb] pb-28 text-[#092c4d]">
+      <header className="mx-auto flex max-w-lg items-center justify-between border-b border-slate-200/80 bg-white px-5 py-4">
+        <button
+          type="button"
+          onClick={goBack}
+          aria-label="Kembali"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-[#0d47a1] transition hover:bg-[#edf3ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f26b3f]"
+        >
+          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <img src={ssbLogo} alt={ssbName} className="h-8 w-8 rounded-full bg-white object-cover ring-1 ring-slate-200" />
+          <p className="truncate text-xs font-extrabold text-[#092c4d]">{ssbName}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShareOpen(true)}
+          aria-label={t("announcement_share")}
+          className="flex h-9 w-9 items-center justify-center rounded-full text-[#0d47a1] transition hover:bg-[#edf3ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f26b3f]"
+        >
+          <Share2 className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </header>
 
-        <header className="relative z-10 flex items-center justify-between px-5 pb-2 pt-7">
-          <button
-            type="button"
-            onClick={goBack}
-            aria-label="Kembali"
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f26b3f]"
-          >
-            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <div className="text-center">
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.28em] text-white/90">SSB Bulletin</p>
-            <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-white/45">Official update</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShareOpen(true)}
-            aria-label={t("announcement_share")}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f26b3f]"
-          >
-            <Share2 className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </header>
-
-        <div className="relative z-10 mx-auto max-w-lg px-5 pb-24 pt-14">
-          <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#ffb08e]">
-            <span className="h-5 w-1 rounded-full bg-[#f26b3f]" aria-hidden="true" />
-            <span>{t("dash_announcement")}</span>
-          </div>
-          <h1 className="mt-5 max-w-[17ch] text-[clamp(2rem,8.8vw,3.5rem)] font-black leading-[0.98] tracking-[-0.055em] text-white">
+      <main className="mx-auto max-w-lg bg-white px-5 pb-10 sm:px-7">
+        <div className="pt-7">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff0ea] px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#e45d36]">
+            <Megaphone className="h-3.5 w-3.5" aria-hidden="true" />
+            {t("dash_announcement")}
+          </span>
+          <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-slate-400">
+            <span>{ssbName}</span>
+            <span aria-hidden="true">·</span>
+            <span>{formatAnnouncementDate(announcement.published_at, lang)}</span>
+            <span aria-hidden="true">·</span>
+            <span className="text-[#0d47a1]">{audience}</span>
+          </p>
+          <h1 className="mt-4 text-[clamp(2rem,8vw,3.15rem)] font-black leading-[1.02] tracking-[-0.06em] text-[#102a43]">
             {title}
           </h1>
-
-          <div className="mt-9 grid grid-cols-2 divide-x divide-white/15 border-t border-white/15 pt-4">
-            <div className="flex items-center gap-2 pr-3">
-              <CalendarDays className="h-4 w-4 text-[#ffb08e]" aria-hidden="true" />
-              <div>
-                <p className="text-[9px] font-bold uppercase tracking-wider text-white/45">{t("announcement_published")}</p>
-                <p className="mt-0.5 text-[11px] font-bold text-white/90">
-                  {formatAnnouncementDate(announcement.published_at, lang)}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 pl-3">
-              <Users className="h-4 w-4 text-[#ffb08e]" aria-hidden="true" />
-              <div className="min-w-0">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-white/45">Audience</p>
-                <p className="mt-0.5 truncate text-[11px] font-bold text-white/90">{audience}</p>
-              </div>
-            </div>
-          </div>
         </div>
-      </section>
 
-      <main className="relative z-10 mx-auto -mt-12 max-w-lg px-4">
         {announcement.attachment_path && (
-          <figure className="mb-4 overflow-hidden rounded-[22px] border border-white/70 bg-white shadow-[0_18px_40px_rgba(9,44,77,0.15)]">
-            <img
-              src={announcement.attachment_path}
-              alt={`${title} — lampiran`}
-              className="max-h-[30rem] w-full object-cover"
-            />
+          <figure className="mt-7">
+            <div className="aspect-[1.65/1] overflow-hidden rounded-[24px] bg-slate-100 ring-1 ring-slate-200">
+              <img
+                src={announcement.attachment_path}
+                alt={`${title} — lampiran`}
+                className="block h-full w-full object-cover"
+              />
+            </div>
+            <figcaption className="mt-3 flex items-center gap-2 px-1 text-[10px] font-semibold text-slate-400">
+              <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
+              Lampiran
+            </figcaption>
           </figure>
         )}
 
-        <article className="border border-slate-200/80 bg-white px-6 py-7 shadow-[0_18px_40px_rgba(9,44,77,0.08)] sm:px-8 sm:py-9">
-          <div className="mb-7 flex items-center gap-3">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#fff0ea] text-[#f26b3f]">
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-            <div className="h-px flex-1 bg-slate-200" />
-            <span className="text-[9px] font-extrabold uppercase tracking-[0.22em] text-slate-400">Notice</span>
+        <section className="mt-8 border-t border-slate-200 pt-7">
+          <div className="mb-5 flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-[#f26b3f]" aria-hidden="true" />
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#e45d36]">Isi pengumuman</p>
           </div>
-          <AnnouncementRichText content={content || "Tidak ada isi pengumuman."} />
-        </article>
+          <AnnouncementRichText
+            content={content || "Tidak ada isi pengumuman."}
+            className="text-[15px] leading-7 text-slate-600"
+          />
+        </section>
 
-        <footer className="flex items-center justify-between px-1 pb-6 pt-5 text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400">
-          <span>Binna Banua</span>
-          <span>Official channel</span>
+        <footer className="mt-8 flex items-center gap-2 border-t border-slate-100 pt-4 text-[10px] font-semibold text-slate-400">
+          <Check className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+          <span>Pengumuman resmi {ssbName}</span>
         </footer>
       </main>
 

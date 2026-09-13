@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { stripHtml } from "@/lib/api/home/home.catalog";
+import { cn } from "@/lib/utils";
 
 const ALLOWED_TAGS = new Set([
   "P",
@@ -13,6 +14,12 @@ const ALLOWED_TAGS = new Set([
   "B",
   "EM",
   "I",
+  "U",
+  "S",
+  "DEL",
+  "SUB",
+  "SUP",
+  "SPAN",
   "H2",
   "H3",
   "H4",
@@ -20,6 +27,15 @@ const ALLOWED_TAGS = new Set([
   "A",
   "IMG",
   "HR",
+  "FIGURE",
+  "FIGCAPTION",
+  "TABLE",
+  "THEAD",
+  "TBODY",
+  "TFOOT",
+  "TR",
+  "TH",
+  "TD",
 ]);
 
 function looksLikeHtml(value: string) {
@@ -79,7 +95,13 @@ function sanitizeHtml(value: string) {
   return doc.body.innerHTML;
 }
 
-export function AnnouncementRichText({ content }: { content: string }) {
+export function AnnouncementRichText({
+  content,
+  className,
+}: {
+  content: string;
+  className?: string;
+}) {
   const isHtml = looksLikeHtml(content);
   const [safeHtml, setSafeHtml] = useState<string | null>(null);
 
@@ -93,7 +115,7 @@ export function AnnouncementRichText({ content }: { content: string }) {
 
   if (!isHtml) {
     return (
-      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-600">
+      <p className={cn("whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-600", className)}>
         {content}
       </p>
     );
@@ -101,7 +123,7 @@ export function AnnouncementRichText({ content }: { content: string }) {
 
   if (safeHtml === null) {
     return (
-      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-600">
+      <p className={cn("whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-600", className)}>
         {stripHtml(content)}
       </p>
     );
@@ -109,7 +131,7 @@ export function AnnouncementRichText({ content }: { content: string }) {
 
   return (
     <div
-      className="materi-richtext break-words text-sm leading-relaxed text-slate-600"
+      className={cn("materi-richtext break-words text-sm leading-relaxed text-slate-600", className)}
       dangerouslySetInnerHTML={{ __html: safeHtml }}
     />
   );
