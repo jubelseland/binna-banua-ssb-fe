@@ -86,6 +86,57 @@ function calculateAgeFromBirthDate(birthDateStr?: string | null): number | null 
   return age >= 3 && age <= 60 ? age : null;
 }
 
+function extractLeaveStatus(item: any): IzinStatus {
+  if (!item) return "pending";
+
+  const raw =
+    (typeof item === "string" ? item : null) ??
+    item.status?.value ??
+    item.status?.name ??
+    item.status?.status ??
+    item.status?.code ??
+    (typeof item.status === "string" ? item.status : null) ??
+    item.status_code ??
+    item.approval_status ??
+    item.leave_status ??
+    item.admin_approval_status ??
+    item.coach_approval_status ??
+    "";
+
+  const s = String(raw).toLowerCase().trim();
+
+  if (
+    s.includes("approv") ||
+    s.includes("setuju") ||
+    s.includes("terima") ||
+    s.includes("accept") ||
+    s.includes("valid") ||
+    s.includes("verified") ||
+    s.includes("done") ||
+    s.includes("completed") ||
+    Boolean(item.is_approved) ||
+    Boolean(item.approved_at) ||
+    Boolean(item.admin_approved_at) ||
+    Boolean(item.coach_approved_at)
+  ) {
+    return "disetujui";
+  }
+
+  if (
+    s.includes("reject") ||
+    s.includes("tolak") ||
+    s.includes("declin") ||
+    s.includes("cancel") ||
+    s.includes("batal") ||
+    Boolean(item.is_rejected) ||
+    Boolean(item.rejected_at)
+  ) {
+    return "ditolak";
+  }
+
+  return "pending";
+}
+
 function parseLeaveItem(item: any): IzinRequest {
   const student = item.student || item.user || {};
   const studentUser = student.user || {};
@@ -182,13 +233,7 @@ function parseLeaveItem(item: any): IzinRequest {
   const rawType = String(item.type || item.leave_type || item.category || "").toLowerCase();
   const type = rawType.includes("sakit") || rawType.includes("sick") ? "Sakit" : "Izin";
 
-  const rawStatus = String(item.status || "").toLowerCase().trim();
-  let status: IzinStatus = "pending";
-  if (["approved", "disetujui", "accepted", "terima", "approved_by_coach"].includes(rawStatus)) {
-    status = "disetujui";
-  } else if (["rejected", "ditolak", "declined", "rejected_by_coach"].includes(rawStatus)) {
-    status = "ditolak";
-  }
+  const status = extractLeaveStatus(item);
 
   let dateStr = "";
   let durationStr = "1 Hari";
@@ -288,13 +333,7 @@ function parseLeaveItem(item: any): IzinRequest {
 }
 
 function parseEmployeeLeaveItem(item: any): IzinRequest {
-  const rawStatus = String(item.status_code || item.status || "").toLowerCase().trim();
-  let status: IzinStatus = "pending";
-  if (["approved", "disetujui", "accepted", "terima"].includes(rawStatus)) {
-    status = "disetujui";
-  } else if (["rejected", "ditolak", "declined"].includes(rawStatus)) {
-    status = "ditolak";
-  }
+  const status = extractLeaveStatus(item);
 
   let dateStr = "";
   let durationStr = "1 Hari";
@@ -1016,8 +1055,11 @@ export default function CoachIzinPage() {
     const toastId = toast.loading(`Menyetujui izin ${name}...`);
     try {
       await approveMutation.mutateAsync({ id, notes: notes || "Disetujui oleh Pelatih" });
+      await refetchStudentLeaves();
+      await refetchEmpLeaves();
       toast.success(`Pengajuan izin ${name} berhasil disetujui.`, { id: toastId });
     } catch (err: any) {
+      await refetchStudentLeaves();
       toast.error(err?.message || `Gagal menyetujui izin ${name}.`, { id: toastId });
     } finally {
       setProcessingId(null);
@@ -1029,8 +1071,11 @@ export default function CoachIzinPage() {
     const toastId = toast.loading(`Menolak izin ${name}...`);
     try {
       await rejectMutation.mutateAsync({ id, reason: reason || "Ditolak oleh Pelatih" });
+      await refetchStudentLeaves();
+      await refetchEmpLeaves();
       toast.info(`Pengajuan izin ${name} ditolak.`, { id: toastId });
     } catch (err: any) {
+      await refetchStudentLeaves();
       toast.error(err?.message || `Gagal menolak izin ${name}.`, { id: toastId });
     } finally {
       setProcessingId(null);

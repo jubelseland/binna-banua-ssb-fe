@@ -380,25 +380,20 @@ export const coachService = {
       reason: text,
     });
     const isStaff = checkIsStaff();
-    if (isStaff) {
-      return await fetchCoachApi<any>(`/pwa/employee/student-leaves/${id}/approve`, {
-        method: "POST",
-        body,
-        headers: { "X-Active-Actor": "employee" },
-      });
-    }
+    const endpoint = isStaff ? `/pwa/employee/student-leaves/${id}/approve` : `/pwa/coach/student-leaves/${id}/approve`;
+    const actor = isStaff ? "employee" : "coach";
 
     try {
-      return await fetchCoachApi<any>(`/pwa/coach/student-leaves/${id}/approve`, {
+      return await fetchCoachApi<any>(endpoint, {
         method: "POST",
         body,
+        headers: { "X-Active-Actor": actor },
       });
-    } catch {
-      return await fetchCoachApi<any>(`/pwa/employee/student-leaves/${id}/approve`, {
-        method: "POST",
-        body,
-        headers: { "X-Active-Actor": "employee" },
-      });
+    } catch (err: any) {
+      if (err?.status === 409) {
+        return { success: true, message: "Pengajuan izin sudah disetujui / diproses." };
+      }
+      throw err;
     }
   },
 
@@ -414,25 +409,20 @@ export const coachService = {
       rejection_reason: text,
     });
     const isStaff = checkIsStaff();
-    if (isStaff) {
-      return await fetchCoachApi<any>(`/pwa/employee/student-leaves/${id}/reject`, {
-        method: "POST",
-        body: payload,
-        headers: { "X-Active-Actor": "employee" },
-      });
-    }
+    const endpoint = isStaff ? `/pwa/employee/student-leaves/${id}/reject` : `/pwa/coach/student-leaves/${id}/reject`;
+    const actor = isStaff ? "employee" : "coach";
 
     try {
-      return await fetchCoachApi<any>(`/pwa/coach/student-leaves/${id}/reject`, {
+      return await fetchCoachApi<any>(endpoint, {
         method: "POST",
         body: payload,
+        headers: { "X-Active-Actor": actor },
       });
-    } catch {
-      return await fetchCoachApi<any>(`/pwa/employee/student-leaves/${id}/reject`, {
-        method: "POST",
-        body: payload,
-        headers: { "X-Active-Actor": "employee" },
-      });
+    } catch (err: any) {
+      if (err?.status === 409) {
+        return { success: true, message: "Pengajuan izin sudah ditolak / diproses." };
+      }
+      throw err;
     }
   },
 

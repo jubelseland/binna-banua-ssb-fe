@@ -691,6 +691,7 @@ export function useApproveStudentLeave() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["coach", "student-leaves"] });
+      queryClient.invalidateQueries({ queryKey: ["employee", "student-leaves"] });
     },
   });
 }
@@ -709,6 +710,7 @@ export function useRejectStudentLeave() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["coach", "student-leaves"] });
+      queryClient.invalidateQueries({ queryKey: ["employee", "student-leaves"] });
     },
   });
 }

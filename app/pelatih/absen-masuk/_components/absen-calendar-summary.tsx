@@ -102,7 +102,7 @@ export function AbsenCalendarSummary({
         <span>Rab</span>
         <span>Kam</span>
         <span>Jum</span>
-        <span className="text-rose-400">Sab</span>
+        <span>Sab</span>
         <span className="text-rose-400">Min</span>
       </div>
 
