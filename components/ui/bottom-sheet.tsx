@@ -17,6 +17,7 @@ interface BottomSheetProps {
   children: React.ReactNode;
   labelledBy?: string;
   showClose?: boolean;
+  fullScreen?: boolean;
   className?: string;
 }
 
@@ -29,6 +30,7 @@ export function BottomSheet({
   children,
   labelledBy,
   showClose = true,
+  fullScreen = false,
   className,
 }: BottomSheetProps) {
   const dragControls = useDragControls();
@@ -54,7 +56,7 @@ export function BottomSheet({
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-50 flex justify-center">
-          <div className="relative w-full max-w-md h-full flex flex-col justify-end">
+          <div className={cn("relative h-full w-full flex flex-col justify-end", fullScreen ? "max-w-none" : "max-w-md")}>
             <motion.button
               type="button"
               aria-label="Tutup"

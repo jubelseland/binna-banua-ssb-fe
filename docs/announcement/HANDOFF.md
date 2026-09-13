@@ -1,223 +1,312 @@
-# Pengumuman — Technical Handoff
+# Home Content — Pengumuman & Banner
 
-**Terakhir diperbarui:** 10 September 2026  
-**Scope:** PWA siswa dan PWA pelatih  
-**Status integrasi:** dummy lokal. Endpoint backend **belum ada**. Jangan panggil API sampai kontrak divalidasi dan flag di service dihidupkan.
+**Terakhir diperbarui:** 13 September 2026
+**Scope:** PWA siswa dan pelatih
+**Status:** Live API integration
 
-Modul ini adalah **artikel pengumuman resmi SSB**, bukan inbox notifikasi. Notifikasi sudah live; pengumuman masih placeholder di halaman detail + teaser dashboard.
+Dokumen ini menggabungkan handoff **pengumuman** dan **banner beranda**. Keduanya memakai domain API shared karena endpoint tidak dipisah berdasarkan halaman siswa atau pelatih.
 
-## Ringkasan
+## Status implementasi
 
-Alur saat ini:
+Sudah selesai:
 
-1. Dashboard siswa menampilkan banner hardcode **Pendaftaran Turnamen Musim Panas 2026 Dibuka!** → `/siswa/pengumuman/turnamen-musim-panas`.
-2. Dashboard pelatih menampilkan kartu hardcode **Briefing Pelatih Mingguan** → `/pelatih/pengumuman/briefing-pelatih`.
-3. Halaman detail siswa dan pelatih memakai **dummy in-page yang sama** (`getNotificationDetail(id)`). Tidak ada `lib/api/announcements/*`.
-4. ID yang tidak dikenal tetap merender fallback demo, jadi route tidak 404.
-5. Tombol share membuka `AnnouncementShareSheet` (WhatsApp, Instagram, salin tautan). Payload share memakai `window.location.href`, jadi URL live nanti ikut terkirim tanpa ubah sheet.
-6. Inbox notifikasi **sudah** bisa deep-link ke `/siswa|pelatih/pengumuman/{id}` lewat `announcement_id` atau `notification.id`. Target itu masih jatuh ke dummy.
+- Dashboard siswa mengonsumsi profile, banner, dan announcement dari API.
+- Dashboard pelatih mengonsumsi banner dan announcement dari API yang sama.
+- Detail announcement tersedia untuk siswa dan pelatih.
+- Detail banner tersedia untuk siswa dan pelatih.
+- Detail announcement dan banner memakai komponen visual shared.
+- Data tervalidasi dengan Zod dan diambil menggunakan TanStack Query.
+- Index carousel banner dikontrol Zustand.
+- Target audience announcement sudah disiapkan untuk all, role, dan format target object/array.
+- Isi HTML dari CKEditor dirender melalui sanitizer khusus.
 
-Tidak ada halaman daftar `/pengumuman`. Hanya teaser dashboard + detail `[id]`.
+Belum ada halaman daftar penuh /pengumuman atau /banner. Saat ini list dipakai sebagai teaser di dashboard dan detail dibuka berdasarkan ID API.
 
 ## Route
 
-| Route | Implementasi | Sumber data |
+| Route | Pengguna | Sumber |
 |---|---|---|
-| `/siswa/pengumuman/[id]` | `app/siswa/pengumuman/[id]/page.tsx` | Dummy lokal |
-| `/pelatih/pengumuman/[id]` | `app/pelatih/pengumuman/[id]/page.tsx` | Dummy lokal, salinan siswa |
-| `/siswa/dashboard` | `app/siswa/dashboard/page.tsx` | Banner hardcode |
-| `/pelatih/dashboard` | `app/pelatih/dashboard/page.tsx` | Kartu hardcode |
+| /siswa/dashboard | Siswa | Banner carousel + announcement terbaru |
+| /pelatih/dashboard | Pelatih | Banner carousel + announcement terbaru |
+| /siswa/banner/[id] | Siswa | Detail banner shared |
+| /pelatih/banner/[id] | Pelatih | Detail banner shared |
+| /siswa/pengumuman/[id] | Siswa | Detail announcement shared |
+| /pelatih/pengumuman/[id] | Pelatih | Detail announcement shared |
 
-Entry notifikasi: `getNotificationHref()` di `lib/api/notifications/notifications.catalog.ts` untuk `kind === "announcement"` → `{prefix}/pengumuman/{announcement_id \|\| notification.id}`.
+Wrapper route hanya mengambil id dari useParams. UI dan query tidak diduplikasi antara siswa dan pelatih.
 
-## Dummy yang dipakai UI
+## Endpoint shared
 
-Lookup ada di kedua halaman detail (belum diekstrak):
+fetchApi otomatis menambahkan prefix /api/v1, token Bearer, dan X-Active-Actor dari session aktif.
 
-| `id` | Dipakai dari | Judul |
+| Method | Path service | URL backend |
 |---|---|---|
-| `turnamen-musim-panas` | Banner dashboard siswa | Pendaftaran Turnamen Musim Panas 2026 Dibuka! |
-| `briefing-pelatih` | Kartu dashboard pelatih | Briefing Pelatih Mingguan |
-| *(selain itu)* | Fallback | Pengumuman Resmi Sekolah Sepak Bola |
+| GET | /pwa/ssb-profile | /api/v1/pwa/ssb-profile |
+| GET | /pwa/home/banners | /api/v1/pwa/home/banners |
+| GET | /pwa/home/banners/{id} | /api/v1/pwa/home/banners/{id} |
+| GET | /pwa/announcements?per_page=15 | /api/v1/pwa/announcements?per_page=15 |
+| GET | /pwa/announcements/{id} | /api/v1/pwa/announcements/{id} |
 
-Shape dummy:
+File service dan query:
 
-```ts
+~~~
+lib/api/home/home.schemas.ts
+lib/api/home/home.service.ts
+lib/api/home/use-home.ts
+lib/api/home/home.catalog.ts
+~~~
+
+Semua endpoint membutuhkan session login. Jika token atau user session belum tersedia, query tidak dijalankan.
+
+## Bentuk data
+
+### Profile
+
+~~~json
 {
-  title: string
-  category: string        // contoh "📢 Info SSB"
-  date: string            // label sudah diformat, bukan ISO
-  author: string          // ada di data, belum dirender
-  content: string         // paragraf dipisah `\n`
-  accentColor: "sky" | "amber" | "rose" | "emerald"
-  icon: "megaphone"
+  "name": "FC Binna Banua",
+  "image": "https://.../logo.webp"
 }
-```
+~~~
 
-Yang ditampilkan sekarang: badge kategori, judul, tanggal terbit, isi. `author` tidak tampil. `accentColor` mengatur warna badge (sky / amber / rose / emerald).
+### Banner
 
-## Yang belum ada
-
-Layer domain mengikuti modul lain **belum dibuat**:
-
-```text
-lib/api/announcements/announcements.schemas.ts
-lib/api/announcements/announcements.catalog.ts
-lib/api/announcements/announcements.mock.ts
-lib/api/announcements/announcements.service.ts
-lib/api/announcements/use-announcements.ts
-```
-
-Halaman detail masih `useState` + `useEffect` + objek hardcode. Tidak ada TanStack Query, tidak ada Zod, tidak ada flag `ANNOUNCEMENT_API_ENABLED`.
-
-Dua halaman detail hampir identik. Saat wiring API, satukan ke satu view shared (misalnya `components/features/announcements/announcement-detail-view.tsx`) lalu kedua route hanya beda prefix role.
-
-## Kontrak API yang diharapkan
-
-Usulan mengikuti prefix PWA yang sudah dipakai (`/api/v1/pwa/student/...` dan `/api/v1/pwa/coach/...`). **Belum dikonfirmasi backend.** Jangan hardcode path ini di service sebelum Bruno/kontrak Laravel ada.
-
-```text
-GET /api/v1/pwa/student/announcements
-GET /api/v1/pwa/student/announcements/:id
-GET /api/v1/pwa/coach/announcements
-GET /api/v1/pwa/coach/announcements/:id
-
-Authorization: Bearer <token>
-```
-
-Kalau backend memilih resource bersama (satu endpoint untuk kedua role, beda audience di query/token), cukup satu pasang GET list + GET detail. Frontend tetap boleh pecah service `listMine` / `listCoach` di atas path yang sama.
-
-Envelope yang diharapkan, sama seperti modul lain:
-
-```json
+~~~json
 {
-  "success": true,
-  "message": "Berhasil",
-  "data": {},
-  "meta": null
+  "id": "01a099cb-db79-711f-a0a2-c4bd33ce53e8",
+  "tenant_id": "01a08e0b-db68-7375-a539-719440025b70",
+  "image_path": "https://.../home-banners/banner.webp",
+  "description": "<p>Keterangan banner</p>",
+  "sort_order": 0,
+  "is_active": true,
+  "created_at": "2026-09-13T08:04:29.000000Z",
+  "updated_at": "2026-09-13T08:04:29.000000Z"
 }
-```
+~~~
 
-### Model UI yang harus keluar dari parser
+### Announcement
 
-Jangan render payload Laravel mentah. Normalisasi ke bentuk yang halaman detail sudah pakai:
-
-```ts
-Announcement {
-  id: string
-  title: string
-  body: string
-  category?: string
-  publishedAt: string      // ISO dari API
-  authorName?: string
-  accent?: "sky" | "amber" | "rose" | "emerald"
-  audience?: "all" | "student" | "coach"
+~~~json
+{
+  "id": "01a099cd-17e9-724a-92fc-695ded58790c",
+  "title": {
+    "id": "AYIS PILIHAN Terbaik",
+    "en": "AYIS PILIHAN Terbaik"
+  },
+  "content": {
+    "id": "<p>Isi pengumuman dari CKEditor</p>",
+    "en": "<p>Announcement body from CKEditor</p>"
+  },
+  "attachment_path": "https://.../announcements/attachments/file.webp",
+  "published_at": "2026-09-13T15:07:15+07:00",
+  "expires_at": null,
+  "target": "all"
 }
-```
+~~~
 
-Mapping tampilan:
+Schema menggunakan passthrough agar field tambahan dari backend tidak mematahkan parsing. ID string maupun number dinormalisasi menjadi string.
 
-| UI | Sumber yang masuk akal |
+## Target audience announcement
+
+Backend boleh mengirim target atau targets dalam format string, object, atau array.
+
+Contoh yang diterima:
+
+~~~json
+{ "target": "all" }
+~~~
+
+~~~json
+{ "target": { "type": "role", "value": "student" } }
+~~~
+
+~~~json
+{
+  "targets": [
+    { "type": "role", "value": "student" },
+    { "type": "role", "value": "coach" }
+  ]
+}
+~~~
+
+Role yang sudah dinormalisasi:
+
+| Target | Actor yang cocok |
 |---|---|
-| Judul | `title` / `name` |
-| Isi | `body` / `content` / `description` (boleh HTML CKEditor; dummy sekarang plain text + `\n`) |
-| Badge | `category` / `type` / `kind` |
-| Tanggal | `published_at` / `created_at` → format di catalog, **bukan** string hardcode |
-| Penulis | `author.name` / `published_by` — field sudah ada di dummy, belum di UI |
-| Warna badge | `accent` dari backend, atau map kategori di catalog |
+| student, siswa, pemain | Siswa |
+| coach, pelatih, teacher | Pelatih |
+| employee, official, staff, admin | Official/employee |
+| all, everyone, semua | Semua actor |
 
-`.passthrough()` pada schema supaya field extra Laravel tidak merusak parse.
+Actor aktif dibaca dari user.active_actor, lalu fallback ke user.role.
 
-### List vs detail
+Target age_class, squad, dan ID siswa belum difilter di client karena atribut pembandingnya belum tersedia di session PWA. Untuk sementara backend tetap menjadi source of truth untuk target non-role tersebut.
 
-- **List** dipakai dashboard (banner/kartu terbaru, 1 item) dan nanti halaman daftar jika produk minta.
-- **Detail** dipakai `/pengumuman/[id]`. ID di URL harus UUID/ULID yang sama dengan `announcement_id` di notifikasi.
+Helper terkait:
 
-Dummy slug `turnamen-musim-panas` / `briefing-pelatih` **tidak** boleh tetap jadi ID produksi. Setelah live, dashboard membaca item terbaru dari GET list, bukan path hardcode.
+~~~ts
+isAnnouncementVisibleForActor(announcement, actor)
+getAnnouncementAudienceLabel(announcement, lang)
+getAnnouncementTitle(announcement, lang)
+getAnnouncementContent(announcement, lang)
+~~~
 
-### Relasi ke notifikasi
+Lokasi: lib/api/home/home.catalog.ts.
 
-Inbox notifikasi sudah live. Jangan campur:
+## Tampilan detail
 
-| Modul | Endpoint | Halaman |
+Detail memakai gaya article reader yang konsisten dengan warna SSB:
+
+- Header ringkas dengan tombol kembali, logo, dan nama SSB.
+- Kategori dan metadata berada di atas judul.
+- Judul memakai data API, bukan teks placeholder.
+- Gambar attachment/banner memakai frame landscape.
+- Isi artikel dirender setelah gambar.
+- Warna utama: biru SSB, orange accent, putih, slate, dan emerald untuk status aktif.
+
+Komponen shared:
+
+~~~
+components/features/announcements/announcement-detail-view.tsx
+components/features/home/home-banner-detail-view.tsx
+components/features/announcements/announcement-rich-text.tsx
+components/features/announcements/announcement-share-sheet.tsx
+~~~
+
+## Rich text CKEditor
+
+AnnouncementRichText melakukan sanitasi sebelum dangerouslySetInnerHTML. Tag yang didukung:
+
+~~~
+p, br, ul, ol, li
+strong, b, em, i, u, s, del
+h2, h3, h4, blockquote
+a, img, hr
+sub, sup, span
+figure, figcaption
+table, thead, tbody, tfoot, tr, th, td
+~~~
+
+Attribute berbahaya seperti inline event handler dan style bebas dihapus. Link hanya menerima http, https, mailto, anchor, atau path relatif. target dan rel ditambahkan otomatis ke link eksternal.
+
+Banner description juga melewati renderer yang sama agar format HTML dari CKEditor tidak hilang.
+
+## Spesifikasi file gambar
+
+Announcement attachment sekarang disamakan dengan frame detail banner:
+
+~~~
+Rasio: 1.65 : 1
+Orientasi: Landscape
+Rekomendasi: 1320 × 800 px
+~~~
+
+Implementasi detail menggunakan aspect-[1.65/1] dan object-cover. File portrait lama akan ter-crop di tengah. Agar tidak ada bagian penting yang terpotong, pihak SSB harus upload file landscape dengan rasio 1.65:1.
+
+Home carousel di dashboard menggunakan frame yang lebih lebar (2.55:1). Banner detail tetap menggunakan frame 1.65:1 agar nyaman dibaca sebagai artikel/media detail.
+
+## Dashboard behavior
+
+### Banner
+
+- Hanya banner is_active === true yang ditampilkan.
+- Diurutkan berdasarkan sort_order ascending.
+- Carousel memiliki autoplay 5 detik.
+- Autoplay berhenti jika user mengaktifkan reduced motion.
+- Tombol panah dan dot pagination tersedia jika lebih dari satu banner.
+- Klik media membuka detail sesuai role:
+  - siswa → /siswa/banner/{id}
+  - pelatih → /pelatih/banner/{id}
+
+Implementasi carousel: components/features/student/home-banner-carousel.tsx.
+
+Catatan: nama folder lama mengandung student, tetapi komponennya sudah menerima detailBasePath dan dipakai bersama oleh dashboard pelatih.
+
+### Announcement
+
+- Dashboard mengambil maksimal 15 item.
+- Item difilter dengan isAnnouncementVisibleForActor.
+- Dashboard siswa menampilkan announcement terbaru sebagai card.
+- Dashboard pelatih menampilkan announcement terbaru melalui AnnouncementPreview.
+- Klik card membuka detail dengan ID API.
+- Body lengkap selalu diambil dari endpoint detail, bukan dari notifikasi.
+
+## Relasi dengan notifikasi
+
+Notifikasi tetap menjadi modul terpisah:
+
+| Modul | Endpoint | Peran |
 |---|---|---|
-| Notifikasi | `GET /api/v1/pwa/notifications` | `/siswa/notifikasi`, `/pelatih/notifikasi` |
-| Pengumuman | *belum ada* | `/siswa/pengumuman/[id]`, `/pelatih/pengumuman/[id]` |
+| Notifikasi | GET /api/v1/pwa/notifications | Inbox dan deep link |
+| Announcement | GET /api/v1/pwa/announcements/{id} | Isi artikel resmi |
 
-Notifikasi jenis `announcement` hanya **pintu masuk**. Body lengkap harus dari GET pengumuman, bukan dari `notification.body`.
+Untuk kind === "announcement", notifikasi mengarahkan user ke route detail. Isi lengkap tetap dibaca dari endpoint announcement shared.
 
-Deep link yang sudah ada:
+Jangan memakai notification.body sebagai isi artikel utama.
 
-```ts
-kind === "announcement"
-  → `${prefix}/pengumuman/${announcement_id || related_id || notification.id}`
-```
+## Zustand
 
-Backend harus mengisi `announcement_id` (atau `related_id`) yang sama dengan ID detail. Kalau hanya `notification.id` yang dikirim, GET detail akan 404.
+Store carousel:
 
-## Share
+~~~
+store/home-ui-store.ts
+~~~
 
-`components/features/announcements/announcement-share-sheet.tsx` memakai `components/ui/bottom-sheet.tsx`.
+State yang disimpan:
 
-Tiga shortcut saja:
+~~~ts
+activeBannerIndex: number
+setActiveBannerIndex(index)
+nextBanner(total)
+previousBanner(total)
+resetBanner()
+~~~
 
-| Aksi | Perilaku |
-|---|---|
-| WhatsApp | `https://wa.me/?text=` judul + URL halaman |
-| Instagram | salin teks share, lalu buka `instagram.com` (tidak ada share URL resmi) |
-| Salin | copy `window.location.href` |
+State ini hanya UI state carousel, bukan cache data API. Cache server state tetap dikelola TanStack Query.
 
-i18n ada di `lib/i18n/dictionaries/common.ts` (`announcement_*`), id + en. Sheet tidak perlu diubah saat API live, selama judul detail tetap di-pass sebagai prop `title`.
+## QA minimum
 
-## File utama
+1. Login sebagai siswa dan buka dashboard.
+2. Pastikan banner diambil dari /pwa/home/banners.
+3. Klik banner → /siswa/banner/{id}.
+4. Pastikan image banner tetap proporsional dan tidak ada frame kosong yang mengganggu.
+5. Klik announcement terbaru → /siswa/pengumuman/{id}.
+6. Pastikan judul, tanggal, audience, attachment landscape, dan isi CKEditor tampil.
+7. Uji strong, em, ul, ol, heading, link, dan tabel dari content HTML.
+8. Login sebagai pelatih dan ulangi alur yang sama.
+9. Pastikan route pelatih membuka detail shared:
+   - /pelatih/banner/{id}
+   - /pelatih/pengumuman/{id}
+10. Uji target all, student, dan coach dengan actor yang berbeda.
+11. Uji ID detail yang tidak tersedia → state unavailable, bukan dummy content.
 
-```text
-app/siswa/pengumuman/[id]/page.tsx
-app/pelatih/pengumuman/[id]/page.tsx
+## Validasi terakhir
+
+- npx tsc --noEmit ✅
+- ESLint file terkait: 0 error ✅
+- git diff --check ✅
+- npm run build ✅
+
+## File penting
+
+~~~
 app/siswa/dashboard/page.tsx
 app/pelatih/dashboard/page.tsx
+app/siswa/banner/[id]/page.tsx
+app/pelatih/banner/[id]/page.tsx
+app/siswa/pengumuman/[id]/page.tsx
+app/pelatih/pengumuman/[id]/page.tsx
+
+components/features/student/home-banner-carousel.tsx
+components/features/home/home-banner-detail-view.tsx
+components/features/announcements/announcement-detail-view.tsx
+components/features/announcements/announcement-rich-text.tsx
 components/features/announcements/announcement-share-sheet.tsx
-components/ui/bottom-sheet.tsx
-lib/api/notifications/notifications.catalog.ts
-lib/i18n/dictionaries/common.ts
-```
 
-## Langkah wiring (ketika endpoint siap)
-
-1. Pastikan kontrak Bruno/Laravel (path, field, audience siswa vs pelatih).
-2. Tambah `lib/api/announcements/*` dengan flag `ANNOUNCEMENT_API_ENABLED = false` dulu; pindahkan dummy ke `announcements.mock.ts`.
-3. Satukan UI detail siswa/pelatih ke satu komponen shared.
-4. Ganti `getNotificationDetail` dengan `useAnnouncement(id)`.
-5. Dashboard: GET list, ambil item terbaru, `router.push(\`/${role}/pengumuman/${item.id}\`)`.
-6. Empty/error: ID tidak ada → 404/empty, **bukan** fallback demo.
-7. Hidupkan flag hanya setelah parse Zod lolos di data nyata.
-8. Uji deep link notifikasi `announcement_id` → detail live.
-
-## QA Minimum (dummy sekarang)
-
-1. Login siswa → dashboard → **Lihat Detail** → `/siswa/pengumuman/turnamen-musim-panas`.
-2. Pastikan judul turnamen, badge, tanggal, dan isi dummy tampil.
-3. Ketuk share → sheet 3 shortcut (WhatsApp, Instagram, Salin).
-4. Salin tautan → toast **Tautan pengumuman disalin!**
-5. Buka ID acak, misalnya `/siswa/pengumuman/foo` → fallback demo, bukan blank.
-6. Login pelatih → dashboard → kartu pengumuman → `/pelatih/pengumuman/briefing-pelatih`.
-7. Share sheet pelatih sama (komponen shared).
-8. Ketuk notifikasi ber-kind pengumuman (jika ada) → tetap masuk halaman dummy dengan ID dari notifikasi.
-
-## QA Minimum (setelah API live)
-
-1. GET list siswa/pelatih terpanggil dari dashboard (Bearer).
-2. Banner/kartu memakai judul + ID live, bukan slug dummy.
-3. GET detail terpanggil di `/pengumuman/{id}`.
-4. ID tidak ada → empty/error, bukan artikel demo.
-5. Notifikasi `announcement_id` membuka detail yang sama.
-6. Share WhatsApp memuat URL production/path live, bukan slug dummy.
-
-## Catatan / TODO
-
-- Endpoint belum ada; semua konten dummy.
-- Tidak ada list page; produk belum minta `/pengumuman` index.
-- `author` sudah ada di dummy, belum di UI. Boleh ditambah saat data live punya publisher.
-- Body dummy plain text. Kalau BE kirim HTML CKEditor, pakai renderer yang sama dengan materi jadwal, jangan `split("\\n")`.
-- Halaman siswa vs pelatih diduplikasi; hapus duplikasi saat pindah ke service.
-- Jangan reuse `lib/api/notifications` sebagai sumber isi artikel.
+lib/api/home/home.schemas.ts
+lib/api/home/home.service.ts
+lib/api/home/home.catalog.ts
+lib/api/home/use-home.ts
+store/home-ui-store.ts
+lib/nav/section-back.ts
+~~~

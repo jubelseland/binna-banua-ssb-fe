@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { useTranslation } from "@/store/i18n-store";
@@ -9,27 +9,27 @@ import {
   CreditCard,
   Trophy,
   BarChart3,
-  AlertTriangle,
   ShoppingBag,
   Presentation,
   LayoutGrid,
-  CalendarDays,
   Award,
   Calendar,
   ChevronRight,
   FileText,
   Megaphone,
   MapPin,
-  Bell,
-  Newspaper,
-  Activity,
-  ArrowUpRight,
-  Users,
-  ShieldAlert,
 } from "lucide-react";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useStudentSessions } from "@/lib/api/students/use-students";
 import { useStudentTeam } from "@/lib/api/teams/use-teams";
+import { useAnnouncements, useSsbProfile } from "@/lib/api/home/use-home";
+import {
+  getAnnouncementContent,
+  getAnnouncementTitle,
+  isAnnouncementVisibleForActor,
+  stripHtml,
+} from "@/lib/api/home/home.catalog";
+import { HomeBannerCarousel } from "@/components/features/student/home-banner-carousel";
 import {
   createStudentCoachNameMap,
   getStudentSessionTimestamp,
@@ -43,7 +43,11 @@ import {
 export default function StudentDashboardPage() {
   const router = useRouter();
   const user = usePwaUserStore((state) => state.user);
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
+  const [dashboardNow] = useState(() => Date.now());
+  const { data: ssbProfile } = useSsbProfile();
+  const { data: announcementsResponse, isLoading: isAnnouncementsLoading, isError: isAnnouncementsError } =
+    useAnnouncements({ per_page: 15 });
   const { data: studentSessionsResponse } = useStudentSessions();
   const { data: studentTeam } = useStudentTeam({
     id: user?.id,
@@ -58,20 +62,39 @@ export default function StudentDashboardPage() {
     const sessions = unwrapStudentSessions(studentSessionsResponse);
     if (sessions.length === 0) return [];
 
-    const now = Date.now();
     const upcoming = sessions
-      .filter((session) => getStudentSessionTimestamp(session) >= now)
+      .filter((session) => getStudentSessionTimestamp(session) >= dashboardNow)
       .sort(
         (left, right) =>
           getStudentSessionTimestamp(left) - getStudentSessionTimestamp(right),
       );
 
     return (upcoming.length > 0 ? upcoming : sessions).slice(0, 2);
-  }, [studentSessionsResponse]);
+  }, [dashboardNow, studentSessionsResponse]);
 
   const handleItemClick = (path: string) => {
     router.push(path);
   };
+
+  const visibleAnnouncements = useMemo(
+    () =>
+      (announcementsResponse?.data ?? []).filter((announcement) =>
+        isAnnouncementVisibleForActor(
+          announcement,
+          user?.active_actor || user?.role,
+        ),
+      ),
+    [announcementsResponse?.data, user?.active_actor, user?.role],
+  );
+  const latestAnnouncement = visibleAnnouncements[0] ?? null;
+  const ssbName = ssbProfile?.name?.trim() || "SSB Binna Banua";
+  const ssbImage = ssbProfile?.image?.trim() || "/bb.png";
+  const announcementTitle = latestAnnouncement
+    ? getAnnouncementTitle(latestAnnouncement, lang)
+    : "";
+  const announcementExcerpt = latestAnnouncement
+    ? stripHtml(getAnnouncementContent(latestAnnouncement, lang))
+    : "";
 
   return (
     <div className="flex flex-col w-full min-h-screen bg-white text-slate-800 pb-28">
@@ -87,17 +110,17 @@ export default function StudentDashboardPage() {
           <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
             <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-emerald-400 to-yellow-400 p-0.5 shadow-md flex items-center justify-center overflow-hidden flex-shrink-0">
               <img
-                src="/bb.png"
-                alt="Logo SSB Binna Banua"
+                src={ssbImage}
+                alt={`Logo ${ssbName}`}
                 className="w-full h-full object-cover rounded-full bg-white"
               />
             </div>
             <div className="flex flex-col min-w-0">
               <span className="font-bold text-xs sm:text-sm tracking-wide leading-tight drop-shadow truncate">
-                SSB Binna Banua
+                {ssbName}
               </span>
               <span className="text-[9px] sm:text-[10px] text-sky-100 font-medium opacity-90 truncate">
-                Angkatan 2010 (U-16)
+                Portal pemain
               </span>
             </div>
           </div>
@@ -130,13 +153,9 @@ export default function StudentDashboardPage() {
           </div>
         </div>
 
-        {/* TOURNAMENT BANNER POSTER (MURNI TANPA BALOK HITAM) */}
-        <div className="relative z-10 w-full rounded-2xl overflow-hidden shadow-md border border-white/20 mt-2">
-          <img
-            src="/poster1.jpg"
-            alt="Poster Turnamen Resmi"
-            className="w-full h-auto block"
-          />
+        {/* HOME BANNERS DARI API */}
+        <div className="relative z-10 mt-2 w-full">
+          <HomeBannerCarousel />
         </div>
       </div>
 
@@ -269,33 +288,45 @@ export default function StudentDashboardPage() {
 
       {/* SECTION PENGUMUMAN (BANNER) */}
       <div className="px-5 mb-8">
-        <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-3xl p-5 relative overflow-hidden shadow-lg shadow-blue-600/20">
-          <div className="relative z-10 text-white">
-            <div className="flex items-center gap-1.5 mb-2 opacity-90">
-              <Megaphone className="w-4 h-4 text-yellow-300" />
-              <span className="text-[10px] font-bold tracking-wider text-yellow-300 uppercase">
-                Info SSB
-              </span>
-            </div>
-            <h4 className="text-lg font-bold leading-tight mb-2">
-              Pendaftaran Turnamen Musim Panas 2026 Dibuka!
-            </h4>
-            <p className="text-xs text-blue-100 mb-4 opacity-90 leading-relaxed pr-8">
-              Segera daftarkan diri pada seleksi internal akademi dan jadilah
-              juara mewakili Binna Banua.
-            </p>
-            <button
-              onClick={() =>
-                router.push("/siswa/pengumuman/turnamen-musim-panas")
-              }
-              className="bg-white text-blue-700 hover:bg-slate-50 transition-colors font-bold text-xs px-4 py-2 rounded-xl flex items-center gap-1 w-fit shadow-sm cursor-pointer"
-            >
-              Lihat Detail <ChevronRight className="w-4 h-4" />
-            </button>
+        {isAnnouncementsLoading ? (
+          <div className="h-44 animate-pulse rounded-3xl bg-slate-100" aria-label="Memuat pengumuman" />
+        ) : isAnnouncementsError ? (
+          <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center">
+            <Megaphone className="mx-auto mb-2 h-6 w-6 text-slate-300" aria-hidden="true" />
+            <p className="text-xs font-semibold text-slate-500">Pengumuman belum dapat dimuat</p>
           </div>
-          {/* Ornamen Megaphone Transparan di belakang */}
-          <Megaphone className="absolute -bottom-6 -right-4 w-32 h-32 text-white opacity-10 -rotate-12" />
-        </div>
+        ) : latestAnnouncement ? (
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 to-blue-700 p-5 shadow-lg shadow-blue-600/20">
+            <div className="relative z-10 text-white">
+              <div className="mb-2 flex items-center gap-1.5 opacity-90">
+                <Megaphone className="h-4 w-4 text-yellow-300" aria-hidden="true" />
+                <span className="text-[10px] font-bold uppercase tracking-wider text-yellow-300">
+                  {t("dash_announcement")}
+                </span>
+              </div>
+              <h4 className="mb-2 line-clamp-2 text-lg font-bold leading-tight">
+                {announcementTitle}
+              </h4>
+              <p className="mb-4 line-clamp-2 pr-8 text-xs leading-relaxed text-blue-100 opacity-90">
+                {announcementExcerpt || "Buka detail untuk membaca pengumuman lengkap."}
+              </p>
+              <button
+                type="button"
+                onClick={() => router.push(`/siswa/pengumuman/${latestAnnouncement.id}`)}
+                className="flex w-fit cursor-pointer items-center gap-1 rounded-xl bg-white px-4 py-2 text-xs font-bold text-blue-700 shadow-sm transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-blue-700"
+              >
+                Lihat Detail <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <Megaphone className="pointer-events-none absolute -bottom-6 -right-4 h-32 w-32 -rotate-12 text-white opacity-10" aria-hidden="true" />
+          </div>
+        ) : (
+          <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center">
+            <Megaphone className="mx-auto mb-2 h-6 w-6 text-slate-300" aria-hidden="true" />
+            <p className="text-xs font-semibold text-slate-500">Belum ada pengumuman</p>
+            <p className="mt-1 text-[11px] text-slate-400">Info terbaru dari SSB akan tampil di sini.</p>
+          </div>
+        )}
       </div>
 
       {/* SECTION JADWAL LATIHAN HARI INI */}
