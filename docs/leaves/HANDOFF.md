@@ -150,6 +150,7 @@ Draft form tidak dipersist ke localStorage karena `File` tidak aman untuk dipers
 - Preview attachment bukan modal tengah. `LeaveAttachmentSheet` memakai `BottomSheet` dengan:
   - lazy GET detail;
   - preview gambar native atau PDF iframe melalui `/api/pwa-media?url=...` agar signed URL R2 dengan `Content-Disposition: attachment` tetap dirender inline;
+  - scrollbar bottom sheet dan scrollbar native PDF di-clipping/hide tanpa mematikan scroll touch/wheel;
   - loading, error, retry, dan unavailable state;
   - tautan simpan/unduh bila URL tersedia.
 - Status list dipetakan ke `pending`, `approved`, atau `rejected` dari `status/status_code`.
