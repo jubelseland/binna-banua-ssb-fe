@@ -8,22 +8,15 @@ import {
   User,
   Pencil,
   ShieldCheck,
-  Award,
-  Calendar,
   MapPin,
   Mail,
   Phone,
-  CreditCard,
-  Heart,
   Briefcase,
-  Users,
-  Sparkles,
   LogOut,
-  ChevronRight,
-  FileText,
   BadgeCheck,
   Globe,
   Camera,
+  Lock,
 } from "lucide-react";
 import { useMe, useLogout } from "@/lib/auth/use-me";
 import { usePwaUserStore } from "@/store/pwa-user-store";
@@ -58,7 +51,7 @@ export default function TeacherAccountPage() {
     (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
 
   // Query profil langsung dari API: coach/me untuk pelatih, employee/me hanya jika staf
-  const { data: coachApiProfile, isLoading: isCoachLoading } = useCoachProfile();
+  const { data: coachApiProfile, isLoading: isCoachLoading } = useCoachProfile({ enabled: !isStaff });
   const { data: employeeApiProfile, isLoading: isEmpLoading } = useEmployeeProfile({ enabled: isStaff });
   const { data: staffApiProfile, isLoading: isStaffLoading } = useStaffOrCoachProfile();
 
@@ -404,23 +397,6 @@ export default function TeacherAccountPage() {
           specialization: data.specialization,
         };
         await coachService.updateProfile(coachPayload);
-
-        // Sinkronkan juga ke data employee di backend agar birth_date dan join_date tersimpan di database
-        const employeePayload = {
-          full_name: sanitizeVal(data.fullName),
-          phone: sanitizeVal(data.phone),
-          address: sanitizeVal(data.address),
-          birth_place: sanitizeVal(data.birthPlace),
-          birth_date: sanitizeVal(data.birthDate),
-          join_date: sanitizeVal(data.joinDate),
-          gender: genderVal,
-          religion: religionVal,
-        };
-        try {
-          await employeeService.updateProfile(employeePayload);
-        } catch (empErr) {
-          console.warn("Sync employee update for coach:", empErr);
-        }
       }
 
       queryClient.invalidateQueries({ queryKey: ["coach", "me"] });
@@ -681,38 +657,44 @@ export default function TeacherAccountPage() {
                   </span>
                 </div>
               </div>
+
+              {/* Indicator Pembeda Data Karir Terverifikasi/Sistem (Tidak dapat diubah) */}
+              <div className="flex items-center space-x-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100/90 text-slate-500 border border-slate-200/60 shadow-2xs">
+                <Lock className="w-3 h-3 text-slate-400" />
+                <span>Data Resmi</span>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 text-xs">
-              <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
-                <span className="text-[11px] font-semibold text-slate-400 block mb-1">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 text-xs">
+              <div className="bg-slate-50/75 p-3 rounded-xl border border-slate-100/90 flex flex-col justify-center">
+                <span className="text-[10px] sm:text-[11px] font-semibold text-slate-400 block mb-0.5">
                   {t("coach_profile_griis")}
                 </span>
-                <span className="font-extrabold text-slate-800 text-sm tracking-tight font-mono">
+                <span className="font-extrabold text-slate-800 text-xs sm:text-sm tracking-tight truncate">
                   {coachData.griisId}
                 </span>
               </div>
-              <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
-                <span className="text-[11px] font-semibold text-slate-400 block mb-1">
+              <div className="bg-slate-50/75 p-3 rounded-xl border border-slate-100/90 flex flex-col justify-center">
+                <span className="text-[10px] sm:text-[11px] font-semibold text-slate-400 block mb-0.5">
                   {t("coach_profile_specialization") || "Pelatih Tim"}
                 </span>
-                <span className="font-extrabold text-slate-800 text-sm tracking-tight">
+                <span className="font-extrabold text-slate-800 text-xs sm:text-sm tracking-tight truncate">
                   {coachData.kelas}
                 </span>
               </div>
-              <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
-                <span className="text-[11px] font-semibold text-slate-400 block mb-1">
+              <div className="bg-slate-50/75 p-3 rounded-xl border border-slate-100/90 flex flex-col justify-center">
+                <span className="text-[10px] sm:text-[11px] font-semibold text-slate-400 block mb-0.5">
                   {t("coach_profile_license")}
                 </span>
-                <span className="font-extrabold text-slate-800 text-xs">
+                <span className="font-extrabold text-slate-800 text-xs sm:text-sm tracking-tight truncate">
                   {coachData.license}
                 </span>
               </div>
-              <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-100/80">
-                <span className="text-[11px] font-semibold text-slate-400 block mb-1">
+              <div className="bg-slate-50/75 p-3 rounded-xl border border-slate-100/90 flex flex-col justify-center">
+                <span className="text-[10px] sm:text-[11px] font-semibold text-slate-400 block mb-0.5">
                   {t("coach_profile_join_date")}
                 </span>
-                <span className="font-extrabold text-slate-800 text-xs font-mono">
+                <span className="font-extrabold text-slate-800 text-xs sm:text-sm tracking-tight">
                   {coachData.joinDate}
                 </span>
               </div>
@@ -799,19 +781,19 @@ export default function TeacherAccountPage() {
           </div>
         </div>
 
-        {/* KARTU 3: IDENTITAS RESMI DAN KONTAK */}
+        {/* KARTU 3: INFORMASI KONTAK DAN ALAMAT */}
         <div className="bg-white rounded-[24px] border border-slate-100 p-5 shadow-[0_4px_18px_rgba(0,0,0,0.04)] hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
             <div className="flex items-center space-x-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100/80 shadow-xs flex-shrink-0">
-                <FileText className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center border border-sky-100/80 shadow-xs flex-shrink-0">
+                <Phone className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-sm font-black text-slate-800 tracking-tight">
-                  {t("profile_official_doc")}
+                  Kontak & Alamat
                 </h3>
                 <span className="text-[10px] font-semibold text-slate-400">
-                  {t("profile_doc_desc")}
+                  Email, Nomor Telepon, & Alamat Domisili
                 </span>
               </div>
             </div>
@@ -830,19 +812,15 @@ export default function TeacherAccountPage() {
             {isStaff && coachData.griisId && coachData.griisId !== "-" && (
               <div className="bg-slate-50/60 p-2.5 rounded-lg border border-slate-100">
                 <span className="text-[10px] font-semibold text-slate-400 block">ID Pegawai / NIP</span>
-                <span className="font-bold text-slate-800 font-mono text-xs">{coachData.griisId}</span>
+                <span className="font-bold text-slate-800 text-xs">{coachData.griisId}</span>
               </div>
             )}
             {isStaff && coachData.joinDate && coachData.joinDate !== "-" && (
               <div className="bg-slate-50/60 p-2.5 rounded-lg border border-slate-100">
                 <span className="text-[10px] font-semibold text-slate-400 block">Tanggal Bergabung</span>
-                <span className="font-bold text-slate-800 font-mono text-xs">{coachData.joinDate}</span>
+                <span className="font-bold text-slate-800 text-xs">{coachData.joinDate}</span>
               </div>
             )}
-            <div className="bg-slate-50/60 p-2.5 rounded-lg border border-slate-100">
-              <span className="text-[10px] font-semibold text-slate-400 block">{t("profile_nik")}</span>
-              <span className="font-bold text-slate-800 font-mono text-xs">{coachData.nik}</span>
-            </div>
 
             <div className="flex items-center space-x-3 pt-1">
               <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center flex-shrink-0">
@@ -859,8 +837,8 @@ export default function TeacherAccountPage() {
                 <Phone className="w-4 h-4" />
               </div>
               <div className="flex-1">
-                <span className="text-[11px] text-slate-400 font-medium block">{t("profile_phone")}</span>
-                <span className="font-bold text-slate-800 font-mono">{coachData.phone}</span>
+                <span className="text-[11px] text-slate-400 font-medium block">Nomor Telepon / WhatsApp</span>
+                <span className="font-bold text-slate-800">{coachData.phone}</span>
               </div>
             </div>
 
@@ -911,7 +889,7 @@ export default function TeacherAccountPage() {
           </button>
         </div>
       </div>
-      
+
       {/* MODAL EDIT PROFIL PELATIH */}
       <EditCoachProfileModal
         isOpen={isEditModalOpen}

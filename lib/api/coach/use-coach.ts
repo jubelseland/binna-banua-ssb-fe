@@ -231,7 +231,7 @@ function extractProfileData(response: any): Record<string, any> | null {
   };
 }
 
-export function useCoachProfile() {
+export function useCoachProfile(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ["coach", "me"],
     queryFn: async () => {
@@ -274,6 +274,7 @@ export function useCoachProfile() {
         return null;
       }
     },
+    enabled: options?.enabled ?? true,
     retry: false,
     staleTime: 5 * 60 * 1000,
   });
@@ -368,29 +369,49 @@ export function useCoachSquads(options?: { enabled?: boolean }) {
   });
 }
 
+export function isValidSquadId(squadId?: string | number | null): boolean {
+  if (!squadId) return false;
+  const s = String(squadId).trim().toLowerCase();
+  if (!s || s === "0" || s === "null" || s === "undefined" || s === "-1" || s === "squad-active") {
+    return false;
+  }
+  if (
+    s.startsWith("sq-") ||
+    s.startsWith("squad-") ||
+    s.startsWith("mock-") ||
+    s.startsWith("team-") ||
+    s.startsWith("temp-") ||
+    s.startsWith("placeholder-")
+  ) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * Hook untuk mengambil detail satu skuad pelatih (GET /api/v1/pwa/coach/squads/:id).
  */
-export function useCoachSquadDetail(squadId?: string | null, options?: { enabled?: boolean }) {
-  const isValidId = Boolean(squadId && !squadId.startsWith("squad-") && squadId !== "squad-active");
+export function useCoachSquadDetail(squadId?: string | number | null, options?: { enabled?: boolean }) {
+  const isValid = isValidSquadId(squadId);
+  const validId = isValid ? String(squadId).trim() : "";
 
   return useQuery({
-    queryKey: ["coach", "squad", squadId, "detail"],
+    queryKey: ["coach", "squad", validId, "detail"],
     queryFn: async () => {
-      if (!isValidId || !squadId) return null;
+      if (!isValid || !validId) return null;
       try {
-        const response = await coachService.getSquadDetail(squadId);
+        const response = await coachService.getSquadDetail(validId);
         if (response && typeof response === "object" && "data" in response && response.data) {
           return response.data;
         }
         return response;
       } catch (error) {
-        console.warn(`Gagal mengambil detail skuad ${squadId}:`, error);
+        console.warn(`Gagal mengambil detail skuad ${validId}:`, error);
         return null;
       }
     },
-    enabled: isValidId && (options?.enabled ?? true),
-    retry: 1,
+    enabled: isValid && (options?.enabled ?? true),
+    retry: false,
     staleTime: 3 * 60 * 1000,
   });
 }
@@ -398,15 +419,16 @@ export function useCoachSquadDetail(squadId?: string | null, options?: { enabled
 /**
  * Hook untuk mengambil siswa dalam skuad pelatih (GET /api/v1/pwa/coach/squads/:id/students).
  */
-export function useCoachSquadStudents(squadId?: string | null, options?: { enabled?: boolean }) {
-  const isValidId = Boolean(squadId && !squadId.startsWith("squad-") && squadId !== "squad-active");
+export function useCoachSquadStudents(squadId?: string | number | null, options?: { enabled?: boolean }) {
+  const isValid = isValidSquadId(squadId);
+  const validId = isValid ? String(squadId).trim() : "";
 
   return useQuery({
-    queryKey: ["coach", "squad", squadId, "students"],
+    queryKey: ["coach", "squad", validId, "students"],
     queryFn: async () => {
-      if (!isValidId || !squadId) return [];
+      if (!isValid || !validId) return [];
       try {
-        const response: any = await coachService.getSquadStudents(squadId);
+        const response: any = await coachService.getSquadStudents(validId);
         if (!response) return [];
         if (Array.isArray(response)) return response;
         if (Array.isArray(response.data)) return response.data;
@@ -419,12 +441,12 @@ export function useCoachSquadStudents(squadId?: string | null, options?: { enabl
         if (Array.isArray(response.players)) return response.players;
         return response.data ? (Array.isArray(response.data) ? response.data : [response.data]) : [];
       } catch (error) {
-        console.warn(`Gagal mengambil siswa skuad ${squadId}:`, error);
+        console.warn(`Gagal mengambil siswa skuad ${validId}:`, error);
         return [];
       }
     },
-    enabled: isValidId && (options?.enabled ?? true),
-    retry: 1,
+    enabled: isValid && (options?.enabled ?? true),
+    retry: false,
     staleTime: 3 * 60 * 1000,
   });
 }

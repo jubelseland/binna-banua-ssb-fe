@@ -9,7 +9,7 @@ import {
   formatKelompokUsia,
 } from "@/lib/api/coach/use-coach";
 import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
-import { useEmployeeSessionFilters, useEmployeeSquads } from "@/lib/api/employee/use-employee";
+import { useEmployeeSessionFilters, useEmployeeSquads, useEmployeeSessions } from "@/lib/api/employee/use-employee";
 import { useSessionMaterial } from "@/lib/api/materials/use-materials";
 import { MateriDetailView } from "@/components/features/materi/materi-detail-view";
 import {
@@ -134,14 +134,15 @@ export default function CoachMateriPage() {
   const router = useRouter();
 
   const user = usePwaUserStore((state) => state.user);
-  const { data: coachProfile } = useCoachProfile();
-  const currentCoachName = coachProfile?.full_name || coachProfile?.name || "";
 
   const isStaff =
     user?.active_actor === "employee" ||
     (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
 
-  const { data: apiSquads } = useCoachSquads();
+  const { data: coachProfile } = useCoachProfile({ enabled: !isStaff });
+  const currentCoachName = coachProfile?.full_name || coachProfile?.name || "";
+
+  const { data: apiSquads } = useCoachSquads({ enabled: !isStaff });
 
   // Metadata filter employee hanya dipakai saat actor aktif memang employee.
   // Coach memakai data skuad dan sesi dari endpoint coach agar tidak mengirim
@@ -367,25 +368,29 @@ export default function CoachMateriPage() {
     data: apiSchedulesData,
     isLoading: isSchedulesLoading,
     refetch: refetchSchedules,
-  } = useCoachSchedules(apiQueryParams);
+  } = useCoachSchedules(apiQueryParams, { enabled: !isStaff });
+  const { data: empSessionsData } = useEmployeeSessions(apiQueryParams, { enabled: isStaff });
 
   // Unpack array sesi jika dibungkus dalam data, sessions, schedules, dll.
   const rawSessionsList = useMemo<any[]>(() => {
-    if (!apiSchedulesData) return [];
-    if (Array.isArray(apiSchedulesData)) return apiSchedulesData;
-    const obj = apiSchedulesData as any;
-    if (Array.isArray(obj.data)) return obj.data;
-    if (Array.isArray(obj.sessions)) return obj.sessions;
-    if (Array.isArray(obj.schedules)) return obj.schedules;
-    if (Array.isArray(obj.items)) return obj.items;
-    if (obj.data && typeof obj.data === "object") {
-      if (Array.isArray(obj.data.data)) return obj.data.data;
-      if (Array.isArray(obj.data.sessions)) return obj.data.sessions;
-      if (Array.isArray(obj.data.schedules)) return obj.data.schedules;
-      if (Array.isArray(obj.data.items)) return obj.data.items;
+    const sources = [apiSchedulesData, empSessionsData, rawSessionFilters];
+    for (const src of sources) {
+      if (!src) continue;
+      if (Array.isArray(src) && src.length > 0) return src;
+      const obj = src as any;
+      if (Array.isArray(obj.sessions) && obj.sessions.length > 0) return obj.sessions;
+      if (Array.isArray(obj.schedules) && obj.schedules.length > 0) return obj.schedules;
+      if (Array.isArray(obj.data) && obj.data.length > 0) return obj.data;
+      if (Array.isArray(obj.items) && obj.items.length > 0) return obj.items;
+      if (obj.data && typeof obj.data === "object") {
+        if (Array.isArray(obj.data.sessions) && obj.data.sessions.length > 0) return obj.data.sessions;
+        if (Array.isArray(obj.data.schedules) && obj.data.schedules.length > 0) return obj.data.schedules;
+        if (Array.isArray(obj.data.data) && obj.data.data.length > 0) return obj.data.data;
+        if (Array.isArray(obj.data.items) && obj.data.items.length > 0) return obj.data.items;
+      }
     }
     return [];
-  }, [apiSchedulesData]);
+  }, [apiSchedulesData, empSessionsData, rawSessionFilters]);
 
   const squadMap = useMemo(() => {
     const map = new Map<string, any>();

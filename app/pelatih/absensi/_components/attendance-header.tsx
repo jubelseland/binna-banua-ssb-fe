@@ -26,6 +26,8 @@ interface AttendanceHeaderProps {
   currentSquad: SquadItem;
   sessionId: string | null;
   scheduledDates?: Date[];
+  activeScheduledDates?: Date[];
+  endedScheduledDates?: Date[];
   onOpenSquadModal: () => void;
 }
 
@@ -40,9 +42,38 @@ export function AttendanceHeader({
   currentSquad,
   sessionId,
   scheduledDates = [],
+  activeScheduledDates,
+  endedScheduledDates,
   onOpenSquadModal,
 }: AttendanceHeaderProps) {
   const { t } = useTranslation();
+
+  const today = React.useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }, []);
+
+  const resolvedActiveDates = React.useMemo(() => {
+    if (Array.isArray(activeScheduledDates)) return activeScheduledDates;
+    return (scheduledDates || []).filter((d) => {
+      const copy = new Date(d);
+      copy.setHours(0, 0, 0, 0);
+      return copy.getTime() >= today.getTime();
+    });
+  }, [activeScheduledDates, scheduledDates, today]);
+
+  const resolvedEndedDates = React.useMemo(() => {
+    if (Array.isArray(endedScheduledDates)) return endedScheduledDates;
+    return (scheduledDates || []).filter((d) => {
+      const copy = new Date(d);
+      copy.setHours(0, 0, 0, 0);
+      return copy.getTime() < today.getTime();
+    });
+  }, [endedScheduledDates, scheduledDates, today]);
+
+  const totalSessionCount =
+    (resolvedActiveDates.length + resolvedEndedDates.length) || (scheduledDates?.length ?? 0);
 
   return (
     <div className="relative bg-[#0D47A1] px-5 pt-8 pb-16 overflow-hidden shadow-lg border-b border-[#0D47A1]/50 rounded-b-[32px]">
@@ -119,10 +150,14 @@ export function AttendanceHeader({
                   month: "w-full",
                 }}
                 modifiers={{
-                  scheduled: scheduledDates || [],
+                  activeScheduled: resolvedActiveDates,
+                  endedScheduled: resolvedEndedDates,
                 }}
                 modifiersClassNames={{
-                  scheduled: "font-bold text-blue-700 relative after:content-[''] after:absolute after:bottom-1 after:left-1/2 after:-translate-x-1/2 after:w-1.5 after:h-1.5 after:bg-blue-600 after:rounded-full data-[selected-single=true]:after:bg-white",
+                  activeScheduled:
+                    "font-bold text-blue-700 relative after:content-[''] after:absolute after:bottom-1 after:left-1/2 after:-translate-x-1/2 after:w-1.5 after:h-1.5 after:bg-blue-600 after:rounded-full data-[selected-single=true]:after:bg-white",
+                  endedScheduled:
+                    "font-bold text-rose-600 relative after:content-[''] after:absolute after:bottom-1 after:left-1/2 after:-translate-x-1/2 after:w-1.5 after:h-1.5 after:bg-rose-500 after:rounded-full data-[selected-single=true]:after:bg-white",
                 }}
                 onSelect={(date) => {
                   if (!date) return;
@@ -130,13 +165,19 @@ export function AttendanceHeader({
                   setIsCalendarOpen(false);
                 }}
               />
-              <div className="px-3 pb-2.5 pt-1 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                <div className="flex items-center space-x-1.5">
-                  <span className="w-2 h-2 rounded-full bg-blue-600 inline-block" />
-                  <span className="font-medium text-slate-600">Ada Jadwal Latihan</span>
+              <div className="px-3 pb-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 gap-2 flex-wrap">
+                <div className="flex items-center space-x-3">
+                  <div className="flex items-center space-x-1.5">
+                    <span className="w-2 h-2 rounded-full bg-blue-600 inline-block" />
+                    <span className="font-semibold text-slate-700">Jadwal</span>
+                  </div>
+                  <div className="flex items-center space-x-1.5">
+                    <span className="w-2 h-2 rounded-full bg-rose-500 inline-block" />
+                    <span className="font-semibold text-slate-700">Berakhir</span>
+                  </div>
                 </div>
                 <span className="text-[10px] text-slate-400 font-medium">
-                  {scheduledDates.length} Sesi Terjadwal
+                  {totalSessionCount} Sesi Terjadwal
                 </span>
               </div>
             </PopoverContent>
@@ -169,15 +210,19 @@ export function AttendanceHeader({
           <div className="flex items-center space-x-1.5 truncate">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
             <span className="truncate">
-              {currentSquad.ku && currentSquad.ku !== "-"
-                ? currentSquad.name && currentSquad.name !== "-" && !currentSquad.name.toLowerCase().includes(currentSquad.ku.toLowerCase())
-                  ? `${currentSquad.ku} • ${currentSquad.name}`
-                  : currentSquad.ku
-                : currentSquad.name || "-"}
+              {currentSquad.id ? (
+                currentSquad.ku && currentSquad.ku !== "-"
+                  ? currentSquad.name && currentSquad.name !== "-" && !currentSquad.name.toLowerCase().includes(currentSquad.ku.toLowerCase())
+                    ? `${currentSquad.ku} • ${currentSquad.name}`
+                    : currentSquad.ku
+                  : currentSquad.name || "-"
+              ) : (
+                "Silakan pilih kelas / tim terlebih dahulu"
+              )}
             </span>
           </div>
           <span className="text-[10px] text-blue-200/80 font-normal flex-shrink-0 ml-2">
-            {currentSquad.students.length} Pemain
+            {currentSquad.id ? `${currentSquad.students.length} Pemain` : "Belum Dipilih"}
           </span>
         </div>
       </div>

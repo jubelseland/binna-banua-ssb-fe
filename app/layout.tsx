@@ -54,6 +54,8 @@ export default function RootLayout({
             __html: `
               (function() {
                 try {
+                  var _filterRegex = /bis_skin_checked|bis_register|bis_frame_id|M_ID|200\.js|chrome-extension|moz-extension/i;
+
                   var _filterMessage = function(args) {
                     try {
                       if (!args || !args.length) return false;
@@ -61,10 +63,10 @@ export default function RootLayout({
                         var a = args[i];
                         if (!a) continue;
                         if (typeof a === 'string') {
-                          if (/bis_skin_checked|bis_register|bis_frame_id/i.test(a)) return true;
+                          if (_filterRegex.test(a)) return true;
                         } else if (typeof a === 'object') {
-                          var m = (a.message || "") + " " + (a.stack || "");
-                          if (/bis_skin_checked|bis_register|bis_frame_id/i.test(m)) return true;
+                          var m = (a.message || "") + " " + (a.stack || "") + " " + (a.componentStack || "") + " " + (a.reason ? (a.reason.message || a.reason.stack || "") : "");
+                          if (_filterRegex.test(m)) return true;
                         }
                       }
                     } catch(e) {}
@@ -86,28 +88,35 @@ export default function RootLayout({
                       return _origWarn.apply(console, arguments);
                     };
                   }
-                } catch(e) {}
-              })();
 
-                  // 2. Intercept window.reportError and global error events
+                  // 2. Intercept window.reportError, error, and unhandledrejection
                   if (typeof window.reportError === 'function') {
                     var origReport = window.reportError;
                     window.reportError = function(err) {
                       var msg = (err && (err.message || err.stack || String(err))) || '';
-                      if (/bis_skin_checked|bis_register|bis_frame_id/i.test(msg)) return;
+                      if (_filterRegex.test(msg)) return;
                       return origReport.apply(this, arguments);
                     };
                   }
 
                   window.addEventListener('error', function(e) {
                     var msg = (e && (e.message || (e.error && (e.error.message || e.error.stack)))) || '';
-                    if (typeof msg === 'string' && /bis_skin_checked|bis_register|bis_frame_id/i.test(msg)) {
+                    if (typeof msg === 'string' && _filterRegex.test(msg)) {
                       e.preventDefault();
                       e.stopImmediatePropagation();
                     }
                   }, true);
 
-                  // 3. Remove bis_ attributes from any DOM nodes immediately and observe future mutations
+                  window.addEventListener('unhandledrejection', function(e) {
+                    var reason = e && (e.reason || e.detail);
+                    var msg = (reason && (reason.message || reason.stack || String(reason))) || '';
+                    if (typeof msg === 'string' && _filterRegex.test(msg)) {
+                      e.preventDefault();
+                      e.stopImmediatePropagation();
+                    }
+                  }, true);
+
+                  // 3. Remove bis_ attributes from any DOM nodes immediately
                   var cleanNode = function(node) {
                     if (!node || node.nodeType !== 1) return;
                     if (node.hasAttribute && node.hasAttribute('bis_skin_checked')) node.removeAttribute('bis_skin_checked');

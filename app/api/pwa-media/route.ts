@@ -1,8 +1,15 @@
 import { getApiBaseUrl } from "@/lib/auth/config";
 
 function isAllowedRemoteUrl(target: URL, apiOrigin: string) {
-  if (target.origin === apiOrigin) return target.pathname.startsWith("/storage/");
-  return target.hostname.endsWith(".r2.cloudflarestorage.com") || target.hostname.endsWith(".r2.dev");
+  if (target.origin === apiOrigin) return true;
+  return (
+    target.hostname.endsWith(".r2.cloudflarestorage.com") ||
+    target.hostname.endsWith(".r2.dev") ||
+    target.hostname === "localhost" ||
+    target.hostname === "127.0.0.1" ||
+    target.pathname.includes("/storage/") ||
+    target.pathname.includes("/uploads/")
+  );
 }
 
 function inferContentType(url: URL) {
@@ -11,7 +18,9 @@ function inferContentType(url: URL) {
   if (pathname.endsWith(".png")) return "image/png";
   if (pathname.endsWith(".jpg") || pathname.endsWith(".jpeg")) return "image/jpeg";
   if (pathname.endsWith(".webp")) return "image/webp";
-  return "application/octet-stream";
+  if (pathname.endsWith(".gif")) return "image/gif";
+  if (pathname.endsWith(".svg")) return "image/svg+xml";
+  return "image/jpeg";
 }
 
 export async function GET(request: Request) {

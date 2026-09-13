@@ -11,6 +11,7 @@ import {
   useStaffOrCoachProfile,
   useCoachStudentLeaves,
 } from "@/lib/api/coach/use-coach";
+import { useEmployeeStudentLeaves, useEmployeeSessions, useEmployeeLeaves } from "@/lib/api/employee/use-employee";
 import { useCoachInjuries } from "@/lib/api/injuries/use-injuries";
 import { useNotificationUnreadCount } from "@/lib/api/notifications/use-notifications";
 import { useTranslation } from "@/store/i18n-store";
@@ -30,6 +31,13 @@ import {
   unwrapRecords,
 } from "@/components/features/coach/dashboard/dashboard-helpers";
 import type { DashboardLeave, DashboardProfile, DashboardRecord, DashboardSchedule } from "@/components/features/coach/dashboard/types";
+import {
+  useUnreadInjuriesCount,
+  useUnreadStudentLeavesCount,
+  useUnreadEmployeeLeavesCount,
+  markInjuriesAsSeen,
+  markStudentLeavesAsSeen,
+} from "@/lib/utils/coach-notification-tracker";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
@@ -44,7 +52,7 @@ export default function TeacherDashboardPage() {
     user?.active_actor === "employee" ||
     (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
 
-  const { data: coachProfileData } = useCoachProfile();
+  const { data: coachProfileData } = useCoachProfile({ enabled: !isStaff });
   const { data: staffProfileData } = useStaffOrCoachProfile();
   const profile = (isStaff ? staffProfileData || coachProfileData : coachProfileData || staffProfileData) as DashboardProfile | undefined;
   const displayName = resolveDashboardName(user, profile, isStaff);
@@ -57,19 +65,40 @@ export default function TeacherDashboardPage() {
   );
 
   const { today, future } = useMemo(() => getDateRange(), []);
-  const { data: rawSchedules = [], isLoading: isSchedulesLoading } = useCoachSchedules({
-    date_from: today,
-    date_to: future,
-    sort: "session_date",
-  });
+  const { data: rawCoachSchedules = [], isLoading: isCoachSchedulesLoading } = useCoachSchedules(
+    {
+      date_from: today,
+      date_to: future,
+      sort: "session_date",
+    },
+    { enabled: !isStaff }
+  );
+  const { data: rawEmpSessions = [], isLoading: isEmpSessionsLoading } = useEmployeeSessions(
+    {
+      date_from: today,
+      date_to: future,
+      sort: "session_date",
+    },
+    { enabled: isStaff }
+  );
+  const rawSchedules = isStaff ? rawEmpSessions : rawCoachSchedules;
+  const isSchedulesLoading = isStaff ? isEmpSessionsLoading : isCoachSchedulesLoading;
 
   const schedules = useMemo<DashboardSchedule[]>(() => {
-    const list = Array.isArray(rawSchedules) ? (rawSchedules as DashboardSchedule[]) : [];
+    const list = Array.isArray(rawSchedules)
+      ? (rawSchedules as DashboardSchedule[])
+      : Array.isArray((rawSchedules as any)?.data)
+      ? ((rawSchedules as any).data as DashboardSchedule[])
+      : [];
     const closestDate = list[0]?.session_date;
     return closestDate ? list.filter((schedule) => schedule.session_date === closestDate) : [];
   }, [rawSchedules]);
 
-  const { data: rawStudentLeaves, isLoading: isStudentLeavesLoading } = useCoachStudentLeaves();
+  const { data: rawCoachStudentLeaves, isLoading: isCoachLeavesLoading } = useCoachStudentLeaves(undefined, { enabled: !isStaff });
+  const { data: rawEmpStudentLeaves, isLoading: isEmpLeavesLoading } = useEmployeeStudentLeaves(undefined, { enabled: isStaff });
+  const rawStudentLeaves = isStaff ? rawEmpStudentLeaves : rawCoachStudentLeaves;
+  const isStudentLeavesLoading = isStaff ? isEmpLeavesLoading : isCoachLeavesLoading;
+
   const studentLeaves = useMemo<DashboardLeave[]>(() => {
     const list = unwrapRecords(rawStudentLeaves) as DashboardLeave[];
     return [...list].sort((a, b) => {
@@ -78,25 +107,26 @@ export default function TeacherDashboardPage() {
       return timeB - timeA;
     });
   }, [rawStudentLeaves]);
-  const pendingLeavesCount = useMemo(
-    () =>
-      studentLeaves.filter((leave) => {
-        const status = String(leave.status || "").toLowerCase().trim();
-        return !["approved", "disetujui", "accepted", "rejected", "ditolak"].includes(status);
-      }).length,
-    [studentLeaves]
-  );
+
+  const { data: rawEmpLeaves } = useEmployeeLeaves(undefined);
+  const employeeLeaves = useMemo<DashboardLeave[]>(() => {
+    return unwrapRecords(rawEmpLeaves) as DashboardLeave[];
+  }, [rawEmpLeaves]);
 
   const { data: rawCoachInjuries = [] } = useCoachInjuries();
-  const pendingInjuriesCount = useMemo(() => {
+  const injuriesList = useMemo(() => {
     const raw = rawCoachInjuries as unknown;
-    const list = Array.isArray(raw)
+    return Array.isArray(raw)
       ? raw.filter(isRecord)
       : isRecord(raw) && Array.isArray(raw.data)
       ? raw.data.filter(isRecord)
       : [];
-    return list.filter((record) => String(record.status || "").toLowerCase().trim() === "pending").length;
   }, [rawCoachInjuries]);
+
+  const unreadStudentLeaves = useUnreadStudentLeavesCount(studentLeaves);
+  const unreadEmployeeLeaves = useUnreadEmployeeLeavesCount(employeeLeaves);
+  const pendingLeavesCount = unreadStudentLeaves + unreadEmployeeLeaves;
+  const pendingInjuriesCount = useUnreadInjuriesCount(injuriesList);
 
   const closestDate = schedules[0]?.session_date;
   const scheduleTitle = closestDate === today
