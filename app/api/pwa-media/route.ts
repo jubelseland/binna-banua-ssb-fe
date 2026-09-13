@@ -5,10 +5,15 @@ function isAllowedRemoteUrl(target: URL, apiOrigin: string) {
   return (
     target.hostname.endsWith(".r2.cloudflarestorage.com") ||
     target.hostname.endsWith(".r2.dev") ||
+    target.hostname.includes("cloudflarestorage.com") ||
+    target.hostname.includes("amazonaws.com") ||
+    target.hostname.includes("digitaloceanspaces.com") ||
     target.hostname === "localhost" ||
     target.hostname === "127.0.0.1" ||
     target.pathname.includes("/storage/") ||
-    target.pathname.includes("/uploads/")
+    target.pathname.includes("/uploads/") ||
+    target.pathname.includes("/certificates/") ||
+    target.pathname.includes("/students/")
   );
 }
 

@@ -108,17 +108,66 @@ function CertificatePreview({
 }
 
 async function downloadCertificate(src: string, filename: string) {
-  const response = await fetch(src);
-  if (!response.ok) throw new Error("download-failed");
-  const blob = await response.blob();
-  const objectUrl = URL.createObjectURL(blob);
+  let downloadUrl = src;
+  if (/^https?:\/\//i.test(src)) {
+    try {
+      const parsed = new URL(src);
+      if (typeof window !== "undefined" && parsed.origin !== window.location.origin) {
+        downloadUrl = `/api/pwa-media?url=${encodeURIComponent(src)}`;
+      }
+    } catch {}
+  }
+
+  try {
+    const response = await fetch(downloadUrl);
+    if (response.ok) {
+      const blob = await response.blob();
+      if (blob.size > 0) {
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        return;
+      }
+    }
+  } catch (err) {
+    console.warn("Proxy/fetch download failed, attempting fallback download:", err);
+  }
+
+  // Fallback 1: try direct fetch if proxy failed
+  if (downloadUrl !== src) {
+    try {
+      const response = await fetch(src);
+      if (response.ok) {
+        const blob = await response.blob();
+        if (blob.size > 0) {
+          const objectUrl = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = objectUrl;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+          return;
+        }
+      }
+    } catch {}
+  }
+
+  // Fallback 2: Direct anchor download
   const link = document.createElement("a");
-  link.href = objectUrl;
+  link.href = src;
   link.download = filename;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(objectUrl);
 }
 
 function SquadStudentRow({

@@ -43,11 +43,11 @@ function AttachmentPreview({ leave, url }: { leave: StudentLeave; url: string })
 
   if (isLeaveAttachmentPdf(leave)) {
     return (
-      <div className="h-[48dvh] min-h-80 overflow-hidden bg-white">
+      <div className="h-[48dvh] min-h-80 overflow-hidden bg-white relative rounded-xl">
         <iframe
-          src={`${url}#toolbar=0&navpanes=0`}
+          src={`${url}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
           title={getLeaveAttachmentName(leave)}
-          className="h-full w-[calc(100%+16px)] bg-white"
+          className="h-[calc(100%+24px)] w-[calc(100%+24px)] -mr-[24px] -mb-[24px] bg-white border-0"
         />
       </div>
     );
