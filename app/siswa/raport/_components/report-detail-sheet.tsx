@@ -162,13 +162,13 @@ function ReportFilePreview({
 
   if (kind === "pdf") {
     return (
-      <div className="relative h-[52dvh] min-h-80 bg-white">
+      <div className="relative h-[52dvh] min-h-80 bg-white overflow-hidden rounded-xl">
         {feedback}
         <iframe
-          src={`${previewUrl}#toolbar=0&navpanes=0`}
+          src={`${previewUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
           title={alt}
           onLoad={() => setStatus("ready")}
-          className={`size-full bg-white transition-opacity duration-200 ${
+          className={`h-[calc(100%+24px)] w-[calc(100%+24px)] -mr-[24px] -mb-[24px] bg-white border-0 transition-opacity duration-200 ${
             status === "ready" ? "opacity-100" : "opacity-0"
           }`}
         />

@@ -482,11 +482,11 @@ function LeaveDocumentPreviewSection({
       {/* Inline Preview Container */}
       <div className="rounded-2xl border border-slate-200 bg-slate-100/80 overflow-hidden shadow-inner p-2.5 space-y-2.5">
         {isPdf ? (
-          <div className="w-full h-72 rounded-xl overflow-hidden bg-white border border-slate-200">
+          <div className="w-full h-72 rounded-xl overflow-hidden bg-white border border-slate-200 relative">
             <iframe
-              src={`${inlineUrl}#toolbar=0&navpanes=0`}
+              src={`${inlineUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
               title={title}
-              className="w-full h-full"
+              className="w-[calc(100%+24px)] h-[calc(100%+24px)] -mr-[24px] -mb-[24px] border-0 bg-white"
             />
           </div>
         ) : (

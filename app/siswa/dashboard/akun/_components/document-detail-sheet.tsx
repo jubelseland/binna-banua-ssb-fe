@@ -180,11 +180,13 @@ function DocumentPreview({
             className="h-auto min-h-full w-full rounded-xl object-contain"
           />
         ) : (
-          <iframe
-            src={detail.filePath || ""}
-            title={detail.originalName || detail.label}
-            className="h-[900px] min-h-full w-full rounded-xl border-0 bg-white"
-          />
+          <div className="h-[900px] min-h-full w-full rounded-xl overflow-hidden bg-white border-0 relative">
+            <iframe
+              src={`${detail.filePath || ""}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
+              title={detail.originalName || detail.label}
+              className="h-[calc(100%+24px)] w-[calc(100%+24px)] -mr-[24px] -mb-[24px] rounded-xl border-0 bg-white"
+            />
+          </div>
         )}
 
         <button
