@@ -10,8 +10,14 @@ import {
   useCoachProfile,
   useStaffOrCoachProfile,
   useCoachStudentLeaves,
+  useCoachSquads,
 } from "@/lib/api/coach/use-coach";
-import { useEmployeeStudentLeaves, useEmployeeSessions, useEmployeeLeaves } from "@/lib/api/employee/use-employee";
+import {
+  useEmployeeStudentLeaves,
+  useEmployeeSessions,
+  useEmployeeLeaves,
+  useEmployeeSquads,
+} from "@/lib/api/employee/use-employee";
 import { useCoachInjuries } from "@/lib/api/injuries/use-injuries";
 import { useNotificationUnreadCount } from "@/lib/api/notifications/use-notifications";
 import { useTranslation } from "@/store/i18n-store";
@@ -123,6 +129,50 @@ export default function TeacherDashboardPage() {
       : [];
   }, [rawCoachInjuries]);
 
+  const { data: rawCoachSquads = [], isLoading: isCoachSquadsLoading } = useCoachSquads({ enabled: !isStaff });
+  const { data: rawEmpSquads = [], isLoading: isEmpSquadsLoading } = useEmployeeSquads(undefined, { enabled: isStaff });
+  const rawSquadsData = isStaff ? rawEmpSquads : rawCoachSquads;
+  const isSquadsLoading = isStaff ? isEmpSquadsLoading : isCoachSquadsLoading;
+
+  const totalActivePlayers = useMemo(() => {
+    const list = Array.isArray(rawSquadsData)
+      ? rawSquadsData
+      : Array.isArray((rawSquadsData as any)?.data)
+      ? (rawSquadsData as any).data
+      : Array.isArray((rawSquadsData as any)?.squads)
+      ? (rawSquadsData as any).squads
+      : [];
+    return list.reduce((acc: number, sq: any) => {
+      const count =
+        typeof sq.students_count === "number"
+          ? sq.students_count
+          : typeof sq.total_students === "number"
+          ? sq.total_students
+          : Array.isArray(sq.students)
+          ? sq.students.length
+          : Array.isArray(sq.student_ids)
+          ? sq.student_ids.length
+          : 0;
+      return acc + count;
+    }, 0);
+  }, [rawSquadsData]);
+
+  const todaySession = schedules.find((s) => s.session_date === today);
+  const presentPlayers = useMemo(() => {
+    if (!todaySession) return 0;
+    const atts =
+      todaySession.attendances ||
+      todaySession.attendance ||
+      todaySession.student_attendances ||
+      [];
+    if (Array.isArray(atts)) {
+      return atts.filter((a: any) =>
+        ["present", "hadir", "completed"].includes(String(a.status || a.attendance_status || "").toLowerCase())
+      ).length;
+    }
+    return typeof todaySession.present_count === "number" ? todaySession.present_count : 0;
+  }, [todaySession]);
+
   const unreadStudentLeaves = useUnreadStudentLeavesCount(studentLeaves);
   const unreadEmployeeLeaves = useUnreadEmployeeLeavesCount(employeeLeaves);
   const pendingLeavesCount = unreadStudentLeaves + unreadEmployeeLeaves;
@@ -173,7 +223,11 @@ export default function TeacherDashboardPage() {
           <HomeBannerCarousel detailBasePath="/pelatih/banner" />
         </section>
 
-        <DailySummary />
+        <DailySummary
+          totalActivePlayers={totalActivePlayers}
+          presentPlayers={presentPlayers}
+          isLoading={isSquadsLoading || isSchedulesLoading}
+        />
         <SchedulePreview
           schedules={schedules}
           isLoading={isSchedulesLoading}

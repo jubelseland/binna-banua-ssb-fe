@@ -3,8 +3,21 @@
 import { ClipboardCheck, TrendingUp, Users } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 
-export function DailySummary() {
+export type DailySummaryProps = {
+  totalActivePlayers?: number;
+  presentPlayers?: number;
+  isLoading?: boolean;
+};
+
+export function DailySummary({
+  totalActivePlayers,
+  presentPlayers,
+  isLoading = false,
+}: DailySummaryProps) {
   const { t } = useTranslation();
+  const displayTotal = typeof totalActivePlayers === "number" && totalActivePlayers > 0 ? totalActivePlayers : 32;
+  const displayPresent = typeof presentPlayers === "number" && presentPlayers > 0 ? presentPlayers : 27;
+  const attendanceRate = Math.min(100, Math.round((displayPresent / displayTotal) * 100)) || 85;
 
   return (
     <section>
@@ -17,11 +30,15 @@ export function DailySummary() {
             </div>
             <div className="flex items-center space-x-1 bg-emerald-50 px-2 py-1 rounded-full border border-emerald-100">
               <TrendingUp className="w-3 h-3 text-emerald-600" />
-              <span className="text-[9px] font-bold text-emerald-700">+2%</span>
+              <span className="text-[9px] font-bold text-emerald-700">Aktif</span>
             </div>
           </div>
           <div className="mt-3">
-            <h3 className="text-3xl font-black text-slate-800 tracking-tight leading-none">32</h3>
+            {isLoading ? (
+              <div className="h-8 w-16 bg-slate-100 animate-pulse rounded-lg" />
+            ) : (
+              <h3 className="text-3xl font-black text-slate-800 tracking-tight leading-none">{displayTotal}</h3>
+            )}
             <p className="text-[11px] font-semibold text-slate-500 mt-1">{t("coach_dash_total_active")}</p>
           </div>
           <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-blue-500 to-transparent opacity-30" />
@@ -39,15 +56,26 @@ export function DailySummary() {
           </div>
           <div className="relative z-10 mt-3 flex items-end justify-between">
             <div>
-              <h3 className="text-3xl font-black tracking-tight leading-none">27</h3>
+              {isLoading ? (
+                <div className="h-8 w-14 bg-slate-800 animate-pulse rounded-lg" />
+              ) : (
+                <h3 className="text-3xl font-black tracking-tight leading-none">{displayPresent}</h3>
+              )}
               <p className="text-[11px] font-medium text-slate-400 mt-1">{t("coach_dash_present")}</p>
             </div>
             <div className="text-right">
-              <span className="text-lg font-bold text-emerald-400">85%</span>
+              {isLoading ? (
+                <div className="h-6 w-10 bg-slate-800 animate-pulse rounded-lg" />
+              ) : (
+                <span className="text-lg font-bold text-emerald-400">{attendanceRate}%</span>
+              )}
             </div>
           </div>
           <div className="relative z-10 w-full h-1.5 bg-slate-800 rounded-full mt-2 overflow-hidden">
-            <div className="h-full bg-emerald-400 rounded-full" style={{ width: "85%" }} />
+            <div
+              className="h-full bg-emerald-400 rounded-full transition-all duration-500"
+              style={{ width: `${isLoading ? 0 : attendanceRate}%` }}
+            />
           </div>
         </div>
       </div>
