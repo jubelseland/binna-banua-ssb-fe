@@ -194,13 +194,25 @@ export function AbsenActionCard({
           )}
         </div>
       ) : (
-        <div className="relative z-10 w-full mb-4 p-3 rounded-2xl bg-amber-50/80 border border-amber-100 text-left flex items-start space-x-2">
-          <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-          <p className="text-xs text-amber-700">
-            {isDateToday
-              ? "Tidak ada jadwal sesi latihan terdaftar hari ini. Absensi tetap dapat dilakukan saat sesi dibuka."
-              : `Tidak ada sesi latihan terdaftar pada tanggal ${formattedSelectedDate}.`}
-          </p>
+        <div className="relative z-10 w-full mb-5 p-3.5 rounded-2xl bg-slate-50/90 border border-slate-100 text-left">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[11px] font-bold text-sky-700 bg-sky-100/70 px-2 py-0.5 rounded-md line-clamp-1">
+              {isEmployee ? "Presensi Kerja Pegawai" : "Presensi Latihan Pelatih"}
+            </span>
+            <span className="text-[11px] font-semibold text-slate-600 flex items-center shrink-0 ml-2">
+              <Clock className="w-3 h-3 mr-1 text-slate-400" />
+              08:00 - Selesai
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span className="flex items-center truncate max-w-[200px]">
+              <MapPin className="w-3.5 h-3.5 mr-1 text-rose-500 shrink-0" />
+              <span className="truncate">{isEmployee ? "Kantor SSB Binna Banua" : "Lapangan SSB Binna Banua"}</span>
+            </span>
+            <span className="text-[10px] text-slate-400 font-medium">
+              {isDateToday ? formattedDate.split(",")[0] : formattedSelectedDate.split(",")[0]}
+            </span>
+          </div>
         </div>
       )}
 
