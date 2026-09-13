@@ -173,19 +173,55 @@ function nestedData(notification: PwaNotification) {
   return asRecord(notification.data);
 }
 
+export function looksLikeNotificationHtml(value: string) {
+  return /<\/?[a-z][\s\S]*>/i.test(value);
+}
+
+function decodeHtmlEntities(value: string) {
+  return value
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&");
+}
+
+export function toNotificationPlainText(value: string) {
+  let text = value.trim();
+  if (!looksLikeNotificationHtml(text) && /&lt;[a-z]/i.test(text)) {
+    text = decodeHtmlEntities(text);
+  }
+  return text
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function normalizeNotificationRichText(value: string) {
+  const text = value.trim();
+  if (looksLikeNotificationHtml(text)) return text;
+  if (/&lt;[a-z]/i.test(text)) return decodeHtmlEntities(text);
+  return text;
+}
+
 export function getNotificationTitle(
   notification: PwaNotification,
   fallback: string,
   language: "id" | "en" = "id",
 ) {
   const data = nestedData(notification);
-  return (
+  const title =
     localize(notification.title, language) ||
     localize(data?.title, language) ||
     localize(data?.heading, language) ||
     localize(data?.subject, language) ||
-    fallback
-  );
+    fallback;
+  return toNotificationPlainText(title);
 }
 
 export function getNotificationBody(
@@ -193,7 +229,7 @@ export function getNotificationBody(
   language: "id" | "en" = "id",
 ) {
   const data = nestedData(notification);
-  return (
+  const body =
     localize(notification.body, language) ||
     localize(notification.message, language) ||
     localize(notification.content, language) ||
@@ -201,8 +237,8 @@ export function getNotificationBody(
     localize(data?.body, language) ||
     localize(data?.message, language) ||
     localize(data?.content, language) ||
-    localize(data?.description, language)
-  );
+    localize(data?.description, language);
+  return body ? normalizeNotificationRichText(body) : body;
 }
 
 export function isNotificationUnread(notification: PwaNotification) {
