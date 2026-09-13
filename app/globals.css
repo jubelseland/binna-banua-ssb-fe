@@ -70,6 +70,31 @@
   50% { opacity: 0.95; transform: scale(0.99); }
 }
 
+@keyframes account-document-empty-float {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-5px) rotate(3deg); }
+}
+
+.account-document-empty-state {
+  animation: account-document-empty-state-pulse 3.6s ease-in-out infinite;
+}
+
+.account-document-empty-icon {
+  animation: account-document-empty-float 2.8s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+@keyframes account-document-empty-state-pulse {
+  0%, 100% {
+    border-color: #e2e8f0;
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+  50% {
+    border-color: #a7f3d0;
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.06), 0 8px 18px rgba(16, 185, 129, 0.07);
+  }
+}
+
 @keyframes merch-order-stack-sway {
   0%, 100% {
     transform: translate(-50%, -50%) translate(var(--stack-x), var(--stack-y)) rotate(var(--stack-rot));
@@ -85,6 +110,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .account-document-empty-state,
+  .account-document-empty-icon {
+    animation: none;
+  }
+
   .merch-order-stack-card {
     animation: none;
   }
