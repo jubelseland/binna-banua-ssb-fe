@@ -4,7 +4,8 @@ import { AlertTriangle, BookOpen, ClipboardCheck, FileText } from "lucide-react"
 import { useTranslation } from "@/store/i18n-store";
 
 type QuickActionsProps = {
-  pendingLeavesCount: number;
+  pendingLeavesCount?: number;
+  pendingInjuriesCount?: number;
   onOpenAttendance: () => void;
   onOpenLeaves: () => void;
   onOpenMaterials: () => void;
@@ -12,7 +13,8 @@ type QuickActionsProps = {
 };
 
 export function QuickActions({
-  pendingLeavesCount,
+  pendingLeavesCount = 0,
+  pendingInjuriesCount = 0,
   onOpenAttendance,
   onOpenLeaves,
   onOpenMaterials,
@@ -44,6 +46,7 @@ export function QuickActions({
       icon: AlertTriangle,
       className: "bg-rose-50 text-rose-500 group-hover:bg-rose-100",
       onClick: onOpenInjuries,
+      badge: pendingInjuriesCount,
     },
   ];
 

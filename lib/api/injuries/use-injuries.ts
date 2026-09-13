@@ -101,8 +101,16 @@ export function useApproveInjury() {
       const note = typeof args === "object" ? args.note : undefined;
       return injuriesService.approve(id, { note });
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      const injuryId = String(typeof variables === "object" ? variables.id : variables);
+      queryClient.setQueryData(injuryQueryKeys.coach, (old: any) => {
+        if (!Array.isArray(old)) return old;
+        return old.map((item: any) =>
+          String(item.id) === injuryId ? { ...item, status: "reviewed" } : item
+        );
+      });
       queryClient.invalidateQueries({ queryKey: injuryQueryKeys.all });
+      queryClient.refetchQueries({ queryKey: injuryQueryKeys.coach });
     },
   });
 }
@@ -116,8 +124,16 @@ export function useRejectInjury() {
       const reason = typeof args === "object" ? (args.reason || args.note) : undefined;
       return injuriesService.reject(id, { reason });
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      const injuryId = String(typeof variables === "object" ? variables.id : variables);
+      queryClient.setQueryData(injuryQueryKeys.coach, (old: any) => {
+        if (!Array.isArray(old)) return old;
+        return old.map((item: any) =>
+          String(item.id) === injuryId ? { ...item, status: "rejected" } : item
+        );
+      });
       queryClient.invalidateQueries({ queryKey: injuryQueryKeys.all });
+      queryClient.refetchQueries({ queryKey: injuryQueryKeys.coach });
     },
   });
 }

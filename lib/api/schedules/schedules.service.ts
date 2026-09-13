@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { fetchApi } from "@/lib/api/core/api";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { tokenStore } from "@/lib/auth/token";
 import { getApiBaseUrl } from "@/lib/auth/config";
-import { type GetSchedulesParams, type ScheduleResponse } from "./schedules.schemas";
+import { type GetSchedulesParams } from "./schedules.schemas";
 
 function getApiPrefix() {
   const user = usePwaUserStore.getState().user;
@@ -17,10 +18,9 @@ function getSessionActor() {
   return getApiPrefix().includes("/employee") ? "employee" : "coach";
 }
 
-function sessionEndpoint(sessionId: string | number, suffix = "", fallback = false) {
+function sessionEndpoint(sessionId: string | number, suffix = "") {
   const prefix = getApiPrefix();
-  const apiRoot = fallback ? prefix.replace("/api/v1", "") : prefix;
-  return `${apiRoot}/sessions/${sessionId}${suffix}`;
+  return `${prefix}/sessions/${sessionId}${suffix}`;
 }
 
 export const schedulesService = {
@@ -30,111 +30,57 @@ export const schedulesService = {
    * Header: X-Active-Actor: coach
    */
   getCoachSessions: async (params?: GetSchedulesParams | Record<string, any>) => {
-    const empSearch = new URLSearchParams();
-    if (params?.age_class_id) empSearch.append("age_class_id", String(params.age_class_id));
-    if (params?.squad_id) empSearch.append("squad_id", String(params.squad_id));
+    const search = new URLSearchParams();
+    if (params?.age_class_id) search.append("age_class_id", String(params.age_class_id));
+    if (params?.squad_id) search.append("squad_id", String(params.squad_id));
 
     // Sertakan parameter tambahan jika ada
     Object.entries(params || {}).forEach(([k, v]) => {
       if (k !== "age_class_id" && k !== "squad_id" && v !== undefined && v !== null && v !== "") {
-        empSearch.append(k, String(v));
+        search.append(k, String(v));
       }
     });
 
-    const empQuery = empSearch.toString() ? `?${empSearch.toString()}` : "";
+    const query = search.toString() ? `?${search.toString()}` : "";
     const apiPrefix = getApiPrefix();
     const actor = getSessionActor();
-    const primaryPath = `${apiPrefix}/sessions${empQuery}`;
-    const fallbackPath = `${apiPrefix.replace("/api/v1", "")}/sessions${empQuery}`;
 
-    // Keep the request in the active actor context. Coach accounts cannot use
-    // the employee endpoint even when both roles exist on the same user.
-    try {
-      return await fetchApi<any>(primaryPath, {
-        method: "GET",
-        headers: { "X-Active-Actor": actor },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
-      try {
-        return await fetchApi<any>(fallbackPath, {
-          method: "GET",
-          headers: { "X-Active-Actor": actor },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchApi<any>(`${apiPrefix}/sessions${query}`, {
+      method: "GET",
+      headers: { "X-Active-Actor": actor },
+      requireAuth: true,
+    });
   },
-
 
   /**
    * Mengambil detail sesi latihan (/api/v1/pwa/coach/sessions/:sessionId).
-   * Contract resmi Bruno: GET /api/v1/pwa/coach/sessions/:sessionId
-   * Header: X-Active-Actor: coach
    */
   getSessionDetail: async (sessionId: string) => {
-    try {
-      return await fetchApi<any>(sessionEndpoint(sessionId), {
-        method: "GET",
-        headers: { "X-Active-Actor": getSessionActor() },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
-      try {
-        return await fetchApi<any>(sessionEndpoint(sessionId, "", true), {
-          method: "GET",
-          headers: { "X-Active-Actor": getSessionActor() },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchApi<any>(sessionEndpoint(sessionId), {
+      method: "GET",
+      headers: { "X-Active-Actor": getSessionActor() },
+      requireAuth: true,
+    });
   },
 
   /**
    * Membuka absensi sesi latihan dan mengaktifkan presensi siswa
-   * Contract resmi: POST {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/{{sessionId}}/attendance/open
-   * Header: X-Active-Actor: employee
+   * POST {{baseUrl}}/api/v1/pwa/employee/sessions/{{sessionId}}/attendance/open
    */
   openAttendance: async (sessionId: string) => {
     return await schedulesService.openSession(sessionId);
   },
 
   openSession: async (sessionId: string) => {
-    try {
-      return await fetchApi<any>(sessionEndpoint(sessionId, "/attendance/open"), {
-        method: "POST",
-        headers: { "X-Active-Actor": getSessionActor() },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
-      try {
-        return await fetchApi<any>(sessionEndpoint(sessionId, "/attendance/open", true), {
-          method: "POST",
-          headers: { "X-Active-Actor": getSessionActor() },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchApi<any>(sessionEndpoint(sessionId, "/attendance/open"), {
+      method: "POST",
+      headers: { "X-Active-Actor": getSessionActor() },
+      requireAuth: true,
+    });
   },
 
   /**
-   * Menutup sesi presensi siswa (/sessions/:id/attendance/close).
-   * Contract resmi: POST {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/:sessionId/attendance/close
+   * Menutup sesi presensi siswa (/api/v1/pwa/coach/sessions/:sessionId/attendance/close).
    */
   closeAttendance: async (sessionId: string) => {
     return await fetchApi<any>(sessionEndpoint(sessionId, "/attendance/close"), {
@@ -146,64 +92,33 @@ export const schedulesService = {
 
   /**
    * Menyelesaikan sesi latihan secara penuh
-   * Contract resmi: POST {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/{{sessionId}}/complete
+   * POST {{baseUrl}}/api/v1/pwa/employee/sessions/{{sessionId}}/complete
    */
   completeSession: async (sessionId: string) => {
-    try {
-      return await fetchApi<any>(sessionEndpoint(sessionId, "/complete"), {
-        method: "POST",
-        headers: { "X-Active-Actor": getSessionActor() },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
-      try {
-        return await fetchApi<any>(sessionEndpoint(sessionId, "/complete", true), {
-          method: "POST",
-          headers: { "X-Active-Actor": getSessionActor() },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchApi<any>(sessionEndpoint(sessionId, "/complete"), {
+      method: "POST",
+      headers: { "X-Active-Actor": getSessionActor() },
+      requireAuth: true,
+    });
   },
 
   /**
    * Membatalkan sesi latihan
-   * Contract resmi: POST {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/{{sessionId}}/cancel
+   * POST {{baseUrl}}/api/v1/pwa/employee/sessions/{{sessionId}}/cancel
    */
   cancelSession: async (sessionId: string, reason?: string) => {
     const body = JSON.stringify({ reason: reason || "Sesi latihan dibatalkan" });
-    try {
-      return await fetchApi<any>(sessionEndpoint(sessionId, "/cancel"), {
-        method: "POST",
-        headers: { "X-Active-Actor": getSessionActor() },
-        body,
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
-      try {
-        return await fetchApi<any>(sessionEndpoint(sessionId, "/cancel", true), {
-          method: "POST",
-          headers: { "X-Active-Actor": getSessionActor() },
-          body,
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchApi<any>(sessionEndpoint(sessionId, "/cancel"), {
+      method: "POST",
+      headers: { "X-Active-Actor": getSessionActor() },
+      body,
+      requireAuth: true,
+    });
   },
 
   /**
    * Mengatur ulang (reschedule) waktu sesi latihan
-   * Contract resmi: PATCH/POST {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/{{sessionId}}/reschedule
+   * PATCH/POST {{baseUrl}}/api/v1/pwa/employee/sessions/{{sessionId}}/reschedule
    */
   rescheduleSession: async (
     sessionId: string | number,
@@ -218,41 +133,15 @@ export const schedulesService = {
         requireAuth: true,
       });
     } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
       if (err?.status === 405) {
-        try {
-          return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}/reschedule`, {
-            method: "POST",
-            headers: { "X-Active-Actor": "employee" },
-            body,
-            requireAuth: true,
-          });
-        } catch (postErr: any) {
-          if (postErr?.status && postErr.status !== 404 && postErr.status !== 405) {
-            throw postErr;
-          }
-        }
-      }
-      try {
-        return await fetchApi<any>(`/pwa/employee/sessions/${sessionId}/reschedule`, {
-          method: "PATCH",
+        return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}/reschedule`, {
+          method: "POST",
           headers: { "X-Active-Actor": "employee" },
           body,
           requireAuth: true,
         });
-      } catch (fbErr: any) {
-        if (fbErr?.status === 405) {
-          return await fetchApi<any>(`/pwa/employee/sessions/${sessionId}/reschedule`, {
-            method: "POST",
-            headers: { "X-Active-Actor": "employee" },
-            body,
-            requireAuth: true,
-          });
-        }
-        throw err;
       }
+      throw err;
     }
   },
 
@@ -269,35 +158,19 @@ export const schedulesService = {
 
   /**
    * Mengambil gambar & payload QR presensi siswa serta kode sesi absensi dari backend.
-   * Contract resmi: GET {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/:sessionId/attendance/qr
-   * Header: X-Active-Actor: employee
+   * GET {{baseUrl}}/api/v1/pwa/employee/sessions/:sessionId/attendance/qr
    */
   getAttendanceQr: async (sessionId: string | number) => {
-    try {
-      return await fetchApi<any>(sessionEndpoint(sessionId, "/attendance/qr"), {
-        method: "GET",
-        headers: { "X-Active-Actor": getSessionActor() },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
-      try {
-        return await fetchApi<any>(sessionEndpoint(sessionId, "/attendance/qr", true), {
-          method: "GET",
-          headers: { "X-Active-Actor": getSessionActor() },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchApi<any>(sessionEndpoint(sessionId, "/attendance/qr"), {
+      method: "GET",
+      headers: { "X-Active-Actor": getSessionActor() },
+      requireAuth: true,
+    });
   },
 
   /**
    * Mengunduh gambar QR code presensi sesi latihan dari backend.
-   * Contract resmi: GET {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/:sessionId/attendance/qr/download
+   * GET {{baseUrl}}/api/v1/pwa/employee/sessions/:sessionId/attendance/qr/download
    */
   downloadAttendanceQr: async (
     sessionId: string | number
@@ -307,7 +180,6 @@ export const schedulesService = {
     const actor = getSessionActor();
     const prefix = getApiPrefix();
     const primaryUrl = `${baseUrl}${prefix}/sessions/${sessionId}/attendance/qr/download`;
-    const fallbackUrl = `${baseUrl}${prefix.replace("/api/v1", "")}/sessions/${sessionId}/attendance/qr/download`;
 
     const headers: Record<string, string> = {
       "X-Active-Actor": actor,
@@ -317,17 +189,10 @@ export const schedulesService = {
       headers["Authorization"] = `Bearer ${token}`;
     }
 
-    let response = await fetch(primaryUrl, {
+    const response = await fetch(primaryUrl, {
       method: "GET",
       headers,
     });
-
-    if (!response.ok && (response.status === 404 || response.status === 405)) {
-      response = await fetch(fallbackUrl, {
-        method: "GET",
-        headers,
-      });
-    }
 
     if (!response.ok) {
       let errMsg = `Gagal mengunduh QR Code (HTTP ${response.status})`;
@@ -362,4 +227,3 @@ export const schedulesService = {
     return schedulesService.getCoachSessions(params);
   },
 };
-

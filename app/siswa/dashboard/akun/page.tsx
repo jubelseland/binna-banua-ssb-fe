@@ -13,22 +13,42 @@ import {
   useUpdateStudentPhoto,
   useUpdateStudentProfile,
 } from "@/lib/api/students/use-students";
+import {
+  mergeStudentDocumentTypeViews,
+  toStudentDocumentDetailView,
+  toStudentDocumentTypeViews,
+  toStudentDocumentViews,
+} from "@/lib/api/students/student-documents.adapter";
+import {
+  useDownloadStudentDocument,
+  useStudentDocumentDetail,
+  useStudentDocuments,
+  useStudentDocumentTypes,
+  useUploadStudentDocument,
+} from "@/lib/api/students/use-student-documents";
+import type { StudentDocumentUploadInput } from "@/lib/api/students/student-documents.service";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { useSectionBack } from "@/lib/nav/use-section-back";
 import { useTranslation } from "@/store/i18n-store";
 import { AccountHeader } from "./_components/account-header";
 import { AccountSettings } from "./_components/account-settings";
 import { ContactCard } from "./_components/contact-card";
+import { DocumentDetailSheet } from "./_components/document-detail-sheet";
 import { DocumentUploadSheet } from "./_components/document-upload-sheet";
 import { DocumentsCard } from "./_components/documents-card";
 import { GuardianCard } from "./_components/guardian-card";
 import { PersonalDataCard } from "./_components/personal-data-card";
 import { StatsCard } from "./_components/stats-card";
-import type { StudentDocumentDraft } from "./_utils/documents";
+import {
+  filterDocumentTypesByRegion,
+  inferDocumentRegionFromDocuments,
+  inferDocumentRegionFromUploadedTypes,
+  type StudentDocumentRegion,
+} from "./_utils/documents";
 import { normalizeStudentAccount, type StudentAccountEdits } from "./_utils/student-account-view";
 
 export default function StudentAccountPage() {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const { goBack } = useSectionBack();
   const logout = useLogout();
   const storedUser = usePwaUserStore((state) => state.user);
@@ -39,6 +59,10 @@ export default function StudentAccountPage() {
   const updateProfileMutation = useUpdateStudentProfile();
   const updateGuardianMutation = useUpdateStudentGuardian();
   const updatePhotoMutation = useUpdateStudentPhoto();
+  const documentTypesQuery = useStudentDocumentTypes();
+  const studentDocumentsQuery = useStudentDocuments();
+  const uploadDocumentMutation = useUploadStudentDocument();
+  const downloadDocumentMutation = useDownloadStudentDocument();
 
   const [activeTab, setActiveTab] = useState<"pribadi" | "orangTua">("pribadi");
   const [isEditBiodataOpen, setIsEditBiodataOpen] = useState(false);
@@ -47,7 +71,9 @@ export default function StudentAccountPage() {
   const [editedBiodata, setEditedBiodata] = useState<Partial<StudentAccountEdits> | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
-  const [documents, setDocuments] = useState<StudentDocumentDraft[]>([]);
+  const [documentRegion, setDocumentRegion] = useState<StudentDocumentRegion | null>(null);
+  const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
+  const selectedDocumentQuery = useStudentDocumentDetail(selectedDocumentId);
 
   const account = useMemo(
     () => normalizeStudentAccount(user, apiStudentProfile, apiGuardians, editedBiodata),
@@ -56,6 +82,31 @@ export default function StudentAccountPage() {
   const accountWithPreview = useMemo(
     () => (photoPreview ? { ...account, avatarSrc: photoPreview } : account),
     [account, photoPreview],
+  );
+  const studentDocumentViews = useMemo(
+    () => toStudentDocumentViews(studentDocumentsQuery.data ?? []),
+    [studentDocumentsQuery.data],
+  );
+  const documentTypes = useMemo(
+    () => mergeStudentDocumentTypeViews(
+      toStudentDocumentTypeViews(documentTypesQuery.data ?? [], lang),
+      studentDocumentViews,
+    ),
+    [documentTypesQuery.data, lang, studentDocumentViews],
+  );
+  const inferredDocumentRegion = useMemo(
+    () => inferDocumentRegionFromUploadedTypes(documentTypes)
+      ?? inferDocumentRegionFromDocuments(studentDocumentViews),
+    [documentTypes, studentDocumentViews],
+  );
+  const resolvedDocumentRegion = documentRegion ?? inferredDocumentRegion;
+  const visibleDocumentTypes = useMemo(
+    () => (resolvedDocumentRegion ? filterDocumentTypesByRegion(documentTypes, resolvedDocumentRegion) : []),
+    [documentTypes, resolvedDocumentRegion],
+  );
+  const selectedDocumentDetail = useMemo(
+    () => selectedDocumentQuery.data ? toStudentDocumentDetailView(selectedDocumentQuery.data, lang) : null,
+    [lang, selectedDocumentQuery.data],
   );
 
   useEffect(() => {
@@ -150,14 +201,86 @@ export default function StudentAccountPage() {
     }
   };
 
-  const handleAddDocument = (document: StudentDocumentDraft) => {
-    setDocuments((current) => [...current, document]);
-    setIsDocumentUploadOpen(false);
-    toast.success(t("profile_documents_draft_saved"));
+  const handleUploadDocument = async (input: StudentDocumentUploadInput) => {
+    const toastId = toast.loading(t("profile_documents_uploading"));
+
+    try {
+      await uploadDocumentMutation.mutateAsync(input);
+      setIsDocumentUploadOpen(false);
+      toast.success(t("profile_documents_upload_success"), { id: toastId });
+    } catch (error: unknown) {
+      console.error("Gagal mengunggah dokumen siswa:", error);
+      const message = error instanceof Error ? error.message : t("profile_documents_upload_error");
+      toast.error(message, { id: toastId });
+      throw error;
+    }
   };
 
-  const handleRemoveDocument = (id: string) => {
-    setDocuments((current) => current.filter((document) => document.id !== id));
+  const documentTypesError = documentTypesQuery.error instanceof Error
+    ? documentTypesQuery.error.message
+    : documentTypesQuery.error
+      ? t("profile_documents_types_error")
+      : studentDocumentsQuery.error instanceof Error
+        ? studentDocumentsQuery.error.message
+        : studentDocumentsQuery.error
+          ? t("profile_documents_types_error")
+          : null;
+  const selectedDocumentError = selectedDocumentQuery.error instanceof Error
+    ? selectedDocumentQuery.error.message
+    : selectedDocumentQuery.error
+      ? t("profile_documents_detail_error")
+      : null;
+
+  const handleRetryDocumentTypes = () => {
+    void Promise.all([documentTypesQuery.refetch(), studentDocumentsQuery.refetch()]);
+  };
+
+  const handleOpenDocumentUpload = () => {
+    if (
+      resolvedDocumentRegion
+      && visibleDocumentTypes.length > 0
+      && visibleDocumentTypes.every((documentType) => documentType.isUploaded)
+    ) {
+      toast.success(t("profile_documents_all_uploaded"));
+      return;
+    }
+
+    setIsDocumentUploadOpen(true);
+  };
+
+  const handleViewDocument = (documentId: string) => {
+    setSelectedDocumentId(documentId);
+  };
+
+  const handleDownloadDocument = async () => {
+    if (!selectedDocumentId || !selectedDocumentDetail) return;
+
+    const toastId = toast.loading(t("profile_documents_downloading"));
+
+    try {
+      const downloaded = await downloadDocumentMutation.mutateAsync({
+        documentId: selectedDocumentId,
+        originalName: selectedDocumentDetail.originalName,
+        mimeType: selectedDocumentDetail.mimeType,
+      });
+      const objectUrl = URL.createObjectURL(downloaded.blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = downloaded.fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      toast.success(t("profile_documents_download_success"), { id: toastId });
+    } catch (error: unknown) {
+      console.error("Gagal mengunduh dokumen siswa:", error);
+      const message = error instanceof Error ? error.message : t("profile_documents_download_error");
+      toast.error(message, { id: toastId });
+    }
+  };
+
+  const handleDocumentRegionChange = (region: StudentDocumentRegion) => {
+    setDocumentRegion(region);
   };
 
   const handleLogout = async () => {
@@ -193,7 +316,15 @@ export default function StudentAccountPage() {
             <StatsCard account={account} />
             <PersonalDataCard account={account} onEdit={() => setIsEditBiodataOpen(true)} />
             <ContactCard account={account} />
-            <DocumentsCard documents={documents} onAdd={() => setIsDocumentUploadOpen(true)} onRemove={handleRemoveDocument} />
+            <DocumentsCard
+              documentTypes={visibleDocumentTypes}
+              isLoading={documentTypesQuery.isPending || studentDocumentsQuery.isPending}
+              error={documentTypesError}
+              region={resolvedDocumentRegion}
+              onAdd={handleOpenDocumentUpload}
+              onViewDocument={handleViewDocument}
+              onRetry={handleRetryDocumentTypes}
+            />
           </>
         ) : (
           <GuardianCard account={account} onEdit={() => setIsEditGuardianOpen(true)} />
@@ -201,7 +332,31 @@ export default function StudentAccountPage() {
         <AccountSettings onLogout={handleLogout} />
       </main>
 
-      {isDocumentUploadOpen && <DocumentUploadSheet onClose={() => setIsDocumentUploadOpen(false)} onAdd={handleAddDocument} />}
+      {isDocumentUploadOpen && (
+        <DocumentUploadSheet
+          documentTypes={documentTypes}
+          initialRegion={resolvedDocumentRegion}
+          isLoadingTypes={documentTypesQuery.isPending || studentDocumentsQuery.isPending}
+          typesError={documentTypesError}
+          isUploading={uploadDocumentMutation.isPending}
+          onClose={() => setIsDocumentUploadOpen(false)}
+          onRegionChange={handleDocumentRegionChange}
+          onRetryTypes={handleRetryDocumentTypes}
+          onUpload={handleUploadDocument}
+        />
+      )}
+
+      {selectedDocumentId && (
+        <DocumentDetailSheet
+          detail={selectedDocumentDetail}
+          isLoading={selectedDocumentQuery.isPending}
+          error={selectedDocumentError}
+          isDownloading={downloadDocumentMutation.isPending}
+          onClose={() => setSelectedDocumentId(null)}
+          onRetry={() => void selectedDocumentQuery.refetch()}
+          onDownload={() => void handleDownloadDocument()}
+        />
+      )}
 
       <EditBiodataModal
         isOpen={isEditBiodataOpen}

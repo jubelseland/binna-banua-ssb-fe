@@ -9,7 +9,6 @@ import {
   UploadCloud,
   Loader2,
   Briefcase,
-  AlertCircle,
   Paperclip,
 } from "lucide-react";
 import { useCreateEmployeeLeave } from "@/lib/api/employee/use-employee";
@@ -20,20 +19,11 @@ interface CreateEmployeeLeaveModalProps {
   onSuccess?: () => void;
 }
 
-const LEAVE_TYPES = [
-  { value: "Cuti Tahunan", label: "Cuti Tahunan" },
-  { value: "Izin Sakit", label: "Izin Sakit (Surat Dokter)" },
-  { value: "Izin Keperluan Pribadi", label: "Izin Keperluan Pribadi" },
-  { value: "Cuti Melahirkan / Keluarga", label: "Cuti Melahirkan / Keluarga" },
-  { value: "Lainnya", label: "Lainnya" },
-];
-
 export function CreateEmployeeLeaveModal({
   isOpen,
   onClose,
   onSuccess,
 }: CreateEmployeeLeaveModalProps) {
-  const [leaveType, setLeaveType] = useState("Cuti Tahunan");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [reason, setReason] = useState("");
@@ -81,31 +71,16 @@ export function CreateEmployeeLeaveModal({
     const toastId = toast.loading("Mengirim pengajuan cuti...");
 
     try {
-      // Siapkan FormData jika ada lampiran file
+      // Body payload murni: start_date, end_date, reason, attachment
+      const formData = new FormData();
+      formData.append("start_date", startDate);
+      formData.append("end_date", endDate);
+      formData.append("reason", reason.trim());
       if (file) {
-        const formData = new FormData();
-        formData.append("leave_type", leaveType);
-        formData.append("type", leaveType);
-        formData.append("start_date", startDate);
-        formData.append("end_date", endDate);
-        formData.append("reason", reason.trim());
-        formData.append("notes", reason.trim());
         formData.append("attachment", file);
-        formData.append("file", file);
-
-        await createLeaveMutation.mutateAsync(formData);
-      } else {
-        const jsonPayload = {
-          leave_type: leaveType,
-          type: leaveType,
-          start_date: startDate,
-          end_date: endDate,
-          reason: reason.trim(),
-          notes: reason.trim(),
-        };
-
-        await createLeaveMutation.mutateAsync(jsonPayload);
       }
+
+      await createLeaveMutation.mutateAsync(formData);
 
       toast.success("Pengajuan Cuti Berhasil Dikirim!", {
         id: toastId,
@@ -157,10 +132,10 @@ export function CreateEmployeeLeaveModal({
               </div>
               <div>
                 <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
-                  Ajukan Cuti / Izin Pegawai
+                  Ajukan Cuti Pegawai
                 </h2>
                 <p className="text-xs text-slate-400 font-medium">
-                  Formulir permohonan izin atau cuti kerja Anda
+                  Formulir permohonan cuti kerja Anda
                 </p>
               </div>
             </div>
@@ -177,26 +152,6 @@ export function CreateEmployeeLeaveModal({
           {/* Form Content */}
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
             <div className="overflow-y-auto px-5 py-4 space-y-3.5 flex-1">
-              {/* Jenis Permohonan */}
-              <div>
-                <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
-                  <Briefcase className="w-3.5 h-3.5 text-sky-500" />
-                  <span>Jenis Permohonan</span>
-                  <span className="text-red-500">*</span>
-                </label>
-                <select
-                  value={leaveType}
-                  onChange={(e) => setLeaveType(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden cursor-pointer"
-                >
-                  {LEAVE_TYPES.map((lt) => (
-                    <option key={lt.value} value={lt.value}>
-                      {lt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
               {/* Tanggal Mulai & Hingga */}
               <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                 <div>
@@ -241,7 +196,7 @@ export function CreateEmployeeLeaveModal({
                   rows={3}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  placeholder="Contoh: Mengambil cuti tahunan untuk keperluan keluarga..."
+                  placeholder="Tuliskan keperluan atau alasan cuti..."
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-medium placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden resize-none"
                   required
                 />

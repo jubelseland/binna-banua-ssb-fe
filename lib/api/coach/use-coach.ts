@@ -342,24 +342,27 @@ export function useStaffOrCoachProfile() {
 /**
  * Hook untuk mengambil daftar skuad pelatih (GET /api/v1/pwa/coach/squads).
  */
-export function useCoachSquads() {
+export function useCoachSquads(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ["coach", "squads"],
     queryFn: async () => {
       try {
-        const response = await coachService.getSquads();
-        if (response && typeof response === "object" && "data" in response && Array.isArray(response.data)) {
-          return response.data;
-        }
-        if (Array.isArray(response)) {
-          return response;
-        }
-        return [];
+        const response: any = await coachService.getSquads();
+        if (!response) return [];
+        if (Array.isArray(response)) return response;
+        if (Array.isArray(response.data)) return response.data;
+        if (response.data && Array.isArray(response.data.data)) return response.data.data;
+        if (response.data && Array.isArray(response.data.squads)) return response.data.squads;
+        if (Array.isArray(response.squads)) return response.squads;
+        if (Array.isArray(response.items)) return response.items;
+        if (Array.isArray(response.teams)) return response.teams;
+        return response.data ? (Array.isArray(response.data) ? response.data : [response.data]) : [];
       } catch (error) {
         console.warn("Gagal mengambil data skuad pelatih:", error);
         return [];
       }
     },
+    enabled: options?.enabled ?? true,
     retry: 1,
     staleTime: 3 * 60 * 1000,
   });
@@ -368,11 +371,13 @@ export function useCoachSquads() {
 /**
  * Hook untuk mengambil detail satu skuad pelatih (GET /api/v1/pwa/coach/squads/:id).
  */
-export function useCoachSquadDetail(squadId?: string | null) {
+export function useCoachSquadDetail(squadId?: string | null, options?: { enabled?: boolean }) {
+  const isValidId = Boolean(squadId && !squadId.startsWith("squad-") && squadId !== "squad-active");
+
   return useQuery({
     queryKey: ["coach", "squad", squadId, "detail"],
     queryFn: async () => {
-      if (!squadId) return null;
+      if (!isValidId || !squadId) return null;
       try {
         const response = await coachService.getSquadDetail(squadId);
         if (response && typeof response === "object" && "data" in response && response.data) {
@@ -384,7 +389,7 @@ export function useCoachSquadDetail(squadId?: string | null) {
         return null;
       }
     },
-    enabled: Boolean(squadId),
+    enabled: isValidId && (options?.enabled ?? true),
     retry: 1,
     staleTime: 3 * 60 * 1000,
   });
@@ -393,26 +398,32 @@ export function useCoachSquadDetail(squadId?: string | null) {
 /**
  * Hook untuk mengambil siswa dalam skuad pelatih (GET /api/v1/pwa/coach/squads/:id/students).
  */
-export function useCoachSquadStudents(squadId?: string | null) {
+export function useCoachSquadStudents(squadId?: string | null, options?: { enabled?: boolean }) {
+  const isValidId = Boolean(squadId && !squadId.startsWith("squad-") && squadId !== "squad-active");
+
   return useQuery({
     queryKey: ["coach", "squad", squadId, "students"],
     queryFn: async () => {
-      if (!squadId) return [];
+      if (!isValidId || !squadId) return [];
       try {
-        const response = await coachService.getSquadStudents(squadId);
-        if (response && typeof response === "object" && "data" in response && Array.isArray(response.data)) {
-          return response.data;
-        }
-        if (Array.isArray(response)) {
-          return response;
-        }
-        return [];
+        const response: any = await coachService.getSquadStudents(squadId);
+        if (!response) return [];
+        if (Array.isArray(response)) return response;
+        if (Array.isArray(response.data)) return response.data;
+        if (response.data && Array.isArray(response.data.data)) return response.data.data;
+        if (response.data && Array.isArray(response.data.students)) return response.data.students;
+        if (response.data && Array.isArray(response.data.members)) return response.data.members;
+        if (response.data && Array.isArray(response.data.players)) return response.data.players;
+        if (Array.isArray(response.students)) return response.students;
+        if (Array.isArray(response.members)) return response.members;
+        if (Array.isArray(response.players)) return response.players;
+        return response.data ? (Array.isArray(response.data) ? response.data : [response.data]) : [];
       } catch (error) {
         console.warn(`Gagal mengambil siswa skuad ${squadId}:`, error);
         return [];
       }
     },
-    enabled: Boolean(squadId),
+    enabled: isValidId && (options?.enabled ?? true),
     retry: 1,
     staleTime: 3 * 60 * 1000,
   });
@@ -421,7 +432,7 @@ export function useCoachSquadStudents(squadId?: string | null) {
 /**
  * Hook untuk mengambil daftar sesi latihan pelatih (GET /api/v1/pwa/coach/sessions).
  */
-export function useCoachSessions(params?: Record<string, any>) {
+export function useCoachSessions(params?: Record<string, any>, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ["coach", "sessions", params],
     queryFn: async () => {
@@ -440,6 +451,7 @@ export function useCoachSessions(params?: Record<string, any>) {
         return [];
       }
     },
+    enabled: options?.enabled ?? true,
     retry: 1,
     staleTime: 2 * 60 * 1000,
   });
@@ -448,7 +460,7 @@ export function useCoachSessions(params?: Record<string, any>) {
 /**
  * Hook untuk mengambil detail satu sesi latihan pelatih (GET /api/v1/pwa/coach/sessions/:sessionId).
  */
-export function useCoachSessionDetail(sessionId?: string | null) {
+export function useCoachSessionDetail(sessionId?: string | null, options?: { enabled?: boolean }) {
   const id = sessionId ? String(sessionId).trim() : "";
   return useQuery({
     queryKey: ["coach", "sessions", id, "detail"],
@@ -464,7 +476,7 @@ export function useCoachSessionDetail(sessionId?: string | null) {
         return null;
       }
     },
-    enabled: Boolean(id),
+    enabled: Boolean(id) && (options?.enabled ?? true),
     retry: 1,
     staleTime: 30 * 1000,
   });
@@ -473,7 +485,7 @@ export function useCoachSessionDetail(sessionId?: string | null) {
 /**
  * Hook untuk mengambil presensi sesi latihan pelatih (GET /api/v1/pwa/coach/sessions/:sessionId/attendance).
  */
-export function useCoachSessionAttendance(sessionId?: string | null) {
+export function useCoachSessionAttendance(sessionId?: string | null, options?: { enabled?: boolean }) {
   const id = sessionId ? String(sessionId).trim() : "";
   return useQuery({
     queryKey: ["coach", "sessions", id, "attendance"],
@@ -488,7 +500,7 @@ export function useCoachSessionAttendance(sessionId?: string | null) {
         return null;
       }
     },
-    enabled: Boolean(id),
+    enabled: Boolean(id) && (options?.enabled ?? true),
     staleTime: 30 * 1000,
   });
 }
@@ -520,7 +532,7 @@ export function useUpdateCoachSessionAttendance() {
 /**
  * Hook untuk mengambil seluruh daftar riwayat presensi pelatih (GET /api/v1/pwa/coach/attendance).
  */
-export function useCoachAttendanceHistory() {
+export function useCoachAttendanceHistory(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ["coach", "attendance", "history"],
     queryFn: async () => {
@@ -535,6 +547,7 @@ export function useCoachAttendanceHistory() {
         return [];
       }
     },
+    enabled: options?.enabled ?? true,
     staleTime: 30 * 1000,
   });
 }

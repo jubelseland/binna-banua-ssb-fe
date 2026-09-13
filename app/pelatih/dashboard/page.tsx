@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
 import { useSessionMaterial } from "@/lib/api/materials/use-materials";
 import { usePwaUserStore } from "@/store/pwa-user-store";
@@ -12,6 +11,7 @@ import {
   useStaffOrCoachProfile,
   useCoachStudentLeaves,
 } from "@/lib/api/coach/use-coach";
+import { useCoachInjuries } from "@/lib/api/injuries/use-injuries";
 import { useNotificationUnreadCount } from "@/lib/api/notifications/use-notifications";
 import { useTranslation } from "@/store/i18n-store";
 import { DashboardHeader } from "@/components/features/coach/dashboard/dashboard-header";
@@ -20,6 +20,7 @@ import { DailySummary } from "@/components/features/coach/dashboard/daily-summar
 import { SchedulePreview } from "@/components/features/coach/dashboard/schedule-preview";
 import { LeavePreview } from "@/components/features/coach/dashboard/leave-preview";
 import { AnnouncementPreview } from "@/components/features/coach/dashboard/announcement-preview";
+import { HomeBannerCarousel } from "@/components/features/student/home-banner-carousel";
 import { MaterialSessionDetail } from "@/components/features/coach/dashboard/material-session-detail";
 import {
   getCoachAgeGroups,
@@ -29,6 +30,10 @@ import {
   unwrapRecords,
 } from "@/components/features/coach/dashboard/dashboard-helpers";
 import type { DashboardLeave, DashboardProfile, DashboardRecord, DashboardSchedule } from "@/components/features/coach/dashboard/types";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
 
 export default function TeacherDashboardPage() {
   const router = useRouter();
@@ -65,10 +70,14 @@ export default function TeacherDashboardPage() {
   }, [rawSchedules]);
 
   const { data: rawStudentLeaves, isLoading: isStudentLeavesLoading } = useCoachStudentLeaves();
-  const studentLeaves = useMemo<DashboardLeave[]>(
-    () => unwrapRecords(rawStudentLeaves) as DashboardLeave[],
-    [rawStudentLeaves]
-  );
+  const studentLeaves = useMemo<DashboardLeave[]>(() => {
+    const list = unwrapRecords(rawStudentLeaves) as DashboardLeave[];
+    return [...list].sort((a, b) => {
+      const timeA = new Date(a.created_at || a.start_date || a.date || 0).getTime();
+      const timeB = new Date(b.created_at || b.start_date || b.date || 0).getTime();
+      return timeB - timeA;
+    });
+  }, [rawStudentLeaves]);
   const pendingLeavesCount = useMemo(
     () =>
       studentLeaves.filter((leave) => {
@@ -77,6 +86,17 @@ export default function TeacherDashboardPage() {
       }).length,
     [studentLeaves]
   );
+
+  const { data: rawCoachInjuries = [] } = useCoachInjuries();
+  const pendingInjuriesCount = useMemo(() => {
+    const raw = rawCoachInjuries as unknown;
+    const list = Array.isArray(raw)
+      ? raw.filter(isRecord)
+      : isRecord(raw) && Array.isArray(raw.data)
+      ? raw.data.filter(isRecord)
+      : [];
+    return list.filter((record) => String(record.status || "").toLowerCase().trim() === "pending").length;
+  }, [rawCoachInjuries]);
 
   const closestDate = schedules[0]?.session_date;
   const scheduleTitle = closestDate === today
@@ -112,20 +132,15 @@ export default function TeacherDashboardPage() {
       <main className="px-5 -mt-5 relative z-20 space-y-6">
         <QuickActions
           pendingLeavesCount={pendingLeavesCount}
+          pendingInjuriesCount={pendingInjuriesCount}
           onOpenAttendance={() => router.push("/pelatih/absensi")}
           onOpenLeaves={() => router.push("/pelatih/izin")}
           onOpenMaterials={() => router.push("/pelatih/materi")}
           onOpenInjuries={() => router.push("/pelatih/cidera")}
         />
 
-        <section className="rounded-[24px] overflow-hidden shadow-sm relative h-36 border border-slate-100">
-          <Image src="/poster1.jpg" alt="Banner Pelatih" fill sizes="100vw" className="object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent flex flex-col justify-end p-4">
-            <span className="bg-red-500/90 text-white text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full w-max mb-1.5 backdrop-blur-sm border border-red-400">
-              {t("coach_dash_live")}
-            </span>
-            <p className="text-white text-sm font-semibold leading-snug">Persiapan Piala Gubernur KU-17</p>
-          </div>
+        <section className="overflow-hidden rounded-[24px] shadow-sm">
+          <HomeBannerCarousel detailBasePath="/pelatih/banner" />
         </section>
 
         <DailySummary />
@@ -142,7 +157,7 @@ export default function TeacherDashboardPage() {
           isLoading={isStudentLeavesLoading}
           onOpenLeaves={() => router.push("/pelatih/izin")}
         />
-        <AnnouncementPreview onOpen={() => router.push("/pelatih/pengumuman/briefing-pelatih")} />
+        <AnnouncementPreview onOpen={(id) => router.push(`/pelatih/pengumuman/${id}`)} />
       </main>
 
       <MobileDock />

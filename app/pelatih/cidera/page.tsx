@@ -171,10 +171,17 @@ export default function CoachInjuryPage() {
   const rejectedCount = reports.filter((item) => item.status === "rejected").length;
 
   const filteredReports = useMemo(() => {
-    if (activeTab === "pending") return reports.filter((item) => item.status === "pending");
-    if (activeTab === "reviewed") return reports.filter((item) => item.status === "reviewed");
-    if (activeTab === "rejected") return reports.filter((item) => item.status === "rejected");
-    return reports;
+    let list = [...reports];
+    if (activeTab === "pending") list = list.filter((item) => item.status === "pending");
+    else if (activeTab === "reviewed") list = list.filter((item) => item.status === "reviewed");
+    else if (activeTab === "rejected") list = list.filter((item) => item.status === "rejected");
+
+    return list.sort((a, b) => {
+      const timeA = new Date(a.created_at || a.occurred_on || 0).getTime();
+      const timeB = new Date(b.created_at || b.occurred_on || 0).getTime();
+      if (timeB !== timeA) return timeB - timeA;
+      return Number(b.id) - Number(a.id);
+    });
   }, [activeTab, reports]);
 
   return (
@@ -219,7 +226,7 @@ export default function CoachInjuryPage() {
             </span>
           </div>
           <div className="flex flex-col items-center flex-1 border-r border-slate-100">
-            <span className="text-2xl font-black text-blue-600">{approvedCount}</span>
+            <span className="text-2xl font-black text-emerald-500">{approvedCount}</span>
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">
               {t("coach_injury_stat_approved")}
             </span>

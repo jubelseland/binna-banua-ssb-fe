@@ -240,12 +240,23 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
       ? rawUser.roles
       : [];
 
-    const mappedRole = resolveUserRole(roles, { ...rawUser, active_actor: effectiveActor, profiles: data?.profiles ?? rawUser?.profiles });
+    const serverActiveActor = data?.active_actor || rawUser?.active_actor;
+    const currentActiveActor = serverActiveActor || effectiveActor;
+
+    const mappedRole = resolveUserRole(roles, {
+      ...rawUser,
+      active_actor: currentActiveActor,
+      profiles: data?.profiles ?? rawUser?.profiles,
+    });
     const resolvedActor =
-      effectiveActor ||
-      data?.active_actor ||
-      rawUser?.active_actor ||
-      (mappedRole === "teacher" || Boolean(data?.profiles?.coach || rawUser?.profiles?.coach) ? "coach" : mappedRole === "employee" || mappedRole === "admin" ? "employee" : "student");
+      currentActiveActor ||
+      (mappedRole === "teacher" || Boolean(data?.profiles?.coach || rawUser?.profiles?.coach)
+        ? "coach"
+        : mappedRole === "employee" || mappedRole === "admin"
+        ? "employee"
+        : mappedRole === "parent"
+        ? "parent"
+        : "student");
     const resolvedName = resolveUserName(rawUser, data, parsed.username, resolvedActor);
 
     // Otomatis tentukan active_actor jika tidak ditentukan sebelumnya

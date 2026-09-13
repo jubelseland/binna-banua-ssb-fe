@@ -14,6 +14,7 @@ import { BottomSheet } from "@/components/ui/bottom-sheet";
 import {
   formatLeaveRange,
   getLeaveAttachmentName,
+  getLeaveAttachmentPreviewUrl,
   getLeaveAttachmentUrl,
   getLeaveKind,
   getLeaveStatus,
@@ -85,6 +86,7 @@ export function LeaveAttachmentSheet({ open, leaveId, summary, onClose }: LeaveA
     useStudentLeave(leaveId);
   const leave = mergeLeave(summary, detail);
   const attachmentUrl = !isPlaceholderData && detail ? getLeaveAttachmentUrl(detail) : null;
+  const attachmentPreviewUrl = !isPlaceholderData && detail ? getLeaveAttachmentPreviewUrl(detail) : null;
 
   return (
     <BottomSheet
@@ -133,8 +135,8 @@ export function LeaveAttachmentSheet({ open, leaveId, summary, onClose }: LeaveA
                     {t("student_leave_retry")}
                   </button>
                 </div>
-              ) : attachmentUrl ? (
-                <AttachmentPreview leave={leave} url={attachmentUrl} />
+              ) : attachmentPreviewUrl ? (
+                <AttachmentPreview leave={leave} url={attachmentPreviewUrl} />
               ) : (
                 <div className="flex min-h-64 flex-col items-center justify-center px-8 text-center">
                   <FileText className="mb-3 size-10 text-slate-300" aria-hidden="true" />

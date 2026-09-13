@@ -54,8 +54,6 @@ export default function RootLayout({
             __html: `
               (function() {
                 try {
-                  var _nativeError = console.error;
-                  var _nativeWarn = console.warn;
                   var _filterMessage = function(args) {
                     try {
                       if (!args || !args.length) return false;
@@ -73,38 +71,23 @@ export default function RootLayout({
                     return false;
                   };
 
-                  var _wrappedError = function() {
-                    if (_filterMessage(arguments)) return;
-                    var fn = _nativeError;
-                    if (typeof fn === 'function') return fn.apply(undefined, arguments);
-                  };
-                  var _wrappedWarn = function() {
-                    if (_filterMessage(arguments)) return;
-                    var fn = _nativeWarn;
-                    if (typeof fn === 'function') return fn.apply(undefined, arguments);
-                  };
+                  var _origError = console.error ? console.error.bind(console) : null;
+                  var _origWarn = console.warn ? console.warn.bind(console) : null;
 
-                  try {
-                    Object.defineProperty(window.console, 'error', {
-                      configurable: true,
-                      enumerable: true,
-                      get: function() { return _wrappedError; },
-                      set: function(fn) {
-                        if (typeof fn === 'function' && fn !== _wrappedError) _nativeError = fn;
-                      }
-                    });
-                    Object.defineProperty(window.console, 'warn', {
-                      configurable: true,
-                      enumerable: true,
-                      get: function() { return _wrappedWarn; },
-                      set: function(fn) {
-                        if (typeof fn === 'function' && fn !== _wrappedWarn) _nativeWarn = fn;
-                      }
-                    });
-                  } catch(e) {
-                    console.error = _wrappedError;
-                    console.warn = _wrappedWarn;
+                  if (_origError) {
+                    console.error = function() {
+                      if (_filterMessage(arguments)) return;
+                      return _origError.apply(console, arguments);
+                    };
                   }
+                  if (_origWarn) {
+                    console.warn = function() {
+                      if (_filterMessage(arguments)) return;
+                      return _origWarn.apply(console, arguments);
+                    };
+                  }
+                } catch(e) {}
+              })();
 
                   // 2. Intercept window.reportError and global error events
                   if (typeof window.reportError === 'function') {
