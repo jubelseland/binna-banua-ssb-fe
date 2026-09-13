@@ -145,6 +145,8 @@ Unread **bukan** teks "Baru"/"New". Cuma **titik sky** di samping waktu. Label w
 
 `Lihat detail` hanya tampil kalau `getNotificationHref()` tidak `null`. Kind yang dikenal selalu punya fallback href (mis. marketplace tanpa `order_id` → `/siswa/merchandise/pesanan`).
 
+Body notifikasi boleh HTML dari modul (CKEditor: `p`, `strong`, `em`, `ul`/`ol`). Kartu **tidak** menampilkan tag mentah. `AnnouncementRichText` men-sanitize lalu render format; judul di-strip ke plain text. Official (employee/admin) memakai inbox pelatih yang sama.
+
 ## Kartu swipe (`NotificationCard`)
 
 Aturan UX yang sudah dipatok — jangan diubah tanpa alasan:

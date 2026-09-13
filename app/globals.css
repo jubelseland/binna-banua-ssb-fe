@@ -223,6 +223,24 @@
   text-align: center;
 }
 
+.notif-richtext.materi-richtext :where(p, ul, ol, blockquote, table, h1, h2, h3, h4) {
+  margin-bottom: 0.15rem;
+}
+.notif-richtext.materi-richtext :where(p, ul, ol, blockquote, table, h1, h2, h3, h4):last-child {
+  margin-bottom: 0;
+}
+.notif-richtext.materi-richtext ul,
+.notif-richtext.materi-richtext ol {
+  padding-left: 1rem;
+}
+.notif-richtext.materi-richtext li + li {
+  margin-top: 0.05rem;
+}
+.notif-richtext.materi-richtext :where(h1, h2, h3, h4) {
+  font-size: inherit;
+  font-weight: 700;
+}
+
 [data-sonner-toast][data-styled="true"] {
   background: #ffffff;
   border-color: #e2e8f0;

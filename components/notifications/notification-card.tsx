@@ -21,6 +21,7 @@ import {
 } from "@/lib/api/notifications/notifications.catalog";
 import type { PwaNotification } from "@/lib/api/notifications/notifications.schemas";
 import type { RolePathPrefix } from "@/lib/nav/role-nav";
+import { AnnouncementRichText } from "@/components/features/announcements/announcement-rich-text";
 import { CheckIcon, type CheckIconHandle } from "@/components/ui/check";
 import { DeleteIcon, type DeleteIconHandle } from "@/components/ui/delete";
 import { useTranslation } from "@/store/i18n-store";
@@ -300,7 +301,10 @@ export function NotificationCard({
               {title}
             </h3>
             {body ? (
-              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">{body}</p>
+              <AnnouncementRichText
+                content={body}
+                className="notif-richtext mt-1 line-clamp-2 overflow-hidden text-xs leading-relaxed text-slate-500"
+              />
             ) : null}
             {actionLabel ? (
               <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-sky-600">
@@ -318,7 +322,7 @@ export function NotificationCard({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 flex items-center justify-center bg-sky-500/12 backdrop-blur-[1px]"
+              className="absolute inset-0 z-20 flex items-center justify-center bg-sky-500/12 backdrop-blur-[1px]"
             >
               <motion.span
                 initial={{ scale: 0.7, opacity: 0 }}
