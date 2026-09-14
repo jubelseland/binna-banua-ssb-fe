@@ -1,8 +1,13 @@
 "use client";
 
-import { LayoutGrid, Shirt } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
+import { FootprintsIcon } from "@/components/ui/footprints";
+import { LayoutGridIcon } from "@/components/ui/layout-grid";
+import { PersonStandingIcon } from "@/components/ui/person-standing";
+import { ShirtIcon } from "@/components/ui/shirt";
 
 export type CategoryPillItem = {
   id: string;
@@ -14,6 +19,16 @@ type CategoryAccent = {
   active: string;
   inactive: string;
 };
+
+type AnimatedIconHandle = {
+  startAnimation: () => void;
+  stopAnimation: () => void;
+};
+
+type CategoryIconKind = "grid" | "shirt" | "person" | "footprints" | "fa";
+
+const ICON_SIZE = 14;
+const ICON_CLASS = "flex items-center justify-center";
 
 const DEFAULT_ACCENT: CategoryAccent = {
   active: "bg-slate-700 text-white",
@@ -60,8 +75,19 @@ const CATEGORY_ACCENTS: Array<{ matches: string[]; accent: CategoryAccent }> = [
 
 function getCategoryAccent(id: string, label: string) {
   const haystack = `${id} ${label}`.toLocaleLowerCase("id-ID");
-  return CATEGORY_ACCENTS.find(({ matches }) => matches.some((match) => haystack.includes(match)))?.accent
-    ?? DEFAULT_ACCENT;
+  return (
+    CATEGORY_ACCENTS.find(({ matches }) => matches.some((match) => haystack.includes(match)))
+      ?.accent ?? DEFAULT_ACCENT
+  );
+}
+
+function getCategoryIconKind(id: string, label: string, icon?: string | null): CategoryIconKind {
+  if (id === "all") return "grid";
+  const haystack = `${id} ${label} ${icon ?? ""}`.toLocaleLowerCase("id-ID");
+  if (/(fa-shirt|\bshirt\b|jersey|kaos)/.test(haystack)) return "shirt";
+  if (/(person-running|person-standing|running|celana|shorts|pants)/.test(haystack)) return "person";
+  if (/(shoe-prints|footprints|sport-shoe|sepatu|shoe|footwear)/.test(haystack)) return "footprints";
+  return icon?.trim() ? "fa" : "shirt";
 }
 
 export function CategoryPills({
@@ -75,47 +101,133 @@ export function CategoryPills({
 }) {
   return (
     <div className="flex gap-1.5 overflow-x-auto scrollbar-none pb-1 snap-x">
-      {items.map((c) => {
-        const active = value === c.id;
-        const accent = getCategoryAccent(c.id, c.label);
-        return (
-          <button
-            key={c.id}
-            type="button"
-            onClick={() => onChange(c.id)}
-            aria-pressed={active}
-            className={cn(
-              "shrink-0 snap-start inline-flex items-center gap-1.5 rounded-full border text-[13px] font-semibold transition-all active:scale-[0.98]",
-              "h-8 pl-1 pr-3",
-              active
-                ? "bg-white text-slate-800 border-transparent shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
-                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300",
-            )}
-          >
-            <span
-              className={cn(
-                "w-6 h-6 rounded-full flex items-center justify-center shrink-0",
-                active ? accent.active : accent.inactive,
-              )}
-            >
-              <CategoryIcon id={c.id} icon={c.icon} />
-            </span>
-            {c.label}
-          </button>
-        );
-      })}
+      {items.map((item) => (
+        <CategoryPill
+          key={item.id}
+          active={value === item.id}
+          item={item}
+          onSelect={() => onChange(item.id)}
+        />
+      ))}
     </div>
   );
 }
 
-function CategoryIcon({ id, icon }: { id: string; icon?: string | null }) {
-  if (id === "all") {
-    return <LayoutGrid className="w-3.5 h-3.5" />;
+function CategoryPill({
+  item,
+  active,
+  onSelect,
+}: {
+  item: CategoryPillItem;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  const [replay, setReplay] = useState(0);
+  const accent = getCategoryAccent(item.id, item.label);
+  const kind = getCategoryIconKind(item.id, item.label, item.icon);
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onSelect();
+        setReplay((count) => count + 1);
+      }}
+      aria-pressed={active}
+      className={cn(
+        "shrink-0 snap-start inline-flex items-center gap-1.5 rounded-full border text-[13px] font-semibold transition-colors",
+        "h-8 pl-1 pr-3",
+        active
+          ? "bg-white text-slate-800 border-transparent shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
+          : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300",
+      )}
+    >
+      <span
+        className={cn(
+          "flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
+          active ? accent.active : accent.inactive,
+        )}
+      >
+        <CategoryIcon active={active} icon={item.icon} kind={kind} replay={replay} />
+      </span>
+      {item.label}
+    </button>
+  );
+}
+
+function CategoryIcon({
+  kind,
+  icon,
+  active,
+  replay,
+}: {
+  kind: CategoryIconKind;
+  icon?: string | null;
+  active: boolean;
+  replay: number;
+}) {
+  const ref = useRef<AnimatedIconHandle>(null);
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (!active || reduceMotion) return;
+    ref.current?.startAnimation();
+  }, [active, reduceMotion, kind, replay]);
+
+  if (kind === "grid") {
+    return <LayoutGridIcon ref={ref} className={ICON_CLASS} size={ICON_SIZE} />;
+  }
+
+  if (kind === "shirt") {
+    return <ShirtIcon ref={ref} className={ICON_CLASS} size={ICON_SIZE} />;
+  }
+
+  if (kind === "person") {
+    return <PersonStandingIcon ref={ref} className={ICON_CLASS} size={ICON_SIZE} />;
+  }
+
+  if (kind === "footprints") {
+    return <FootprintsIcon ref={ref} className={ICON_CLASS} size={ICON_SIZE} />;
   }
 
   if (icon?.trim()) {
-    return <FontAwesomeIcon icon={icon} className="text-[13px] leading-none" />;
+    return (
+      <FaGlyph
+        active={active}
+        icon={icon}
+        reduceMotion={Boolean(reduceMotion)}
+        replay={replay}
+      />
+    );
   }
 
-  return <Shirt className="w-3.5 h-3.5" />;
+  return <ShirtIcon className={ICON_CLASS} size={ICON_SIZE} />;
+}
+
+function FaGlyph({
+  icon,
+  active,
+  replay,
+  reduceMotion,
+}: {
+  icon: string;
+  active: boolean;
+  replay: number;
+  reduceMotion: boolean;
+}) {
+  return (
+    <motion.span
+      key={active ? `on-${replay}` : "off"}
+      className="inline-flex"
+      animate={
+        active && !reduceMotion
+          ? { scale: [1, 1.22, 1], rotate: [0, -12, 10, 0] }
+          : { scale: 1, rotate: 0 }
+      }
+      initial={false}
+      transition={{ duration: 0.45, ease: "easeInOut" }}
+    >
+      <FontAwesomeIcon icon={icon} className="text-[13px] leading-none" />
+    </motion.span>
+  );
 }

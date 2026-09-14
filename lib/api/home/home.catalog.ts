@@ -131,8 +131,9 @@ function matchesActor(value: string, actor: string) {
 export function isAnnouncementVisibleForActor(
   announcement: Announcement,
   actor?: string | null,
+  now = Date.now(),
 ) {
-  if (!isAnnouncementWithinPublishWindow(announcement)) return false;
+  if (!isAnnouncementWithinPublishWindow(announcement, now)) return false;
 
   const descriptors = targetDescriptors(announcement);
   if (descriptors.length === 0 || !actor) return true;
@@ -192,10 +193,11 @@ export function sortAnnouncementsByPublishedAt(announcements: Announcement[]) {
 export function getVisibleAnnouncements(
   announcements: Announcement[],
   actor?: string | null,
+  now = Date.now(),
 ) {
   return sortAnnouncementsByPublishedAt(
     announcements.filter((announcement) =>
-      isAnnouncementVisibleForActor(announcement, actor),
+      isAnnouncementVisibleForActor(announcement, actor, now),
     ),
   );
 }
