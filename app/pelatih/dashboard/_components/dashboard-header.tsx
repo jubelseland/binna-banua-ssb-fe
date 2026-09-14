@@ -4,7 +4,7 @@ import { Bell, BookOpen } from "lucide-react";
 import Image from "next/image";
 import { useTranslation } from "@/store/i18n-store";
 import { resolveAvatarUrl } from "@/lib/auth/config";
-import type { DashboardProfile } from "./types";
+import type { DashboardProfile } from "../_utils/types";
 
 type DashboardHeaderProps = {
   isStaff: boolean;

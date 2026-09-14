@@ -40,7 +40,7 @@ app/siswa/dashboard/
 - Payment: `useStudentPayments()` → `paymentsService.listMine()` → jumlah seluruh `pending` dihitung dengan `sumPendingAmount()`.
 - Jadwal: `useStudentSessions()` difilter ke sesi mendatang, lalu diambil maksimal dua sesi.
 - Nama pelatih: dibuat dari `useStudentTeam()` melalui `createStudentCoachNameMap()`.
-- Pengumuman: `useAnnouncements({ per_page: 15 })`, difilter berdasarkan actor aktif, lalu item pertama ditampilkan.
+- Pengumuman: `useAnnouncementCarousel()`, difilter berdasarkan actor aktif dan masa tayang, diurutkan terbaru, lalu ditampilkan sebagai carousel swipe/autoplay.
 
 ### Attendance
 

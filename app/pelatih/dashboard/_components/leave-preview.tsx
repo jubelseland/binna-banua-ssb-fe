@@ -2,7 +2,7 @@
 
 import { CalendarDays, FileText, Loader2 } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
-import type { DashboardLeave } from "./types";
+import type { DashboardLeave } from "../_utils/types";
 
 type LeavePreviewProps = {
   leaves: DashboardLeave[];

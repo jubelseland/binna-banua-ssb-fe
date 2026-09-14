@@ -13,6 +13,8 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import type { Announcement } from "@/lib/api/home/home.schemas";
+import { getAnnouncementContent, getAnnouncementTitle } from "@/lib/api/home/home.catalog";
 import type { RolePathPrefix } from "@/lib/nav/role-nav";
 import type { PwaNotification } from "./notifications.schemas";
 
@@ -169,8 +171,41 @@ function localize(value: unknown, language: "id" | "en" = "id") {
   return pickString(record[language], language === "id" ? record.en : record.id, record.id, record.en);
 }
 
+function parseMaybeJson(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const trimmed = value.trim();
+  if (
+    !(trimmed.startsWith("{") && trimmed.endsWith("}")) &&
+    !(trimmed.startsWith("[") && trimmed.endsWith("]"))
+  ) {
+    return value;
+  }
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return value;
+  }
+}
+
 function nestedData(notification: PwaNotification) {
-  return asRecord(notification.data);
+  return asRecord(parseMaybeJson(notification.data));
+}
+
+function dataBags(notification: PwaNotification) {
+  const data = nestedData(notification);
+  const record = notification as Record<string, unknown>;
+  return [
+    data,
+    asRecord(parseMaybeJson(data?.payload)),
+    asRecord(parseMaybeJson(data?.data)),
+    asRecord(parseMaybeJson(data?.attributes)),
+    asRecord(parseMaybeJson(data?.resource)),
+    asRecord(parseMaybeJson(data?.notifiable)),
+    asRecord(parseMaybeJson(data?.announcement)),
+    asRecord(parseMaybeJson(record.payload)),
+    asRecord(parseMaybeJson(record.notifiable)),
+    asRecord(parseMaybeJson(record.announcement)),
+  ].filter((item): item is Record<string, unknown> => Boolean(item));
 }
 
 export function looksLikeNotificationHtml(value: string) {
@@ -424,40 +459,119 @@ function relatedId(notification: PwaNotification, keys: string[]) {
   return null;
 }
 
-function subjectId(
-  notification: PwaNotification,
-  keys: string[],
-  nestedKeys: string[] = [],
-) {
-  const data = nestedData(notification);
-  const record = notification as Record<string, unknown>;
-  const selfId = String(notification.id);
+function comparableText(value: string) {
+  return toNotificationPlainText(value)
+    .toLocaleLowerCase("id-ID")
+    .replace(/[“”"'`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
+function announcementIdFromLink(raw: string | null, selfId: string) {
+  const path = normalizeNotificationHref(raw);
+  if (!path) return null;
+  const match = path.match(/\/pengumuman\/([^/?#]+)/i);
+  if (!match?.[1]) return null;
+  try {
+    const id = decodeURIComponent(match[1]);
+    if (!id || id === selfId) return null;
+    return encodeURIComponent(id);
+  } catch {
+    return null;
+  }
+}
+
+function announcementSubjectId(notification: PwaNotification) {
+  const selfId = String(notification.id);
   const accept = (value: string | null) => {
     if (!value) return null;
     return decodeURIComponent(value) === selfId ? null : value;
   };
 
-  for (const key of keys) {
-    const value = accept(pickId(record[key], data?.[key]));
+  const keys = [
+    "announcement_id",
+    "related_id",
+    "resource_id",
+    "subject_id",
+    "model_id",
+    "entity_id",
+  ];
+  const record = notification as Record<string, unknown>;
+  const bags = [record, ...dataBags(notification)];
+
+  for (const bag of bags) {
+    for (const key of keys) {
+      const value = accept(pickId(bag[key]));
+      if (value) return value;
+    }
+  }
+
+  for (const bag of bags) {
+    const nested = asRecord(bag.announcement) ?? asRecord(bag.resource);
+    const value = accept(pickId(nested?.id, nested?.announcement_id));
     if (value) return value;
   }
 
-  for (const key of nestedKeys) {
-    const nested = asRecord(data?.[key]) ?? asRecord(record[key]);
-    const value = accept(pickId(nested?.id));
+  const notifiableType = (
+    pickString(record.notifiable_type, nestedData(notification)?.notifiable_type) ?? ""
+  ).toLowerCase();
+  if (notifiableType.includes("announcement") || notifiableType.includes("pengumuman")) {
+    const value = accept(pickId(record.notifiable_id, nestedData(notification)?.notifiable_id));
     if (value) return value;
   }
 
-  return accept(pickId(data?.id));
+  for (const bag of dataBags(notification)) {
+    const value = accept(pickId(bag.id));
+    if (value) return value;
+  }
+
+  return announcementIdFromLink(getRawNotificationLink(notification), selfId);
 }
 
-function announcementSubjectId(notification: PwaNotification) {
-  return subjectId(
-    notification,
-    ["announcement_id", "notifiable_id", "related_id", "resource_id"],
-    ["announcement", "notifiable", "resource"],
-  );
+export function matchAnnouncementId(
+  notification: PwaNotification,
+  announcements: Announcement[] = [],
+  language: "id" | "en" = "id",
+) {
+  if (!announcements.length) return null;
+
+  const title = comparableText(getNotificationTitle(notification, "", language));
+  if (!title) return null;
+
+  const scored = announcements.flatMap((item) => {
+    const itemTitle = comparableText(getAnnouncementTitle(item, language));
+    if (!itemTitle) return [];
+    if (itemTitle === title) return [{ item, score: 3 }];
+    if (itemTitle.includes(title) || title.includes(itemTitle)) return [{ item, score: 2 }];
+    return [];
+  });
+
+  if (!scored.length) return null;
+
+  const best = Math.max(...scored.map((row) => row.score));
+  let matches = scored.filter((row) => row.score === best).map((row) => row.item);
+
+  const body = comparableText(getNotificationBody(notification, language) ?? "");
+  if (body && matches.length > 1) {
+    const withBody = matches.filter((item) => {
+      const content = comparableText(getAnnouncementContent(item, language));
+      return Boolean(content) && (content.includes(body) || body.includes(content.slice(0, 48)));
+    });
+    if (withBody.length) matches = withBody;
+  }
+
+  if (matches.length > 1) {
+    const created = Date.parse(notification.created_at ?? "");
+    if (Number.isFinite(created)) {
+      matches = [...matches].sort((left, right) => {
+        const leftDelta = Math.abs(Date.parse(left.published_at ?? "") - created);
+        const rightDelta = Math.abs(Date.parse(right.published_at ?? "") - created);
+        return leftDelta - rightDelta;
+      });
+    }
+  }
+
+  return matches[0]?.id ?? null;
 }
 
 function coerceRoleHref(path: string, prefix: RolePathPrefix) {
@@ -541,13 +655,29 @@ function hrefFromKind(notification: PwaNotification, prefix: RolePathPrefix) {
   }
 }
 
+export type NotificationHrefOptions = {
+  announcements?: Announcement[];
+  language?: "id" | "en";
+};
+
+function announcementHref(
+  notification: PwaNotification,
+  prefix: RolePathPrefix,
+  options?: NotificationHrefOptions,
+) {
+  const announcementId =
+    announcementSubjectId(notification) ||
+    matchAnnouncementId(notification, options?.announcements ?? [], options?.language ?? "id");
+  return announcementId ? `${prefix}/pengumuman/${announcementId}` : `${prefix}/dashboard`;
+}
+
 export function getNotificationHref(
   notification: PwaNotification,
   prefix: RolePathPrefix = "/siswa",
+  options?: NotificationHrefOptions,
 ) {
   if (getNotificationKind(notification) === "announcement") {
-    const announcementId = announcementSubjectId(notification);
-    if (announcementId) return `${prefix}/pengumuman/${announcementId}`;
+    return announcementHref(notification, prefix, options);
   }
 
   const raw = normalizeNotificationHref(getRawNotificationLink(notification));
