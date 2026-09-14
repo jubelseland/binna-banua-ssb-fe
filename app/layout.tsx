@@ -4,6 +4,10 @@ import { Toaster } from "@/components/ui/sonner";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import { PwaInstallSheet } from "@/components/pwa/pwa-install-sheet";
 import { QueryProvider } from "@/lib/query-provider";
+import "@fortawesome/fontawesome-free/css/fontawesome.css";
+import "@fortawesome/fontawesome-free/css/solid.css";
+import "@fortawesome/fontawesome-free/css/regular.css";
+import "@fortawesome/fontawesome-free/css/brands.css";
 import "./globals.css";
 
 const jakartaSans = Plus_Jakarta_Sans({

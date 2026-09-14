@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import { useMemo, useState } from "react";
@@ -21,22 +22,27 @@ import {
 import { useCoachInjuries } from "@/lib/api/injuries/use-injuries";
 import { useNotificationUnreadCount } from "@/lib/api/notifications/use-notifications";
 import { useTranslation } from "@/store/i18n-store";
-import { DashboardHeader } from "@/components/features/coach/dashboard/dashboard-header";
-import { QuickActions } from "@/components/features/coach/dashboard/quick-actions";
-import { DailySummary } from "@/components/features/coach/dashboard/daily-summary";
-import { SchedulePreview } from "@/components/features/coach/dashboard/schedule-preview";
-import { LeavePreview } from "@/components/features/coach/dashboard/leave-preview";
-import { AnnouncementPreview } from "@/components/features/coach/dashboard/announcement-preview";
+import { DashboardHeader } from "./_components/dashboard-header";
+import { QuickActions } from "./_components/quick-actions";
+import { DailySummary } from "./_components/daily-summary";
+import { SchedulePreview } from "./_components/schedule-preview";
+import { LeavePreview } from "./_components/leave-preview";
+import { AnnouncementPreview } from "./_components/announcement-preview";
 import { HomeBannerCarousel } from "@/components/features/student/home-banner-carousel";
-import { MaterialSessionDetail } from "@/components/features/coach/dashboard/material-session-detail";
+import { MaterialSessionDetail } from "./_components/material-session-detail";
 import {
   getCoachAgeGroups,
   getCoachTeamBadges,
   getDateRange,
   resolveDashboardName,
   unwrapRecords,
-} from "@/components/features/coach/dashboard/dashboard-helpers";
-import type { DashboardLeave, DashboardProfile, DashboardRecord, DashboardSchedule } from "@/components/features/coach/dashboard/types";
+} from "./_utils/dashboard-helpers";
+import type {
+  DashboardLeave,
+  DashboardProfile,
+  DashboardRecord,
+  DashboardSchedule,
+} from "./_utils/types";
 import {
   useUnreadInjuriesCount,
   useUnreadStudentLeavesCount,
@@ -51,65 +57,98 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export default function TeacherDashboardPage() {
   const router = useRouter();
-  const user = usePwaUserStore((state) => state.user) as DashboardRecord | undefined;
+  const user = usePwaUserStore((state) => state.user) as
+    | DashboardRecord
+    | undefined;
   const { t } = useTranslation();
   const { data: unreadCount = 0 } = useNotificationUnreadCount();
   const isStaff =
     user?.active_actor === "employee" ||
-    (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
+    (user?.active_actor !== "coach" &&
+      (user?.role === "employee" || user?.role === "admin"));
 
   const { data: coachProfileData } = useCoachProfile({ enabled: !isStaff });
   const { data: staffProfileData } = useStaffOrCoachProfile();
-  const profile = (isStaff ? staffProfileData || coachProfileData : coachProfileData || staffProfileData) as DashboardProfile | undefined;
+  const profile = (
+    isStaff
+      ? staffProfileData || coachProfileData
+      : coachProfileData || staffProfileData
+  ) as DashboardProfile | undefined;
   const displayName = resolveDashboardName(user, profile, isStaff);
-  const coachAgeGroups = useMemo(() => getCoachAgeGroups(profile, isStaff), [profile, isStaff]);
-  const coachTeamBadges = useMemo(() => getCoachTeamBadges(profile, user), [profile, user]);
-
-  const [selectedMaterialSession, setSelectedMaterialSession] = useState<DashboardSchedule | null>(null);
-  const { data: materialDetail, isLoading: isMaterialLoading } = useSessionMaterial(
-    selectedMaterialSession?.id ? String(selectedMaterialSession.id) : undefined
+  const coachAgeGroups = useMemo(
+    () => getCoachAgeGroups(profile, isStaff),
+    [profile, isStaff],
   );
+  const coachTeamBadges = useMemo(
+    () => getCoachTeamBadges(profile, user),
+    [profile, user],
+  );
+
+  const [selectedMaterialSession, setSelectedMaterialSession] =
+    useState<DashboardSchedule | null>(null);
+  const { data: materialDetail, isLoading: isMaterialLoading } =
+    useSessionMaterial(
+      selectedMaterialSession?.id
+        ? String(selectedMaterialSession.id)
+        : undefined,
+    );
 
   const { today, future } = useMemo(() => getDateRange(), []);
-  const { data: rawCoachSchedules = [], isLoading: isCoachSchedulesLoading } = useCoachSchedules(
-    {
-      date_from: today,
-      date_to: future,
-      sort: "session_date",
-    },
-    { enabled: !isStaff }
-  );
-  const { data: rawEmpSessions = [], isLoading: isEmpSessionsLoading } = useEmployeeSessions(
-    {
-      date_from: today,
-      date_to: future,
-      sort: "session_date",
-    },
-    { enabled: isStaff }
-  );
+  const { data: rawCoachSchedules = [], isLoading: isCoachSchedulesLoading } =
+    useCoachSchedules(
+      {
+        date_from: today,
+        date_to: future,
+        sort: "session_date",
+      },
+      { enabled: !isStaff },
+    );
+  const { data: rawEmpSessions = [], isLoading: isEmpSessionsLoading } =
+    useEmployeeSessions(
+      {
+        date_from: today,
+        date_to: future,
+        sort: "session_date",
+      },
+      { enabled: isStaff },
+    );
   const rawSchedules = isStaff ? rawEmpSessions : rawCoachSchedules;
-  const isSchedulesLoading = isStaff ? isEmpSessionsLoading : isCoachSchedulesLoading;
+  const isSchedulesLoading = isStaff
+    ? isEmpSessionsLoading
+    : isCoachSchedulesLoading;
 
   const schedules = useMemo<DashboardSchedule[]>(() => {
     const list = Array.isArray(rawSchedules)
       ? (rawSchedules as DashboardSchedule[])
       : Array.isArray((rawSchedules as any)?.data)
-      ? ((rawSchedules as any).data as DashboardSchedule[])
-      : [];
+        ? ((rawSchedules as any).data as DashboardSchedule[])
+        : [];
     const closestDate = list[0]?.session_date;
-    return closestDate ? list.filter((schedule) => schedule.session_date === closestDate) : [];
+    return closestDate
+      ? list.filter((schedule) => schedule.session_date === closestDate)
+      : [];
   }, [rawSchedules]);
 
-  const { data: rawCoachStudentLeaves, isLoading: isCoachLeavesLoading } = useCoachStudentLeaves(undefined, { enabled: !isStaff });
-  const { data: rawEmpStudentLeaves, isLoading: isEmpLeavesLoading } = useEmployeeStudentLeaves(undefined, { enabled: isStaff });
-  const rawStudentLeaves = isStaff ? rawEmpStudentLeaves : rawCoachStudentLeaves;
-  const isStudentLeavesLoading = isStaff ? isEmpLeavesLoading : isCoachLeavesLoading;
+  const { data: rawCoachStudentLeaves, isLoading: isCoachLeavesLoading } =
+    useCoachStudentLeaves(undefined, { enabled: !isStaff });
+  const { data: rawEmpStudentLeaves, isLoading: isEmpLeavesLoading } =
+    useEmployeeStudentLeaves(undefined, { enabled: isStaff });
+  const rawStudentLeaves = isStaff
+    ? rawEmpStudentLeaves
+    : rawCoachStudentLeaves;
+  const isStudentLeavesLoading = isStaff
+    ? isEmpLeavesLoading
+    : isCoachLeavesLoading;
 
   const studentLeaves = useMemo<DashboardLeave[]>(() => {
     const list = unwrapRecords(rawStudentLeaves) as DashboardLeave[];
     return [...list].sort((a, b) => {
-      const timeA = new Date(a.created_at || a.start_date || a.date || 0).getTime();
-      const timeB = new Date(b.created_at || b.start_date || b.date || 0).getTime();
+      const timeA = new Date(
+        a.created_at || a.start_date || a.date || 0,
+      ).getTime();
+      const timeB = new Date(
+        b.created_at || b.start_date || b.date || 0,
+      ).getTime();
       return timeB - timeA;
     });
   }, [rawStudentLeaves]);
@@ -125,12 +164,14 @@ export default function TeacherDashboardPage() {
     return Array.isArray(raw)
       ? raw.filter(isRecord)
       : isRecord(raw) && Array.isArray(raw.data)
-      ? raw.data.filter(isRecord)
-      : [];
+        ? raw.data.filter(isRecord)
+        : [];
   }, [rawCoachInjuries]);
 
-  const { data: rawCoachSquads = [], isLoading: isCoachSquadsLoading } = useCoachSquads({ enabled: !isStaff });
-  const { data: rawEmpSquads = [], isLoading: isEmpSquadsLoading } = useEmployeeSquads(undefined, { enabled: isStaff });
+  const { data: rawCoachSquads = [], isLoading: isCoachSquadsLoading } =
+    useCoachSquads({ enabled: !isStaff });
+  const { data: rawEmpSquads = [], isLoading: isEmpSquadsLoading } =
+    useEmployeeSquads(undefined, { enabled: isStaff });
   const rawSquadsData = isStaff ? rawEmpSquads : rawCoachSquads;
   const isSquadsLoading = isStaff ? isEmpSquadsLoading : isCoachSquadsLoading;
 
@@ -138,21 +179,21 @@ export default function TeacherDashboardPage() {
     const list = Array.isArray(rawSquadsData)
       ? rawSquadsData
       : Array.isArray((rawSquadsData as any)?.data)
-      ? (rawSquadsData as any).data
-      : Array.isArray((rawSquadsData as any)?.squads)
-      ? (rawSquadsData as any).squads
-      : [];
+        ? (rawSquadsData as any).data
+        : Array.isArray((rawSquadsData as any)?.squads)
+          ? (rawSquadsData as any).squads
+          : [];
     return list.reduce((acc: number, sq: any) => {
       const count =
         typeof sq.students_count === "number"
           ? sq.students_count
           : typeof sq.total_students === "number"
-          ? sq.total_students
-          : Array.isArray(sq.students)
-          ? sq.students.length
-          : Array.isArray(sq.student_ids)
-          ? sq.student_ids.length
-          : 0;
+            ? sq.total_students
+            : Array.isArray(sq.students)
+              ? sq.students.length
+              : Array.isArray(sq.student_ids)
+                ? sq.student_ids.length
+                : 0;
       return acc + count;
     }, 0);
   }, [rawSquadsData]);
@@ -167,10 +208,14 @@ export default function TeacherDashboardPage() {
       [];
     if (Array.isArray(atts)) {
       return atts.filter((a: any) =>
-        ["present", "hadir", "completed"].includes(String(a.status || a.attendance_status || "").toLowerCase())
+        ["present", "hadir", "completed"].includes(
+          String(a.status || a.attendance_status || "").toLowerCase(),
+        ),
       ).length;
     }
-    return typeof todaySession.present_count === "number" ? todaySession.present_count : 0;
+    return typeof todaySession.present_count === "number"
+      ? todaySession.present_count
+      : 0;
   }, [todaySession]);
 
   const unreadStudentLeaves = useUnreadStudentLeavesCount(studentLeaves);
@@ -179,11 +224,12 @@ export default function TeacherDashboardPage() {
   const pendingInjuriesCount = useUnreadInjuriesCount(injuriesList);
 
   const closestDate = schedules[0]?.session_date;
-  const scheduleTitle = closestDate === today
-    ? t("dash_today_schedule")
-    : closestDate
-    ? `${t("coach_dash_schedule_title")} (${new Date(closestDate).toLocaleDateString("id-ID", { day: "numeric", month: "short" })})`
-    : t("coach_dash_schedule_title");
+  const scheduleTitle =
+    closestDate === today
+      ? t("dash_today_schedule")
+      : closestDate
+        ? `${t("coach_dash_schedule_title")} (${new Date(closestDate).toLocaleDateString("id-ID", { day: "numeric", month: "short" })})`
+        : t("coach_dash_schedule_title");
 
   if (selectedMaterialSession) {
     return (
@@ -202,7 +248,9 @@ export default function TeacherDashboardPage() {
         isStaff={isStaff}
         displayName={displayName}
         profile={profile}
-        avatarUrl={profile?.photo_url || profile?.avatar_url || user?.avatar_url}
+        avatarUrl={
+          profile?.photo_url || profile?.avatar_url || user?.avatar_url
+        }
         coachAgeGroups={coachAgeGroups}
         coachTeamBadges={coachTeamBadges}
         unreadCount={unreadCount}
@@ -241,7 +289,9 @@ export default function TeacherDashboardPage() {
           isLoading={isStudentLeavesLoading}
           onOpenLeaves={() => router.push("/pelatih/izin")}
         />
-        <AnnouncementPreview onOpen={(id) => router.push(`/pelatih/pengumuman/${id}`)} />
+        <AnnouncementPreview
+          onOpen={(id) => router.push(`/pelatih/pengumuman/${id}`)}
+        />
       </main>
 
       <MobileDock />

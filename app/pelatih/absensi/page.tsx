@@ -480,7 +480,7 @@ function AttendanceContent() {
   useEffect(() => {
     if (isClassModalOpen) {
       if (currentSquad.ku && currentSquad.ku !== "-") {
-        setKuFilter(currentSquad.ku);
+      setKuFilter(currentSquad.ku);
       } else {
         setKuFilter("ALL");
       }
@@ -565,8 +565,8 @@ function AttendanceContent() {
       try {
         if (isStaff) {
           await updateEmployeeSessionAttendance.mutateAsync({
-            sessionId,
-            studentId,
+          sessionId,
+          studentId,
             status: toApiAttendanceStatus(next),
           });
         } else {
@@ -755,10 +755,10 @@ function AttendanceContent() {
     const parts = selectedDate.split("-").map(Number);
     if (parts.length !== 3 || parts.some(isNaN)) return "-";
     return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        });
   }, [selectedDate]);
 
   return (
@@ -779,8 +779,8 @@ function AttendanceContent() {
         endedScheduledDates={endedScheduledDates}
         onOpenSquadModal={() => {
           setKuFilter(currentSquad.ku && currentSquad.ku !== "-" ? currentSquad.ku : "ALL");
-          setIsClassModalOpen(true);
-        }}
+                  setIsClassModalOpen(true);
+                }}
       />
 
       {/* 2. SUMMARY STATS */}
@@ -810,29 +810,29 @@ function AttendanceContent() {
                     <div className="h-3.5 bg-slate-100 rounded w-1/3" />
                     <div className="h-2.5 bg-slate-100 rounded w-1/4" />
                   </div>
-                </div>
+                    </div>
                 <div className="h-10 bg-slate-100 rounded-xl" />
-              </div>
+                  </div>
             ))}
-          </div>
+                </div>
         ) : isStaff && !selectedSquadId && !requestedSessionId ? (
           <div className="py-12 text-center bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm">
             <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3 border border-blue-100">
               <Users className="w-7 h-7" />
-            </div>
+              </div>
             <h3 className="text-sm font-bold text-slate-800">Pilih Kelas / Tim Terlebih Dahulu</h3>
             <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto leading-relaxed">
               Silakan pilih kelompok usia atau tim di atas untuk menampilkan daftar siswa dan mengelola absensi.
             </p>
-            <button
+                <button
               type="button"
               onClick={() => setIsClassModalOpen(true)}
               className="mt-4 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer inline-flex items-center space-x-1.5"
             >
               <Users className="w-4 h-4" />
               <span>Pilih Kelas / Tim</span>
-            </button>
-          </div>
+                </button>
+              </div>
         ) : !sessionId ? (
           <div className="py-12 text-center bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm">
             <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">

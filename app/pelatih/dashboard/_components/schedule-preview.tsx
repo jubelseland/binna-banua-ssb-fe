@@ -18,7 +18,7 @@ import { useEmployeeSessions, useEmployeeSessionFilters, useEmployeeSquads } fro
 import { useCoachSquads, useCoachProfile, formatKelompokUsia } from "@/lib/api/coach/use-coach";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { resolveSquadNameFromId } from "@/app/pelatih/jadwal/page";
-import type { DashboardSchedule } from "./types";
+import type { DashboardSchedule } from "../_utils/types";
 
 type SchedulePreviewProps = {
   schedules?: DashboardSchedule[];

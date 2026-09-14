@@ -20,6 +20,10 @@ export function useStudentPayments() {
       const response = await paymentsService.listMine();
       return response.data ?? EMPTY_PAYMENTS;
     },
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchInterval: 5_000,
+    refetchIntervalInBackground: false,
   });
 }
 

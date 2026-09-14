@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import {
@@ -19,8 +20,11 @@ import { MobileDock } from "@/components/layouts/mobile-dock";
 import { NotificationCard } from "@/components/notifications/notification-card";
 import { Button } from "@/components/ui/button";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
+import { homeService } from "@/lib/api/home/home.service";
+import { homeQueryKeys, useAnnouncements } from "@/lib/api/home/use-home";
 import {
   getNotificationHref,
+  getNotificationKind,
   isNotificationUnread,
 } from "@/lib/api/notifications/notifications.catalog";
 import type {
@@ -94,7 +98,8 @@ export function NotificationInbox({
 }: NotificationInboxProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const { t, lang } = useTranslation();
   const role = usePwaUserStore((state) => state.user?.role);
   const prefix = rolePathPrefix(role);
   const showDock = shouldShowMobileDock(pathname, role ?? "student");
@@ -104,6 +109,7 @@ export function NotificationInbox({
   const [showHint, setShowHint] = useState(false);
   const [exitKinds, setExitKinds] = useState<Record<string, "read" | "delete">>({});
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const hintPlayedRef = useRef(false);
 
   const {
     notifications,
@@ -116,19 +122,28 @@ export function NotificationInbox({
     isFetchingNextPage,
   } = useNotifications(filter);
   const { data: unreadCount = 0 } = useNotificationUnreadCount();
+  const { data: announcementList } = useAnnouncements({ per_page: 30 });
+  const announcements = announcementList?.data ?? [];
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
   const removeOne = useDeleteNotification();
   const removeAll = useDeleteAllNotifications();
 
   useEffect(() => {
+    if (hintPlayedRef.current) return;
+    if (notifications.length === 0) return;
     if (typeof window === "undefined") return;
     if (window.sessionStorage.getItem(HINT_KEY)) return;
-    if (notifications.length === 0) return;
-    setShowHint(true);
+
+    hintPlayedRef.current = true;
     window.sessionStorage.setItem(HINT_KEY, "1");
-    const timer = window.setTimeout(() => setShowHint(false), 1600);
-    return () => window.clearTimeout(timer);
+
+    const play = window.setTimeout(() => setShowHint(true), 0);
+    const hide = window.setTimeout(() => setShowHint(false), 1600);
+    return () => {
+      window.clearTimeout(play);
+      window.clearTimeout(hide);
+    };
   }, [notifications.length]);
 
   useEffect(() => {
@@ -178,8 +193,32 @@ export function NotificationInbox({
 
   const handleOpen = (notification: PwaNotification) => {
     if (isNotificationUnread(notification)) handleMarkRead(notification.id, filter === "unread");
-    const href = getNotificationHref(notification, prefix);
-    if (href) router.push(href);
+
+    const openWith = (list = announcements) => {
+      const href = getNotificationHref(notification, prefix, {
+        announcements: list,
+        language: lang,
+      });
+      if (href) router.push(href);
+    };
+
+    const href = getNotificationHref(notification, prefix, { announcements, language: lang });
+    if (
+      getNotificationKind(notification) === "announcement" &&
+      href?.endsWith("/dashboard") &&
+      announcements.length === 0
+    ) {
+      void queryClient
+        .fetchQuery({
+          queryKey: homeQueryKeys.announcements({ per_page: 30 }),
+          queryFn: () => homeService.listAnnouncements({ per_page: 30 }),
+        })
+        .then((response) => openWith(response.data ?? []))
+        .catch(() => openWith([]));
+      return;
+    }
+
+    openWith();
   };
 
   const handleMarkAll = () => {
@@ -368,6 +407,7 @@ export function NotificationInbox({
                   key={item.id}
                   notification={item}
                   rolePrefix={prefix}
+                  announcements={announcements}
                   peek={showHint && index === 0}
                   exitKind={exitKinds[item.id] ?? null}
                   onOpen={handleOpen}

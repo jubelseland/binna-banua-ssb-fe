@@ -1,10 +1,14 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
-import { useStudentAttendance, useStudentAttendanceSummary } from "@/lib/api/students/use-students";
+import {
+  useStudentAttendance,
+  useStudentAttendanceSummary,
+} from "@/lib/api/students/use-students";
 
 import {
   ArrowLeft,
@@ -73,16 +77,22 @@ const FALLBACK_ATTENDANCE: Record<string, Record<number, AttendanceRecord>> = {
 function normalizeStatus(val?: string | null): AttendanceStatus | null {
   if (!val) return null;
   const s = String(val).toLowerCase().trim();
-  if (s === "hadir" || s === "present" || s === "h" || s === "selesai") return "hadir";
-  if (s === "izin" || s === "permit" || s === "leave" || s === "i") return "izin";
+  if (s === "hadir" || s === "present" || s === "h" || s === "selesai")
+    return "hadir";
+  if (s === "izin" || s === "permit" || s === "leave" || s === "i")
+    return "izin";
   if (s === "sakit" || s === "sick" || s === "s") return "sakit";
-  if (s === "alpa" || s === "alpha" || s === "absent" || s === "a") return "alpa";
+  if (s === "alpa" || s === "alpha" || s === "absent" || s === "a")
+    return "alpa";
   return null;
 }
 
 function cleanHtml(html?: string | null): string {
   if (!html) return "";
-  return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function parseDateYMD(dateStr?: string | null) {
@@ -108,63 +118,87 @@ function parseDateYMD(dateStr?: string | null) {
   return null;
 }
 
-function extractSummary(obj: any): { hadir: number; izin: number; sakit: number; alpa: number } | null {
+function extractSummary(
+  obj: any,
+): { hadir: number; izin: number; sakit: number; alpa: number } | null {
   if (!obj || typeof obj !== "object") return null;
 
   // Jika response adalah array objek status count
   if (Array.isArray(obj)) {
-    let hadir = 0, izin = 0, sakit = 0, alpa = 0;
+    let hadir = 0,
+      izin = 0,
+      sakit = 0,
+      alpa = 0;
     let matched = false;
     obj.forEach((entry: any) => {
       if (!entry || typeof entry !== "object") return;
-      const s = normalizeStatus(entry.status || entry.status_code || entry.name || entry.label);
-      const count = Number(entry.count ?? entry.total ?? entry.value ?? entry.jumlah ?? 0);
-      if (s === "hadir") { hadir += count; matched = true; }
-      else if (s === "izin") { izin += count; matched = true; }
-      else if (s === "sakit") { sakit += count; matched = true; }
-      else if (s === "alpa") { alpa += count; matched = true; }
+      const s = normalizeStatus(
+        entry.status || entry.status_code || entry.name || entry.label,
+      );
+      const count = Number(
+        entry.count ?? entry.total ?? entry.value ?? entry.jumlah ?? 0,
+      );
+      if (s === "hadir") {
+        hadir += count;
+        matched = true;
+      } else if (s === "izin") {
+        izin += count;
+        matched = true;
+      } else if (s === "sakit") {
+        sakit += count;
+        matched = true;
+      } else if (s === "alpa") {
+        alpa += count;
+        matched = true;
+      }
     });
     if (matched) return { hadir, izin, sakit, alpa };
   }
 
   // Jika dibungkus dalam data / summary / statistics
-  const target = obj.data?.summary || obj.data?.statistics || obj.data || obj.summary || obj.statistics || obj;
+  const target =
+    obj.data?.summary ||
+    obj.data?.statistics ||
+    obj.data ||
+    obj.summary ||
+    obj.statistics ||
+    obj;
 
   if (target && typeof target === "object" && !Array.isArray(target)) {
     const hadir = Number(
       target.hadir ??
-      target.total_hadir ??
-      target.hadir_count ??
-      target.present ??
-      target.total_present ??
-      target.completed ??
-      target.selesai ??
-      target.attendance_count ??
-      target.total_attendance ??
-      NaN
+        target.total_hadir ??
+        target.hadir_count ??
+        target.present ??
+        target.total_present ??
+        target.completed ??
+        target.selesai ??
+        target.attendance_count ??
+        target.total_attendance ??
+        NaN,
     );
     const izin = Number(
       target.izin ??
-      target.total_izin ??
-      target.izin_count ??
-      target.permit ??
-      target.leave ??
-      NaN
+        target.total_izin ??
+        target.izin_count ??
+        target.permit ??
+        target.leave ??
+        NaN,
     );
     const sakit = Number(
       target.sakit ??
-      target.total_sakit ??
-      target.sakit_count ??
-      target.sick ??
-      NaN
+        target.total_sakit ??
+        target.sakit_count ??
+        target.sick ??
+        NaN,
     );
     const alpa = Number(
       target.alpa ??
-      target.total_alpa ??
-      target.alpa_count ??
-      target.alpha ??
-      target.absent ??
-      NaN
+        target.total_alpa ??
+        target.alpa_count ??
+        target.alpha ??
+        target.absent ??
+        NaN,
     );
 
     if (!isNaN(hadir) || !isNaN(izin) || !isNaN(sakit) || !isNaN(alpa)) {
@@ -185,28 +219,42 @@ export default function StudentAttendancePage() {
 
   // Inisialisasi waktu
   const now = useMemo(() => new Date(), []);
-  const [currentYear, setCurrentYear] = useState<number>(() => now.getFullYear());
-  const [currentMonth, setCurrentMonth] = useState<number>(() => now.getMonth() + 1); // 1-indexed (1..12)
-  const [selectedDate, setSelectedDate] = useState<number>(() => now.getDate());
+  const [currentYear, setCurrentYear] = useState<number>(() =>
+    now.getFullYear(),
+  );
+  const [currentMonth, setCurrentMonth] = useState<number>(
+    () => now.getMonth() + 1,
+  ); // 1-indexed (1..12)
+  const [selectedDate, setSelectedDate] = useState<number | null>(null);
 
   // Hubungkan ke API /api/v1/pwa/student/attendance
-  const { data: apiResponse, isLoading: isAttendanceLoading, isError } = useStudentAttendance({
+  const {
+    data: apiResponse,
+    isLoading: isAttendanceLoading,
+    isError,
+  } = useStudentAttendance({
     month: currentMonth,
     year: currentYear,
   });
 
   // Hubungkan ke API /api/v1/pwa/student/attendance/summary
-  const { data: summaryResponse, isLoading: isSummaryLoading } = useStudentAttendanceSummary({
-    month: currentMonth,
-    year: currentYear,
-  });
+  const { data: summaryResponse, isLoading: isSummaryLoading } =
+    useStudentAttendanceSummary({
+      month: currentMonth,
+      year: currentYear,
+    });
 
   const isLoading = isAttendanceLoading || isSummaryLoading;
 
   // Normalisasi data dari response API
   const { attendanceRecords, summaryStats } = useMemo(() => {
     let list: any[] = [];
-    let apiSummary: { hadir?: number; izin?: number; sakit?: number; alpa?: number } | null = null;
+    let apiSummary: {
+      hadir?: number;
+      izin?: number;
+      sakit?: number;
+      alpa?: number;
+    } | null = null;
 
     if (apiResponse) {
       if (Array.isArray(apiResponse)) {
@@ -252,7 +300,9 @@ export default function StudentAttendancePage() {
         sessionObj?.name ||
         "";
       if (!sessionTitle || sessionTitle.trim() === "") {
-        sessionTitle = sessionObj?.status ? `Sesi ${sessionObj.status}` : "Latihan SSB Binna Banua";
+        sessionTitle = sessionObj?.status
+          ? `Sesi ${sessionObj.status}`
+          : "Latihan SSB Binna Banua";
       }
 
       // Waktu sesi
@@ -268,7 +318,9 @@ export default function StudentAttendancePage() {
         item.coach_name ||
         sessionObj?.coach?.name ||
         sessionObj?.coach_name ||
-        (sessionObj?.location ? `Lokasi: ${sessionObj.location}` : "Pelatih SSB");
+        (sessionObj?.location
+          ? `Lokasi: ${sessionObj.location}`
+          : "Pelatih SSB");
 
       // Catatan
       let noteStr = item.notes || item.note || sessionObj?.notes;
@@ -292,12 +344,16 @@ export default function StudentAttendancePage() {
       // checked_at adalah timestamp waktu dicatat (kolom "Dicatat" di Admin)
       const sessionParts = parseDateYMD(
         sessionObj?.session_date ||
-        item.attendance_date ||
-        item.date ||
-        item.checked_at
+          item.attendance_date ||
+          item.date ||
+          item.checked_at,
       );
 
-      if (sessionParts && sessionParts.year === currentYear && sessionParts.month === currentMonth) {
+      if (
+        sessionParts &&
+        sessionParts.year === currentYear &&
+        sessionParts.month === currentMonth
+      ) {
         records[sessionParts.day] = {
           date: sessionParts.day,
           ...recordData,
@@ -324,9 +380,9 @@ export default function StudentAttendancePage() {
         // Gunakan session_date (Tanggal Sesi Latihan) sebagai filter bulan
         const sessionParts = parseDateYMD(
           sessionObj?.session_date ||
-          item.attendance_date ||
-          item.date ||
-          item.checked_at
+            item.attendance_date ||
+            item.date ||
+            item.checked_at,
         );
 
         const isMatchMonth =
@@ -360,18 +416,10 @@ export default function StudentAttendancePage() {
     };
   }, [apiResponse, isError, currentYear, currentMonth]);
 
-
-
-
-
-  // Otomatis pilih tanggal terisi terakhir jika tanggal saat ini belum dipilih
-  useEffect(() => {
-    const dates = Object.keys(attendanceRecords).map(Number);
-    if (dates.length > 0 && !attendanceRecords[selectedDate]) {
-      const latest = Math.max(...dates);
-      setSelectedDate(latest);
-    }
-  }, [attendanceRecords, selectedDate]);
+  // Pilih tanggal terakhir secara derivatif saat belum ada pilihan manual.
+  const attendanceDates = Object.keys(attendanceRecords).map(Number);
+  const selectedDateValue =
+    selectedDate ?? (attendanceDates.length > 0 ? Math.max(...attendanceDates) : now.getDate());
 
   // Perhitungan Kalender Bulan Aktif
   const daysOfWeek = ["S", "S", "R", "K", "J", "S", "M"]; // Senin sd Minggu
@@ -387,6 +435,7 @@ export default function StudentAttendancePage() {
   const periodLabel = `${currentMonthName} ${currentYear}`;
 
   const handlePrevMonth = () => {
+    setSelectedDate(null);
     if (currentMonth === 1) {
       setCurrentMonth(12);
       setCurrentYear((y) => y - 1);
@@ -396,6 +445,7 @@ export default function StudentAttendancePage() {
   };
 
   const handleNextMonth = () => {
+    setSelectedDate(null);
     if (currentMonth === 12) {
       setCurrentMonth(1);
       setCurrentYear((y) => y + 1);
@@ -443,7 +493,7 @@ export default function StudentAttendancePage() {
     }
   };
 
-  const selectedRecord = attendanceRecords[selectedDate];
+  const selectedRecord = attendanceRecords[selectedDateValue];
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-8 select-none font-sans">
@@ -617,7 +667,10 @@ export default function StudentAttendancePage() {
           <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center">
             {/* Offset Kotak Kosong Sebelum Tanggal 1 */}
             {Array.from({ length: emptyOffset }).map((_, idx) => (
-              <div key={`empty-${idx}`} className="h-10 sm:h-11 pointer-events-none" />
+              <div
+                key={`empty-${idx}`}
+                className="h-10 sm:h-11 pointer-events-none"
+              />
             ))}
 
             {/* Angka Tanggal Bulan Berjalan */}
@@ -625,7 +678,7 @@ export default function StudentAttendancePage() {
               const dateNum = idx + 1;
               const record = attendanceRecords[dateNum];
               const badge = getStatusBadge(record?.status);
-              const isSelected = selectedDate === dateNum;
+              const isSelected = selectedDateValue === dateNum;
               const isToday = dateNum === todayDate;
 
               return (
@@ -634,15 +687,21 @@ export default function StudentAttendancePage() {
                   onClick={() => {
                     setSelectedDate(dateNum);
                     if (record) {
-                      toast.info(`Tanggal ${dateNum} ${currentMonthName}: ${badge?.label}`, {
-                        description: `Sesi: ${record.sessionTitle}`,
-                        duration: 1500,
-                      });
+                      toast.info(
+                        `Tanggal ${dateNum} ${currentMonthName}: ${badge?.label}`,
+                        {
+                          description: `Sesi: ${record.sessionTitle}`,
+                          duration: 1500,
+                        },
+                      );
                     } else {
-                      toast.info(`Tanggal ${dateNum} ${currentMonthName} ${currentYear}`, {
-                        description: "Tidak ada jadwal latihan di hari ini.",
-                        duration: 1500,
-                      });
+                      toast.info(
+                        `Tanggal ${dateNum} ${currentMonthName} ${currentYear}`,
+                        {
+                          description: "Tidak ada jadwal latihan di hari ini.",
+                          duration: 1500,
+                        },
+                      );
                     }
                   }}
                   className={`relative h-10 sm:h-11 rounded-2xl font-extrabold text-xs sm:text-sm flex items-center justify-center transition-all cursor-pointer outline-none ${
@@ -650,9 +709,13 @@ export default function StudentAttendancePage() {
                       ? `${badge.bg} shadow-md font-black scale-100 hover:scale-105`
                       : "text-slate-600 hover:bg-slate-50"
                   } ${
-                    isSelected ? "ring-2 ring-slate-900 ring-offset-2 scale-105 z-10 font-black" : ""
+                    isSelected
+                      ? "ring-2 ring-slate-900 ring-offset-2 scale-105 z-10 font-black"
+                      : ""
                   } ${
-                    isToday ? "border-2 border-dashed border-sky-500 text-sky-600 font-black bg-sky-50/50" : ""
+                    isToday
+                      ? "border-2 border-dashed border-sky-500 text-sky-600! font-black bg-sky-50/50"
+                      : ""
                   }`}
                 >
                   <span>{dateNum}</span>
@@ -667,7 +730,8 @@ export default function StudentAttendancePage() {
               <div className="bg-slate-50/80 rounded-2xl p-3.5 border border-slate-100">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-xs font-extrabold text-slate-800">
-                    Tgl {selectedRecord.date} {currentMonthName} · {selectedRecord.sessionTitle}
+                    Tgl {selectedRecord.date} {currentMonthName} ·{" "}
+                    {selectedRecord.sessionTitle}
                   </span>
                   {getStatusBadge(selectedRecord.status) && (
                     <span

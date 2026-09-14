@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
@@ -8,7 +9,9 @@ import {
   ArrowLeft,
   AlertCircle,
   CreditCard,
+  History,
   QrCode,
+  ReceiptText,
   Sparkles,
   ChevronRight,
   Copy,
@@ -18,6 +21,8 @@ import {
 } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import { SppCard } from "@/components/cards/SppCard";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
+import { useSwipeTabs } from "@/lib/hooks/use-swipe-tabs";
 import {
   formatIdr,
   formatPaymentDate,
@@ -28,6 +33,11 @@ import {
 } from "@/lib/api/payments/payments.catalog";
 import type { PaymentBill, PaymentMethod } from "@/lib/api/payments/payments.schemas";
 import { useConfirmPayment, useStudentPayments } from "@/lib/api/payments/use-payments";
+
+const PAYMENT_TAB_VALUES = ["tagihan", "riwayat"] as const;
+type PaymentTab = (typeof PAYMENT_TAB_VALUES)[number];
+const PAYMENT_TAB_COUNT = PAYMENT_TAB_VALUES.length;
+const PAYMENT_PANEL_WIDTH = 100 / PAYMENT_TAB_COUNT;
 
 export default function StudentPaymentPage() {
   const router = useRouter();
@@ -41,10 +51,68 @@ export default function StudentPaymentPage() {
   const totalDue = sumPendingAmount(pendingBills);
 
   const [currentView, setCurrentView] = useState<"list" | "checkout" | "instruction">("list");
-  const [activeTab, setActiveTab] = useState<"tagihan" | "riwayat">("tagihan");
+  const [activeTab, setActiveTab] = useState<PaymentTab>("tagihan");
+  const panelRefs = useRef<Record<PaymentTab, HTMLDivElement | null>>({
+    tagihan: null,
+    riwayat: null,
+  });
+  const [panelHeights, setPanelHeights] = useState<Record<PaymentTab, number>>({
+    tagihan: 0,
+    riwayat: 0,
+  });
+  const reduceMotion = useReducedMotion();
+  const handleTabChange = (nextTab: PaymentTab) => {
+    if (nextTab === activeTab) return;
+    setActiveTab(nextTab);
+  };
+  const {
+    swipeOffsetX,
+    isSwiping,
+    ...swipeTabHandlers
+  } = useSwipeTabs({
+    value: activeTab,
+    values: PAYMENT_TAB_VALUES,
+    onValueChange: handleTabChange,
+  });
   const [selectedBill, setSelectedBill] = useState<PaymentBill | null>(null);
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (currentView !== "list") return;
+
+    const panels = PAYMENT_TAB_VALUES
+      .map((tab) => ({ tab, element: panelRefs.current[tab] }))
+      .filter(
+        (panel): panel is { tab: PaymentTab; element: HTMLDivElement } => panel.element !== null,
+      );
+
+    if (panels.length === 0) return;
+
+    const updatePanelHeights = () => {
+      setPanelHeights((current) => {
+        let changed = false;
+        const next = { ...current };
+
+        for (const panel of panels) {
+          const nextHeight = panel.element.offsetHeight;
+          if (next[panel.tab] !== nextHeight) {
+            next[panel.tab] = nextHeight;
+            changed = true;
+          }
+        }
+
+        return changed ? next : current;
+      });
+    };
+
+    updatePanelHeights();
+    if (typeof ResizeObserver === "undefined") return;
+
+    const observer = new ResizeObserver(updatePanelHeights);
+    panels.forEach((panel) => observer.observe(panel.element));
+    return () => observer.disconnect();
+  }, [currentView]);
 
   const handleStartPay = (bill: PaymentBill) => {
     setSelectedBill(bill);
@@ -111,6 +179,110 @@ export default function StudentPaymentPage() {
 
   const vaNumber = getPaymentVaNumber(selectedMethod);
 
+  const renderPaymentTab = (tab: PaymentTab) => {
+    if (isLoading) {
+      return (
+        <div className="space-y-5">
+          <p className="sr-only">{t("student_spp_loading")}</p>
+          <div className="h-40 rounded-[24px] bg-slate-200/70 animate-pulse" />
+          <div className="space-y-3">
+            <div className="h-4 w-40 rounded-md bg-slate-200/80 animate-pulse" />
+            {Array.from({ length: 2 }).map((_, index) => (
+              <div
+                key={index}
+                className="h-24 rounded-2xl border border-slate-100 bg-white animate-pulse"
+              />
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    if (tab === "tagihan") {
+      return (
+        <>
+          <div className="relative w-full overflow-hidden rounded-[24px] bg-gradient-to-r from-rose-600 via-red-600 to-amber-600 p-6 text-white shadow-sm transition-all duration-200">
+            <div className="pointer-events-none absolute right-[-20px] bottom-[-20px] -rotate-12 opacity-15">
+              <CreditCard className="h-48 w-48 text-white" />
+            </div>
+            <div className="pointer-events-none absolute -top-10 -left-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+
+            <div className="relative z-10 flex flex-col items-start justify-between">
+              <div className="mb-3 inline-flex items-center space-x-1.5 rounded-full border border-white/20 bg-white/20 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white">
+                <Sparkles className="h-3.5 w-3.5 animate-spin-slow text-yellow-200" />
+                <span>{t("student_spp_total_to_pay")}</span>
+              </div>
+
+              <div className="mb-4 text-2xl font-bold tracking-tight drop-shadow sm:text-3xl">
+                {formatIdr(totalDue)}
+              </div>
+
+              <div className="flex w-full items-center space-x-2">
+                <span className="flex items-center space-x-1.5 rounded-xl border border-rose-400/30 bg-rose-950/40 px-3 py-1.5 text-xs font-medium text-rose-100 shadow-xs">
+                  <AlertCircle className="h-4 w-4 flex-shrink-0 text-yellow-300" />
+                  <span>
+                    {pendingBills.length} {t("student_spp_active_bills")}
+                  </span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between px-1 text-xs font-medium text-slate-400">
+              <span>{t("student_spp_list_detail_title")}</span>
+              <span>{t("student_spp_this_month")}</span>
+            </div>
+
+            {pendingBills.length === 0 ? (
+              <div className="rounded-2xl border border-slate-100 bg-white p-8 text-center shadow-xs">
+                <p className="text-sm font-semibold text-slate-700">{t("student_spp_empty_title")}</p>
+                <p className="mt-1 text-xs text-slate-400">{t("student_spp_empty_desc")}</p>
+              </div>
+            ) : (
+              pendingBills.map((bill) => (
+                <SppCard key={bill.id} variant="pending" bill={bill} onPay={handleStartPay} />
+              ))
+            )}
+          </div>
+        </>
+      );
+    }
+
+    return (
+      <div className="space-y-3">
+        <div className="flex items-center justify-between px-1 text-xs font-medium text-slate-400">
+          <span>{t("student_spp_history_title")}</span>
+          <span>
+            {t("student_spp_history_total").replace("{count}", historyBills.length.toString())}
+          </span>
+        </div>
+
+        {historyBills.length === 0 ? (
+          <div className="rounded-2xl border border-slate-100 bg-white p-8 text-center shadow-xs">
+            <p className="text-sm font-semibold text-slate-700">{t("student_spp_history_empty_title")}</p>
+            <p className="mt-1 text-xs text-slate-400">{t("student_spp_history_empty_desc")}</p>
+          </div>
+        ) : (
+          historyBills.map((item) => (
+            <SppCard key={item.id} variant="history" historyBill={item} />
+          ))
+        )}
+      </div>
+    );
+  };
+
+  const activeTabIndex = PAYMENT_TAB_VALUES.indexOf(activeTab);
+  const adjacentTab = isSwiping
+    ? swipeOffsetX < 0
+      ? PAYMENT_TAB_VALUES[activeTabIndex + 1]
+      : PAYMENT_TAB_VALUES[activeTabIndex - 1]
+    : undefined;
+  const activePanelHeight = panelHeights[activeTab];
+  const swipePanelHeight = isSwiping && adjacentTab
+    ? Math.max(activePanelHeight, panelHeights[adjacentTab])
+    : activePanelHeight;
+
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-8 select-none font-sans">
       <div className="bg-white px-5 pt-7 pb-4 sticky top-0 z-30 shadow-xs border-b border-slate-100 transition-all">
@@ -132,116 +304,72 @@ export default function StudentPaymentPage() {
         </div>
 
         {currentView === "list" && (
-          <div className="bg-slate-100 p-1.5 rounded-2xl flex items-center justify-between animate-in fade-in duration-200">
-            <button
-              onClick={() => setActiveTab("tagihan")}
-              className={`flex-1 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer ${
-                activeTab === "tagihan"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-500 hover:text-slate-700"
-              }`}
-            >
-              {t("student_spp_tab_pending")} ({pendingBills.length})
-            </button>
-            <button
-              onClick={() => setActiveTab("riwayat")}
-              className={`flex-1 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer ${
-                activeTab === "riwayat"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-500 hover:text-slate-700"
-              }`}
-            >
-              {t("student_spp_tab_history")} ({historyBills.length})
-            </button>
-          </div>
+          <SegmentedTabs
+            value={activeTab}
+            onValueChange={setActiveTab}
+            aria-label={t("student_spp_title_list")}
+            className="rounded-2xl"
+            trackClassName="bg-slate-100/90 shadow-inner"
+            indicatorClassName="rounded-xl"
+            itemClassName="py-2.5 text-xs sm:text-sm"
+            iconClassName="size-4"
+            items={[
+              {
+                value: "tagihan",
+                label: `${t("student_spp_tab_pending")} (${pendingBills.length})`,
+                icon: ReceiptText,
+              },
+              {
+                value: "riwayat",
+                label: `${t("student_spp_tab_history")} (${historyBills.length})`,
+                icon: History,
+              },
+            ]}
+          />
         )}
       </div>
 
       <div className="p-5 max-w-lg mx-auto w-full space-y-5">
         {currentView === "list" && (
-          <div className="space-y-5 animate-in slide-in-from-left-4 fade-in duration-200">
-            {isLoading ? (
-              <div className="space-y-5">
-                <p className="sr-only">{t("student_spp_loading")}</p>
-                <div className="h-40 rounded-[24px] bg-slate-200/70 animate-pulse" />
-                <div className="space-y-3">
-                  <div className="h-4 w-40 bg-slate-200/80 rounded-md animate-pulse" />
-                  {Array.from({ length: 2 }).map((_, index) => (
-                    <div
-                      key={index}
-                      className="h-24 bg-white rounded-2xl border border-slate-100 animate-pulse"
-                    />
-                  ))}
-                </div>
+          <div
+            {...swipeTabHandlers}
+            className="touch-pan-y overflow-hidden"
+            style={swipePanelHeight > 0 ? { height: swipePanelHeight } : undefined}
+          >
+            <div
+              className="flex items-start"
+              style={{
+                width: `${PAYMENT_TAB_COUNT * 100}%`,
+                transform: `translate3d(calc(-${activeTabIndex * PAYMENT_PANEL_WIDTH}% + ${swipeOffsetX}px), 0, 0)`,
+                transition: reduceMotion || isSwiping
+                  ? "none"
+                  : "transform 260ms cubic-bezier(0.2, 0, 0, 1)",
+                willChange: isSwiping ? "transform" : "auto",
+              }}
+            >
+              <div
+                ref={(element) => {
+                  panelRefs.current.tagihan = element;
+                }}
+                style={{ width: `${PAYMENT_PANEL_WIDTH}%` }}
+                className="flex shrink-0 flex-col gap-5 px-1"
+                aria-hidden={activeTab !== "tagihan"}
+                inert={activeTab !== "tagihan"}
+              >
+                {renderPaymentTab("tagihan")}
               </div>
-            ) : activeTab === "tagihan" ? (
-              <>
-                <div className="relative w-full rounded-[24px] bg-gradient-to-r from-rose-600 via-red-600 to-amber-600 p-6 text-white shadow-sm overflow-hidden transition-all duration-200">
-                  <div className="absolute right-[-20px] bottom-[-20px] opacity-15 pointer-events-none transform -rotate-12">
-                    <CreditCard className="w-48 h-48 text-white" />
-                  </div>
-                  <div className="absolute -left-10 -top-10 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-
-                  <div className="relative z-10 flex flex-col items-start justify-between">
-                    <div className="inline-flex items-center space-x-1.5 bg-white/20 px-3 py-1 rounded-full text-[11px] font-semibold tracking-wide uppercase mb-3 text-white border border-white/20">
-                      <Sparkles className="w-3.5 h-3.5 text-yellow-200 animate-spin-slow" />
-                      <span>{t("student_spp_total_to_pay")}</span>
-                    </div>
-
-                    <div className="text-2xl sm:text-3xl font-bold tracking-tight drop-shadow mb-4">
-                      {formatIdr(totalDue)}
-                    </div>
-
-                    <div className="flex items-center space-x-2 w-full">
-                      <span className="bg-rose-950/40 text-rose-100 px-3 py-1.5 rounded-xl text-xs font-medium border border-rose-400/30 flex items-center space-x-1.5 shadow-xs">
-                        <AlertCircle className="w-4 h-4 text-yellow-300 flex-shrink-0" />
-                        <span>
-                          {pendingBills.length} {t("student_spp_active_bills")}
-                        </span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs font-medium text-slate-400 px-1">
-                    <span>{t("student_spp_list_detail_title")}</span>
-                    <span>{t("student_spp_this_month")}</span>
-                  </div>
-
-                  {pendingBills.length === 0 ? (
-                    <div className="bg-white rounded-2xl p-8 text-center border border-slate-100 shadow-xs">
-                      <p className="text-sm font-semibold text-slate-700">{t("student_spp_empty_title")}</p>
-                      <p className="text-xs text-slate-400 mt-1">{t("student_spp_empty_desc")}</p>
-                    </div>
-                  ) : (
-                    pendingBills.map((bill) => (
-                      <SppCard key={bill.id} variant="pending" bill={bill} onPay={handleStartPay} />
-                    ))
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs font-medium text-slate-400 px-1">
-                  <span>{t("student_spp_history_title")}</span>
-                  <span>
-                    {t("student_spp_history_total").replace("{count}", historyBills.length.toString())}
-                  </span>
-                </div>
-
-                {historyBills.length === 0 ? (
-                  <div className="bg-white rounded-2xl p-8 text-center border border-slate-100 shadow-xs">
-                    <p className="text-sm font-semibold text-slate-700">{t("student_spp_history_empty_title")}</p>
-                    <p className="text-xs text-slate-400 mt-1">{t("student_spp_history_empty_desc")}</p>
-                  </div>
-                ) : (
-                  historyBills.map((item) => (
-                    <SppCard key={item.id} variant="history" historyBill={item} />
-                  ))
-                )}
+              <div
+                ref={(element) => {
+                  panelRefs.current.riwayat = element;
+                }}
+                style={{ width: `${PAYMENT_PANEL_WIDTH}%` }}
+                className="flex shrink-0 flex-col gap-5 px-1"
+                aria-hidden={activeTab !== "riwayat"}
+                inert={activeTab !== "riwayat"}
+              >
+                {renderPaymentTab("riwayat")}
               </div>
-            )}
+            </div>
           </div>
         )}
 

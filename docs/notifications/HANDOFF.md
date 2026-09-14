@@ -104,12 +104,14 @@ Field yang dipakai UI (banyak alias):
 
 `getNotificationHref()` di catalog:
 
-1. Kalau API kirim URL/path, dinormalisasi lalu di-remap ke prefix role (`/siswa` ↔ `/pelatih`).
-2. Kalau tidak ada URL, fallback dari kind + `related_id` / `announcement_id` / slug, dst.
+1. Kind `announcement` **tidak** memakai `link` mentah kalau itu dashboard atau `/pengumuman/{notification.id}`.
+2. ID artikel diambil dari `announcement_id` / nested payload / `/pengumuman/{id}` di URL (asal bukan ID notifikasi).
+3. Kalau payload tidak bawa ID, judul notifikasi dicocokkan ke `GET /pwa/announcements`.
+4. Kind lain: URL API dulu, lalu fallback `related_id` / slug, dst.
 
 | Kind | Siswa | Pelatih |
 |---|---|---|
-| `announcement` | `/siswa/pengumuman/{id}` | `/pelatih/pengumuman/{id}` |
+| `announcement` | `/siswa/pengumuman/{announcement_id}` — **bukan** `notification.id` | `/pelatih/pengumuman/{announcement_id}` |
 | `schedule` | `/siswa/jadwal` | `/pelatih/jadwal` |
 | `attendance` | `/siswa/absensi` | `/pelatih/absensi` (check-in coach/official → `/pelatih/absen-masuk`) |
 | `leave` | `/siswa/izin` | `/pelatih/izin` |
@@ -122,7 +124,7 @@ Field yang dipakai UI (banyak alias):
 | `team` | `/siswa/tim` | `/pelatih/kelas` |
 | `general` | `null` (kartu tidak jadi link) | sama |
 
-Target pengumuman masih dummy sampai API artikel live. Jangan ambil isi artikel dari `notification.body`.
+Target pengumuman sudah live. Jangan ambil isi artikel dari `notification.body`; detail tetap dari `GET /pwa/announcements/{id}`.
 
 ## Kind, ikon, dan badge (siswa + pelatih)
 
@@ -272,7 +274,7 @@ Mutasi optimistic (mark/delete) patch semua list cache lalu `invalidateQueries` 
 6. Diam: kartu putih, bukan glass.
 7. Tandai semua / hapus semua (konfirmasi hapus).
 8. Infinite scroll sampai `meta.last_page` / `links.next` habis.
-9. Ketuk kartu pengumuman → `/siswa/pengumuman/{id}` (masih dummy artikel).
+9. Ketuk kartu pengumuman → `/siswa/pengumuman/{announcement_id}` (judul “AYIS PILIHAN Terbaik” harus buka artikel yang sama, bukan dashboard).
 10. Pesanan selesai → badge Marketplace + tas, **Lihat detail** ke pembayaran/pesanan. Absensi "status sakit" tetap Absensi, bukan Izin.
 11. Login pelatih → `/pelatih/notifikasi` UI sama (ikon + titik unread), deep-link prefix `/pelatih`. Bell dashboard pelatih = unread count live.
 
