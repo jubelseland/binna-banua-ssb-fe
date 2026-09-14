@@ -2,72 +2,119 @@
 
 import { Award, Calendar } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
+import { useCountUp } from "../_utils/use-count-up";
+import styles from "./dashboard-summary.module.css";
+
+const PAYMENT_DUE_AMOUNT = 350_000;
+const ACTIVE_BILLS = 2;
+const currencyFormatter = new Intl.NumberFormat("id-ID");
 
 interface DashboardSummaryProps {
   attendancePercentage: string;
-  attendanceComparison: string | null;
   onOpenAttendance: () => void;
   onOpenPayments: () => void;
 }
 
+const formatCurrency = (value: number) =>
+  `Rp ${currencyFormatter.format(value)}`;
+
 export function DashboardSummary({
   attendancePercentage,
-  attendanceComparison,
   onOpenAttendance,
   onOpenPayments,
 }: DashboardSummaryProps) {
   const { t } = useTranslation();
+  const parsedAttendance = Number.parseFloat(attendancePercentage);
+  const hasAttendanceValue = Number.isFinite(parsedAttendance);
+  const attendanceProgress = hasAttendanceValue
+    ? Math.max(0, Math.min(100, parsedAttendance))
+    : 0;
+  const animatedAttendance = useCountUp(attendanceProgress);
+  const animatedPayment = useCountUp(PAYMENT_DUE_AMOUNT);
+  const attendanceLabel = hasAttendanceValue
+    ? `${animatedAttendance}%`
+    : attendancePercentage;
 
   return (
-    <div className="-mt-14 px-5 z-20 relative mb-6">
-      <div className="w-full bg-white rounded-2xl p-4 shadow-[0_8px_30px_rgb(0,0,0,0.08)] border border-slate-100 flex items-center justify-between">
-        {/* Tingkat Kehadiran */}
-        <button
-          type="button"
-          onClick={onOpenAttendance}
-          className="flex items-center space-x-3 flex-1 pl-1 cursor-pointer group text-left"
-        >
-          <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl shadow-sm border border-sky-100 group-hover:scale-105 transition-transform">
-            <Award className="w-6 h-6" />
-          </div>
-          <div className="flex flex-col">
-            <span className="text-[11px] font-medium text-slate-400 leading-tight">
+    <section
+      className="relative z-20 -mt-10 mb-5 px-5"
+      aria-label="Ringkasan siswa"
+    >
+      <div className="w-full rounded-[20px] border border-slate-100 bg-white px-4 py-3.5 shadow-[0_8px_24px_rgba(15,23,42,0.07)]">
+        <div className="grid grid-cols-2 divide-x divide-slate-100">
+          <button
+            type="button"
+            onClick={onOpenAttendance}
+            className="min-w-0 pr-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/30 focus-visible:ring-inset"
+          >
+            <span className="block truncate text-[11px] font-medium leading-tight text-slate-500">
               {t("dash_attendance")}
             </span>
-            <span className="text-base font-black text-slate-800 tracking-tight leading-tight">
-              {attendancePercentage}
-            </span>
-            <span className="text-[10px] text-emerald-600 font-semibold mt-0.5">
-              {attendanceComparison || "\u00a0"}
-            </span>
-          </div>
-        </button>
 
-        {/* Vertical Divider */}
-        <div className="h-10 w-px bg-slate-100 mx-2" />
+            <span className="mt-1.5 flex items-center gap-2 text-slate-800">
+              <Award
+                className="size-5 shrink-0 text-sky-600"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span className="whitespace-nowrap text-[clamp(1.65rem,7vw,2.1rem)] font-bold leading-none tracking-[-0.06em] tabular-nums">
+                {attendanceLabel}
+              </span>
+            </span>
 
-        {/* Tunggakan SPP */}
-        <button
-          type="button"
-          onClick={onOpenPayments}
-          className="flex items-center space-x-3 flex-1 pr-1 cursor-pointer group text-left"
-        >
-          <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl shadow-sm border border-sky-100 group-hover:scale-105 transition-transform">
-            <Calendar className="w-6 h-6" />
-          </div>
-          <div className="flex flex-col">
-            <span className="text-[11px] font-medium text-slate-400 leading-tight">
+            <span className="mt-3 flex items-center gap-2">
+              <span className="relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">
+                <progress
+                  value={attendanceProgress}
+                  max={100}
+                  aria-label={`${t("dash_attendance")} ${attendanceLabel}`}
+                  className="block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-slate-100 [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-emerald-500 [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-slate-100 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-emerald-500"
+                />
+                {hasAttendanceValue && attendanceProgress > 0 && (
+                  <span
+                    className={`${styles.progressShimmer} pointer-events-none absolute inset-y-0 left-0 w-1/3 rounded-full bg-gradient-to-r from-transparent via-white/75 to-transparent`}
+                    aria-hidden="true"
+                  />
+                )}
+              </span>
+              <span className="shrink-0 text-[9px] font-semibold text-emerald-600">
+                Bulan ini
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenPayments}
+            className="min-w-0 pl-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/30 focus-visible:ring-inset"
+          >
+            <span className="block truncate text-[11px] font-medium leading-tight text-slate-500">
               {t("dash_spp_arrears")}
             </span>
-            <span className="text-base font-black text-slate-800 tracking-tight leading-tight">
-              Rp 350.000
+
+            <span className="mt-1.5 flex items-center gap-2 text-slate-800">
+              <Calendar
+                className="size-5 shrink-0 text-sky-600"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span className="whitespace-nowrap text-[clamp(1.25rem,5.5vw,1.7rem)] font-bold leading-none tracking-[-0.06em] tabular-nums">
+                {formatCurrency(animatedPayment)}
+              </span>
             </span>
-            <span className="text-[10px] text-amber-600 font-semibold mt-0.5">
-              • 2 {t("dash_active_bills")}
+
+            <span className="mt-3 flex items-center gap-1.5 text-[10px] font-semibold text-amber-600">
+              <span
+                className="size-1.5 shrink-0 rounded-full bg-amber-500"
+                aria-hidden="true"
+              />
+              <span className="truncate">
+                {ACTIVE_BILLS} {t("dash_active_bills")}
+              </span>
             </span>
-          </div>
-        </button>
+          </button>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

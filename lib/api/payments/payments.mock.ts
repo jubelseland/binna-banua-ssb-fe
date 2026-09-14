@@ -104,7 +104,10 @@ export function getMockStudentPayments(): StudentPayments {
   return snapshot();
 }
 
-export function confirmMockPayment(billId: string, methodId: string): PaymentHistoryItem {
+export function confirmMockPayment(
+  billId: string,
+  methodId: string,
+): PaymentHistoryItem {
   const billIndex = pendingBills.findIndex((bill) => bill.id === billId);
   if (billIndex < 0) {
     throw new Error("Tagihan tidak ditemukan atau sudah lunas.");

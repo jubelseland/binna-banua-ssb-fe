@@ -112,7 +112,6 @@ export default function StudentDashboardPage() {
 
       <DashboardSummary
         attendancePercentage={attendanceSummary.percentageLabel}
-        attendanceComparison={attendanceSummary.comparisonLabel}
         onOpenAttendance={() => navigate("/siswa/absensi")}
         onOpenPayments={() => navigate("/siswa/pembayaran")}
       />

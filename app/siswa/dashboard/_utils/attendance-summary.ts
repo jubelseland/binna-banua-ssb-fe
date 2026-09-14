@@ -2,7 +2,6 @@ type UnknownRecord = Record<string, unknown>;
 
 export interface StudentAttendanceSummaryView {
   percentageLabel: string;
-  comparisonLabel: string | null;
 }
 
 function asRecord(value: unknown): UnknownRecord | null {
@@ -43,33 +42,11 @@ function formatPercentage(value: number | null) {
   return `${Math.round(Math.max(0, Math.min(100, value)))}%`;
 }
 
-function getComparisonLabel(record: UnknownRecord, percentage: number | null) {
-  if (percentage === null) return null;
-
-  const comparison = asRecord(record.comparison) || asRecord(record.change) || asRecord(record.previous_period);
-  const previousPercentage =
-    firstNumber(record, [
-      "previous_percentage",
-      "previous_percentage_value",
-      "last_period_percentage",
-      "comparison_percentage",
-    ]) ?? (comparison ? firstNumber(comparison, ["percentage", "value", "previous_percentage"]) : null);
-
-  if (previousPercentage === null) return null;
-
-  const direction = percentage >= previousPercentage ? "↑" : "↓";
-  const periodLabel =
-    (comparison && (typeof comparison.label === "string" ? comparison.label : null)) ||
-    (typeof record.previous_period_label === "string" ? record.previous_period_label : null);
-
-  return `${direction} ${Math.round(previousPercentage)}%${periodLabel ? ` di ${periodLabel}` : ""}`;
-}
-
 export function getStudentAttendanceSummaryView(response: unknown): StudentAttendanceSummaryView {
   const record = findSummaryRecord(response);
 
   if (!record) {
-    return { percentageLabel: "—", comparisonLabel: null };
+    return { percentageLabel: "—" };
   }
 
   const percentage = firstNumber(record, [
@@ -86,6 +63,5 @@ export function getStudentAttendanceSummaryView(response: unknown): StudentAtten
 
   return {
     percentageLabel: formatPercentage(calculatedPercentage),
-    comparisonLabel: getComparisonLabel(record, calculatedPercentage),
   };
 }
