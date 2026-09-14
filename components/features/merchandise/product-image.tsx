@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
+import Image from "next/image";
 import { Shirt } from "lucide-react";
 import { useMarketplaceProductImage } from "@/lib/api/marketplace/use-marketplace";
 import { ImageSkeleton } from "@/components/ui/image-skeleton";
@@ -39,6 +40,66 @@ function ProductImageFallback({
   );
 }
 
+function isRemoteSrc(src: string) {
+  return (
+    src.startsWith("http://") ||
+    src.startsWith("https://") ||
+    src.startsWith("data:") ||
+    src.startsWith("blob:")
+  );
+}
+
+function ProductImageFrame({
+  candidates,
+  alt,
+  className,
+  labeled,
+}: {
+  candidates: string[];
+  alt: string;
+  className?: string;
+  labeled?: boolean;
+}) {
+  const [index, setIndex] = useState(0);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [dead, setDead] = useState(false);
+  const current = candidates[index] ?? null;
+  const { data: src, isPending } = useMarketplaceProductImage(current);
+  const ready = Boolean(src) && loadedSrc === src;
+  const last = index >= candidates.length - 1;
+
+  if (!current || dead || (!src && !isPending && last)) {
+    return <ProductImageFallback className={className} labeled={labeled} />;
+  }
+
+  const waiting = !src || !ready;
+
+  return (
+    <div className="relative h-full w-full overflow-hidden">
+      {waiting ? <ImageSkeleton className="pointer-events-none absolute inset-0 z-1" /> : null}
+      {src ? (
+        <Image
+          key={src}
+          src={src}
+          alt={alt}
+          fill
+          unoptimized={isRemoteSrc(src)}
+          sizes="(max-width: 428px) 100vw, 420px"
+          className={cn("object-cover", className, ready ? "opacity-100" : "opacity-0")}
+          onLoad={() => setLoadedSrc(src)}
+          onError={() => {
+            if (!last) {
+              setIndex((value) => value + 1);
+              return;
+            }
+            setDead(true);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 export function ProductImage({
   path,
   alt,
@@ -50,56 +111,25 @@ export function ProductImage({
   className?: string;
   labeled?: boolean;
 }) {
-  const candidateKey = Array.isArray(path) ? path.filter(Boolean).join("|") : (path ?? "");
-  const candidates = useMemo(() => {
-    const list = Array.isArray(path) ? path : [path];
-    return [...new Set(list.map((item) => item?.trim()).filter((item): item is string => Boolean(item)))];
-  }, [candidateKey]);
-  const [index, setIndex] = useState(0);
-  const [broken, setBroken] = useState(false);
-  const [ready, setReady] = useState(false);
-  const current = candidates[index] ?? null;
-  const { data: src, isPending } = useMarketplaceProductImage(current);
-  const failed = broken || (!isPending && !src);
-  const hasMore = index < candidates.length - 1;
+  const candidates = [
+    ...new Set(
+      (Array.isArray(path) ? path : [path])
+        .map((item) => item?.trim())
+        .filter((item): item is string => Boolean(item)),
+    ),
+  ];
 
-  useEffect(() => {
-    setIndex(0);
-    setBroken(false);
-    setReady(false);
-  }, [candidateKey]);
-
-  useEffect(() => {
-    setReady(false);
-  }, [current]);
-
-  useEffect(() => {
-    if (!failed || !hasMore) return;
-    setBroken(false);
-    setReady(false);
-    setIndex((value) => value + 1);
-  }, [failed, hasMore]);
-
-  if (!current || (failed && !hasMore)) {
+  if (candidates.length === 0) {
     return <ProductImageFallback className={className} labeled={labeled} />;
   }
 
-  const waiting = !src || !ready;
-
   return (
-    <div className="relative h-full w-full overflow-hidden">
-      {waiting ? <ImageSkeleton className="absolute inset-0" /> : null}
-      {src ? (
-        <img
-          key={current}
-          src={src}
-          alt={alt}
-          decoding="async"
-          className={cn(className, ready ? "opacity-100" : "opacity-0")}
-          onLoad={() => setReady(true)}
-          onError={() => setBroken(true)}
-        />
-      ) : null}
-    </div>
+    <ProductImageFrame
+      key={candidates.join("|")}
+      candidates={candidates}
+      alt={alt}
+      className={className}
+      labeled={labeled}
+    />
   );
 }

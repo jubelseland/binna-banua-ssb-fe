@@ -151,6 +151,7 @@ export function toCategoryPills(
     ...categories.map((category) => ({
       id: category.id,
       label: pickLocalized(category.name, lang) || "Kategori",
+      icon: category.icon ?? undefined,
     })),
   ];
 }

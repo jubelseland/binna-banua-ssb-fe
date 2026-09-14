@@ -29,6 +29,8 @@ export const marketplaceCategorySchema = z
     created_at: z.string().nullable().optional(),
     updated_at: z.string().nullable().optional(),
     name: localizedTextSchema,
+    code: z.string().nullable().optional(),
+    icon: z.string().nullable().optional(),
   })
   .passthrough();
 

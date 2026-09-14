@@ -1,28 +1,14 @@
 "use client";
 
+import { LayoutGrid, Shirt } from "lucide-react";
 import { cn } from "@/lib/utils";
-import {
-  Sparkles,
-  Shirt,
-  Backpack,
-  Footprints,
-  LayoutGrid,
-} from "lucide-react";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 
 export type CategoryPillItem = {
   id: string;
   label: string;
+  icon?: string | null;
 };
-
-function iconFor(label: string, id: string) {
-  const key = `${id} ${label}`.toLowerCase();
-  if (id === "all" || key.includes("semua") || key.includes("all")) return LayoutGrid;
-  if (key.includes("jersey") || key.includes("kit")) return Shirt;
-  if (key.includes("train")) return Sparkles;
-  if (key.includes("aksesoris") || key.includes("accessor") || key.includes("bag")) return Backpack;
-  if (key.includes("sepatu") || key.includes("foot") || key.includes("shoe")) return Footprints;
-  return Shirt;
-}
 
 export function CategoryPills({
   value,
@@ -36,7 +22,6 @@ export function CategoryPills({
   return (
     <div className="flex gap-1.5 overflow-x-auto scrollbar-none pb-1 snap-x">
       {items.map((c) => {
-        const Icon = iconFor(c.label, c.id);
         const active = value === c.id;
         return (
           <button
@@ -56,7 +41,7 @@ export function CategoryPills({
                 active ? "bg-[#4f46e5] text-white" : "bg-slate-100 text-slate-500",
               )}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <CategoryIcon id={c.id} icon={c.icon} />
             </span>
             {c.label}
           </button>
@@ -64,4 +49,16 @@ export function CategoryPills({
       })}
     </div>
   );
+}
+
+function CategoryIcon({ id, icon }: { id: string; icon?: string | null }) {
+  if (id === "all") {
+    return <LayoutGrid className="w-3.5 h-3.5" />;
+  }
+
+  if (icon?.trim()) {
+    return <FontAwesomeIcon icon={icon} className="text-[13px] leading-none" />;
+  }
+
+  return <Shirt className="w-3.5 h-3.5" />;
 }
