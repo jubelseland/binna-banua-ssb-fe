@@ -104,6 +104,7 @@ export function NotificationInbox({
   const [showHint, setShowHint] = useState(false);
   const [exitKinds, setExitKinds] = useState<Record<string, "read" | "delete">>({});
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const hintPlayedRef = useRef(false);
 
   const {
     notifications,
@@ -122,13 +123,20 @@ export function NotificationInbox({
   const removeAll = useDeleteAllNotifications();
 
   useEffect(() => {
+    if (hintPlayedRef.current) return;
+    if (notifications.length === 0) return;
     if (typeof window === "undefined") return;
     if (window.sessionStorage.getItem(HINT_KEY)) return;
-    if (notifications.length === 0) return;
-    setShowHint(true);
+
+    hintPlayedRef.current = true;
     window.sessionStorage.setItem(HINT_KEY, "1");
-    const timer = window.setTimeout(() => setShowHint(false), 1600);
-    return () => window.clearTimeout(timer);
+
+    const play = window.setTimeout(() => setShowHint(true), 0);
+    const hide = window.setTimeout(() => setShowHint(false), 1600);
+    return () => {
+      window.clearTimeout(play);
+      window.clearTimeout(hide);
+    };
   }, [notifications.length]);
 
   useEffect(() => {

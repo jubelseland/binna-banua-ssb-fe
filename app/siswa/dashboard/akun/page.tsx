@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { EditBiodataModal, type StudentBiodataFormData } from "@/components/features/student/edit-biodata-modal";
@@ -28,6 +29,7 @@ import {
 } from "@/lib/api/students/use-student-documents";
 import type { StudentDocumentUploadInput } from "@/lib/api/students/student-documents.service";
 import { usePwaUserStore } from "@/store/pwa-user-store";
+import { useSwipeTabs } from "@/lib/hooks/use-swipe-tabs";
 import { useSectionBack } from "@/lib/nav/use-section-back";
 import { useTranslation } from "@/store/i18n-store";
 import { AccountHeader } from "./_components/account-header";
@@ -47,6 +49,11 @@ import {
 } from "./_utils/documents";
 import { normalizeStudentAccount, type StudentAccountEdits } from "./_utils/student-account-view";
 
+const STUDENT_ACCOUNT_TAB_VALUES = ["pribadi", "orangTua"] as const;
+type StudentAccountTab = (typeof STUDENT_ACCOUNT_TAB_VALUES)[number];
+const STUDENT_ACCOUNT_TAB_COUNT = STUDENT_ACCOUNT_TAB_VALUES.length;
+const STUDENT_ACCOUNT_PANEL_WIDTH = 100 / STUDENT_ACCOUNT_TAB_COUNT;
+
 export default function StudentAccountPage() {
   const { t, lang } = useTranslation();
   const { goBack } = useSectionBack();
@@ -64,7 +71,66 @@ export default function StudentAccountPage() {
   const uploadDocumentMutation = useUploadStudentDocument();
   const downloadDocumentMutation = useDownloadStudentDocument();
 
-  const [activeTab, setActiveTab] = useState<"pribadi" | "orangTua">("pribadi");
+  const [activeTab, setActiveTab] = useState<StudentAccountTab>("pribadi");
+  const panelRefs = useRef<Record<StudentAccountTab, HTMLDivElement | null>>({
+    pribadi: null,
+    orangTua: null,
+  });
+  const [panelHeights, setPanelHeights] = useState<Record<StudentAccountTab, number>>({
+    pribadi: 0,
+    orangTua: 0,
+  });
+  const reduceMotion = useReducedMotion();
+  const handleTabChange = (nextTab: StudentAccountTab) => {
+    const currentIndex = STUDENT_ACCOUNT_TAB_VALUES.indexOf(activeTab);
+    const nextIndex = STUDENT_ACCOUNT_TAB_VALUES.indexOf(nextTab);
+
+    if (nextIndex === currentIndex) return;
+    setActiveTab(nextTab);
+  };
+  const {
+    swipeOffsetX,
+    isSwiping,
+    ...swipeTabHandlers
+  } = useSwipeTabs({
+    value: activeTab,
+    values: STUDENT_ACCOUNT_TAB_VALUES,
+    onValueChange: handleTabChange,
+  });
+
+  useEffect(() => {
+    const panels = STUDENT_ACCOUNT_TAB_VALUES
+      .map((tab) => ({ tab, element: panelRefs.current[tab] }))
+      .filter(
+        (panel): panel is { tab: StudentAccountTab; element: HTMLDivElement } => panel.element !== null,
+      );
+
+    if (panels.length === 0) return;
+
+    const updatePanelHeights = () => {
+      setPanelHeights((current) => {
+        let changed = false;
+        const next = { ...current };
+
+        for (const panel of panels) {
+          const nextHeight = panel.element.offsetHeight;
+          if (next[panel.tab] !== nextHeight) {
+            next[panel.tab] = nextHeight;
+            changed = true;
+          }
+        }
+
+        return changed ? next : current;
+      });
+    };
+
+    updatePanelHeights();
+    if (typeof ResizeObserver === "undefined") return;
+
+    const observer = new ResizeObserver(updatePanelHeights);
+    panels.forEach((panel) => observer.observe(panel.element));
+    return () => observer.disconnect();
+  }, []);
   const [isEditBiodataOpen, setIsEditBiodataOpen] = useState(false);
   const [isEditGuardianOpen, setIsEditGuardianOpen] = useState(false);
   const [isDocumentUploadOpen, setIsDocumentUploadOpen] = useState(false);
@@ -299,6 +365,17 @@ export default function StudentAccountPage() {
     address: account.address !== "-" ? account.address : "",
   };
 
+  const activeTabIndex = STUDENT_ACCOUNT_TAB_VALUES.indexOf(activeTab);
+  const adjacentTab = isSwiping
+    ? swipeOffsetX < 0
+      ? STUDENT_ACCOUNT_TAB_VALUES[activeTabIndex + 1]
+      : STUDENT_ACCOUNT_TAB_VALUES[activeTabIndex - 1]
+    : undefined;
+  const activePanelHeight = panelHeights[activeTab];
+  const swipePanelHeight = isSwiping && adjacentTab
+    ? Math.max(activePanelHeight, panelHeights[adjacentTab])
+    : activePanelHeight;
+
   return (
     <div className="min-h-dvh select-none bg-[#EEF2F7] pb-8 font-sans text-slate-800">
       <AccountHeader
@@ -307,28 +384,62 @@ export default function StudentAccountPage() {
         isUploadingPhoto={isUploadingPhoto}
         onBack={goBack}
         onPhotoSelected={handlePhotoSelected}
-        onTabChange={setActiveTab}
+        onTabChange={handleTabChange}
       />
 
       <main className="mx-auto flex w-full max-w-md flex-col gap-5 p-5">
-        {activeTab === "pribadi" ? (
-          <>
-            <StatsCard account={account} />
-            <PersonalDataCard account={account} onEdit={() => setIsEditBiodataOpen(true)} />
-            <ContactCard account={account} />
-            <DocumentsCard
-              documentTypes={visibleDocumentTypes}
-              isLoading={documentTypesQuery.isPending || studentDocumentsQuery.isPending}
-              error={documentTypesError}
-              region={resolvedDocumentRegion}
-              onAdd={handleOpenDocumentUpload}
-              onViewDocument={handleViewDocument}
-              onRetry={handleRetryDocumentTypes}
-            />
-          </>
-        ) : (
-          <GuardianCard account={account} onEdit={() => setIsEditGuardianOpen(true)} />
-        )}
+        <div
+          {...swipeTabHandlers}
+          className="touch-pan-y overflow-hidden"
+          style={swipePanelHeight > 0 ? { height: swipePanelHeight } : undefined}
+        >
+          <div
+            className="flex items-start"
+            style={{
+              width: `${STUDENT_ACCOUNT_TAB_COUNT * 100}%`,
+              transform: `translate3d(calc(-${activeTabIndex * STUDENT_ACCOUNT_PANEL_WIDTH}% + ${swipeOffsetX}px), 0, 0)`,
+              transition: reduceMotion || isSwiping
+                ? "none"
+                : "transform 260ms cubic-bezier(0.2, 0, 0, 1)",
+              willChange: isSwiping ? "transform" : "auto",
+            }}
+          >
+            <div
+              ref={(element) => {
+                panelRefs.current.pribadi = element;
+              }}
+              style={{ width: `${STUDENT_ACCOUNT_PANEL_WIDTH}%` }}
+              className="flex shrink-0 flex-col gap-5 px-1"
+              aria-hidden={activeTab !== "pribadi"}
+              inert={activeTab !== "pribadi"}
+            >
+              <StatsCard account={account} />
+              <PersonalDataCard account={account} onEdit={() => setIsEditBiodataOpen(true)} />
+              <ContactCard account={account} />
+              <DocumentsCard
+                documentTypes={visibleDocumentTypes}
+                isLoading={documentTypesQuery.isPending || studentDocumentsQuery.isPending}
+                error={documentTypesError}
+                region={resolvedDocumentRegion}
+                onAdd={handleOpenDocumentUpload}
+                onViewDocument={handleViewDocument}
+                onRetry={handleRetryDocumentTypes}
+              />
+            </div>
+
+            <div
+              ref={(element) => {
+                panelRefs.current.orangTua = element;
+              }}
+              style={{ width: `${STUDENT_ACCOUNT_PANEL_WIDTH}%` }}
+              className="flex shrink-0 flex-col gap-5 px-1"
+              aria-hidden={activeTab !== "orangTua"}
+              inert={activeTab !== "orangTua"}
+            >
+              <GuardianCard account={account} onEdit={() => setIsEditGuardianOpen(true)} />
+            </div>
+          </div>
+        </div>
         <AccountSettings onLogout={handleLogout} />
       </main>
 

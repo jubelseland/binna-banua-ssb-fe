@@ -109,7 +109,7 @@ Field yang dipakai UI (banyak alias):
 
 | Kind | Siswa | Pelatih |
 |---|---|---|
-| `announcement` | `/siswa/pengumuman/{id}` | `/pelatih/pengumuman/{id}` |
+| `announcement` | `/siswa/pengumuman/{announcement_id}` — **bukan** `notification.id` | `/pelatih/pengumuman/{announcement_id}` |
 | `schedule` | `/siswa/jadwal` | `/pelatih/jadwal` |
 | `attendance` | `/siswa/absensi` | `/pelatih/absensi` (check-in coach/official → `/pelatih/absen-masuk`) |
 | `leave` | `/siswa/izin` | `/pelatih/izin` |

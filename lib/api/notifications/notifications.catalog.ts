@@ -424,6 +424,42 @@ function relatedId(notification: PwaNotification, keys: string[]) {
   return null;
 }
 
+function subjectId(
+  notification: PwaNotification,
+  keys: string[],
+  nestedKeys: string[] = [],
+) {
+  const data = nestedData(notification);
+  const record = notification as Record<string, unknown>;
+  const selfId = String(notification.id);
+
+  const accept = (value: string | null) => {
+    if (!value) return null;
+    return decodeURIComponent(value) === selfId ? null : value;
+  };
+
+  for (const key of keys) {
+    const value = accept(pickId(record[key], data?.[key]));
+    if (value) return value;
+  }
+
+  for (const key of nestedKeys) {
+    const nested = asRecord(data?.[key]) ?? asRecord(record[key]);
+    const value = accept(pickId(nested?.id));
+    if (value) return value;
+  }
+
+  return accept(pickId(data?.id));
+}
+
+function announcementSubjectId(notification: PwaNotification) {
+  return subjectId(
+    notification,
+    ["announcement_id", "notifiable_id", "related_id", "resource_id"],
+    ["announcement", "notifiable", "resource"],
+  );
+}
+
 function coerceRoleHref(path: string, prefix: RolePathPrefix) {
   if (prefix !== "/pelatih") return path;
   if (path.startsWith("/pelatih/cidera/")) return "/pelatih/cidera";
@@ -482,8 +518,10 @@ function hrefFromKind(notification: PwaNotification, prefix: RolePathPrefix) {
       return `${prefix}/jadwal`;
     case "report":
       return prefix === "/pelatih" ? `${prefix}/kelas` : `${prefix}/raport`;
-    case "announcement":
-      return `${prefix}/pengumuman/${id || notification.id}`;
+    case "announcement": {
+      const announcementId = announcementSubjectId(notification);
+      return announcementId ? `${prefix}/pengumuman/${announcementId}` : `${prefix}/dashboard`;
+    }
     case "injury":
       if (prefix === "/pelatih") return id ? `${prefix}/cidera/${id}` : `${prefix}/cidera`;
       return id ? `${prefix}/cidera/${id}` : `${prefix}/cidera`;
@@ -507,6 +545,11 @@ export function getNotificationHref(
   notification: PwaNotification,
   prefix: RolePathPrefix = "/siswa",
 ) {
+  if (getNotificationKind(notification) === "announcement") {
+    const announcementId = announcementSubjectId(notification);
+    if (announcementId) return `${prefix}/pengumuman/${announcementId}`;
+  }
+
   const raw = normalizeNotificationHref(getRawNotificationLink(notification));
   if (raw) return remapRoleHref(raw, prefix);
   return hrefFromKind(notification, prefix);
