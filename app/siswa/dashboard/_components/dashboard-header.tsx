@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import Image from "next/image";
+import styles from "./dashboard-header.module.css";
 
 interface DashboardHeaderProps {
   ssbName: string;
@@ -24,9 +25,11 @@ export function DashboardHeader({
 }: DashboardHeaderProps) {
   return (
     <div className="relative bg-[#0D47A1] pt-10 px-5 pb-20 text-white overflow-hidden rounded-b-[28px] shadow-sm">
-      {/* Dekorasi background halus */}
-      <div className="absolute -top-12 -right-12 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-      <div className="absolute -left-8 top-1/2 w-40 h-40 bg-white/5 rounded-full blur-xl pointer-events-none" />
+      <div className={styles.backgroundMotion} aria-hidden="true">
+        <span className={`${styles.ambientOrb} ${styles.ambientOrbOne}`} />
+        <span className={`${styles.ambientOrb} ${styles.ambientOrbTwo}`} />
+        <span className={styles.ambientSheen} />
+      </div>
 
       {/* Top Header Row */}
       <div className="flex items-center justify-between z-10 relative mb-6 gap-2">
@@ -64,7 +67,7 @@ export function DashboardHeader({
             <button
               type="button"
               onClick={onOpenPremium}
-              className="mt-0.5 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center shadow-sm transition-all whitespace-nowrap"
+              className="mt-0.5 cursor-pointer touch-manipulation bg-orange-500 active:scale-95 text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center shadow-sm transition-transform whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D47A1]"
             >
               <span>Utama &gt;</span>
             </button>
@@ -73,7 +76,7 @@ export function DashboardHeader({
           <button
             type="button"
             onClick={onOpenProfile}
-            className="relative w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-white shadow-md overflow-hidden bg-sky-200 flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform"
+            className="relative w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-white shadow-md overflow-hidden bg-sky-200 flex items-center justify-center flex-shrink-0 cursor-pointer touch-manipulation active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D47A1]"
             title="Buka Akun Profil"
             aria-label="Buka Akun Profil"
           >

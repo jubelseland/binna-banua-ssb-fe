@@ -22,7 +22,7 @@ const SEED_PENDING: PaymentBill[] = [
     id: "turnamen-gub",
     title: "Registrasi Piala Gubernur U-17",
     due_date: "2026-08-15",
-    amount: 150000,
+    amount: 1500900,
     kind: "event",
     is_urgent: false,
   },

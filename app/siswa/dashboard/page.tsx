@@ -14,6 +14,8 @@ import {
   isAnnouncementVisibleForActor,
   stripHtml,
 } from "@/lib/api/home/home.catalog";
+import { sumPendingAmount } from "@/lib/api/payments/payments.catalog";
+import { useStudentPayments } from "@/lib/api/payments/use-payments";
 import {
   useStudentAttendanceSummary,
   useStudentSessions,
@@ -42,6 +44,7 @@ export default function StudentDashboardPage() {
   }, [dashboardNow]);
   const { data: ssbProfile } = useSsbProfile();
   const { data: attendanceSummaryResponse } = useStudentAttendanceSummary(dashboardPeriod);
+  const { data: paymentsResponse } = useStudentPayments();
   const {
     data: announcementsResponse,
     isLoading: isAnnouncementsLoading,
@@ -60,6 +63,15 @@ export default function StudentDashboardPage() {
     () => getStudentAttendanceSummaryView(attendanceSummaryResponse),
     [attendanceSummaryResponse],
   );
+  const paymentSummary = useMemo(() => {
+    if (!paymentsResponse) return { total: null, activeBills: null };
+
+    const pendingBills = paymentsResponse.pending ?? [];
+    return {
+      total: sumPendingAmount(pendingBills),
+      activeBills: pendingBills.length,
+    };
+  }, [paymentsResponse]);
 
   const dashboardSessions = useMemo(() => {
     const sessions = unwrapStudentSessions(studentSessionsResponse);
@@ -112,6 +124,8 @@ export default function StudentDashboardPage() {
 
       <DashboardSummary
         attendancePercentage={attendanceSummary.percentageLabel}
+        paymentTotal={paymentSummary.total}
+        activeBills={paymentSummary.activeBills}
         onOpenAttendance={() => navigate("/siswa/absensi")}
         onOpenPayments={() => navigate("/siswa/pembayaran")}
       />
