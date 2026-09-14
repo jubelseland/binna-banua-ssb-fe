@@ -1,8 +1,7 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- preview uses private, dynamic signed URLs. */
-
 import { useState } from "react";
+import Image from "next/image";
 import {
   AlertCircle,
   Download,
@@ -174,9 +173,12 @@ function DocumentPreview({
         aria-label={previewLabel}
       >
         {isImage ? (
-          <img
+          <Image
             src={detail.filePath || ""}
             alt={detail.originalName || detail.label}
+            width={1200}
+            height={900}
+            unoptimized
             className="h-auto min-h-full w-full rounded-xl object-contain"
           />
         ) : (

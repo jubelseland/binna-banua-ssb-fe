@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, ImageOff, RefreshCw } from "lucide-react";
+import Image from "next/image";
 import { AnnouncementRichText } from "@/components/features/announcements/announcement-rich-text";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useHomeBannerDetail, useSsbProfile } from "@/lib/api/home/use-home";
@@ -76,7 +77,16 @@ export function HomeBannerDetailView({ bannerId }: HomeBannerDetailViewProps) {
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
         <div className="flex min-w-0 items-center gap-2.5">
-          <img src={ssbLogo} alt={ssbName} className="h-8 w-8 rounded-full bg-white object-cover ring-1 ring-slate-200" />
+          <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full bg-white ring-1 ring-slate-200">
+            <Image
+              fill
+              unoptimized
+              src={ssbLogo}
+              alt={ssbName}
+              sizes="32px"
+              className="object-cover"
+            />
+          </div>
           <p className="truncate text-xs font-extrabold text-[#092c4d]">{ssbName}</p>
         </div>
         <span className="h-9 w-9" aria-hidden="true" />
@@ -98,9 +108,12 @@ export function HomeBannerDetailView({ bannerId }: HomeBannerDetailViewProps) {
         <figure className="mt-7">
           <div className="relative flex aspect-[1.65/1] items-center justify-center overflow-hidden rounded-[24px] bg-[#0d47a1] p-2 ring-1 ring-slate-200">
             {banner.image_path ? (
-              <img
+              <Image
+                fill
+                unoptimized
                 src={banner.image_path}
                 alt={`${ssbName} — banner beranda`}
+                sizes="(max-width: 640px) 100vw, 512px"
                 className="h-full w-full object-contain"
               />
             ) : (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import Image from "next/image";
 import { ArrowLeft, BadgeCheck, Loader2, Pencil, ShieldCheck } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import type { StudentAccountView } from "../_utils/student-account-view";
@@ -61,12 +62,13 @@ export function AccountHeader({
             }}
           />
           <div className="size-24 rounded-full bg-gradient-to-tr from-sky-100 to-white p-1 shadow-[0_8px_25px_rgba(0,0,0,0.15)] sm:size-28">
-            <div className="size-full overflow-hidden rounded-full bg-slate-100">
-              {/* The source can be a local blob preview or an API URL, so it bypasses Next's image loader. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+            <div className="relative size-full overflow-hidden rounded-full bg-slate-100">
+              <Image
+                fill
+                unoptimized
                 src={account.avatarSrc}
                 alt={`Foto profil ${account.fullName}`}
+                sizes="112px"
                 className="size-full select-none object-cover"
                 onError={(event) => {
                   if (!event.currentTarget.src.endsWith("/agim.png")) {
