@@ -68,6 +68,7 @@ const announcementTargetDescriptorSchema = z
     type: z.string().nullable().optional(),
     target_type: z.string().nullable().optional(),
     target: z.string().nullable().optional(),
+    target_id: z.union([z.string(), z.number()]).nullable().optional(),
     role: z.string().nullable().optional(),
     target_role: z.string().nullable().optional(),
     value: z.union([z.string(), z.number()]).nullable().optional(),

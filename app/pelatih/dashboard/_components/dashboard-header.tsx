@@ -4,7 +4,7 @@ import { Bell, BookOpen } from "lucide-react";
 import Image from "next/image";
 import { useTranslation } from "@/store/i18n-store";
 import { resolveAvatarUrl } from "@/lib/auth/config";
-import type { DashboardProfile } from "./types";
+import type { DashboardProfile } from "../_utils/types";
 
 type DashboardHeaderProps = {
   isStaff: boolean;
@@ -40,16 +40,19 @@ export function DashboardHeader({
     ? "Bidang Operasional"
     : coachTeamBadges.length > 0
     ? "Tim & Kelas Binaan"
+    : coachAgeGroups && coachAgeGroups !== "-"
+    ? "Kelompok Usia"
     : t("coach_dash_spec");
 
   const badges = isStaff
-    ? ["Manajemen", "Operasional"]
+    ? [profile?.position || profile?.role || "Staf Operasional"].filter(Boolean)
     : coachTeamBadges.length > 0
     ? coachTeamBadges
     : [
-        profile?.license || profile?.lisensi || t("coach_dash_tactical"),
-        profile?.specialization || profile?.spesialisasi || t("coach_dash_physical"),
-      ];
+        profile?.license || profile?.lisensi,
+        profile?.specialization || profile?.spesialisasi,
+        coachAgeGroups !== "-" ? coachAgeGroups : null,
+      ].filter(Boolean) as string[];
 
   return (
     <div className="relative bg-[#1546a0] rounded-b-[36px] px-6 pt-9 pb-11 overflow-hidden shadow-lg border-b border-blue-900/40">

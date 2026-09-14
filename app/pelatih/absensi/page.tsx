@@ -6,6 +6,7 @@ import { Search, CalendarDays, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useSectionBack } from "@/lib/nav/use-section-back";
 import { usePwaUserStore } from "@/store/pwa-user-store";
+import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
 import {
   useCoachProfile,
   useCoachSessionAttendance,
@@ -41,6 +42,8 @@ import {
   saveAttendanceToStorage,
   resolveSquadInfo,
   checkSessionClosed,
+  isSessionMatchingSquad,
+  isUuid,
 } from "@/lib/api/coach/coach-attendance.utils";
 import { AttendanceHeader } from "./_components/attendance-header";
 import { AttendanceSummaryStats } from "./_components/attendance-summary-stats";
@@ -79,22 +82,8 @@ function AttendanceContent() {
   });
   const requestedSessionDetail = isStaff ? empRequestedDetail : coachRequestedDetail;
 
-  const { data: coachProfile } = useCoachProfile();
-  const { data: apiSquads = [], isLoading: isSquadsLoading } = useCoachSquads();
-  const { data: coachSessions = [], isLoading: isCoachSessionsLoading } = useCoachSessions();
-  const { data: employeeSessions = [], isLoading: isEmployeeSessionsLoading } = useEmployeeSessions(undefined, { enabled: isStaff });
-  const activeSessions = isStaff ? employeeSessions : coachSessions;
-  const isSessionsLoading = isStaff ? isEmployeeSessionsLoading : isCoachSessionsLoading;
-
-  useEffect(() => {
-    if (requestedSessionDetail) {
-      const rawDate = extractSessionDate(requestedSessionDetail);
-      if (rawDate && rawDate.length === 10) setSelectedDate(rawDate);
-      const sqId = requestedSessionDetail.squad_id || requestedSessionDetail.squad?.id;
-      if (sqId) setSelectedSquadId(String(sqId));
-    }
-  }, [requestedSessionDetail]);
-
+  const { data: coachProfile } = useCoachProfile({ enabled: !isStaff });
+  const { data: apiSquads = [], isLoading: isSquadsLoading } = useCoachSquads({ enabled: !isStaff });
   const { data: rawSessionFilters } = useEmployeeSessionFilters(undefined, { enabled: isStaff });
   const { data: employeeSquads = [], isLoading: isEmployeeSquadsLoading } = useEmployeeSquads(undefined, { enabled: isStaff });
 
@@ -138,20 +127,8 @@ function AttendanceContent() {
       }
     });
 
-    if (Array.isArray(activeSessions)) {
-      activeSessions.forEach((s: any) => {
-        const ageClassName =
-          s?.age_class?.name || s?.age_class?.title || s?.age_class?.code || s?.age_class_name || s?.squad?.age_class?.name || s?.squad?.age_class_name || s?.age_group;
-        if (ageClassName) {
-          const formatted = formatKelompokUsia(String(ageClassName));
-          if (s?.age_class_id) map.set(String(s.age_class_id), formatted);
-          if (s?.squad?.age_class_id) map.set(String(s.squad.age_class_id), formatted);
-        }
-      });
-    }
-
     return map;
-  }, [rawSessionFilters, employeeSquads, coachProfile, user, apiSquads, activeSessions]);
+  }, [rawSessionFilters, employeeSquads, coachProfile, user, apiSquads]);
 
   const allSquadSources = useMemo(() => {
     const coachAny = coachProfile as any;
@@ -240,33 +217,11 @@ function AttendanceContent() {
         });
       });
 
-      if (Array.isArray(activeSessions)) {
-        activeSessions.forEach((s: any) => {
-          const sq = s.squad || s.team || s.class;
-          const id = String(s.squad_id || sq?.id || s.id);
-          if (id && !map.has(id)) {
-            const resolved = resolveSquadInfo(s, allSquadSources, coachProfile, ageClassMap);
-            map.set(id, {
-              id,
-              ku: resolved.ku,
-              teamName: resolved.teamName,
-              shortName: resolved.shortName,
-              name: resolved.name,
-              ageCategory: resolved.ku !== "-" ? `Kelompok Usia ${resolved.ku}` : "-",
-              schedule: s.time || (s.start_time && s.end_time ? `${s.start_time} - ${s.end_time}` : "-"),
-              field: s.location || s.field || "-",
-              headCoach: s.coach?.full_name || s.coach?.name || s.coach || "-",
-              students: Array.isArray(s.students) ? s.students : [],
-            });
-          }
-        });
-      }
-
       return Array.from(map.values());
     }
 
     return [];
-  }, [isStaff, rawSessionFilters, allSquadSources, apiSquads, ageClassMap, activeSessions, coachProfile]);
+  }, [isStaff, employeeSquads, rawSessionFilters, allSquadSources, apiSquads, ageClassMap]);
 
   useEffect(() => {
     if (!selectedSquadId && availableSquads.length > 0) {
@@ -278,23 +233,106 @@ function AttendanceContent() {
           return;
         }
       }
-      setSelectedSquadId(availableSquads[0].id);
+      if (!isStaff) {
+        setSelectedSquadId(availableSquads[0].id);
+      }
     }
-  }, [availableSquads, selectedSquadId, searchParams]);
+  }, [availableSquads, selectedSquadId, searchParams, isStaff]);
 
-  const matchingSession = useMemo(() => {
+  const sessionQueryParams = useMemo(() => {
+    const params: Record<string, any> = {};
+
+    let resolvedAgeClassId: string | number | undefined = undefined;
+    let resolvedSquadId: string | number | undefined = undefined;
+
+    if (selectedSquadId && selectedSquadId !== "ALL") {
+      const found = availableSquads.find((s) => String(s.id) === String(selectedSquadId));
+      if (found) {
+        if (isUuid(found.id) || (!isNaN(Number(found.id)) && Number(found.id) > 0)) {
+          resolvedSquadId = found.id;
+        }
+        const aId = found.ageClassId || found.age_class_id;
+        if (aId && (isUuid(String(aId)) || (!isNaN(Number(aId)) && Number(aId) > 0))) {
+          resolvedAgeClassId = aId;
+        }
+      } else if (isUuid(selectedSquadId) || (!isNaN(Number(selectedSquadId)) && Number(selectedSquadId) > 0)) {
+        resolvedSquadId = selectedSquadId;
+      }
+    }
+
+    if (resolvedAgeClassId) {
+      params.age_class_id = resolvedAgeClassId;
+    }
+    if (resolvedSquadId) {
+      params.squad_id = resolvedSquadId;
+    }
+
+    return Object.keys(params).length > 0 ? params : undefined;
+  }, [selectedSquadId, availableSquads]);
+
+  const { data: apiSchedulesData, isLoading: isCoachSchedulesLoading } = useCoachSchedules(sessionQueryParams, { enabled: !isStaff });
+  const { data: coachSessionsData } = useCoachSessions(undefined, { enabled: !isStaff });
+  const { data: employeeSessionsData, isLoading: isEmployeeSessionsLoading } = useEmployeeSessions(sessionQueryParams, { enabled: isStaff });
+
+  const activeSessions = useMemo(() => {
+    const sources = isStaff
+      ? [employeeSessionsData, apiSchedulesData, rawSessionFilters]
+      : [coachSessionsData, apiSchedulesData, rawSessionFilters];
+
+    for (const src of sources) {
+      if (!src) continue;
+      if (Array.isArray(src) && src.length > 0) return src;
+      const obj = src as any;
+      if (Array.isArray(obj.sessions) && obj.sessions.length > 0) return obj.sessions;
+      if (Array.isArray(obj.schedules) && obj.schedules.length > 0) return obj.schedules;
+      if (Array.isArray(obj.data) && obj.data.length > 0) return obj.data;
+      if (Array.isArray(obj.items) && obj.items.length > 0) return obj.items;
+      if (obj.data && typeof obj.data === "object") {
+        if (Array.isArray(obj.data.sessions) && obj.data.sessions.length > 0) return obj.data.sessions;
+        if (Array.isArray(obj.data.schedules) && obj.data.schedules.length > 0) return obj.data.schedules;
+        if (Array.isArray(obj.data.data) && obj.data.data.length > 0) return obj.data.data;
+        if (Array.isArray(obj.data.items) && obj.data.items.length > 0) return obj.data.items;
+      }
+    }
+
+    for (const src of sources) {
+      if (!src) continue;
+      if (Array.isArray(src)) return src;
+      const obj = src as any;
+      if (Array.isArray(obj.sessions)) return obj.sessions;
+      if (Array.isArray(obj.schedules)) return obj.schedules;
+      if (Array.isArray(obj.data)) return obj.data;
+      if (Array.isArray(obj.items)) return obj.items;
+    }
+    return [];
+  }, [isStaff, apiSchedulesData, coachSessionsData, employeeSessionsData, rawSessionFilters]);
+
+  const isSessionsLoading = isStaff ? isEmployeeSessionsLoading : isCoachSchedulesLoading;
+
+  useEffect(() => {
+    if (requestedSessionDetail) {
+      const rawDate = extractSessionDate(requestedSessionDetail);
+      if (rawDate && rawDate.length === 10) setSelectedDate(rawDate);
+      const sqId = requestedSessionDetail.squad_id || requestedSessionDetail.squad?.id;
+      if (sqId) setSelectedSquadId(String(sqId));
+    }
+  }, [requestedSessionDetail]);
+
+  const matchingSession = useMemo<any>(() => {
+    if (isStaff && !selectedSquadId && !requestedSessionId) {
+      return null;
+    }
+
+    const selSquad = availableSquads.find((sq) => String(sq.id) === String(selectedSquadId)) || null;
+
     if (Array.isArray(activeSessions) && activeSessions.length > 0) {
       const onDate = activeSessions.filter((s: any) => extractSessionDate(s) === selectedDate);
       if (onDate.length > 0) {
-        if (selectedSquadId) {
-          const bySquad = onDate.find((s: any) => {
-            const sqId = String(s.squad_id || s.squad?.id || s.squadId || s.id || "");
-            const ageId = String(s.age_class_id || s.ageClassId || s.squad?.age_class_id || "");
-            return sqId === selectedSquadId || (ageId && ageId === selectedSquadId);
-          });
-          if (bySquad) return bySquad;
+        if (selectedSquadId || selSquad?.id) {
+          const bySquad = onDate.find((s: any) => isSessionMatchingSquad(s, selSquad, selectedSquadId));
+          return bySquad || null;
         }
-        return onDate[0];
+        return isStaff ? null : onDate[0];
       }
     }
 
@@ -304,7 +342,7 @@ function AttendanceContent() {
     }
 
     return null;
-  }, [activeSessions, requestedSessionId, requestedSessionDetail, selectedDate, selectedSquadId]);
+  }, [activeSessions, requestedSessionId, requestedSessionDetail, selectedDate, selectedSquadId, availableSquads, isStaff]);
 
   const sessionId = matchingSession?.id ? String(matchingSession.id) : (requestedSessionId ? String(requestedSessionId) : null);
   const { data: coachSessionAttendance, isLoading: isCoachAttendanceLoading } = useCoachSessionAttendance(sessionId, {
@@ -331,7 +369,7 @@ function AttendanceContent() {
     requestedSessionDetail?.squad_id ||
     requestedSessionDetail?.squad?.id ||
     selectedSquadId ||
-    availableSquads[0]?.id ||
+    (!isStaff ? availableSquads[0]?.id : null) ||
     null;
 
   const { data: squadDetailData, isLoading: isSquadDetailLoading } = useCoachSquadDetail(!isStaff ? squadIdForStudents : null);
@@ -359,6 +397,21 @@ function AttendanceContent() {
   }, [selectedDate, todayIso, sessionId, sessionDetail, sessionAttendance, matchingSession, requestedSessionDetail]);
 
   const currentSquad = useMemo<SquadItem>(() => {
+    if (isStaff && !selectedSquadId && !requestedSessionId) {
+      return {
+        id: "",
+        ku: "-",
+        teamName: "Pilih Kelas / Tim",
+        shortName: "Pilih Kelas / Tim",
+        name: "Pilih Kelas / Tim",
+        ageCategory: "Belum Memilih Tim",
+        schedule: "-",
+        field: "-",
+        headCoach: "-",
+        students: [],
+      };
+    }
+
     const activeObj =
       squadDetailData ||
       matchingSession?.squad ||
@@ -375,7 +428,7 @@ function AttendanceContent() {
       activeObj?.id ||
       matchingSession?.squad_id ||
       sessionDetail?.squad_id ||
-      availableSquads[0]?.id;
+      (!isStaff ? availableSquads[0]?.id : undefined);
 
     const targetAgeClassId =
       activeObj?.age_class_id ||
@@ -387,9 +440,9 @@ function AttendanceContent() {
     const base =
       availableSquads.find((s) => String(s.id) === String(targetSquadId)) ||
       (targetAgeClassId ? availableSquads.find((s) => String(s.age_class_id) === String(targetAgeClassId) || String(s.ageClassId) === String(targetAgeClassId)) : null) ||
-      availableSquads[0];
+      (!isStaff ? availableSquads[0] : null);
 
-    const id = targetSquadId || base?.id || "squad-active";
+    const id = targetSquadId || base?.id || "";
     const ku = (resolved.ku && resolved.ku !== "-") ? resolved.ku : ((base?.ku && base.ku !== "-") ? base.ku : "-");
     const shortName = resolved.shortName && resolved.shortName !== "-" ? resolved.shortName : (base?.shortName || resolved.name || base?.name || "-");
     const name = resolved.name && resolved.name !== "-" ? resolved.name : (base?.name || "-");
@@ -420,14 +473,14 @@ function AttendanceContent() {
       headCoach: activeObj?.coach || base?.headCoach || "-",
       students: Array.from(studentMap.values()),
     };
-  }, [availableSquads, selectedSquadId, squadDetailData, squadStudentsData, sessionAttendance, sessionDetail, matchingSession, requestedSessionDetail, allSquadSources, coachProfile, ageClassMap]);
+  }, [isStaff, selectedSquadId, requestedSessionId, availableSquads, squadDetailData, squadStudentsData, sessionAttendance, sessionDetail, matchingSession, requestedSessionDetail, allSquadSources, coachProfile, ageClassMap]);
 
   const [kuFilter, setKuFilter] = useState<string>("ALL");
 
   useEffect(() => {
     if (isClassModalOpen) {
       if (currentSquad.ku && currentSquad.ku !== "-") {
-        setKuFilter(currentSquad.ku);
+      setKuFilter(currentSquad.ku);
       } else {
         setKuFilter("ALL");
       }
@@ -512,8 +565,8 @@ function AttendanceContent() {
       try {
         if (isStaff) {
           await updateEmployeeSessionAttendance.mutateAsync({
-            sessionId,
-            studentId,
+          sessionId,
+          studentId,
             status: toApiAttendanceStatus(next),
           });
         } else {
@@ -623,46 +676,89 @@ function AttendanceContent() {
     });
   }, [availableSquads, kuFilter, modalSearch]);
 
-  const scheduledDates = useMemo(() => {
-    const dates: Date[] = [];
-    const seen = new Set<string>();
+  const { activeScheduledDates, endedScheduledDates, scheduledDates } = useMemo(() => {
+    const active: Date[] = [];
+    const ended: Date[] = [];
+    const all: Date[] = [];
+    const seenActive = new Set<string>();
+    const seenEnded = new Set<string>();
+    const seenAll = new Set<string>();
+
+    const selSquad = availableSquads.find((sq) => String(sq.id) === String(selectedSquadId)) || null;
+
+    const processSession = (s: any) => {
+      const dStr = extractSessionDate(s);
+      if (!dStr) return;
+
+      const parts = dStr.split("-").map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) return;
+
+      const dateObj = new Date(parts[0], parts[1] - 1, parts[2]);
+
+      if (!seenAll.has(dStr)) {
+        seenAll.add(dStr);
+        all.push(dateObj);
+      }
+
+      const rawStatus = String(s?.status?.name || s?.status?.value || s?.status || s?.session_status || "").toLowerCase().trim();
+      const isCompletedOrClosed =
+        rawStatus === "completed" ||
+        rawStatus === "selesai" ||
+        rawStatus === "cancelled" ||
+        rawStatus === "dibatalkan" ||
+        Boolean(s?.attendance_closed_at) ||
+        Boolean(s?.is_completed) ||
+        Boolean(s?.is_closed);
+
+      const isPastDate = dStr < todayIso;
+
+      if (isCompletedOrClosed || isPastDate) {
+        if (!seenEnded.has(dStr)) {
+          seenEnded.add(dStr);
+          ended.push(dateObj);
+        }
+      } else {
+        if (!seenActive.has(dStr)) {
+          seenActive.add(dStr);
+          active.push(dateObj);
+        }
+      }
+    };
 
     if (Array.isArray(activeSessions)) {
       activeSessions.forEach((s: any) => {
-        const dStr = extractSessionDate(s);
-        if (dStr && !seen.has(dStr)) {
-          seen.add(dStr);
-          const parts = dStr.split("-").map(Number);
-          if (parts.length === 3 && !parts.some(isNaN)) {
-            dates.push(new Date(parts[0], parts[1] - 1, parts[2]));
+        if (selectedSquadId || selSquad?.id) {
+          if (!isSessionMatchingSquad(s, selSquad, selectedSquadId)) {
+            return;
           }
+        } else if (isStaff) {
+          return;
         }
+
+        processSession(s);
       });
     }
 
     if (requestedSessionDetail) {
-      const dStr = extractSessionDate(requestedSessionDetail);
-      if (dStr && !seen.has(dStr)) {
-        seen.add(dStr);
-        const parts = dStr.split("-").map(Number);
-        if (parts.length === 3 && !parts.some(isNaN)) {
-          dates.push(new Date(parts[0], parts[1] - 1, parts[2]));
-        }
-      }
+      processSession(requestedSessionDetail);
     }
 
-    return dates;
-  }, [coachSessions, requestedSessionDetail]);
+    return {
+      activeScheduledDates: active,
+      endedScheduledDates: ended,
+      scheduledDates: all,
+    };
+  }, [activeSessions, selectedSquadId, availableSquads, isStaff, requestedSessionDetail, todayIso]);
 
   const todayFormatted = useMemo(() => {
     if (!selectedDate) return "-";
     const parts = selectedDate.split("-").map(Number);
     if (parts.length !== 3 || parts.some(isNaN)) return "-";
     return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        });
   }, [selectedDate]);
 
   return (
@@ -679,10 +775,12 @@ function AttendanceContent() {
         currentSquad={currentSquad}
         sessionId={sessionId}
         scheduledDates={scheduledDates}
+        activeScheduledDates={activeScheduledDates}
+        endedScheduledDates={endedScheduledDates}
         onOpenSquadModal={() => {
           setKuFilter(currentSquad.ku && currentSquad.ku !== "-" ? currentSquad.ku : "ALL");
-          setIsClassModalOpen(true);
-        }}
+                  setIsClassModalOpen(true);
+                }}
       />
 
       {/* 2. SUMMARY STATS */}
@@ -712,11 +810,29 @@ function AttendanceContent() {
                     <div className="h-3.5 bg-slate-100 rounded w-1/3" />
                     <div className="h-2.5 bg-slate-100 rounded w-1/4" />
                   </div>
-                </div>
+                    </div>
                 <div className="h-10 bg-slate-100 rounded-xl" />
-              </div>
+                  </div>
             ))}
-          </div>
+                </div>
+        ) : isStaff && !selectedSquadId && !requestedSessionId ? (
+          <div className="py-12 text-center bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm">
+            <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3 border border-blue-100">
+              <Users className="w-7 h-7" />
+              </div>
+            <h3 className="text-sm font-bold text-slate-800">Pilih Kelas / Tim Terlebih Dahulu</h3>
+            <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto leading-relaxed">
+              Silakan pilih kelompok usia atau tim di atas untuk menampilkan daftar siswa dan mengelola absensi.
+            </p>
+                <button
+              type="button"
+              onClick={() => setIsClassModalOpen(true)}
+              className="mt-4 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer inline-flex items-center space-x-1.5"
+            >
+              <Users className="w-4 h-4" />
+              <span>Pilih Kelas / Tim</span>
+                </button>
+              </div>
         ) : !sessionId ? (
           <div className="py-12 text-center bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm">
             <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">

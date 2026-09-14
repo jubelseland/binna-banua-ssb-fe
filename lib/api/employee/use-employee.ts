@@ -203,10 +203,15 @@ export function useEmployeeLeaveDetail(
     queryKey: ["employee", "leaves", "detail", id],
     queryFn: async () => {
       if (!id) return null;
-      const response = await employeeService.getEmployeeLeaveDetail(id);
-      return response?.data ?? response;
+      try {
+        const response = await employeeService.getEmployeeLeaveDetail(id);
+        return response?.data ?? response;
+      } catch {
+        return null;
+      }
     },
     enabled: Boolean(id) && (options?.enabled ?? true),
+    retry: false,
     staleTime: 1000 * 60 * 2,
   });
 }
@@ -242,10 +247,15 @@ export function useEmployeeSessionFilters(
   return useQuery({
     queryKey: ["employee", "sessions", "filters", params],
     queryFn: async () => {
-      const response = await employeeService.getFilteredSessions(params);
-      return response?.data ?? response;
+      try {
+        const response = await employeeService.getFilteredSessions(params);
+        return response?.data ?? response;
+      } catch (error) {
+        return null;
+      }
     },
     enabled: options?.enabled ?? true,
+    retry: false,
     staleTime: 1000 * 60 * 2,
   });
 }
@@ -336,20 +346,24 @@ export function useEmployeeSquads(params?: Record<string, any>, options?: { enab
       }
     },
     enabled: options?.enabled ?? true,
+    retry: false,
     staleTime: 1000 * 60 * 2,
   });
 }
+
+import { isValidSquadId } from "@/lib/api/coach/use-coach";
 
 /**
  * Hook query untuk mengambil detail satu skuad employee
  * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/squads/:id
  */
 export function useEmployeeSquadDetail(squadId?: string | number | null, options?: { enabled?: boolean }) {
-  const id = squadId ? String(squadId).trim() : "";
+  const isValid = isValidSquadId(squadId);
+  const id = isValid ? String(squadId).trim() : "";
   return useQuery({
     queryKey: ["employee", "squads", id, "detail"],
     queryFn: async () => {
-      if (!id) return null;
+      if (!isValid || !id) return null;
       try {
         const response = await employeeService.getSquadDetail(id);
         return response?.data ?? response;
@@ -357,7 +371,8 @@ export function useEmployeeSquadDetail(squadId?: string | number | null, options
         return null;
       }
     },
-    enabled: Boolean(id) && (options?.enabled ?? true),
+    enabled: isValid && (options?.enabled ?? true),
+    retry: false,
     staleTime: 1000 * 60 * 2,
   });
 }
@@ -367,11 +382,12 @@ export function useEmployeeSquadDetail(squadId?: string | number | null, options
  * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/squads/:id/students
  */
 export function useEmployeeSquadStudents(squadId?: string | number | null, options?: { enabled?: boolean }) {
-  const id = squadId ? String(squadId).trim() : "";
+  const isValid = isValidSquadId(squadId);
+  const id = isValid ? String(squadId).trim() : "";
   return useQuery({
     queryKey: ["employee", "squads", id, "students"],
     queryFn: async () => {
-      if (!id) return [];
+      if (!isValid || !id) return [];
       try {
         const response = await employeeService.getSquadStudents(id);
         let data = response?.data ?? response;
@@ -390,7 +406,8 @@ export function useEmployeeSquadStudents(squadId?: string | number | null, optio
         return [];
       }
     },
-    enabled: Boolean(id) && (options?.enabled ?? true),
+    enabled: isValid && (options?.enabled ?? true),
+    retry: false,
     staleTime: 1000 * 60 * 2,
   });
 }

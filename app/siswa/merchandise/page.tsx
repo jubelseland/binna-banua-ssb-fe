@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Heart, ReceiptText, ShoppingCart, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useTranslation } from "@/store/i18n-store";
 import { useDebounce } from "@/lib/hooks/use-debounce";
+import { useSwipeTabs } from "@/lib/hooks/use-swipe-tabs";
 import { useSectionBack } from "@/lib/nav/use-section-back";
 import type { MerchProduct } from "@/lib/data/merchandise";
 import type { MarketplaceProduct } from "@/lib/api/marketplace/marketplace.schemas";
@@ -53,7 +55,6 @@ export default function MerchandisePage() {
   const { data: categories = [] } = useMarketplaceCategories();
   const { data: products = [], isLoading } = useMarketplaceProducts({
     q: debouncedQ,
-    categoryId: cat === "all" ? undefined : cat,
   });
   const { data: orders = [] } = useMarketplaceOrders();
   const { data: favorites = [] } = useMarketplaceFavorites();
@@ -68,16 +69,41 @@ export default function MerchandisePage() {
     () => toCategoryPills(categories, lang, lang === "en" ? "All" : "Semua"),
     [categories, lang],
   );
+  const categoryValues = useMemo(() => pills.map((pill) => pill.id), [pills]);
+  const activeCategory = categoryValues.includes(cat) ? cat : "all";
+  const panelCount = Math.max(categoryValues.length, 1);
+  const panelWidth = 100 / panelCount;
+  const panelRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [panelHeights, setPanelHeights] = useState<Record<string, number>>({});
+  const reduceMotion = useReducedMotion();
+  const {
+    swipeOffsetX,
+    isSwiping,
+    ...swipeCategoryHandlers
+  } = useSwipeTabs({
+    value: activeCategory,
+    values: categoryValues,
+    onValueChange: setCat,
+  });
   const bounds = useMemo(() => catalogPriceBounds(products), [products]);
   const activeRange = priceRange && !isFullPriceRange(priceRange, bounds) ? priceRange : null;
-  const visibleProducts = useMemo(
-    () => (activeRange ? products.filter((product) => productMatchesPriceRange(product, activeRange)) : products),
-    [activeRange, products],
+  const cardsByCategory = useMemo(
+    () => Object.fromEntries(
+      categoryValues.map((categoryId) => {
+        const categoryProducts = categoryId === "all"
+          ? products
+          : products.filter((product) => (
+            product.marketplace_category_id || product.category?.id
+          ) === categoryId);
+        const filteredProducts = activeRange
+          ? categoryProducts.filter((product) => productMatchesPriceRange(product, activeRange))
+          : categoryProducts;
+        return [categoryId, filteredProducts.map((product) => toCardProduct(product, lang))];
+      }),
+    ) as Record<string, MerchProduct[]>,
+    [activeRange, categoryValues, lang, products],
   );
-  const cards = useMemo(
-    () => visibleProducts.map((product) => toCardProduct(product, lang)),
-    [lang, visibleProducts],
-  );
+  const cards = cardsByCategory[activeCategory] ?? [];
   const draft = draftRange ?? bounds;
   const pricePresets = useMemo(() => {
     if (bounds.max <= bounds.min) {
@@ -127,6 +153,115 @@ export default function MerchandisePage() {
     setPriceRange(null);
     setDraftRange(bounds);
   };
+
+  useEffect(() => {
+    const panels = categoryValues
+      .map((categoryId) => ({ categoryId, element: panelRefs.current[categoryId] }))
+      .filter(
+        (panel): panel is { categoryId: string; element: HTMLDivElement } => panel.element !== null,
+      );
+
+    if (panels.length === 0) return;
+
+    const updatePanelHeights = () => {
+      setPanelHeights((current) => {
+        let changed = false;
+        const next = { ...current };
+
+        for (const panel of panels) {
+          const nextHeight = panel.element.offsetHeight;
+          if (next[panel.categoryId] !== nextHeight) {
+            next[panel.categoryId] = nextHeight;
+            changed = true;
+          }
+        }
+
+        return changed ? next : current;
+      });
+    };
+
+    updatePanelHeights();
+    if (typeof ResizeObserver === "undefined") return;
+
+    const observer = new ResizeObserver(updatePanelHeights);
+    panels.forEach((panel) => observer.observe(panel.element));
+    return () => observer.disconnect();
+  }, [categoryValues]);
+
+  const renderCategoryPanel = (categoryId: string) => {
+    const categoryCards = cardsByCategory[categoryId] ?? [];
+
+    if (isLoading) {
+      return <ProductGridSkeleton />;
+    }
+
+    if (categoryCards.length === 0) {
+      return (
+        <div className="mx-1 rounded-[24px] border border-slate-100 bg-white p-8 text-center">
+          <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-slate-100">
+            <Sparkles className="h-7 w-7 text-slate-400" />
+          </div>
+          <p className="text-sm font-semibold text-slate-700">
+            {activeRange ? t("student_merch_no_price_match") : t("student_merch_no_product")}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            {t("student_merch_no_product_desc")}
+          </p>
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="mt-4 rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            {t("student_merch_reset_filter")}
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <>
+        <ProductGrid
+          products={categoryCards}
+          isFav={(id) => favoriteIds.has(id) || Boolean(products.find((item) => item.id === id)?.is_favorite)}
+          onToggleFav={toggleFav}
+          onAdd={handleAdd}
+          onOpen={(id) => router.push(`/siswa/merchandise/${id}`)}
+        />
+        <div className="mx-1 mt-2 flex items-center justify-between rounded-[24px] border border-slate-100 bg-white p-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-[#4f46e5]">
+              {t("student_merch_exclusive_collection")}
+            </p>
+            <p className="mt-1 text-sm font-bold text-slate-900">
+              {t("student_merch_world_cup")}
+            </p>
+            <p className="text-xs text-slate-500">
+              {t("student_merch_world_cup_desc")}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-slate-400">
+              {t("student_merch_start_from")}
+            </p>
+            <p className="text-sm font-black text-slate-900">
+              {formatPrice(categoryCards[0]?.price ?? 0, lang)}
+            </p>
+          </div>
+        </div>
+      </>
+    );
+  };
+
+  const activeCategoryIndex = Math.max(categoryValues.indexOf(activeCategory), 0);
+  const adjacentCategory = isSwiping
+    ? swipeOffsetX < 0
+      ? categoryValues[activeCategoryIndex + 1]
+      : categoryValues[activeCategoryIndex - 1]
+    : undefined;
+  const activePanelHeight = panelHeights[activeCategory] ?? 0;
+  const swipePanelHeight = isSwiping && adjacentCategory
+    ? Math.max(activePanelHeight, panelHeights[adjacentCategory] ?? 0)
+    : activePanelHeight;
 
   return (
     <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-8">
@@ -231,59 +366,37 @@ export default function MerchandisePage() {
         </div>
       </div>
 
-      <div className="px-3 max-w-lg mx-auto w-full">
-        {isLoading ? (
-          <ProductGridSkeleton />
-        ) : cards.length === 0 ? (
-          <div className="bg-white rounded-[24px] p-8 text-center border border-slate-100 mx-1">
-            <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-3">
-              <Sparkles className="w-7 h-7 text-slate-400" />
-            </div>
-            <p className="text-sm font-semibold text-slate-700">
-              {activeRange ? t("student_merch_no_price_match") : t("student_merch_no_product")}
-            </p>
-            <p className="text-xs text-slate-500 mt-1">
-              {t("student_merch_no_product_desc")}
-            </p>
-            <button
-              onClick={resetFilters}
-              className="mt-4 px-5 py-2.5 rounded-full bg-slate-900 text-white text-sm font-semibold"
+      <div
+        {...swipeCategoryHandlers}
+        className="mx-auto w-full max-w-lg overflow-hidden touch-pan-y"
+        style={swipePanelHeight > 0 ? { height: swipePanelHeight } : undefined}
+      >
+        <div
+          className="flex items-start"
+          style={{
+            width: `${panelCount * 100}%`,
+            transform: `translate3d(calc(-${activeCategoryIndex * panelWidth}% + ${swipeOffsetX}px), 0, 0)`,
+            transition: reduceMotion || isSwiping
+              ? "none"
+              : "transform 260ms cubic-bezier(0.2, 0, 0, 1)",
+            willChange: isSwiping ? "transform" : "auto",
+          }}
+        >
+          {categoryValues.map((categoryId) => (
+            <div
+              key={categoryId}
+              ref={(element) => {
+                panelRefs.current[categoryId] = element;
+              }}
+              style={{ width: `${panelWidth}%` }}
+              className="flex shrink-0 flex-col px-3"
+              aria-hidden={activeCategory !== categoryId}
+              inert={activeCategory !== categoryId}
             >
-              {t("student_merch_reset_filter")}
-            </button>
-          </div>
-        ) : (
-          <>
-            <ProductGrid
-              products={cards}
-              isFav={(id) => favoriteIds.has(id) || Boolean(products.find((item) => item.id === id)?.is_favorite)}
-              onToggleFav={toggleFav}
-              onAdd={handleAdd}
-              onOpen={(id) => router.push(`/siswa/merchandise/${id}`)}
-            />
-            <div className="bg-white rounded-[24px] p-4 border border-slate-100 flex items-center justify-between mx-1 mt-2">
-              <div>
-                <p className="text-xs font-bold tracking-widest text-[#4f46e5] uppercase">
-                  {t("student_merch_exclusive_collection")}
-                </p>
-                <p className="text-sm font-bold text-slate-900 mt-1">
-                  {t("student_merch_world_cup")}
-                </p>
-                <p className="text-xs text-slate-500">
-                  {t("student_merch_world_cup_desc")}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-xs text-slate-400">
-                  {t("student_merch_start_from")}
-                </p>
-                <p className="text-sm font-black text-slate-900">
-                  {formatPrice(cards[0]?.price ?? 0, lang)}
-                </p>
-              </div>
+              {renderCategoryPanel(categoryId)}
             </div>
-          </>
-        )}
+          ))}
+        </div>
       </div>
 
       <MobileDock />

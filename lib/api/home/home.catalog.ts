@@ -72,7 +72,12 @@ function targetParts(target: AnnouncementTarget) {
 
   const explicitType = normalize(target.type || target.target_type);
   const explicitValue = normalize(
-    target.role || target.target_role || target.target_value || target.value || target.name,
+    target.role ||
+      target.target_role ||
+      target.target_value ||
+      target.target_id ||
+      target.value ||
+      target.name,
   );
   const targetField = normalize(target.target);
   const knownTargetTypes = [
@@ -126,7 +131,10 @@ function matchesActor(value: string, actor: string) {
 export function isAnnouncementVisibleForActor(
   announcement: Announcement,
   actor?: string | null,
+  now = Date.now(),
 ) {
+  if (!isAnnouncementWithinPublishWindow(announcement, now)) return false;
+
   const descriptors = targetDescriptors(announcement);
   if (descriptors.length === 0 || !actor) return true;
 
@@ -152,6 +160,46 @@ export function isAnnouncementVisibleForActor(
     // are not part of the current PWA session yet. Do not hide API data early.
     return true;
   });
+}
+
+function timestamp(value: string | null | undefined) {
+  if (!value) return null;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+export function isAnnouncementWithinPublishWindow(
+  announcement: Announcement,
+  now = Date.now(),
+) {
+  const publishedAt = timestamp(announcement.published_at);
+  const expiresAt = timestamp(announcement.expires_at);
+
+  if (publishedAt !== null && publishedAt > now) return false;
+  if (expiresAt !== null && expiresAt <= now) return false;
+  return true;
+}
+
+export function sortAnnouncementsByPublishedAt(announcements: Announcement[]) {
+  return announcements
+    .slice()
+    .sort((left, right) => {
+      const leftTime = timestamp(left.published_at) ?? 0;
+      const rightTime = timestamp(right.published_at) ?? 0;
+      return rightTime - leftTime;
+    });
+}
+
+export function getVisibleAnnouncements(
+  announcements: Announcement[],
+  actor?: string | null,
+  now = Date.now(),
+) {
+  return sortAnnouncementsByPublishedAt(
+    announcements.filter((announcement) =>
+      isAnnouncementVisibleForActor(announcement, actor, now),
+    ),
+  );
 }
 
 export function getAnnouncementAudienceLabel(

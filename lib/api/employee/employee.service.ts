@@ -2,6 +2,15 @@
 import { fetchApi } from "@/lib/api/core/api";
 import { tokenStore } from "@/lib/auth/token";
 import { getApiBaseUrl } from "@/lib/auth/config";
+import { usePwaUserStore } from "@/store/pwa-user-store";
+
+function getEffectiveActor(): string {
+  if (typeof window === "undefined") return "employee";
+  const user = usePwaUserStore.getState().user;
+  if (user?.active_actor) return user.active_actor;
+  const role = String(user?.role || "").toLowerCase();
+  return role === "pelatih" || role === "teacher" || role === "coach" ? "coach" : "employee";
+}
 
 export interface CreateSessionPayload {
   title?: string;
@@ -154,8 +163,11 @@ export const employeeService = {
     let query = "";
     if (params && Object.keys(params).length > 0) {
       const search = new URLSearchParams();
-      if (params.age_class_id) search.append("age_class_id", String(params.age_class_id));
-      if (params.squad_id) search.append("squad_id", String(params.squad_id));
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") {
+          search.append(k, String(v));
+        }
+      });
       const qs = search.toString();
       if (qs) query = `?${qs}`;
     }
@@ -167,24 +179,37 @@ export const employeeService = {
         requireAuth: true,
       });
     } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
       try {
-        return await fetchApi<any>(`/pwa/employee/sessions${query}`, {
+        return await fetchApi<any>(`/api/v1/pwa/employee/sessions/filters${query}`, {
           method: "GET",
           headers: { "X-Active-Actor": "employee" },
           requireAuth: true,
         });
       } catch {
         try {
-          return await fetchApi<any>(`/api/v1/employee/sessions${query}`, {
+          return await fetchApi<any>(`/pwa/employee/sessions${query}`, {
             method: "GET",
             headers: { "X-Active-Actor": "employee" },
             requireAuth: true,
           });
         } catch {
-          throw err;
+          try {
+            return await fetchApi<any>(`/api/v1/employee/sessions${query}`, {
+              method: "GET",
+              headers: { "X-Active-Actor": "employee" },
+              requireAuth: true,
+            });
+          } catch {
+            try {
+              return await fetchApi<any>(`/api/v1/pwa/coach/sessions${query}`, {
+                method: "GET",
+                headers: { "X-Active-Actor": "coach" },
+                requireAuth: true,
+              });
+            } catch {
+              return [];
+            }
+          }
         }
       }
     }
@@ -215,42 +240,11 @@ export const employeeService = {
       if (qs) query = `?${qs}`;
     }
 
-    try {
-      return await fetchApi<any>(`/api/v1/pwa/employee/sessions/filters${query}`, {
-        method: "GET",
-        headers: { "X-Active-Actor": "employee" },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
-      try {
-        return await fetchApi<any>(`/pwa/employee/sessions/filters${query}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "employee" },
-          requireAuth: true,
-        });
-      } catch {
-        try {
-          return await fetchApi<any>(`/api/v1/pwa/employee/sessions/filter${query}`, {
-            method: "GET",
-            headers: { "X-Active-Actor": "employee" },
-            requireAuth: true,
-          });
-        } catch {
-          try {
-            return await fetchApi<any>(`/api/v1/employee/sessions/filters${query}`, {
-              method: "GET",
-              headers: { "X-Active-Actor": "employee" },
-              requireAuth: true,
-            });
-          } catch {
-            throw err;
-          }
-        }
-      }
-    }
+    return await fetchApi<any>(`/api/v1/pwa/employee/sessions/filters${query}`, {
+      method: "GET",
+      headers: { "X-Active-Actor": "employee" },
+      requireAuth: true,
+    });
   },
 
   /**
@@ -271,105 +265,73 @@ export const employeeService = {
     }
 
     try {
-      return await fetchApi<any>(`/api/v1/pwa/employee/squads${query}`, {
+      const coachSquads = await fetchApi<any>(`/api/v1/pwa/coach/squads${query}`, {
+        method: "GET",
+        headers: { "X-Active-Actor": "coach" },
+        requireAuth: true,
+      });
+      if (coachSquads && (Array.isArray(coachSquads) ? coachSquads.length > 0 : Boolean(coachSquads.data))) {
+        return coachSquads;
+      }
+    } catch {
+      // Fallback ke filters
+    }
+
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/sessions/filters${query}`, {
         method: "GET",
         headers: { "X-Active-Actor": "employee" },
         requireAuth: true,
       });
-    } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
-      try {
-        return await fetchApi<any>(`/pwa/employee/squads${query}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "employee" },
-          requireAuth: true,
-        });
-      } catch {
-        return await fetchApi<any>(`/api/v1/employee/squads${query}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "employee" },
-          requireAuth: true,
-        });
-      }
+    } catch {
+      return [];
     }
   },
 
   /**
-   * Mengambil detail satu skuad untuk pegawai
-   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/squads/:id
+   * Mengambil detail satu skuad untuk pegawai/pelatih
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/coach/squads/:id
    */
   getSquadDetail: async (squadId: string | number) => {
     try {
-      return await fetchApi<any>(`/api/v1/pwa/employee/squads/${squadId}`, {
+      return await fetchApi<any>(`/api/v1/pwa/coach/squads/${squadId}`, {
         method: "GET",
-        headers: { "X-Active-Actor": "employee" },
+        headers: { "X-Active-Actor": "coach" },
         requireAuth: true,
       });
-    } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
+    } catch {
       try {
-        return await fetchApi<any>(`/pwa/employee/squads/${squadId}`, {
+        return await fetchApi<any>(`/api/v1/pwa/employee/squads/${squadId}`, {
           method: "GET",
           headers: { "X-Active-Actor": "employee" },
           requireAuth: true,
         });
       } catch {
-        return await fetchApi<any>(`/api/v1/employee/squads/${squadId}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "employee" },
-          requireAuth: true,
-        });
+        return null;
       }
     }
   },
 
   /**
-   * Mengambil daftar siswa dalam skuad untuk pegawai
-   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/squads/:id/students
+   * Mengambil daftar siswa dalam skuad untuk pegawai/pelatih
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/coach/squads/:id/students
    */
   getSquadStudents: async (squadId: string | number) => {
     try {
-      return await fetchApi<any>(`/api/v1/pwa/employee/squads/${squadId}/students`, {
+      return await fetchApi<any>(`/api/v1/pwa/coach/squads/${squadId}/students`, {
         method: "GET",
-        headers: { "X-Active-Actor": "employee" },
+        headers: { "X-Active-Actor": "coach" },
         requireAuth: true,
       });
-    } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
+    } catch {
       try {
-        return await fetchApi<any>(`/pwa/employee/squads/${squadId}/students`, {
+        return await fetchApi<any>(`/api/v1/pwa/employee/squads/${squadId}/students`, {
           method: "GET",
           headers: { "X-Active-Actor": "employee" },
           requireAuth: true,
         });
       } catch {
-        try {
-          return await fetchApi<any>(`/api/v1/employee/squads/${squadId}/students`, {
-            method: "GET",
-            headers: { "X-Active-Actor": "employee" },
-            requireAuth: true,
-          });
-        } catch {
-          try {
-            return await fetchApi<any>(`/api/v1/pwa/students?squad_id=${squadId}`, {
-              method: "GET",
-              headers: { "X-Active-Actor": "employee" },
-              requireAuth: true,
-            });
-          } catch {
-            return await fetchApi<any>(`/api/v1/pwa/employee/squads/${squadId}`, {
-              method: "GET",
-              headers: { "X-Active-Actor": "employee" },
-              requireAuth: true,
-            });
-          }
-        }
+        return [];
       }
     }
   },
@@ -778,27 +740,20 @@ export const employeeService = {
    */
   getAttendance: async (sessionId: string | number) => {
     try {
-      return await fetchApi<any>(`/api/v1/employee/sessions/${sessionId}/attendance`, {
+      return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}/attendance`, {
         method: "GET",
         headers: { "X-Active-Actor": "employee" },
         requireAuth: true,
       });
     } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
       try {
-        return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}/attendance`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "employee" },
-          requireAuth: true,
-        });
-      } catch {
         return await fetchApi<any>(`/pwa/employee/sessions/${sessionId}/attendance`, {
           method: "GET",
           headers: { "X-Active-Actor": "employee" },
           requireAuth: true,
         });
+      } catch {
+        return null;
       }
     }
   },
@@ -911,8 +866,8 @@ export const employeeService = {
 
   // ==================== 03 - LEAVES (CUTI) ====================
   /**
-   * Mengambil riwayat pengajuan cuti pegawai / staf
-   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/leaves
+   * Mengambil riwayat pengajuan cuti pegawai / staf / pelatih
+   * GET {{baseUrl}}/api/v1/pwa/employee/leaves
    */
   getEmployeeLeaves: async (params?: Record<string, any>) => {
     let query = "";
@@ -927,120 +882,51 @@ export const employeeService = {
       if (qs) query = `?${qs}`;
     }
 
-    try {
-      return await fetchApi<any>(`/api/pwa/employee/leaves${query}`, {
-        method: "GET",
-        requireAuth: true,
-        sameOrigin: true,
-      });
-    } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
-      throw err;
-    }
+    return await fetchApi<any>(`/api/v1/pwa/employee/leaves${query}`, {
+      method: "GET",
+      requireAuth: true,
+    });
   },
 
   /**
-   * Mengambil detail pengajuan cuti pegawai / staf berdasarkan ID
-   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/leaves/{{employeeLeaveId}}
+   * Mengambil detail pengajuan cuti pegawai / pelatih berdasarkan ID
+   * GET {{baseUrl}}/api/v1/pwa/employee/leaves/{{employeeLeaveId}}
    */
   getEmployeeLeaveDetail: async (id: string | number) => {
     try {
       return await fetchApi<any>(`/api/v1/pwa/employee/leaves/${id}`, {
         method: "GET",
-        headers: { "X-Active-Actor": "employee" },
         requireAuth: true,
       });
-    } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
-      try {
-        return await fetchApi<any>(`/pwa/employee/leaves/${id}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "employee" },
-          requireAuth: true,
-        });
-      } catch {
-        try {
-          return await fetchApi<any>(`/api/v1/employee/leaves/${id}`, {
-            method: "GET",
-            headers: { "X-Active-Actor": "employee" },
-            requireAuth: true,
-          });
-        } catch {
-          throw err;
-        }
-      }
+    } catch {
+      return null;
     }
   },
 
   /**
    * Membatalkan / menghapus pengajuan cuti pegawai (jika status masih pending)
-   * DELETE {{baseUrl}}{{apiBasePath}}/pwa/employee/leaves/{{employeeLeaveId}}
+   * DELETE {{baseUrl}}/api/v1/pwa/employee/leaves/{{employeeLeaveId}}
    */
   cancelEmployeeLeave: async (id: string | number) => {
-    try {
-      return await fetchApi<any>(`/api/v1/pwa/employee/leaves/${id}`, {
-        method: "DELETE",
-        headers: { "X-Active-Actor": "employee" },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
-      try {
-        return await fetchApi<any>(`/pwa/employee/leaves/${id}`, {
-          method: "DELETE",
-          headers: { "X-Active-Actor": "employee" },
-          requireAuth: true,
-        });
-      } catch {
-        try {
-          return await fetchApi<any>(`/api/v1/employee/leaves/${id}`, {
-            method: "DELETE",
-            headers: { "X-Active-Actor": "employee" },
-            requireAuth: true,
-          });
-        } catch {
-          throw err;
-        }
-      }
-    }
+    return await fetchApi<any>(`/api/v1/pwa/employee/leaves/${id}`, {
+      method: "DELETE",
+      requireAuth: true,
+    });
   },
 
   /**
-   * Mengajukan cuti / izin pegawai / staf
-   * POST {{baseUrl}}{{apiBasePath}}/pwa/employee/leaves
+   * Mengajukan cuti / izin pegawai / staf / pelatih
+   * POST {{baseUrl}}/api/v1/pwa/employee/leaves
    */
   createEmployeeLeave: async (payload: EmployeeLeavePayload | FormData | Record<string, any>) => {
     const isFormData = typeof FormData !== "undefined" && payload instanceof FormData;
     const body = isFormData ? payload : JSON.stringify(payload);
 
-    try {
-      return await fetchApi<any>(`/api/v1/pwa/employee/leaves`, {
-        method: "POST",
-        body,
-        headers: { "X-Active-Actor": "employee" },
-        requireAuth: true,
-      });
-    } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
-      try {
-        return await fetchApi<any>(`/pwa/employee/leaves`, {
-          method: "POST",
-          body,
-          headers: { "X-Active-Actor": "employee" },
-          requireAuth: true,
-        });
-      } catch {
-        throw err;
-      }
-    }
+    return await fetchApi<any>(`/api/v1/pwa/employee/leaves`, {
+      method: "POST",
+      body,
+      requireAuth: true,
+    });
   },
 
   // ==================== 03 - STUDENT LEAVES (IZIN SISWA) ====================
@@ -1062,10 +948,7 @@ export const employeeService = {
         headers: { "X-Active-Actor": "employee" },
         requireAuth: true,
       });
-    } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
-      }
+    } catch {
       try {
         return await fetchApi<any>(`/pwa/employee/student-leaves${query}`, {
           method: "GET",
@@ -1073,11 +956,7 @@ export const employeeService = {
           requireAuth: true,
         });
       } catch {
-        return await fetchApi<any>(`/api/v1/pwa/coach/student-leaves${query}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
+        return [];
       }
     }
   },
@@ -1093,24 +972,21 @@ export const employeeService = {
       if (err?.status && err.status !== 404 && err.status !== 405) {
         throw err;
       }
-      try {
-        return await fetchApi<any>(`/pwa/employee/student-leaves/${id}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "employee" },
-          requireAuth: true,
-        });
-      } catch {
-        return await fetchApi<any>(`/api/v1/pwa/coach/student-leaves/${id}`, {
-          method: "GET",
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      }
+      return await fetchApi<any>(`/pwa/employee/student-leaves/${id}`, {
+        method: "GET",
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
     }
   },
 
   approveStudentLeave: async (id: string | number, notes?: string) => {
-    const body = notes ? JSON.stringify({ notes, reason: notes }) : undefined;
+    const text = notes || "Disetujui oleh Pelatih";
+    const body = JSON.stringify({
+      review_notes: text,
+      notes: text,
+      reason: text,
+    });
     try {
       return await fetchApi<any>(`/api/v1/pwa/employee/student-leaves/${id}/approve`, {
         method: "POST",
@@ -1122,27 +998,23 @@ export const employeeService = {
       if (err?.status && err.status !== 404 && err.status !== 405) {
         throw err;
       }
-      try {
-        return await fetchApi<any>(`/pwa/employee/student-leaves/${id}/approve`, {
-          method: "POST",
-          body,
-          headers: { "X-Active-Actor": "employee" },
-          requireAuth: true,
-        });
-      } catch {
-        return await fetchApi<any>(`/api/v1/pwa/coach/student-leaves/${id}/approve`, {
-          method: "POST",
-          body,
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      }
+      return await fetchApi<any>(`/pwa/employee/student-leaves/${id}/approve`, {
+        method: "POST",
+        body,
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
     }
   },
 
   rejectStudentLeave: async (id: string | number, reason?: string) => {
-    const text = reason || "Ditolak oleh Admin";
-    const body = JSON.stringify({ reason: text, notes: text, rejection_reason: text });
+    const text = reason || "Ditolak oleh Pelatih";
+    const body = JSON.stringify({
+      review_notes: text,
+      reason: text,
+      notes: text,
+      rejection_reason: text,
+    });
     try {
       return await fetchApi<any>(`/api/v1/pwa/employee/student-leaves/${id}/reject`, {
         method: "POST",
@@ -1154,21 +1026,12 @@ export const employeeService = {
       if (err?.status && err.status !== 404 && err.status !== 405) {
         throw err;
       }
-      try {
-        return await fetchApi<any>(`/pwa/employee/student-leaves/${id}/reject`, {
-          method: "POST",
-          body,
-          headers: { "X-Active-Actor": "employee" },
-          requireAuth: true,
-        });
-      } catch {
-        return await fetchApi<any>(`/api/v1/pwa/coach/student-leaves/${id}/reject`, {
-          method: "POST",
-          body,
-          headers: { "X-Active-Actor": "coach" },
-          requireAuth: true,
-        });
-      }
+      return await fetchApi<any>(`/pwa/employee/student-leaves/${id}/reject`, {
+        method: "POST",
+        body,
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
     }
   },
 

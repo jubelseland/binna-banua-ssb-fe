@@ -29,6 +29,11 @@ import {
   useRejectInjury,
 } from "@/lib/api/injuries/use-injuries";
 import { Button } from "@/components/ui/button";
+import {
+  isInjuryUnseen,
+  markInjuriesAsSeen,
+  markSingleInjuryAsSeen,
+} from "@/lib/utils/coach-notification-tracker";
 
 type CoachInjuryTab = "semua" | "pending" | "reviewed" | "rejected";
 
@@ -38,6 +43,7 @@ function CoachInjuryCard({ report }: { report: InjuryReport }) {
   const approveInjury = useApproveInjury();
   const rejectInjury = useRejectInjury();
   const category = getInjuryCategory(report.category_id);
+  const isUnseen = isInjuryUnseen(report);
 
   const handleApprove = async () => {
     try {
@@ -63,7 +69,7 @@ function CoachInjuryCard({ report }: { report: InjuryReport }) {
 
   return (
     <div className="bg-white border border-slate-200 rounded-3xl p-4 shadow-sm overflow-hidden relative">
-      {report.status === "pending" && (
+      {isUnseen && (
         <div className="absolute top-0 right-0 bg-red-500 text-white text-[10px] font-bold px-3 py-1 rounded-bl-xl shadow-sm flex items-center">
           <span className="w-1.5 h-1.5 bg-white rounded-full animate-pulse mr-1.5" />
           BARU
@@ -117,7 +123,10 @@ function CoachInjuryCard({ report }: { report: InjuryReport }) {
         <Button
           type="button"
           variant="outline"
-          onClick={() => router.push(`/pelatih/cidera/${report.id}`)}
+          onClick={() => {
+            markSingleInjuryAsSeen(report);
+            router.push(`/pelatih/cidera/${report.id}`);
+          }}
           className="w-full rounded-xl h-10 text-xs font-bold border-slate-200 text-slate-600 hover:bg-slate-50"
         >
           <Eye className="size-4" />
@@ -165,6 +174,12 @@ export default function CoachInjuryPage() {
   const { t } = useTranslation();
   const { data: reports = [], isLoading, refetch, isRefetching } = useCoachInjuries();
   const [activeTab, setActiveTab] = useState<CoachInjuryTab>("semua");
+
+  React.useEffect(() => {
+    if (reports.length > 0) {
+      markInjuriesAsSeen(reports);
+    }
+  }, [reports]);
 
   const pendingCount = reports.filter((item) => item.status === "pending").length;
   const approvedCount = reports.filter((item) => item.status === "reviewed").length;

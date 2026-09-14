@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import { MateriDetailView } from "@/components/features/materi/materi-detail-view";
 import type { TrainingMaterial } from "@/lib/api/materials/materials.schemas";
-import type { DashboardRecord } from "./types";
+import type { DashboardRecord } from "../_utils/types";
 
 type MaterialSessionDetailProps = {
   session: DashboardRecord;

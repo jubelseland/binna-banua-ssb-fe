@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { fetchApi } from "@/lib/api/core/api";
 import { type StudentProfileResponse } from "./students.schemas";
 
@@ -42,11 +43,14 @@ export const studentsService = {
       });
     } catch (err: any) {
       try {
-        return await fetchApi<StudentProfileResponse>("/api/v1/pwa/student/me", {
-          method: "PUT",
-          body: JSON.stringify(data),
-          requireAuth: true,
-        });
+        return await fetchApi<StudentProfileResponse>(
+          "/api/v1/pwa/student/me",
+          {
+            method: "PUT",
+            body: JSON.stringify(data),
+            requireAuth: true,
+          },
+        );
       } catch {
         throw err;
       }
@@ -145,14 +149,17 @@ export const studentsService = {
       phone?: string;
       email?: string;
       relation?: string;
-    }
+    },
   ) => {
     try {
-      return await fetchApi<any>(`/api/v1/pwa/student/guardians/${guardianId}`, {
-        method: "PATCH",
-        body: JSON.stringify(data),
-        requireAuth: true,
-      });
+      return await fetchApi<any>(
+        `/api/v1/pwa/student/guardians/${guardianId}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(data),
+          requireAuth: true,
+        },
+      );
     } catch (err: any) {
       try {
         return await fetchApi<any>(`/pwa/student/guardians/${guardianId}`, {
@@ -199,14 +206,17 @@ export const studentsService = {
     let token = "";
     if (typeof qrTokenOrPayload === "string") {
       token = qrTokenOrPayload.trim();
-    } else if (typeof qrTokenOrPayload === "object" && qrTokenOrPayload !== null) {
+    } else if (
+      typeof qrTokenOrPayload === "object" &&
+      qrTokenOrPayload !== null
+    ) {
       token = String(
         qrTokenOrPayload.qr_token ||
-        qrTokenOrPayload.session_id ||
-        qrTokenOrPayload.code ||
-        qrTokenOrPayload.token ||
-        qrTokenOrPayload.qr_code ||
-        ""
+          qrTokenOrPayload.session_id ||
+          qrTokenOrPayload.code ||
+          qrTokenOrPayload.token ||
+          qrTokenOrPayload.qr_code ||
+          "",
       ).trim();
     }
 
@@ -259,12 +269,12 @@ export const studentsService = {
       if (queryString) query = `?${queryString}`;
     }
 
-    return await fetchApi<any>(`/api/v1/pwa/student/attendance/summary${query}`, {
-      method: "GET",
-      requireAuth: true,
-    });
+    return await fetchApi<any>(
+      `/api/v1/pwa/student/attendance/summary${query}`,
+      {
+        method: "GET",
+        requireAuth: true,
+      },
+    );
   },
 };
-
-
-

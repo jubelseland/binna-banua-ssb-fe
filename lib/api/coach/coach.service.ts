@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { fetchApi } from "@/lib/api/core/api";
+import { usePwaUserStore } from "@/store/pwa-user-store";
 
 async function fetchCoachApi<T>(path: string, options: any = {}): Promise<T> {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
@@ -17,14 +18,39 @@ async function fetchCoachApi<T>(path: string, options: any = {}): Promise<T> {
   });
 }
 
+function checkIsStaff(): boolean {
+  if (typeof window === "undefined") return false;
+  const user = usePwaUserStore.getState().user;
+  return Boolean(
+    user?.active_actor === "employee" ||
+    (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"))
+  );
+}
+
 export const coachService = {
   /**
    * Mengambil profil lengkap pelatih (/api/v1/pwa/coach/me atau /pwa/coach/me).
    */
   getProfile: async () => {
-    return await fetchCoachApi<any>("/pwa/coach/me", {
-      method: "GET",
-    });
+    const isStaff = checkIsStaff();
+    if (isStaff) {
+      try {
+        return await fetchCoachApi<any>("/pwa/employee/me", {
+          method: "GET",
+          headers: { "X-Active-Actor": "employee" },
+        });
+      } catch {
+        // Ignore fallback error
+      }
+    }
+
+    try {
+      return await fetchCoachApi<any>("/pwa/coach/me", {
+        method: "GET",
+      });
+    } catch {
+      return null;
+    }
   },
 
   /**
@@ -57,12 +83,28 @@ export const coachService = {
     } else {
       body = new FormData();
       body.append("photo", file);
+      body.append("avatar", file);
+      body.append("image", file);
     }
 
-    return await fetchCoachApi<any>("/pwa/coach/me/photo", {
-      method: "POST",
-      body,
-    });
+    try {
+      return await fetchCoachApi<any>("/pwa/coach/me/photo", {
+        method: "POST",
+        body,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchCoachApi<any>("/coach/me/photo", {
+          method: "POST",
+          body,
+        });
+      } catch {
+        throw err;
+      }
+    }
   },
 
   /**
@@ -253,15 +295,38 @@ export const coachService = {
       if (qs) query = `?${qs}`;
     }
 
+    const isStaff = checkIsStaff();
+    if (isStaff) {
+      try {
+        return await fetchCoachApi<any>(`/pwa/employee/student-leaves${query}`, {
+          method: "GET",
+          headers: { "X-Active-Actor": "employee" },
+        });
+      } catch {
+        try {
+          return await fetchCoachApi<any>(`/pwa/employee/leaves${query}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+          });
+        } catch {
+          return [];
+        }
+      }
+    }
+
     try {
-      return await fetchCoachApi<any>(`/pwa/employee/student-leaves${query}`, {
-        method: "GET",
-        headers: { "X-Active-Actor": "employee" },
-      });
-    } catch {
       return await fetchCoachApi<any>(`/pwa/coach/student-leaves${query}`, {
         method: "GET",
       });
+    } catch {
+      try {
+        return await fetchCoachApi<any>(`/pwa/employee/student-leaves${query}`, {
+          method: "GET",
+          headers: { "X-Active-Actor": "employee" },
+        });
+      } catch {
+        return [];
+      }
     }
   },
 
@@ -269,15 +334,38 @@ export const coachService = {
    * Mengambil detail satu pengajuan izin siswa
    */
   getStudentLeaveDetail: async (id: string | number) => {
+    const isStaff = checkIsStaff();
+    if (isStaff) {
+      try {
+        return await fetchCoachApi<any>(`/pwa/employee/student-leaves/${id}`, {
+          method: "GET",
+          headers: { "X-Active-Actor": "employee" },
+        });
+      } catch {
+        try {
+          return await fetchCoachApi<any>(`/pwa/employee/leaves/${id}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+          });
+        } catch {
+          return null;
+        }
+      }
+    }
+
     try {
-      return await fetchCoachApi<any>(`/pwa/employee/student-leaves/${id}`, {
-        method: "GET",
-        headers: { "X-Active-Actor": "employee" },
-      });
-    } catch {
       return await fetchCoachApi<any>(`/pwa/coach/student-leaves/${id}`, {
         method: "GET",
       });
+    } catch {
+      try {
+        return await fetchCoachApi<any>(`/pwa/employee/student-leaves/${id}`, {
+          method: "GET",
+          headers: { "X-Active-Actor": "employee" },
+        });
+      } catch {
+        return null;
+      }
     }
   },
 
@@ -285,18 +373,27 @@ export const coachService = {
    * Menyetujui pengajuan izin siswa
    */
   approveStudentLeave: async (id: string | number, notes?: string) => {
-    const body = notes ? JSON.stringify({ notes, reason: notes }) : JSON.stringify({});
+    const text = notes || "Disetujui oleh Pelatih";
+    const body = JSON.stringify({
+      review_notes: text,
+      notes: text,
+      reason: text,
+    });
+    const isStaff = checkIsStaff();
+    const endpoint = isStaff ? `/pwa/employee/student-leaves/${id}/approve` : `/pwa/coach/student-leaves/${id}/approve`;
+    const actor = isStaff ? "employee" : "coach";
+
     try {
-      return await fetchCoachApi<any>(`/pwa/employee/student-leaves/${id}/approve`, {
+      return await fetchCoachApi<any>(endpoint, {
         method: "POST",
         body,
-        headers: { "X-Active-Actor": "employee" },
+        headers: { "X-Active-Actor": actor },
       });
-    } catch {
-      return await fetchCoachApi<any>(`/pwa/coach/student-leaves/${id}/approve`, {
-        method: "POST",
-        body,
-      });
+    } catch (err: any) {
+      if (err?.status === 409) {
+        return { success: true, message: "Pengajuan izin sudah disetujui / diproses." };
+      }
+      throw err;
     }
   },
 
@@ -306,21 +403,26 @@ export const coachService = {
   rejectStudentLeave: async (id: string | number, reason?: string) => {
     const text = reason || "Ditolak oleh Pelatih";
     const payload = JSON.stringify({
+      review_notes: text,
       reason: text,
       notes: text,
       rejection_reason: text,
     });
+    const isStaff = checkIsStaff();
+    const endpoint = isStaff ? `/pwa/employee/student-leaves/${id}/reject` : `/pwa/coach/student-leaves/${id}/reject`;
+    const actor = isStaff ? "employee" : "coach";
+
     try {
-      return await fetchCoachApi<any>(`/pwa/employee/student-leaves/${id}/reject`, {
+      return await fetchCoachApi<any>(endpoint, {
         method: "POST",
         body: payload,
-        headers: { "X-Active-Actor": "employee" },
+        headers: { "X-Active-Actor": actor },
       });
-    } catch {
-      return await fetchCoachApi<any>(`/pwa/coach/student-leaves/${id}/reject`, {
-        method: "POST",
-        body: payload,
-      });
+    } catch (err: any) {
+      if (err?.status === 409) {
+        return { success: true, message: "Pengajuan izin sudah ditolak / diproses." };
+      }
+      throw err;
     }
   },
 

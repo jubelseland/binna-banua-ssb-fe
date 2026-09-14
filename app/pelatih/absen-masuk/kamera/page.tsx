@@ -7,7 +7,13 @@ import { ArrowLeft, Camera, CheckCircle2, ScanFace, MapPin, Loader2, AlertCircle
 import { useTranslation } from "@/store/i18n-store";
 import { useCoachSessions, useCoachCheckIn, useCoachCheckOut } from "@/lib/api/coach/use-coach";
 import { useEmployeeSessions, useEmployeeCheckIn, useEmployeeCheckOut } from "@/lib/api/employee/use-employee";
-import { formatAttendanceErrorMessage } from "@/lib/api/coach/coach-checkin.utils";
+import {
+  formatAttendanceErrorMessage,
+  getUserScopedKey,
+  loadStorageSet,
+  saveStorageSet,
+  purgeLegacyStorage,
+} from "@/lib/api/coach/coach-checkin.utils";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { useSectionBack } from "@/lib/nav/use-section-back";
 
@@ -22,6 +28,7 @@ function CameraScannerContent() {
 
   const { t } = useTranslation();
   const storedUser = usePwaUserStore((state) => state.user);
+  const userId = storedUser?.id || storedUser?.profiles?.coach?.id || storedUser?.profiles?.employee?.id;
   const isEmployee =
     storedUser?.active_actor === "employee" ||
     (storedUser?.active_actor !== "coach" && (storedUser?.role === "employee" || storedUser?.role === "admin"));
@@ -78,8 +85,9 @@ function CameraScannerContent() {
     return sessions[0] || null;
   }, [urlSessionId, urlDate, sessions]);
 
-  // Inisialisasi Akses Kamera
+  // Inisialisasi Akses Kamera & Purge Legacy Data
   useEffect(() => {
+    purgeLegacyStorage();
     let stream: MediaStream | null = null;
 
     const startCamera = async () => {
@@ -153,13 +161,9 @@ function CameraScannerContent() {
       return;
     }
 
-    const sessionId = targetSession?.id || urlSessionId;
-    if (!isEmployee && !sessionId) {
-      toast.error("Sesi Latihan Tidak Ditemukan", {
-        description: "Silakan pilih sesi jadwal latihan terlebih dahulu untuk melakukan absensi.",
-      });
-      return;
-    }
+    const sessionId = targetSession?.id ? String(targetSession.id) : (urlSessionId || null);
+    const todayIso = new Date().toISOString().split("T")[0];
+    const effectiveDate = urlDate || todayIso;
 
     setIsCapturing(true);
 
@@ -223,8 +227,6 @@ function CameraScannerContent() {
       const defaultLng = targetSession?.longitude || targetSession?.lng || 114.59011;
       const lat = coordinates?.latitude ?? defaultLat;
       const lng = coordinates?.longitude ?? defaultLng;
-      const todayIso = new Date().toISOString().split("T")[0];
-      const effectiveDate = urlDate || todayIso;
 
       // 1. Kirim via FormData
       const formData = new FormData();
@@ -255,7 +257,7 @@ function CameraScannerContent() {
       let response: any = null;
 
       if (isCheckOut) {
-        if (isEmployee) {
+        if (isEmployee || !sessionId) {
           try {
             response = await employeeCheckOutMutation.mutateAsync(formData);
           } catch (formDataError: any) {
@@ -269,7 +271,7 @@ function CameraScannerContent() {
               lng: lng,
               date: effectiveDate,
               attendance_date: effectiveDate,
-              notes: `Check-out Kehadiran Pegawai via PWA (${effectiveDate})`,
+              notes: `Check-out Kehadiran via PWA (${effectiveDate})`,
             };
             if (sessionId) jsonPayload.session_id = String(sessionId);
             if (photoDataUrl) {
@@ -311,13 +313,16 @@ function CameraScannerContent() {
         }
 
         try {
-          const raw = localStorage.getItem(isEmployee ? "ssb_employee_checked_out" : "ssb_coach_checked_out_sessions");
-          const list = raw ? JSON.parse(raw) : [];
-          const recordKey = isEmployee ? effectiveDate : String(sessionId);
-          if (!list.includes(recordKey)) {
-            list.push(recordKey);
-            localStorage.setItem(isEmployee ? "ssb_employee_checked_out" : "ssb_coach_checked_out_sessions", JSON.stringify(list));
-          }
+          const empKey = getUserScopedKey(userId, "employee_checked_out");
+          const coachKey = getUserScopedKey(userId, "coach_checked_out_sessions");
+          const empSet = loadStorageSet(empKey);
+          empSet.add(effectiveDate);
+          saveStorageSet(empKey, empSet);
+
+          const coachSet = loadStorageSet(coachKey);
+          if (sessionId) coachSet.add(String(sessionId));
+          coachSet.add(effectiveDate);
+          saveStorageSet(coachKey, coachSet);
         } catch {}
 
         toast.success("Tutup Absensi Berhasil!", {
@@ -327,10 +332,14 @@ function CameraScannerContent() {
           duration: 3000,
         });
 
-        router.push(isEmployee ? `/pelatih/absen-masuk?checkedOut=${effectiveDate}` : `/pelatih/absen-masuk?sessionId=${sessionId}&checkedOut=${sessionId}`);
+        router.push(
+          isEmployee || !sessionId
+            ? `/pelatih/absen-masuk?date=${effectiveDate}&checkedOut=${effectiveDate}`
+            : `/pelatih/absen-masuk?date=${effectiveDate}&sessionId=${sessionId}&checkedOut=${sessionId}`
+        );
       } else {
         // CHECK-IN
-        if (isEmployee) {
+        if (isEmployee || !sessionId) {
           try {
             response = await employeeCheckInMutation.mutateAsync(formData);
           } catch (formDataError: any) {
@@ -344,7 +353,7 @@ function CameraScannerContent() {
               lng: lng,
               date: effectiveDate,
               attendance_date: effectiveDate,
-              notes: `Absensi Mandiri Pegawai via PWA (${effectiveDate})`,
+              notes: `Absensi Mandiri via PWA (${effectiveDate})`,
             };
             if (sessionId) jsonPayload.session_id = String(sessionId);
             if (photoDataUrl) {
@@ -386,13 +395,16 @@ function CameraScannerContent() {
         }
 
         try {
-          const raw = localStorage.getItem(isEmployee ? "ssb_employee_checked_in" : "ssb_coach_checked_in_sessions");
-          const list = raw ? JSON.parse(raw) : [];
-          const recordKey = isEmployee ? effectiveDate : String(sessionId);
-          if (!list.includes(recordKey)) {
-            list.push(recordKey);
-            localStorage.setItem(isEmployee ? "ssb_employee_checked_in" : "ssb_coach_checked_in_sessions", JSON.stringify(list));
-          }
+          const empKey = getUserScopedKey(userId, "employee_checked_in");
+          const coachKey = getUserScopedKey(userId, "coach_checked_in_sessions");
+          const empSet = loadStorageSet(empKey);
+          empSet.add(effectiveDate);
+          saveStorageSet(empKey, empSet);
+
+          const coachSet = loadStorageSet(coachKey);
+          if (sessionId) coachSet.add(String(sessionId));
+          coachSet.add(effectiveDate);
+          saveStorageSet(coachKey, coachSet);
         } catch {}
 
         toast.success(t("coach_attendance_success_title") || "Absensi Berhasil!", {
@@ -403,9 +415,69 @@ function CameraScannerContent() {
           duration: 3000,
         });
 
-        router.push(isEmployee ? `/pelatih/absen-masuk?checkedIn=${effectiveDate}` : `/pelatih/absen-masuk?sessionId=${sessionId}&checkedIn=${sessionId}`);
+        router.push(
+          isEmployee || !sessionId
+            ? `/pelatih/absen-masuk?date=${effectiveDate}&checkedIn=${effectiveDate}`
+            : `/pelatih/absen-masuk?date=${effectiveDate}&sessionId=${sessionId}&checkedIn=${sessionId}`
+        );
       }
     } catch (error: any) {
+      const status = error?.status || error?.statusCode;
+      const rawMsg = String(error?.message || "").toLowerCase();
+      const isAlreadyChecked =
+        status === 409 ||
+        rawMsg.includes("sudah") ||
+        rawMsg.includes("already") ||
+        rawMsg.includes("conflict") ||
+        rawMsg.includes("tercatat");
+
+      if (isAlreadyChecked) {
+        // Simpan ke user-scoped storage
+        try {
+          if (isCheckOut) {
+            const empKey = getUserScopedKey(userId, "employee_checked_out");
+            const coachKey = getUserScopedKey(userId, "coach_checked_out_sessions");
+            const empSet = loadStorageSet(empKey);
+            empSet.add(effectiveDate);
+            saveStorageSet(empKey, empSet);
+
+            const coachSet = loadStorageSet(coachKey);
+            if (sessionId) coachSet.add(String(sessionId));
+            coachSet.add(effectiveDate);
+            saveStorageSet(coachKey, coachSet);
+          } else {
+            const empKey = getUserScopedKey(userId, "employee_checked_in");
+            const coachKey = getUserScopedKey(userId, "coach_checked_in_sessions");
+            const empSet = loadStorageSet(empKey);
+            empSet.add(effectiveDate);
+            saveStorageSet(empKey, empSet);
+
+            const coachSet = loadStorageSet(coachKey);
+            if (sessionId) coachSet.add(String(sessionId));
+            coachSet.add(effectiveDate);
+            saveStorageSet(coachKey, coachSet);
+          }
+        } catch {}
+
+        toast.success(isCheckOut ? "Tutup Absensi Selesai" : "Absensi Masuk Tercatat", {
+          description: isCheckOut
+            ? "Presensi penutupan sesi telah tercatat di sistem."
+            : "Kehadiran Anda sudah tercatat di sistem.",
+          duration: 3000,
+        });
+
+        router.push(
+          isCheckOut
+            ? (isEmployee || !sessionId
+                ? `/pelatih/absen-masuk?date=${effectiveDate}&checkedOut=${effectiveDate}`
+                : `/pelatih/absen-masuk?date=${effectiveDate}&sessionId=${sessionId}&checkedOut=${sessionId}`)
+            : (isEmployee || !sessionId
+                ? `/pelatih/absen-masuk?date=${effectiveDate}&checkedIn=${effectiveDate}`
+                : `/pelatih/absen-masuk?date=${effectiveDate}&sessionId=${sessionId}&checkedIn=${sessionId}`)
+        );
+        return;
+      }
+
       const msg = formatAttendanceErrorMessage(
         error,
         isCheckOut ? "Gagal melakukan penutupan absensi." : "Gagal memproses absensi."

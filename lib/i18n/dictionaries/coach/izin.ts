@@ -1,6 +1,6 @@
 export const coachIzinDict = {
   id: {
-    coach_leave_management: "Manajemen Izin",
+    coach_leave_management: "Pengajuan Izin",
     coach_leave_desc: "Evaluasi kehadiran dan absen pemain",
     coach_leave_queue: "Antrean",
     coach_leave_approved: "Disetujui",

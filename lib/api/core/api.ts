@@ -97,6 +97,15 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
     errorMessage = response.statusText || errorMessage;
   }
 
+  // Normalisasi pesan error 409 Conflict atau identifier mentah
+  if (statusCode === 409) {
+    if (!errorMessage || errorMessage === "Terjadi kesalahan pada server." || errorMessage.startsWith("employee.") || /^[0-9a-zA-Z_-]+\.[0-9a-zA-Z-]+$/.test(errorMessage)) {
+      errorMessage = "Terdapat permohonan yang bertabrakan dengan jadwal cuti yang sudah ada pada tanggal tersebut.";
+    }
+  } else if (errorMessage.startsWith("employee.") || /^employee\.[0-9a-fA-F-]+$/.test(errorMessage)) {
+    errorMessage = "Terdapat permohonan yang bertabrakan dengan data cuti yang sudah ada.";
+  }
+
   // Handle Unauthorized (Token Expired)
   if (response.status === 401) {
     tokenStore.clear();

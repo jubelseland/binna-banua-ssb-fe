@@ -15,6 +15,8 @@ const MOCK_CATEGORY: MarketplaceCategory = {
   created_at: "2026-09-06T18:27:57.000000Z",
   updated_at: "2026-09-06T18:27:57.000000Z",
   name: { id: "test", en: "test" },
+  code: "test",
+  icon: "fa-solid fa-shirt",
 };
 
 export const MOCK_MARKETPLACE_PRODUCTS: MarketplaceProduct[] = [

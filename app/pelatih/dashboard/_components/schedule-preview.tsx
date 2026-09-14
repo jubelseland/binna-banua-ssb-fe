@@ -14,7 +14,11 @@ import {
 } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
-import type { DashboardSchedule } from "./types";
+import { useEmployeeSessions, useEmployeeSessionFilters, useEmployeeSquads } from "@/lib/api/employee/use-employee";
+import { useCoachSquads, useCoachProfile, formatKelompokUsia } from "@/lib/api/coach/use-coach";
+import { usePwaUserStore } from "@/store/pwa-user-store";
+import { resolveSquadNameFromId } from "@/app/pelatih/jadwal/page";
+import type { DashboardSchedule } from "../_utils/types";
 
 type SchedulePreviewProps = {
   schedules?: DashboardSchedule[];
@@ -70,7 +74,7 @@ function timePart(value: unknown): string {
 function resolveSessionStatus(status: unknown): DayStatus {
   const s = String(status || "").toLowerCase().trim();
   if (s === "cancelled" || s === "canceled" || s === "dibatalkan") return "cancelled";
-  if (s === "opened" || s === "open" || s === "in_progress" || s === "berlangsung") return "opened";
+  if (s === "opened" || s === "open" || s === "in_progress" || s === "ongoing" || s === "dibuka" || s === "berlangsung") return "opened";
   if (s === "completed" || s === "closed" || s === "selesai") return "completed";
   return "material";
 }
@@ -82,11 +86,38 @@ function sessionStatusLabel(status: DayStatus): string {
   return "Terjadwal";
 }
 
+function getSessionIsoDate(s: any): string {
+  if (!s) return "";
+  const raw = s.session_date || s.sessionDate || s.date || s.tanggal || s.training_date || s.start_at || s.scheduled_at;
+  if (!raw) return "";
+  if (typeof raw === "string") {
+    const match = raw.trim().match(/^\d{4}-\d{2}-\d{2}/);
+    if (match) return match[0];
+  }
+  const d = new Date(raw);
+  if (!isNaN(d.getTime())) return formatToIsoDate(d);
+  return "";
+}
+
+function isUuid(val?: string | null): boolean {
+  if (!val || typeof val !== "string") return false;
+  const trimmed = val.trim();
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) return true;
+  if (/^[0-9a-f]{32}$/i.test(trimmed)) return true;
+  return false;
+}
+
 export function SchedulePreview({
+  schedules: propSchedules,
+  isLoading: isPropLoading,
   onOpenSchedule,
   onOpenMaterial,
 }: SchedulePreviewProps) {
   const { t } = useTranslation();
+  const user = usePwaUserStore((state) => state.user);
+  const isStaff =
+    user?.active_actor === "employee" ||
+    (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
 
   const [currentWeekMonday, setCurrentWeekMonday] = useState<Date>(() =>
     getMondayOfWeek(new Date())
@@ -105,19 +136,129 @@ export function SchedulePreview({
     return { start, end };
   }, [currentWeekMonday]);
 
-  // Fetch schedules for the visible week range
-  const { data: rawWeekSchedules = [], isLoading: isWeekLoading } = useCoachSchedules({
+  // Fetch coach & employee schedules for the visible week range
+  const { data: rawCoachWeekSchedules, isLoading: isCoachLoading } = useCoachSchedules({
     date_from: weekRangeIso.start,
     date_to: weekRangeIso.end,
     sort: "session_date",
   });
 
-  const allWeekSchedules = useMemo<DashboardSchedule[]>(() => {
-    if (Array.isArray(rawWeekSchedules)) {
-      return rawWeekSchedules as DashboardSchedule[];
+  const { data: rawEmpWeekSchedules, isLoading: isEmpLoading } = useEmployeeSessions(
+    {
+      date_from: weekRangeIso.start,
+      date_to: weekRangeIso.end,
+      sort: "session_date",
+    },
+    { enabled: isStaff }
+  );
+
+  const { data: rawSessionFilters } = useEmployeeSessionFilters(undefined, { enabled: isStaff });
+  const { data: rawCoachSquads } = useCoachSquads();
+  const { data: rawEmpSquads } = useEmployeeSquads(undefined, { enabled: isStaff });
+  const { data: coachProfile } = useCoachProfile();
+
+  const isWeekLoading = (isStaff ? isEmpLoading : isCoachLoading) || isPropLoading;
+
+  // Age Class Map
+  const ageClassMap = useMemo(() => {
+    const map = new Map<string, string>();
+    const rawAgeClasses =
+      rawSessionFilters?.age_classes ||
+      rawSessionFilters?.data?.age_classes ||
+      rawSessionFilters?.ageClasses ||
+      [];
+
+    if (Array.isArray(rawAgeClasses)) {
+      rawAgeClasses.forEach((ac: any) => {
+        const id = String(ac.id || ac.age_class_id || "").trim();
+        const name = ac.name || ac.title || ac.code || "";
+        if (id && name) {
+          map.set(id, name);
+        }
+      });
     }
-    return [];
-  }, [rawWeekSchedules]);
+    return map;
+  }, [rawSessionFilters]);
+
+  // Available squads pool
+  const availableSquads = useMemo(() => {
+    const pool = [
+      ...(Array.isArray(rawCoachSquads) ? rawCoachSquads : []),
+      ...(Array.isArray(rawCoachSquads?.data) ? rawCoachSquads.data : []),
+      ...(Array.isArray(rawEmpSquads) ? rawEmpSquads : []),
+      ...(Array.isArray(rawEmpSquads?.data) ? rawEmpSquads.data : []),
+      ...(Array.isArray(rawSessionFilters?.squads) ? rawSessionFilters.squads : []),
+      ...(Array.isArray(rawSessionFilters?.data?.squads) ? rawSessionFilters.data.squads : []),
+    ];
+    return pool;
+  }, [rawCoachSquads, rawEmpSquads, rawSessionFilters]);
+
+  // Unpack array sesi dari seluruh kemungkinan format response backend
+  const allWeekSchedules = useMemo<DashboardSchedule[]>(() => {
+    const sources = [
+      rawCoachWeekSchedules,
+      rawEmpWeekSchedules,
+      propSchedules,
+      rawSessionFilters,
+    ];
+
+    let extracted: any[] = [];
+
+    for (const src of sources) {
+      if (!src) continue;
+      if (Array.isArray(src) && src.length > 0) {
+        extracted = src;
+        break;
+      }
+      const obj = src as any;
+      if (Array.isArray(obj.sessions) && obj.sessions.length > 0) {
+        extracted = obj.sessions;
+        break;
+      }
+      if (Array.isArray(obj.schedules) && obj.schedules.length > 0) {
+        extracted = obj.schedules;
+        break;
+      }
+      if (Array.isArray(obj.data) && obj.data.length > 0) {
+        extracted = obj.data;
+        break;
+      }
+      if (Array.isArray(obj.items) && obj.items.length > 0) {
+        extracted = obj.items;
+        break;
+      }
+      if (obj.data && typeof obj.data === "object") {
+        if (Array.isArray(obj.data.sessions) && obj.data.sessions.length > 0) {
+          extracted = obj.data.sessions;
+          break;
+        }
+        if (Array.isArray(obj.data.schedules) && obj.data.schedules.length > 0) {
+          extracted = obj.data.schedules;
+          break;
+        }
+        if (Array.isArray(obj.data.data) && obj.data.data.length > 0) {
+          extracted = obj.data.data;
+          break;
+        }
+        if (Array.isArray(obj.data.items) && obj.data.items.length > 0) {
+          extracted = obj.data.items;
+          break;
+        }
+      }
+    }
+
+    if (extracted.length === 0) {
+      for (const src of sources) {
+        if (!src) continue;
+        if (Array.isArray(src)) {
+          extracted = src;
+          break;
+        }
+      }
+    }
+
+    return extracted as DashboardSchedule[];
+  }, [rawCoachWeekSchedules, rawEmpWeekSchedules, propSchedules, rawSessionFilters]);
 
   // Header week title: e.g. "7 – 13 September 2026"
   const weekRangeTitle = useMemo(() => {
@@ -146,7 +287,7 @@ export function SchedulePreview({
       const dateIso = formatToIsoDate(d);
       const dateNum = d.getDate().toString();
       const matching = allWeekSchedules.filter((s) => {
-        const sDate = s.session_date || (s as any).date;
+        const sDate = getSessionIsoDate(s);
         return sDate === dateIso;
       });
 
@@ -192,14 +333,14 @@ export function SchedulePreview({
   const displayedSchedules = useMemo(() => {
     if (!selectedDay) return allWeekSchedules;
     return allWeekSchedules.filter((s) => {
-      const sDate = s.session_date || (s as any).date;
+      const sDate = getSessionIsoDate(s);
       return sDate === selectedDay;
     });
   }, [allWeekSchedules, selectedDay]);
 
   return (
     <section className="space-y-4">
-      {/* 1. WEEKLY CALENDAR STRIP CARD (MATCHING USER MOCKUP EXACTLY) */}
+      {/* 1. WEEKLY CALENDAR STRIP CARD */}
       <div className="bg-white border border-slate-100 rounded-3xl p-4 sm:p-5 shadow-xs transition-all">
         {/* Navigation Header */}
         <div className="flex items-center justify-between">
@@ -340,7 +481,7 @@ export function SchedulePreview({
         )}
       </div>
 
-      {/* 3. SESSION CARDS (MATCHING STUDENT JADWAL CARD EXACTLY) */}
+      {/* 3. SESSION CARDS */}
       <div className="space-y-3">
         {isWeekLoading ? (
           <div className="bg-white rounded-3xl p-6 border border-slate-100 text-center space-y-2 shadow-xs animate-pulse">
@@ -376,30 +517,69 @@ export function SchedulePreview({
             const status = resolveSessionStatus(schedule.status);
             const statusText = sessionStatusLabel(status);
 
-            const rawDate = schedule.session_date || (schedule as any).date;
-            const dateObj = rawDate ? new Date(rawDate) : new Date();
+            const sDateIso = getSessionIsoDate(schedule);
+            const dateObj = sDateIso ? new Date(sDateIso) : new Date();
             const dayName = !isNaN(dateObj.getTime()) ? DAY_NAMES[dateObj.getDay()] : "Hari";
             const fullDate = !isNaN(dateObj.getTime())
               ? `${dateObj.getDate()} ${MONTH_NAMES[dateObj.getMonth()]} ${dateObj.getFullYear()}`
               : "-";
 
-            const timeStr = `${timePart(schedule.start_time)} – ${timePart(schedule.end_time)} WIB`;
-            const locationStr = schedule.location || (schedule as any).field || "Lapangan SSB";
-            const coachStr =
-              schedule.instructor ||
+            const startT = (schedule as any).start_time || (schedule as any).startTime || (schedule as any).time || "16:00";
+            const endT = (schedule as any).end_time || (schedule as any).endTime || "18:00";
+            const timeStr = `${timePart(startT)} – ${timePart(endT)} WIB`;
+
+            const locationStr =
+              (typeof schedule.location === "string" && schedule.location.trim() ? schedule.location.trim() : null) ||
+              (schedule as any).location?.name ||
+              (schedule as any).venue ||
+              (schedule as any).field ||
+              "Lapangan SSB";
+
+            // Coach Name Resolution
+            const cp = (schedule as any).coach_profile;
+            const cObj = (schedule as any).coach;
+            const rawCoachName =
+              (typeof cp === "object" ? cp?.full_name || cp?.name : null) ||
+              (typeof cObj === "object" ? cObj?.full_name || cObj?.name : null) ||
               (schedule as any).coach_name ||
-              (schedule as any).coach?.name ||
-              "Development Coach";
+              schedule.instructor ||
+              (schedule as any).employee?.full_name ||
+              (schedule as any).employee?.name ||
+              (typeof (schedule as any).coach === "string" && !isUuid((schedule as any).coach) ? (schedule as any).coach : null) ||
+              coachProfile?.full_name ||
+              coachProfile?.name ||
+              user?.name ||
+              "Pelatih SSB";
+
+            const coachStr = !isUuid(rawCoachName) ? rawCoachName : "Pelatih SSB";
+
+            // Materi / Topic
             const materiStr =
               schedule.notes ||
               (schedule as any).materi_title ||
               (schedule as any).material?.title ||
-              "Latihan Passing";
+              (schedule as any).title ||
+              (schedule as any).topic ||
+              "Latihan Sesi Lapangan";
+
+            // Squad / KU Resolution (same as /pelatih/jadwal)
+            const targetSquadId = (schedule as any).squad_id ?? (schedule as any).squadId ?? (schedule as any).squad?.id ?? (schedule as any).batch_id ?? (schedule as any).batch?.id;
+            const resolvedSquadObj = (schedule as any).squad || (schedule as any).batch;
+            const resolvedKuName = resolveSquadNameFromId(
+              targetSquadId,
+              resolvedSquadObj,
+              "",
+              availableSquads,
+              schedule,
+              ageClassMap
+            );
+
             const kuStr =
-              schedule.batch?.name ||
+              resolvedKuName ||
+              (schedule as any).batch?.name ||
               (schedule as any).ku ||
               (schedule as any).age_group ||
-              "U 14";
+              "Skuad SSB";
 
             return (
               <div

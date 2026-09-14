@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { ChevronLeft, ChevronRight, ImageOff, RefreshCw } from "lucide-react";
 import { useHomeBanners } from "@/lib/api/home/use-home";
 import { stripHtml } from "@/lib/api/home/home.catalog";
@@ -104,9 +105,12 @@ export function HomeBannerCarousel({ detailBasePath = "/siswa/banner" }: HomeBan
         aria-label="Buka detail banner"
       >
         {activeBanner.image_path ? (
-          <img
+          <Image
+            fill
+            unoptimized
             src={activeBanner.image_path}
             alt={description || "Banner SSB Binna Banua"}
+            sizes="(max-width: 640px) 100vw, 420px"
             className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
           />
         ) : (

@@ -3,7 +3,10 @@ import { schedulesService } from "./schedules.service";
 import type { GetSchedulesParams } from "./schedules.schemas";
 import { isAxiosError } from "axios";
 
-export function useCoachSchedules(params?: GetSchedulesParams | Record<string, any>) {
+export function useCoachSchedules(
+  params?: GetSchedulesParams | Record<string, any>,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: ["schedules", "coach", params],
     queryFn: async () => {
@@ -24,6 +27,7 @@ export function useCoachSchedules(params?: GetSchedulesParams | Record<string, a
         throw error;
       }
     },
+    enabled: options?.enabled ?? true,
   });
 }
 

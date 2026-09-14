@@ -43,11 +43,13 @@ function AttachmentPreview({ leave, url }: { leave: StudentLeave; url: string })
 
   if (isLeaveAttachmentPdf(leave)) {
     return (
-      <iframe
-        src={`${url}#toolbar=0&navpanes=0`}
-        title={getLeaveAttachmentName(leave)}
-        className="h-[48dvh] min-h-80 w-full bg-white"
-      />
+      <div className="h-[48dvh] min-h-80 overflow-hidden bg-white relative rounded-xl">
+        <iframe
+          src={`${url}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
+          title={getLeaveAttachmentName(leave)}
+          className="h-[calc(100%+24px)] w-[calc(100%+24px)] -mr-[24px] -mb-[24px] bg-white border-0"
+        />
+      </div>
     );
   }
 
@@ -95,7 +97,7 @@ export function LeaveAttachmentSheet({ open, leaveId, summary, onClose }: LeaveA
       labelledBy="leave-attachment-title"
       className="max-h-[88dvh]"
     >
-      <div className="max-h-[calc(88dvh-3rem)] overflow-y-auto overscroll-contain pb-[max(0px,env(safe-area-inset-bottom))]">
+      <div className="max-h-[calc(88dvh-3rem)] overflow-y-auto overscroll-contain pb-[max(0px,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {leave ? (
           <div className="space-y-4">
             <div className="flex items-start gap-3 pr-11">

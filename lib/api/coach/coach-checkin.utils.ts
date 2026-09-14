@@ -37,14 +37,8 @@ export function checkItemPresent(item: any): boolean {
 /**
  * Memeriksa apakah sesi atau item kehadiran berstatus Tutup Absensi / Selesai / Checked-Out
  */
-export function checkItemCheckedOut(item: any, todayIso: string): boolean {
+export function checkItemCheckedOut(item: any, _todayIso?: string): boolean {
   if (!item || typeof item !== "object") return false;
-
-  // 1. Cek tanggal sesi lampau
-  const dateStr = item.session_date ? item.session_date.slice(0, 10) : item.date ? item.date.slice(0, 10) : "";
-  if (dateStr && dateStr < todayIso) {
-    return true;
-  }
 
   const status = String(
     item.status ||
@@ -63,12 +57,8 @@ export function checkItemCheckedOut(item: any, todayIso: string): boolean {
     "selesai",
     "finished",
     "ended",
-    "expired",
     "done",
-    "habis",
     "ditutup",
-    "pass",
-    "passed",
     "locked",
   ];
 
@@ -95,50 +85,25 @@ export function checkItemCheckedOut(item: any, todayIso: string): boolean {
     item.is_closed === true ||
     item.is_finished === true ||
     item.is_ended === true ||
-    item.is_expired === true ||
     item.is_attendance_closed === true ||
     item.attendance_is_closed === true
   ) {
     return true;
   }
 
-  // Periksa apakah jam sesi hari ini telah habis
-  const targetDate = dateStr || todayIso;
-  if (targetDate <= todayIso) {
-    const endTimeStr = item.end_time || item.session_end_time || item.end_at || item.ended_at || item.session_end;
-    if (typeof endTimeStr === "string" && endTimeStr.trim()) {
-      const trimmed = endTimeStr.trim();
-      let endDateTime: Date | null = null;
-      if (trimmed.includes("T") || (trimmed.includes("-") && trimmed.includes(":"))) {
-        endDateTime = new Date(trimmed);
-      } else if (/^\d{1,2}:\d{2}/.test(trimmed)) {
-        const timeParts = trimmed.split(":");
-        const hh = timeParts[0].padStart(2, "0");
-        const mm = (timeParts[1] || "00").slice(0, 2);
-        endDateTime = new Date(`${targetDate}T${hh}:${mm}:00`);
-      }
-      if (endDateTime && !isNaN(endDateTime.getTime()) && endDateTime < new Date()) {
-        return true;
-      }
-    }
-
-    const timeRange = String(item.time || item.schedule || item.jam || "");
-    const rangeMatch = timeRange.match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
-    if (rangeMatch && rangeMatch[2]) {
-      const hhmm = rangeMatch[2].trim();
-      const [h, m] = hhmm.split(":");
-      const endDateTime = new Date(`${targetDate}T${h.padStart(2, "0")}:${m || "00"}:00`);
-      if (!isNaN(endDateTime.getTime()) && endDateTime < new Date()) {
-        return true;
-      }
-    }
-  }
-
   return false;
 }
 
 /**
- * Helper membaca Set dari LocalStorage
+ * Helper menghasilkan storage key yang terisolasi per akun user (coach/employee)
+ */
+export function getUserScopedKey(userId: string | number | undefined | null, baseKey: string): string {
+  if (!userId) return `ssb_guest_${baseKey}`;
+  return `ssb_u_${userId}_${baseKey}`;
+}
+
+/**
+ * Helper membaca Set dari LocalStorage (scoped per user)
  */
 export function loadStorageSet(key: string): Set<string> {
   if (typeof window !== "undefined") {
@@ -154,12 +119,26 @@ export function loadStorageSet(key: string): Set<string> {
 }
 
 /**
- * Helper menyimpan Set ke LocalStorage
+ * Helper menyimpan Set ke LocalStorage (scoped per user)
  */
 export function saveStorageSet(key: string, set: Set<string>): void {
   if (typeof window !== "undefined") {
     try {
       localStorage.setItem(key, JSON.stringify(Array.from(set)));
+    } catch {}
+  }
+}
+
+/**
+ * Membersihkan key global lama agar tidak bercampur antar akun
+ */
+export function purgeLegacyStorage(): void {
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.removeItem("ssb_coach_checked_in_sessions");
+      localStorage.removeItem("ssb_coach_checked_out_sessions");
+      localStorage.removeItem("ssb_employee_checked_in");
+      localStorage.removeItem("ssb_employee_checked_out");
     } catch {}
   }
 }

@@ -11,7 +11,7 @@ import { MateriDetailView } from "@/components/features/materi/materi-detail-vie
 import { CoachSessionQrModal } from "@/components/features/schedules/coach-session-qr-modal";
 import { AdminRescheduleModal } from "@/components/features/schedules/admin-reschedule-modal";
 import { AdminCancelSessionModal } from "@/components/features/schedules/admin-cancel-session-modal";
-import { useEmployeeSessionFilters, useEmployeeSquads } from "@/lib/api/employee/use-employee";
+import { useEmployeeSessionFilters, useEmployeeSquads, useEmployeeSessions } from "@/lib/api/employee/use-employee";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { type SquadItem } from "@/lib/api/coach/coach-attendance.types";
 import {
@@ -770,13 +770,14 @@ export default function TeacherSchedulePage() {
   const { t } = useTranslation();
   const user = usePwaUserStore((state) => state.user);
   const userName = user?.name && user.name !== "Coach SSB" ? user.name : "";
-  const { data: apiSquads } = useCoachSquads();
-  const { data: coachProfile } = useCoachProfile();
 
   // HANYA true jika aktif sebagai Staff/Employee. Jika Pelatih (coach), isStaff PASTI FALSE!
   const isStaff =
     user?.active_actor === "employee" ||
     (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
+
+  const { data: apiSquads } = useCoachSquads({ enabled: !isStaff });
+  const { data: coachProfile } = useCoachProfile({ enabled: !isStaff });
 
   const isAdmin = isStaff;
   const [selectedSquadId, setSelectedSquadId] = useState<string>("");
@@ -1177,6 +1178,22 @@ export default function TeacherSchedulePage() {
       empParams.squad_id = resolvedSquadId;
     }
 
+    if (filterScope === "weekly") {
+      const endOfWeek = new Date(currentWeekMonday);
+      endOfWeek.setDate(currentWeekMonday.getDate() + 6);
+      empParams.date_from = formatToIsoDate(currentWeekMonday);
+      empParams.date_to = formatToIsoDate(endOfWeek);
+    } else if (filterScope === "monthly") {
+      const y = currentMonthDate.getFullYear();
+      const m = currentMonthDate.getMonth();
+      const firstDay = new Date(y, m, 1);
+      const lastDay = new Date(y, m + 1, 0);
+      empParams.date_from = formatToIsoDate(firstDay);
+      empParams.date_to = formatToIsoDate(lastDay);
+      empParams.month = m + 1;
+      empParams.year = y;
+    }
+
     return empParams;
   }, [
     kuFilter,
@@ -1184,28 +1201,46 @@ export default function TeacherSchedulePage() {
     selectedSquadId,
     dynamicKuOptions,
     availableSquads,
+    filterScope,
+    currentWeekMonday,
+    currentMonthDate,
   ]);
 
   // Fetch coach schedules from API (/pwa/coach/sessions)
   const { data: apiSchedulesData, isLoading: isSchedulesLoading } = useCoachSchedules(apiQueryParams);
+  const { data: employeeSessionsData } = useEmployeeSessions(apiQueryParams, { enabled: isStaff });
 
   // Unpack array sesi jika API membungkus data dalam struktur bersarang
   const rawSessionsList = useMemo(() => {
-    if (!apiSchedulesData) return [];
-    if (Array.isArray(apiSchedulesData)) return apiSchedulesData;
-    const obj = apiSchedulesData as any;
-    if (Array.isArray(obj.data)) return obj.data;
-    if (Array.isArray(obj.sessions)) return obj.sessions;
-    if (Array.isArray(obj.schedules)) return obj.schedules;
-    if (Array.isArray(obj.items)) return obj.items;
-    if (obj.data && typeof obj.data === "object") {
-      if (Array.isArray(obj.data.data)) return obj.data.data;
-      if (Array.isArray(obj.data.sessions)) return obj.data.sessions;
-      if (Array.isArray(obj.data.schedules)) return obj.data.schedules;
-      if (Array.isArray(obj.data.items)) return obj.data.items;
+    const sources = [apiSchedulesData, employeeSessionsData, rawSessionFilters];
+
+    for (const src of sources) {
+      if (!src) continue;
+      if (Array.isArray(src) && src.length > 0) return src;
+      const obj = src as any;
+      if (Array.isArray(obj.sessions) && obj.sessions.length > 0) return obj.sessions;
+      if (Array.isArray(obj.schedules) && obj.schedules.length > 0) return obj.schedules;
+      if (Array.isArray(obj.data) && obj.data.length > 0) return obj.data;
+      if (Array.isArray(obj.items) && obj.items.length > 0) return obj.items;
+      if (obj.data && typeof obj.data === "object") {
+        if (Array.isArray(obj.data.sessions) && obj.data.sessions.length > 0) return obj.data.sessions;
+        if (Array.isArray(obj.data.schedules) && obj.data.schedules.length > 0) return obj.data.schedules;
+        if (Array.isArray(obj.data.data) && obj.data.data.length > 0) return obj.data.data;
+        if (Array.isArray(obj.data.items) && obj.data.items.length > 0) return obj.data.items;
+      }
+    }
+
+    for (const src of sources) {
+      if (!src) continue;
+      if (Array.isArray(src)) return src;
+      const obj = src as any;
+      if (Array.isArray(obj.sessions)) return obj.sessions;
+      if (Array.isArray(obj.schedules)) return obj.schedules;
+      if (Array.isArray(obj.data)) return obj.data;
+      if (Array.isArray(obj.items)) return obj.items;
     }
     return [];
-  }, [apiSchedulesData]);
+  }, [apiSchedulesData, employeeSessionsData, rawSessionFilters]);
 
   // Informasi skuad binaan pelatih dinamis dari API / profil / sesi aktif
   const coachSquadInfo = useMemo(() => {

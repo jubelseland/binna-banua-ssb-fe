@@ -19,8 +19,10 @@ import {
   getNotificationVisual,
   isNotificationUnread,
 } from "@/lib/api/notifications/notifications.catalog";
+import type { Announcement } from "@/lib/api/home/home.schemas";
 import type { PwaNotification } from "@/lib/api/notifications/notifications.schemas";
 import type { RolePathPrefix } from "@/lib/nav/role-nav";
+import { AnnouncementRichText } from "@/components/features/announcements/announcement-rich-text";
 import { CheckIcon, type CheckIconHandle } from "@/components/ui/check";
 import { DeleteIcon, type DeleteIconHandle } from "@/components/ui/delete";
 import { useTranslation } from "@/store/i18n-store";
@@ -30,6 +32,7 @@ type ExitIntent = "read" | "delete" | null;
 interface NotificationCardProps {
   notification: PwaNotification;
   rolePrefix?: RolePathPrefix;
+  announcements?: Announcement[];
   peek?: boolean;
   exitKind?: ExitIntent;
   onOpen: (notification: PwaNotification) => void;
@@ -50,6 +53,7 @@ const ICON_WELL =
 export function NotificationCard({
   notification,
   rolePrefix = "/siswa",
+  announcements = [],
   peek = false,
   exitKind = null,
   onOpen,
@@ -70,7 +74,7 @@ export function NotificationCard({
   const unread = isNotificationUnread(notification);
   const visual = getNotificationVisual(notification);
   const Icon = visual.icon;
-  const href = getNotificationHref(notification, rolePrefix);
+  const href = getNotificationHref(notification, rolePrefix, { announcements, language: lang });
   const title = getNotificationTitle(notification, t("student_notif_untitled"), lang);
   const body = getNotificationBody(notification, lang);
   const actionLabel = href ? getNotificationActionLabel(notification, t("student_notif_open"), lang) : null;
@@ -300,7 +304,10 @@ export function NotificationCard({
               {title}
             </h3>
             {body ? (
-              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">{body}</p>
+              <AnnouncementRichText
+                content={body}
+                className="notif-richtext mt-1 line-clamp-2 overflow-hidden text-xs leading-relaxed text-slate-500"
+              />
             ) : null}
             {actionLabel ? (
               <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-sky-600">
@@ -318,7 +325,7 @@ export function NotificationCard({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 flex items-center justify-center bg-sky-500/12 backdrop-blur-[1px]"
+              className="absolute inset-0 z-20 flex items-center justify-center bg-sky-500/12 backdrop-blur-[1px]"
             >
               <motion.span
                 initial={{ scale: 0.7, opacity: 0 }}

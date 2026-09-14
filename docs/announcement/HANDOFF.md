@@ -1,6 +1,6 @@
 # Home Content — Pengumuman & Banner
 
-**Terakhir diperbarui:** 13 September 2026
+**Terakhir diperbarui:** 14 September 2026
 **Scope:** PWA siswa dan pelatih
 **Status:** Live API integration
 
@@ -16,8 +16,8 @@ Sudah selesai:
 - Detail banner tersedia untuk siswa dan pelatih.
 - Detail announcement dan banner memakai komponen visual shared.
 - Data tervalidasi dengan Zod dan diambil menggunakan TanStack Query.
-- Index carousel banner dikontrol Zustand.
-- Target audience announcement sudah disiapkan untuk all, role, dan format target object/array.
+- Index carousel banner dan announcement dikontrol Zustand.
+- Target audience announcement sudah disiapkan untuk all, role, dan format target object/array termasuk `target_type` + `target_id`.
 - Isi HTML dari CKEditor dirender melalui sanitizer khusus.
 
 Belum ada halaman daftar penuh /pengumuman atau /banner. Saat ini list dipakai sebagai teaser di dashboard dan detail dibuka berdasarkan ID API.
@@ -100,7 +100,9 @@ Semua endpoint membutuhkan session login. Jika token atau user session belum ter
   "attachment_path": "https://.../announcements/attachments/file.webp",
   "published_at": "2026-09-13T15:07:15+07:00",
   "expires_at": null,
-  "target": "all"
+  "target": [
+    { "target_type": "all", "target_id": null }
+  ]
 }
 ~~~
 
@@ -125,6 +127,16 @@ Contoh yang diterima:
   "targets": [
     { "type": "role", "value": "student" },
     { "type": "role", "value": "coach" }
+  ]
+}
+~~~
+
+Format response yang digunakan API saat ini juga dapat berbentuk:
+
+~~~json
+{
+  "target": [
+    { "target_type": "all", "target_id": null }
   ]
 }
 ~~~
@@ -225,11 +237,15 @@ Catatan: nama folder lama mengandung student, tetapi komponennya sudah menerima 
 ### Announcement
 
 - Dashboard mengambil maksimal 15 item.
-- Item difilter dengan isAnnouncementVisibleForActor.
-- Dashboard siswa menampilkan announcement terbaru sebagai card.
-- Dashboard pelatih menampilkan announcement terbaru melalui AnnouncementPreview.
-- Klik card membuka detail dengan ID API.
+- Item difilter dengan `isAnnouncementVisibleForActor`, termasuk `published_at` dan `expires_at`.
+- Item diurutkan berdasarkan `published_at` terbaru.
+- Dashboard siswa dan pelatih menampilkan carousel announcement yang sama secara role-aware.
+- Carousel berganti otomatis setiap 5 detik, mendukung swipe horizontal, tombol panah, dan dot pagination.
+- Announcement yang sudah melewati `expires_at` atau belum mencapai `published_at` tidak ditampilkan.
+- Klik card membuka detail item aktif dengan ID API.
 - Body lengkap selalu diambil dari endpoint detail, bukan dari notifikasi.
+
+Implementasi logic carousel: `lib/api/home/use-announcement-carousel.ts`.
 
 ## Relasi dengan notifikasi
 
@@ -256,10 +272,15 @@ State yang disimpan:
 
 ~~~ts
 activeBannerIndex: number
+activeAnnouncementIndex: number
 setActiveBannerIndex(index)
+setActiveAnnouncementIndex(index)
 nextBanner(total)
 previousBanner(total)
 resetBanner()
+nextAnnouncement(total)
+previousAnnouncement(total)
+resetAnnouncement()
 ~~~
 
 State ini hanya UI state carousel, bukan cache data API. Cache server state tetap dikelola TanStack Query.
@@ -270,15 +291,18 @@ State ini hanya UI state carousel, bukan cache data API. Cache server state teta
 2. Pastikan banner diambil dari /pwa/home/banners.
 3. Klik banner → /siswa/banner/{id}.
 4. Pastikan image banner tetap proporsional dan tidak ada frame kosong yang mengganggu.
-5. Klik announcement terbaru → /siswa/pengumuman/{id}.
-6. Pastikan judul, tanggal, audience, attachment landscape, dan isi CKEditor tampil.
-7. Uji strong, em, ul, ol, heading, link, dan tabel dari content HTML.
-8. Login sebagai pelatih dan ulangi alur yang sama.
-9. Pastikan route pelatih membuka detail shared:
+5. Pastikan announcement terbaru tampil lebih dahulu di carousel.
+6. Geser announcement atau tunggu autoplay → item berikutnya tampil tanpa mengubah route.
+7. Klik announcement aktif → /siswa/pengumuman/{id}.
+8. Pastikan judul, tanggal, audience, attachment landscape, dan isi CKEditor tampil.
+9. Uji strong, em, ul, ol, heading, link, dan tabel dari content HTML.
+10. Login sebagai pelatih dan ulangi alur yang sama.
+11. Pastikan route pelatih membuka detail shared:
    - /pelatih/banner/{id}
    - /pelatih/pengumuman/{id}
-10. Uji target all, student, dan coach dengan actor yang berbeda.
-11. Uji ID detail yang tidak tersedia → state unavailable, bukan dummy content.
+12. Uji target all, student, dan coach dengan actor yang berbeda.
+13. Uji announcement dengan `expires_at` lampau dan `published_at` mendatang → tidak tampil.
+14. Uji ID detail yang tidak tersedia → state unavailable, bukan dummy content.
 
 ## Validasi terakhir
 
@@ -298,6 +322,8 @@ app/siswa/pengumuman/[id]/page.tsx
 app/pelatih/pengumuman/[id]/page.tsx
 
 components/features/student/home-banner-carousel.tsx
+components/features/coach/dashboard/announcement-preview.tsx
+app/siswa/dashboard/_components/dashboard-announcement.tsx
 components/features/home/home-banner-detail-view.tsx
 components/features/announcements/announcement-detail-view.tsx
 components/features/announcements/announcement-rich-text.tsx
@@ -307,6 +333,7 @@ lib/api/home/home.schemas.ts
 lib/api/home/home.service.ts
 lib/api/home/home.catalog.ts
 lib/api/home/use-home.ts
+lib/api/home/use-announcement-carousel.ts
 store/home-ui-store.ts
 lib/nav/section-back.ts
 ~~~
