@@ -2,7 +2,8 @@
 
 import { useRef } from "react";
 import Image from "next/image";
-import { ArrowLeft, BadgeCheck, Loader2, Pencil, ShieldCheck } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Loader2, Pencil, ShieldCheck, UserRound, UsersRound } from "lucide-react";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { useTranslation } from "@/store/i18n-store";
 import type { StudentAccountView } from "../_utils/student-account-view";
 
@@ -104,30 +105,20 @@ export function AccountHeader({
         </p>
 
         {showTabs && (
-          <div className="flex w-full max-w-sm items-center justify-between rounded-2xl border border-white/20 bg-sky-950/25 p-1.5 shadow-inner backdrop-blur-md">
-            <button
-              type="button"
-              onClick={() => onTabChange("pribadi")}
-              className={`flex-1 cursor-pointer rounded-[18px] px-4 py-3 text-sm font-bold transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${
-                activeTab === "pribadi"
-                  ? "bg-white text-sky-600 shadow-[0_2px_12px_rgba(2,132,199,0.15)] ring-1 ring-sky-100"
-                  : "text-sky-100 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              {t("profile_tab_personal")}
-            </button>
-            <button
-              type="button"
-              onClick={() => onTabChange("orangTua")}
-              className={`flex-1 cursor-pointer rounded-[18px] px-4 py-3 text-sm font-bold transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${
-                activeTab === "orangTua"
-                  ? "bg-white text-sky-600 shadow-[0_2px_12px_rgba(2,132,199,0.15)] ring-1 ring-sky-100"
-                  : "text-sky-100 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              {t("profile_tab_parents")}
-            </button>
-          </div>
+          <SegmentedTabs
+            value={activeTab}
+            onValueChange={onTabChange}
+            aria-label={t("profile_student_account")}
+            className="max-w-sm"
+            trackClassName="border border-white/20 bg-sky-950/25 shadow-inner backdrop-blur-md"
+            indicatorClassName="bg-white shadow-[0_1px_3px_rgba(15,23,42,0.08),0_1px_2px_rgba(15,23,42,0.06)]"
+            activeItemClassName="text-sky-600"
+            inactiveItemClassName="text-sky-100 hover:bg-white/10 hover:text-white"
+            items={[
+              { value: "pribadi", label: t("profile_tab_personal"), icon: UserRound },
+              { value: "orangTua", label: t("profile_tab_parents"), icon: UsersRound },
+            ]}
+          />
         )}
       </div>
     </header>
