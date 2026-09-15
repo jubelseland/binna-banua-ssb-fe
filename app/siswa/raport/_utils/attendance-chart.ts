@@ -15,6 +15,7 @@ export type AttendanceSliceId = keyof typeof ATTENDANCE_SLICE_COLORS;
 export type AttendanceSlice = {
   id: AttendanceSliceId;
   value: number;
+  percentage: number;
   color: string;
 };
 
@@ -75,6 +76,32 @@ function countValue(record: UnknownRecord, keys: string[]) {
   return Math.max(0, Math.round(firstNumber(record, keys) ?? 0));
 }
 
+function ratioPercentage(value: number, total: number) {
+  return total > 0 ? (value / total) * 100 : 0;
+}
+
+function slicePercentage(
+  record: UnknownRecord,
+  keys: string[],
+  value: number,
+  totalSessions: number,
+) {
+  return firstNumber(record, keys) ?? ratioPercentage(value, totalSessions);
+}
+
+function makeSlice(
+  id: AttendanceSliceId,
+  value: number,
+  percentage: number,
+): AttendanceSlice {
+  return {
+    id,
+    value,
+    percentage,
+    color: ATTENDANCE_SLICE_COLORS[id],
+  };
+}
+
 export function getReportAttendanceChart(response: unknown): ReportAttendanceChart | null {
   const record = findSummaryRecord(response);
   if (!record) return null;
@@ -95,13 +122,39 @@ export function getReportAttendanceChart(response: unknown): ReportAttendanceCha
     recorded + unrecordedFromApi,
   );
   const unrecorded = Math.max(unrecordedFromApi, totalSessions - recorded);
+  const presentValue = present + late;
 
   const slices: AttendanceSlice[] = [
-    { id: "present", value: present + late, color: ATTENDANCE_SLICE_COLORS.present },
-    { id: "permission", value: permission, color: ATTENDANCE_SLICE_COLORS.permission },
-    { id: "sick", value: sick, color: ATTENDANCE_SLICE_COLORS.sick },
-    { id: "alpha", value: alpha, color: ATTENDANCE_SLICE_COLORS.alpha },
-    { id: "unrecorded", value: unrecorded, color: ATTENDANCE_SLICE_COLORS.unrecorded },
+    makeSlice(
+      "present",
+      presentValue,
+      slicePercentage(record, ["present_percentage"], presentValue, totalSessions),
+    ),
+    makeSlice(
+      "permission",
+      permission,
+      slicePercentage(
+        record,
+        ["permission_percentage", "excused_percentage"],
+        permission,
+        totalSessions,
+      ),
+    ),
+    makeSlice(
+      "sick",
+      sick,
+      slicePercentage(record, ["sick_percentage"], sick, totalSessions),
+    ),
+    makeSlice(
+      "alpha",
+      alpha,
+      slicePercentage(record, ["alpha_percentage", "absent_percentage"], alpha, totalSessions),
+    ),
+    makeSlice(
+      "unrecorded",
+      unrecorded,
+      slicePercentage(record, ["unrecorded_percentage"], unrecorded, totalSessions),
+    ),
   ];
 
   return {
@@ -130,11 +183,9 @@ export function mergeReportAttendanceCharts(
       totalSessions: 0,
       periodFrom,
       periodUntil,
-      slices: (Object.keys(ATTENDANCE_SLICE_COLORS) as AttendanceSliceId[]).map((id) => ({
-        id,
-        value: 0,
-        color: ATTENDANCE_SLICE_COLORS[id],
-      })),
+      slices: (Object.keys(ATTENDANCE_SLICE_COLORS) as AttendanceSliceId[]).map((id) =>
+        makeSlice(id, 0, 0),
+      ),
     };
   }
 
@@ -164,10 +215,8 @@ export function mergeReportAttendanceCharts(
     totalSessions,
     periodFrom,
     periodUntil,
-    slices: (Object.keys(values) as AttendanceSliceId[]).map((id) => ({
-      id,
-      value: values[id],
-      color: ATTENDANCE_SLICE_COLORS[id],
-    })),
+    slices: (Object.keys(values) as AttendanceSliceId[]).map((id) =>
+      makeSlice(id, values[id], ratioPercentage(values[id], totalSessions)),
+    ),
   };
 }

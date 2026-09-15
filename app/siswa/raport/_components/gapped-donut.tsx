@@ -1,11 +1,13 @@
 "use client";
 
-import { ATTENDANCE_EMPTY_COLOR, type AttendanceSlice } from "../_utils/attendance-chart";
+import { ATTENDANCE_EMPTY_COLOR, type AttendanceSlice, type AttendanceSliceId } from "../_utils/attendance-chart";
 
 const SIZE = 220;
 const CENTER = SIZE / 2;
 const RADIUS = 76;
 const STROKE = 22;
+const ACTIVE_STROKE = 26;
+const HIT_STROKE = 40;
 const GAP_DEG = 22;
 
 function polar(degree: number) {
@@ -48,18 +50,28 @@ export function GappedDonut({
   label,
   caption,
   description,
+  selectedId,
+  onSelect,
 }: {
   slices: AttendanceSlice[];
   totalSessions: number;
   label: string;
   caption: string;
   description: string;
+  selectedId: AttendanceSliceId | null;
+  onSelect: (id: AttendanceSliceId) => void;
 }) {
   const arcs = buildArcs(slices, totalSessions);
+  const hasSelection = selectedId !== null;
 
   return (
-    <div className="relative mx-auto size-[220px]" role="img" aria-label={description}>
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="size-full" aria-hidden="true">
+    <div className="relative mx-auto size-[220px]">
+      <svg
+        viewBox={`0 0 ${SIZE} ${SIZE}`}
+        className="size-full overflow-visible"
+        role="img"
+        aria-label={description}
+      >
         <circle
           cx={CENTER}
           cy={CENTER}
@@ -68,18 +80,55 @@ export function GappedDonut({
           stroke={ATTENDANCE_EMPTY_COLOR}
           strokeWidth={STROKE}
         />
-        {arcs.map((arc) => (
-          <path
-            key={arc.id}
-            d={arcPath(arc.start, arc.end)}
-            fill="none"
-            stroke={arc.color}
-            strokeWidth={STROKE}
-            strokeLinecap="round"
-          />
-        ))}
+        {arcs.map((arc) => {
+          const selected = selectedId === arc.id;
+          const dimmed = hasSelection && !selected;
+          const path = arcPath(arc.start, arc.end);
+
+          return (
+            <g
+              key={arc.id}
+              className="origin-center cursor-pointer touch-manipulation transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none"
+              style={{
+                transformOrigin: `${CENTER}px ${CENTER}px`,
+                transform: selected ? "scale(1.08)" : "scale(1)",
+                opacity: dimmed ? 0.38 : 1,
+              }}
+            >
+              {selected ? (
+                <path
+                  d={path}
+                  fill="none"
+                  stroke={arc.color}
+                  strokeWidth={ACTIVE_STROKE + 6}
+                  strokeLinecap="round"
+                  opacity={0.28}
+                />
+              ) : null}
+              <path
+                d={path}
+                fill="none"
+                stroke="transparent"
+                strokeWidth={HIT_STROKE}
+                strokeLinecap="round"
+                className="cursor-pointer"
+                onClick={() => onSelect(arc.id)}
+              />
+              <path
+                d={path}
+                fill="none"
+                stroke={arc.color}
+                strokeWidth={selected ? ACTIVE_STROKE : STROKE}
+                strokeLinecap="round"
+                className={`pointer-events-none transition-[filter,stroke-width] duration-200 ease-out motion-reduce:transition-none ${
+                  selected ? "brightness-125 saturate-125" : ""
+                }`}
+              />
+            </g>
+          );
+        })}
       </svg>
-      <div className="absolute inset-[42px] flex flex-col items-center justify-center rounded-full bg-white text-center">
+      <div className="pointer-events-none absolute inset-[42px] flex flex-col items-center justify-center rounded-full bg-white text-center">
         <p className="text-[34px] font-black leading-none tracking-tight text-slate-900 tabular-nums">
           {label}
         </p>

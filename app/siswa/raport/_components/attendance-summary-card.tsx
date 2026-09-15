@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { formatTrainingPeriodRange } from "@/lib/api/reports/reports.catalog";
@@ -30,10 +31,14 @@ function LegendRow({
   ids,
   columns,
   chart,
+  selectedId,
+  onSelect,
 }: {
   ids: AttendanceSliceId[];
   columns: 2 | 3;
   chart: ReportAttendanceChart;
+  selectedId: AttendanceSliceId | null;
+  onSelect: (id: AttendanceSliceId) => void;
 }) {
   const { t } = useTranslation();
 
@@ -42,25 +47,36 @@ function LegendRow({
       {ids.map((id) => {
         const slice = chart.slices.find((item) => item.id === id);
         if (!slice) return null;
+        const selected = selectedId === id;
 
         return (
-          <li
-            key={id}
-            className={`flex w-full items-center justify-between rounded-2xl bg-slate-50 py-2.5 ${
-              columns === 3 ? "px-2" : "px-3"
-            }`}
-          >
-            <span className="flex min-w-0 items-center gap-1.5">
-              <span
-                className="size-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: slice.color }}
-                aria-hidden="true"
-              />
-              <span className="text-[11px] font-semibold leading-tight text-slate-600">
-                {t(SLICE_LABELS[id])}
+          <li key={id}>
+            <button
+              type="button"
+              onClick={() => onSelect(id)}
+              aria-pressed={selected}
+              className={`flex min-h-11 w-full cursor-pointer items-center justify-between rounded-2xl bg-slate-50 py-2.5 touch-manipulation transition-[border-color,background-color] duration-200 ease-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30 ${
+                columns === 3 ? "px-2" : "px-3"
+              }`}
+              style={{
+                borderWidth: 1.5,
+                borderStyle: "dashed",
+                borderColor: selected ? slice.color : "transparent",
+                backgroundColor: selected ? `${slice.color}14` : undefined,
+              }}
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: slice.color }}
+                  aria-hidden="true"
+                />
+                <span className="text-[11px] font-semibold leading-tight text-slate-600">
+                  {t(SLICE_LABELS[id])}
+                </span>
               </span>
-            </span>
-            <span className="ml-1 shrink-0 text-sm font-black text-slate-900">{slice.value}</span>
+              <span className="ml-1 shrink-0 text-sm font-black text-slate-900">{slice.value}</span>
+            </button>
           </li>
         );
       })}
@@ -83,8 +99,13 @@ export function AttendanceSummaryCard({
 }) {
   const pathname = usePathname();
   const { t, lang } = useTranslation();
+  const [selectedId, setSelectedId] = useState<AttendanceSliceId | null>(null);
+  const selectedSlice = selectedId
+    ? (chart?.slices.find((slice) => slice.id === selectedId) ?? null)
+    : null;
+  const targetPercentage = selectedSlice?.percentage ?? chart?.percentage ?? 0;
   const animatedPercentage = useCountUp(
-    chart?.percentage ?? 0,
+    targetPercentage,
     undefined,
     `${pathname}:${chart?.periodFrom ?? ""}:${chart?.periodUntil ?? ""}`,
   );
@@ -97,6 +118,14 @@ export function AttendanceSummaryCard({
   const percentageLabel = Number.isInteger(animatedPercentage)
     ? `${animatedPercentage}%`
     : `${animatedPercentage.toFixed(1)}%`;
+
+  useEffect(() => {
+    setSelectedId(null);
+  }, [chart?.periodFrom, chart?.periodUntil]);
+
+  const handleSelect = (id: AttendanceSliceId) => {
+    setSelectedId((current) => (current === id ? null : id));
+  };
 
   return (
     <section
@@ -161,8 +190,14 @@ export function AttendanceSummaryCard({
               slices={chart.slices}
               totalSessions={chart.totalSessions}
               label={percentageLabel}
-              caption={t("student_raport_summary_center")}
+              caption={
+                selectedSlice
+                  ? t(SLICE_LABELS[selectedSlice.id])
+                  : t("student_raport_summary_center")
+              }
               description={`${t("student_raport_summary_center")} ${chart.percentageLabel}. ${description}`}
+              selectedId={selectedId}
+              onSelect={handleSelect}
             />
           </div>
 
@@ -173,8 +208,20 @@ export function AttendanceSummaryCard({
           ) : null}
 
           <div className="mt-5 space-y-2">
-            <LegendRow ids={LEGEND_TOP} columns={3} chart={chart} />
-            <LegendRow ids={LEGEND_BOTTOM} columns={2} chart={chart} />
+            <LegendRow
+              ids={LEGEND_TOP}
+              columns={3}
+              chart={chart}
+              selectedId={selectedId}
+              onSelect={handleSelect}
+            />
+            <LegendRow
+              ids={LEGEND_BOTTOM}
+              columns={2}
+              chart={chart}
+              selectedId={selectedId}
+              onSelect={handleSelect}
+            />
           </div>
         </>
       ) : null}
