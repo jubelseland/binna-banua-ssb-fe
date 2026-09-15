@@ -8,20 +8,18 @@ import type { AttendanceSliceId, ReportAttendanceChart } from "../_utils/attenda
 import { useCountUp } from "../_utils/use-count-up";
 import { GappedDonut } from "./gapped-donut";
 
-const LEGEND_TOP: AttendanceSliceId[] = ["present", "late", "permission"];
-const LEGEND_BOTTOM: AttendanceSliceId[] = ["sick", "alpha", "unrecorded"];
+const LEGEND_TOP: AttendanceSliceId[] = ["present", "permission", "sick"];
+const LEGEND_BOTTOM: AttendanceSliceId[] = ["alpha", "unrecorded"];
 
 const SLICE_LABELS: Record<
   AttendanceSliceId,
   | "student_raport_present"
-  | "student_raport_late"
   | "student_raport_permission"
   | "student_raport_sick"
   | "student_raport_alpha"
   | "student_raport_unrecorded"
 > = {
   present: "student_raport_present",
-  late: "student_raport_late",
   permission: "student_raport_permission",
   sick: "student_raport_sick",
   alpha: "student_raport_alpha",
@@ -30,15 +28,17 @@ const SLICE_LABELS: Record<
 
 function LegendRow({
   ids,
+  columns,
   chart,
 }: {
   ids: AttendanceSliceId[];
+  columns: 2 | 3;
   chart: ReportAttendanceChart;
 }) {
   const { t } = useTranslation();
 
   return (
-    <ul className="grid grid-cols-3 gap-2">
+    <ul className={`grid gap-2 ${columns === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
       {ids.map((id) => {
         const slice = chart.slices.find((item) => item.id === id);
         if (!slice) return null;
@@ -46,7 +46,9 @@ function LegendRow({
         return (
           <li
             key={id}
-            className="flex w-full items-center justify-between rounded-2xl bg-slate-50 px-2 py-2.5"
+            className={`flex w-full items-center justify-between rounded-2xl bg-slate-50 py-2.5 ${
+              columns === 3 ? "px-2" : "px-3"
+            }`}
           >
             <span className="flex min-w-0 items-center gap-1.5">
               <span
@@ -54,7 +56,7 @@ function LegendRow({
                 style={{ backgroundColor: slice.color }}
                 aria-hidden="true"
               />
-              <span className="text-[10px] font-semibold leading-tight text-slate-600">
+              <span className="text-[11px] font-semibold leading-tight text-slate-600">
                 {t(SLICE_LABELS[id])}
               </span>
             </span>
@@ -126,8 +128,8 @@ export function AttendanceSummaryCard({
                 <div key={item} className="h-12 animate-pulse rounded-2xl bg-slate-100" />
               ))}
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              {[0, 1, 2].map((item) => (
+            <div className="grid grid-cols-2 gap-2">
+              {[0, 1].map((item) => (
                 <div key={item} className="h-12 animate-pulse rounded-2xl bg-slate-100" />
               ))}
             </div>
@@ -171,8 +173,8 @@ export function AttendanceSummaryCard({
           ) : null}
 
           <div className="mt-5 space-y-2">
-            <LegendRow ids={LEGEND_TOP} chart={chart} />
-            <LegendRow ids={LEGEND_BOTTOM} chart={chart} />
+            <LegendRow ids={LEGEND_TOP} columns={3} chart={chart} />
+            <LegendRow ids={LEGEND_BOTTOM} columns={2} chart={chart} />
           </div>
         </>
       ) : null}

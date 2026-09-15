@@ -2,9 +2,8 @@ type UnknownRecord = Record<string, unknown>;
 
 export const ATTENDANCE_SLICE_COLORS = {
   present: "#22c55e",
-  late: "#f97316",
   permission: "#3b82f6",
-  sick: "#fb7185",
+  sick: "#f97316",
   alpha: "#ef4444",
   unrecorded: "#475569",
 } as const;
@@ -98,8 +97,7 @@ export function getReportAttendanceChart(response: unknown): ReportAttendanceCha
   const unrecorded = Math.max(unrecordedFromApi, totalSessions - recorded);
 
   const slices: AttendanceSlice[] = [
-    { id: "present", value: present, color: ATTENDANCE_SLICE_COLORS.present },
-    { id: "late", value: late, color: ATTENDANCE_SLICE_COLORS.late },
+    { id: "present", value: present + late, color: ATTENDANCE_SLICE_COLORS.present },
     { id: "permission", value: permission, color: ATTENDANCE_SLICE_COLORS.permission },
     { id: "sick", value: sick, color: ATTENDANCE_SLICE_COLORS.sick },
     { id: "alpha", value: alpha, color: ATTENDANCE_SLICE_COLORS.alpha },
@@ -142,7 +140,6 @@ export function mergeReportAttendanceCharts(
 
   const values: Record<AttendanceSliceId, number> = {
     present: 0,
-    late: 0,
     permission: 0,
     sick: 0,
     alpha: 0,
