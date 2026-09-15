@@ -80,7 +80,7 @@ export function GappedDonut({
         ))}
       </svg>
       <div className="absolute inset-[42px] flex flex-col items-center justify-center rounded-full bg-white text-center">
-        <p className="text-[34px] font-black leading-none tracking-tight text-slate-900">
+        <p className="text-[34px] font-black leading-none tracking-tight text-slate-900 tabular-nums">
           {label}
         </p>
         <p className="mt-1.5 text-[11px] font-bold tracking-[0.14em] text-slate-400 uppercase">

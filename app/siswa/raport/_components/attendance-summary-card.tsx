@@ -1,13 +1,15 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { formatTrainingPeriodRange } from "@/lib/api/reports/reports.catalog";
 import { useTranslation } from "@/store/i18n-store";
 import type { AttendanceSliceId, ReportAttendanceChart } from "../_utils/attendance-chart";
+import { useCountUp } from "../_utils/use-count-up";
 import { GappedDonut } from "./gapped-donut";
 
 const LEGEND_TOP: AttendanceSliceId[] = ["present", "late", "permission"];
-const LEGEND_BOTTOM: AttendanceSliceId[] = ["sick", "alpha"];
+const LEGEND_BOTTOM: AttendanceSliceId[] = ["sick", "alpha", "unrecorded"];
 
 const SLICE_LABELS: Record<
   AttendanceSliceId,
@@ -16,27 +18,27 @@ const SLICE_LABELS: Record<
   | "student_raport_permission"
   | "student_raport_sick"
   | "student_raport_alpha"
+  | "student_raport_unrecorded"
 > = {
   present: "student_raport_present",
   late: "student_raport_late",
   permission: "student_raport_permission",
   sick: "student_raport_sick",
   alpha: "student_raport_alpha",
+  unrecorded: "student_raport_unrecorded",
 };
 
 function LegendRow({
   ids,
-  columns,
   chart,
 }: {
   ids: AttendanceSliceId[];
-  columns: 2 | 3;
   chart: ReportAttendanceChart;
 }) {
   const { t } = useTranslation();
 
   return (
-    <ul className={`grid gap-2 ${columns === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+    <ul className="grid grid-cols-3 gap-2">
       {ids.map((id) => {
         const slice = chart.slices.find((item) => item.id === id);
         if (!slice) return null;
@@ -44,9 +46,7 @@ function LegendRow({
         return (
           <li
             key={id}
-            className={`flex w-full items-center justify-between rounded-2xl bg-slate-50 py-2.5 ${
-              columns === 3 ? "px-2" : "px-3"
-            }`}
+            className="flex w-full items-center justify-between rounded-2xl bg-slate-50 px-2 py-2.5"
           >
             <span className="flex min-w-0 items-center gap-1.5">
               <span
@@ -54,11 +54,11 @@ function LegendRow({
                 style={{ backgroundColor: slice.color }}
                 aria-hidden="true"
               />
-              <span className="truncate text-[11px] font-semibold text-slate-600">
+              <span className="text-[10px] font-semibold leading-tight text-slate-600">
                 {t(SLICE_LABELS[id])}
               </span>
             </span>
-            <span className="text-sm font-black text-slate-900">{slice.value}</span>
+            <span className="ml-1 shrink-0 text-sm font-black text-slate-900">{slice.value}</span>
           </li>
         );
       })}
@@ -79,13 +79,22 @@ export function AttendanceSummaryCard({
   isFetching: boolean;
   onRetry: () => void;
 }) {
+  const pathname = usePathname();
   const { t, lang } = useTranslation();
+  const animatedPercentage = useCountUp(
+    chart?.percentage ?? 0,
+    undefined,
+    `${pathname}:${chart?.periodFrom ?? ""}:${chart?.periodUntil ?? ""}`,
+  );
   const periodLabel = chart
     ? formatTrainingPeriodRange(chart.periodFrom, chart.periodUntil, lang)
     : null;
   const description = chart
     ? chart.slices.map((slice) => `${t(SLICE_LABELS[slice.id])} ${slice.value}`).join(", ")
     : t("student_raport_summary_title");
+  const percentageLabel = Number.isInteger(animatedPercentage)
+    ? `${animatedPercentage}%`
+    : `${animatedPercentage.toFixed(1)}%`;
 
   return (
     <section
@@ -117,8 +126,8 @@ export function AttendanceSummaryCard({
                 <div key={item} className="h-12 animate-pulse rounded-2xl bg-slate-100" />
               ))}
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {[0, 1].map((item) => (
+            <div className="grid grid-cols-3 gap-2">
+              {[0, 1, 2].map((item) => (
                 <div key={item} className="h-12 animate-pulse rounded-2xl bg-slate-100" />
               ))}
             </div>
@@ -149,7 +158,7 @@ export function AttendanceSummaryCard({
             <GappedDonut
               slices={chart.slices}
               totalSessions={chart.totalSessions}
-              label={chart.percentageLabel}
+              label={percentageLabel}
               caption={t("student_raport_summary_center")}
               description={`${t("student_raport_summary_center")} ${chart.percentageLabel}. ${description}`}
             />
@@ -162,8 +171,8 @@ export function AttendanceSummaryCard({
           ) : null}
 
           <div className="mt-5 space-y-2">
-            <LegendRow ids={LEGEND_TOP} columns={3} chart={chart} />
-            <LegendRow ids={LEGEND_BOTTOM} columns={2} chart={chart} />
+            <LegendRow ids={LEGEND_TOP} chart={chart} />
+            <LegendRow ids={LEGEND_BOTTOM} chart={chart} />
           </div>
         </>
       ) : null}

@@ -81,7 +81,7 @@ export function ReportFilePreview({
 
   if (kind === "pdf") {
     return (
-      <div className="relative isolate h-[68dvh] min-h-96 overflow-hidden bg-white">
+      <div className="relative isolate aspect-210/297 w-full overflow-hidden bg-white">
         {feedback}
         <iframe
           src={`${previewUrl}#toolbar=0&navpanes=0&scrollbar=0&statusbar=0&messages=0&view=FitH`}
@@ -92,16 +92,15 @@ export function ReportFilePreview({
             status === "ready" ? "opacity-100" : "opacity-0"
           }`}
           style={{
-            top: -6,
-            left: -6,
-            width: "calc(100% + 50px)",
-            height: "calc(100% + 24px)",
-            overflow: "hidden",
+            top: 0,
+            left: -18,
+            width: "calc(100% + 36px)",
+            height: "100%",
           }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-1 shadow-[inset_0_0_0_3px_white]"
+          className="pointer-events-none absolute inset-0 z-1 shadow-[inset_0_0_0_2px_white]"
         />
       </div>
     );

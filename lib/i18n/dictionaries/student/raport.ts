@@ -55,7 +55,7 @@ export const studentRaportDict = {
     student_raport_range_3_months: "3 bulan",
     student_raport_range_3_months_desc: "Sesi 3 bulan terakhir",
     student_raport_range_period: "Per periode",
-    student_raport_range_period_desc: "Semester & musim aktif",
+    student_raport_range_period_desc: "Periode raport ini",
   },
   en: {
     student_raport_title: "Evaluation Report",
@@ -113,6 +113,6 @@ export const studentRaportDict = {
     student_raport_range_3_months: "3 months",
     student_raport_range_3_months_desc: "Sessions in the last 3 months",
     student_raport_range_period: "By period",
-    student_raport_range_period_desc: "Active semester and season",
+    student_raport_range_period_desc: "This report's period",
   }
 };

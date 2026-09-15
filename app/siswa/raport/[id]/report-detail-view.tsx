@@ -19,18 +19,18 @@ import {
   useStudentReport,
   useStudentReports,
 } from "@/lib/api/reports/use-reports";
-import { useStudentAttendanceSummary } from "@/lib/api/students/use-students";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { useTranslation } from "@/store/i18n-store";
 import { AttendanceSummaryCard } from "../_components/attendance-summary-card";
 import { ReportFilePreview } from "../_components/report-file-preview";
 import { SummaryPeriodDropdown } from "../_components/summary-period-dropdown";
-import { getReportAttendanceChart } from "../_utils/attendance-chart";
 import {
   DEFAULT_ATTENDANCE_SUMMARY_TYPE,
+  getAttendanceRangeFromReport,
   type AttendanceSummaryType,
 } from "../_utils/attendance-period";
 import { getReportPreviewUrl, mergeReportDetail } from "../_utils/report-preview";
+import { useAttendanceRangeSummary } from "../_utils/use-attendance-range-summary";
 
 function saveReportFile(file: StudentReportDownload) {
   const objectUrl = URL.createObjectURL(file.blob);
@@ -61,18 +61,21 @@ export function ReportDetailView({ reportId }: { reportId: string }) {
   } = useStudentReport(reportId);
   const summaryReport = reports.find((report) => report.id === reportId);
   const report = mergeReportDetail(summaryReport, detailReport);
-  const summaryParams = useMemo(() => ({ type: summaryType }), [summaryType]);
+  const attendanceRange = useMemo(
+    () => getAttendanceRangeFromReport(summaryType, report),
+    [
+      report?.training_period?.end_date,
+      report?.training_period?.start_date,
+      summaryType,
+    ],
+  );
   const {
-    data: attendanceResponse,
+    chart: attendanceChart,
     isPending: isSummaryPending,
     isError: isSummaryError,
     isFetching: isSummaryFetching,
     refetch: refetchSummary,
-  } = useStudentAttendanceSummary(summaryParams, { enabled: Boolean(report) });
-  const attendanceChart = useMemo(
-    () => getReportAttendanceChart(attendanceResponse),
-    [attendanceResponse],
-  );
+  } = useAttendanceRangeSummary(attendanceRange, Boolean(report));
   const downloadReport = useDownloadStudentReport();
   const previewUrl = !isPlaceholderData ? getReportPreviewUrl(detailReport) : null;
 
@@ -146,42 +149,33 @@ export function ReportDetailView({ reportId }: { reportId: string }) {
           </div>
         ) : report ? (
           <>
-            <section>
-              <p className="text-[10px] font-bold tracking-[0.16em] text-sky-600 uppercase">
-                {t("student_raport_detail_title")}
-              </p>
-              <h2 className="mt-1 text-xl font-black tracking-tight text-slate-900">
-                {getReportTitle(report, lang)}
-              </h2>
-              <p className="mt-1 text-sm font-medium text-slate-500">
-                {getReportDateRangeLabel(report, lang)}
-              </p>
-            </section>
-
             <AttendanceSummaryCard
               chart={attendanceChart}
               isLoading={isSummaryPending}
-              isError={isSummaryError || (!isSummaryPending && !attendanceChart)}
+              isError={isSummaryError}
               isFetching={isSummaryFetching}
               onRetry={() => void refetchSummary()}
             />
 
             <section aria-labelledby="report-file-title" className="overflow-hidden rounded-[28px] bg-white shadow-sm">
-              <div className="flex items-center gap-3 px-5 pt-5 pb-3">
-                <span className="flex size-10 items-center justify-center rounded-2xl bg-sky-50 text-sky-600">
-                  <FileText className="size-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <p
-                    id="report-file-title"
-                    className="text-[10px] font-bold tracking-[0.16em] text-sky-600 uppercase"
-                  >
-                    {t("student_raport_file_title")}
+              <div className="px-5 pt-5 pb-3">
+                <p className="text-[10px] font-bold tracking-[0.16em] text-sky-600 uppercase">
+                  {t("student_raport_detail_title")}
+                </p>
+                <h2
+                  id="report-file-title"
+                  className="mt-1 text-xl font-black tracking-tight text-slate-900"
+                >
+                  {getReportTitle(report, lang)}
+                </h2>
+                <p className="mt-1 text-sm font-medium text-slate-500">
+                  {getReportDateRangeLabel(report, lang)}
+                </p>
+                {report.original_name ? (
+                  <p className="mt-1 truncate text-xs font-semibold text-slate-400">
+                    {report.original_name}
                   </p>
-                  <p className="text-sm font-bold text-slate-800">
-                    {report.original_name || getReportTitle(report, lang)}
-                  </p>
-                </div>
+                ) : null}
               </div>
 
               {isError ? (
