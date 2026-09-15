@@ -1,0 +1,172 @@
+"use client";
+
+import { AlertCircle, RefreshCw } from "lucide-react";
+import { formatTrainingPeriodRange } from "@/lib/api/reports/reports.catalog";
+import { useTranslation } from "@/store/i18n-store";
+import type { AttendanceSliceId, ReportAttendanceChart } from "../_utils/attendance-chart";
+import { GappedDonut } from "./gapped-donut";
+
+const LEGEND_TOP: AttendanceSliceId[] = ["present", "late", "permission"];
+const LEGEND_BOTTOM: AttendanceSliceId[] = ["sick", "alpha"];
+
+const SLICE_LABELS: Record<
+  AttendanceSliceId,
+  | "student_raport_present"
+  | "student_raport_late"
+  | "student_raport_permission"
+  | "student_raport_sick"
+  | "student_raport_alpha"
+> = {
+  present: "student_raport_present",
+  late: "student_raport_late",
+  permission: "student_raport_permission",
+  sick: "student_raport_sick",
+  alpha: "student_raport_alpha",
+};
+
+function LegendRow({
+  ids,
+  columns,
+  chart,
+}: {
+  ids: AttendanceSliceId[];
+  columns: 2 | 3;
+  chart: ReportAttendanceChart;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <ul className={`grid gap-2 ${columns === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+      {ids.map((id) => {
+        const slice = chart.slices.find((item) => item.id === id);
+        if (!slice) return null;
+
+        return (
+          <li
+            key={id}
+            className={`flex w-full items-center justify-between rounded-2xl bg-slate-50 py-2.5 ${
+              columns === 3 ? "px-2" : "px-3"
+            }`}
+          >
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span
+                className="size-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: slice.color }}
+                aria-hidden="true"
+              />
+              <span className="truncate text-[11px] font-semibold text-slate-600">
+                {t(SLICE_LABELS[id])}
+              </span>
+            </span>
+            <span className="text-sm font-black text-slate-900">{slice.value}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function AttendanceSummaryCard({
+  chart,
+  isLoading,
+  isError,
+  isFetching,
+  onRetry,
+}: {
+  chart: ReportAttendanceChart | null;
+  isLoading: boolean;
+  isError: boolean;
+  isFetching: boolean;
+  onRetry: () => void;
+}) {
+  const { t, lang } = useTranslation();
+  const periodLabel = chart
+    ? formatTrainingPeriodRange(chart.periodFrom, chart.periodUntil, lang)
+    : null;
+  const description = chart
+    ? chart.slices.map((slice) => `${t(SLICE_LABELS[slice.id])} ${slice.value}`).join(", ")
+    : t("student_raport_summary_title");
+
+  return (
+    <section
+      aria-labelledby="attendance-summary-title"
+      className="rounded-[28px] border border-slate-100 bg-white p-5 shadow-sm"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-bold tracking-[0.18em] text-sky-600 uppercase">
+            {t("student_raport_summary_title")}
+          </p>
+          <h2 id="attendance-summary-title" className="mt-1 text-base font-bold text-slate-900">
+            {periodLabel || t("student_raport_summary_title")}
+          </h2>
+        </div>
+        {chart ? (
+          <span className="rounded-full bg-slate-50 px-2.5 py-1 text-[11px] font-bold whitespace-nowrap text-slate-500">
+            {chart.totalSessions} {t("student_raport_summary_total")}
+          </span>
+        ) : null}
+      </div>
+
+      {isLoading ? (
+        <div className="mt-6 flex flex-col items-center" aria-hidden="true">
+          <div className="size-[220px] animate-pulse rounded-full bg-slate-100" />
+          <div className="mt-6 w-full space-y-2">
+            <div className="grid grid-cols-3 gap-2">
+              {[0, 1, 2].map((item) => (
+                <div key={item} className="h-12 animate-pulse rounded-2xl bg-slate-100" />
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {[0, 1].map((item) => (
+                <div key={item} className="h-12 animate-pulse rounded-2xl bg-slate-100" />
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : isError ? (
+        <div className="mt-6 flex flex-col items-center py-6 text-center">
+          <AlertCircle className="mb-2 size-8 text-rose-300" aria-hidden="true" />
+          <p className="text-xs font-semibold text-slate-600">
+            {t("student_raport_summary_error")}
+          </p>
+          <button
+            type="button"
+            onClick={onRetry}
+            disabled={isFetching}
+            className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <RefreshCw
+              className={`size-3.5 ${isFetching ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            {t("student_raport_retry")}
+          </button>
+        </div>
+      ) : chart ? (
+        <>
+          <div className="mt-5 mb-1 px-2">
+            <GappedDonut
+              slices={chart.slices}
+              totalSessions={chart.totalSessions}
+              label={chart.percentageLabel}
+              caption={t("student_raport_summary_center")}
+              description={`${t("student_raport_summary_center")} ${chart.percentageLabel}. ${description}`}
+            />
+          </div>
+
+          {chart.totalSessions === 0 ? (
+            <p className="mt-1 text-center text-xs font-medium text-slate-400">
+              {t("student_raport_summary_empty")}
+            </p>
+          ) : null}
+
+          <div className="mt-5 space-y-2">
+            <LegendRow ids={LEGEND_TOP} columns={3} chart={chart} />
+            <LegendRow ids={LEGEND_BOTTOM} columns={2} chart={chart} />
+          </div>
+        </>
+      ) : null}
+    </section>
+  );
+}

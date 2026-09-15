@@ -7,7 +7,9 @@ type SwipeStart = {
   pointerId: number;
   x: number;
   y: number;
+  host: HTMLElement;
   axis?: "horizontal" | "vertical";
+  captured?: boolean;
 };
 
 export interface UseSwipeTabsOptions<T extends string> {
@@ -74,13 +76,8 @@ export function useSwipeTabs<T extends string>({
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
+      host: event.currentTarget,
     };
-
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // Pointer capture can fail if the pointer is released during pointerdown.
-    }
   }, [canStartSwipe]);
 
   const onPointerMove = useCallback((event: PointerEvent<HTMLElement>) => {
@@ -102,6 +99,15 @@ export function useSwipeTabs<T extends string>({
     }
 
     if (start.axis !== "horizontal") return;
+
+    if (!start.captured) {
+      start.captured = true;
+      try {
+        start.host.setPointerCapture(event.pointerId);
+      } catch {
+        // Pointer capture can fail if the pointer is released during the gesture.
+      }
+    }
 
     const currentIndex = values.indexOf(value);
     if (currentIndex === -1) return;
