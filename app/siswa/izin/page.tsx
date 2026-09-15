@@ -264,6 +264,8 @@ export default function StudentLeaveRequestPage() {
         ? t("student_leave_submit_retry")
         : /attachment failed to upload/i.test(rawMessage)
           ? t("student_leave_upload_rejected")
+          : /student\.\s*[0-9a-f]{8,}(?:-[0-9a-f]{4,}){1,}/i.test(rawMessage)
+            ? t("student_leave_submit_validation_error")
           : rawMessage || undefined;
       toast.error(t("student_leave_submit_error"), {
         description,

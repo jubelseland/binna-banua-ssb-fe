@@ -34,7 +34,18 @@ interface LeaveAttachmentSheetProps {
 function mergeLeave(summary?: StudentLeave, detail?: StudentLeave | null) {
   if (!summary) return detail ?? null;
   if (!detail) return summary;
-  return { ...summary, ...detail } satisfies StudentLeave;
+  return {
+    ...summary,
+    ...detail,
+    // Detail responses can omit/null attachment metadata even when the list
+    // response already contains a valid signed URL.
+    attachment: detail.attachment ?? summary.attachment,
+    attachment_url: detail.attachment_url ?? summary.attachment_url,
+    attachment_path: detail.attachment_path ?? summary.attachment_path,
+    attachment_name: detail.attachment_name ?? summary.attachment_name,
+    original_name: detail.original_name ?? summary.original_name,
+    mime_type: detail.mime_type ?? summary.mime_type,
+  } satisfies StudentLeave;
 }
 
 function AttachmentPreview({ leave, url }: { leave: StudentLeave; url: string }) {
@@ -87,8 +98,8 @@ export function LeaveAttachmentSheet({ open, leaveId, summary, onClose }: LeaveA
   const { data: detail, isLoading, isFetching, isError, isPlaceholderData, refetch } =
     useStudentLeave(leaveId);
   const leave = mergeLeave(summary, detail);
-  const attachmentUrl = !isPlaceholderData && detail ? getLeaveAttachmentUrl(detail) : null;
-  const attachmentPreviewUrl = !isPlaceholderData && detail ? getLeaveAttachmentPreviewUrl(detail) : null;
+  const attachmentUrl = !isPlaceholderData && leave ? getLeaveAttachmentUrl(leave) : null;
+  const attachmentPreviewUrl = !isPlaceholderData && leave ? getLeaveAttachmentPreviewUrl(leave) : null;
 
   return (
     <BottomSheet

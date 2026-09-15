@@ -46,7 +46,28 @@ export function getLeaveDuration(leave: StudentLeave) {
 
 export function getLeaveKind(leave: StudentLeave): LeaveKind {
   const value = `${leave.type ?? ""} ${leave.category ?? ""} ${leave.leave_type ?? ""}`.toLocaleLowerCase("id-ID");
-  return value.includes("sakit") || value.includes("sick") ? "SAKIT" : "IZIN";
+  if (value.includes("sakit") || value.includes("sick")) return "SAKIT";
+  if (value.includes("izin") || value.includes("permit")) return "IZIN";
+
+  // Some API responses omit the category. Since attachments are required for
+  // sick requests, use the attachment as a safe fallback for those records.
+  const attachment = attachmentObject(leave);
+  const hasAttachment = Boolean(
+    (typeof leave.attachment === "string" && leave.attachment.trim()) ||
+      attachment?.url?.trim() ||
+      attachment?.path?.trim() ||
+      attachment?.name?.trim() ||
+      attachment?.original_name?.trim() ||
+      leave.attachment_url?.trim() ||
+      leave.attachment_path?.trim(),
+  );
+  if (hasAttachment) return "SAKIT";
+
+  // Keep older records understandable when the category and attachment are
+  // both absent but the reason clearly describes sickness.
+  const reason = (leave.reason ?? "").toLocaleLowerCase("id-ID");
+  if (/\b(sakit|demam|dirawat|dokter|rumah sakit|\brs\b)\b/.test(reason)) return "SAKIT";
+  return "IZIN";
 }
 
 export function getLeaveStatus(leave: StudentLeave): LeaveStatus {

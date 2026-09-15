@@ -173,9 +173,13 @@ export function useStudentAttendance(params?: Record<string, any>) {
   });
 }
 
-export function useStudentAttendanceSummary(params?: Record<string, any>) {
+export function useStudentAttendanceSummary(
+  params?: Record<string, any>,
+  options?: { enabled?: boolean },
+) {
   return useQuery({
     queryKey: ["student", "attendance-summary", params],
+    enabled: options?.enabled ?? true,
     queryFn: async () => {
       try {
         const response = await studentsService.getStudentAttendanceSummary(params);
