@@ -17,7 +17,7 @@ import {
   KeyRound,
   QrCode as QrCodeIcon,
 } from "lucide-react";
-import { type TrainingSession, resolveSquadNameFromId } from "@/app/pelatih/jadwal/page";
+import { type TrainingSession, resolveSquadNameFromId } from "@/app/pelatih/jadwal/_utils";
 import { useCoachSquads } from "@/lib/api/coach/use-coach";
 import { schedulesService } from "@/lib/api/schedules/schedules.service";
 import { getApiBaseUrl } from "@/lib/auth/config";

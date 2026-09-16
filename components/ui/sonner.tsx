@@ -133,6 +133,8 @@ function Toaster({ ...props }: ToasterProps) {
   return (
     <Sonner
       className="toaster group"
+      duration={3500}
+      closeButton
       icons={{
         success: <SuccessIcon />,
         error: <ErrorIcon />,
@@ -162,6 +164,7 @@ function Toaster({ ...props }: ToasterProps) {
       }
       theme="light"
       toastOptions={{
+        duration: 3500,
         classNames: {
           toast:
             "bg-white border-slate-200 shadow-[0_8px_30px_rgb(0,0,0,0.08)]",
