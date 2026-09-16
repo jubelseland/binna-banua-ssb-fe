@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { X, CalendarClock, Clock, Calendar } from "lucide-react";
 import { employeeService } from "@/lib/api/employee/employee.service";
-import type { TrainingSession } from "@/app/pelatih/jadwal/page";
+import type { TrainingSession } from "@/app/pelatih/jadwal/_utils";
 
 interface AdminRescheduleModalProps {
   session: TrainingSession | null;

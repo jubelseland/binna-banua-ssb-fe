@@ -17,7 +17,7 @@ import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
 import { useEmployeeSessions, useEmployeeSessionFilters, useEmployeeSquads } from "@/lib/api/employee/use-employee";
 import { useCoachSquads, useCoachProfile, formatKelompokUsia } from "@/lib/api/coach/use-coach";
 import { usePwaUserStore } from "@/store/pwa-user-store";
-import { resolveSquadNameFromId } from "@/app/pelatih/jadwal/page";
+import { resolveSquadNameFromId } from "@/app/pelatih/jadwal/_utils";
 import type { DashboardSchedule } from "../_utils/types";
 
 type SchedulePreviewProps = {

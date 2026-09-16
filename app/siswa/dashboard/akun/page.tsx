@@ -194,12 +194,12 @@ export default function StudentAccountPage() {
 
     try {
       await updatePhotoMutation.mutateAsync(file);
-      toast.success(t("profile_photo_success"), { id: toastId });
+      toast.success(t("profile_photo_success"), { id: toastId, duration: 3500 });
     } catch (error: unknown) {
       console.error("Gagal mengunggah foto profil:", error);
       setPhotoPreview(null);
       const message = error instanceof Error ? error.message : t("profile_photo_error");
-      toast.error(message, { id: toastId });
+      toast.error(message, { id: toastId, duration: 4000 });
     } finally {
       setIsUploadingPhoto(false);
     }
@@ -219,11 +219,11 @@ export default function StudentAccountPage() {
       });
       setEditedBiodata(formData);
       setIsEditBiodataOpen(false);
-      toast.success(t("profile_edit_success"), { id: toastId });
+      toast.success(t("profile_edit_success"), { id: toastId, duration: 3500 });
     } catch (error: unknown) {
       console.error("Update profil siswa gagal:", error);
       const message = error instanceof Error ? error.message : t("profile_edit_error");
-      toast.error(message, { id: toastId });
+      toast.error(message, { id: toastId, duration: 4000 });
     }
   };
 
@@ -259,11 +259,11 @@ export default function StudentAccountPage() {
         }
       }
       setIsEditGuardianOpen(false);
-      toast.success(t("profile_guardian_success"), { id: toastId });
+      toast.success(t("profile_guardian_success"), { id: toastId, duration: 3500 });
     } catch (error: unknown) {
       console.error("Update data wali gagal:", error);
       const message = error instanceof Error ? error.message : t("profile_guardian_error");
-      toast.error(message, { id: toastId });
+      toast.error(message, { id: toastId, duration: 4000 });
     }
   };
 
@@ -273,11 +273,11 @@ export default function StudentAccountPage() {
     try {
       await uploadDocumentMutation.mutateAsync(input);
       setIsDocumentUploadOpen(false);
-      toast.success(t("profile_documents_upload_success"), { id: toastId });
+      toast.success(t("profile_documents_upload_success"), { id: toastId, duration: 3500 });
     } catch (error: unknown) {
       console.error("Gagal mengunggah dokumen siswa:", error);
       const message = error instanceof Error ? error.message : t("profile_documents_upload_error");
-      toast.error(message, { id: toastId });
+      toast.error(message, { id: toastId, duration: 4000 });
       throw error;
     }
   };
@@ -337,11 +337,11 @@ export default function StudentAccountPage() {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-      toast.success(t("profile_documents_download_success"), { id: toastId });
+      toast.success(t("profile_documents_download_success"), { id: toastId, duration: 3500 });
     } catch (error: unknown) {
       console.error("Gagal mengunduh dokumen siswa:", error);
       const message = error instanceof Error ? error.message : t("profile_documents_download_error");
-      toast.error(message, { id: toastId });
+      toast.error(message, { id: toastId, duration: 4000 });
     }
   };
 

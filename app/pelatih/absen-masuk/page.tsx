@@ -35,6 +35,8 @@ import {
 import { AbsenHeader } from "./_components/absen-header";
 import { AbsenActionCard } from "./_components/absen-action-card";
 import { AbsenCalendarSummary } from "./_components/absen-calendar-summary";
+import { AbsenSummaryCard } from "./_components/absen-summary-card";
+import { calculateAttendanceSummary, type AttendancePeriodFilter } from "./_utils";
 
 /**
  * Utility helper to extract year, month (0-indexed), and day safely
@@ -94,6 +96,7 @@ function CoachAttendanceDashboardContent() {
     if (initialDateParts) return initialDateParts.day;
     return new Date().getDate();
   });
+  const [summaryFilterType, setSummaryFilterType] = useState<AttendancePeriodFilter>("this_month");
   const [isCheckingOut, setIsCheckingOut] = useState(false);
 
   // Sync state if initialDateParts changes from URL
@@ -817,6 +820,34 @@ function CoachAttendanceDashboardContent() {
     }
   };
 
+  // Ringkasan Kehadiran (Donut Chart & Status Kehadiran termasuk Telat dengan Filter Periode)
+  const attendanceSummaryData = useMemo(() => {
+    return calculateAttendanceSummary({
+      calendarDate,
+      filterType: summaryFilterType,
+      sessions: sessions,
+      attendanceHistory: isEmployee ? employeeHistoryList : (coachAttendanceHistory || []),
+      employeeTodayData,
+      checkedInSessions,
+      employeeCheckedInDates,
+      isEmployee,
+      currentCoachId,
+      currentUserId,
+    });
+  }, [
+    calendarDate,
+    summaryFilterType,
+    sessions,
+    isEmployee,
+    employeeHistoryList,
+    coachAttendanceHistory,
+    employeeTodayData,
+    checkedInSessions,
+    employeeCheckedInDates,
+    currentCoachId,
+    currentUserId,
+  ]);
+
   return (
     <div className="flex flex-col w-full min-h-screen bg-slate-50 text-slate-800 pb-28 font-sans select-none">
       {/* 1. HEADER BANNER */}
@@ -853,7 +884,16 @@ function CoachAttendanceDashboardContent() {
           onSelfieCheckOut={handleSelfieCheckOut}
         />
 
-        {/* 3. CALENDAR SUMMARY CARD */}
+        {/* 3. RINGKASAN KEHADIRAN (DONUT SUMMARY CARD DENGAN FILTER PERIODE/BULAN) */}
+        <AbsenSummaryCard
+          summaryData={attendanceSummaryData}
+          filterType={summaryFilterType}
+          onFilterChange={setSummaryFilterType}
+          isLoading={isLoadingSessions}
+          isEmployee={isEmployee}
+        />
+
+        {/* 4. CALENDAR SUMMARY CARD */}
         <AbsenCalendarSummary
           monthTitle={monthTitle}
           onPrevMonth={() => {

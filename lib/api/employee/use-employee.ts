@@ -176,6 +176,36 @@ export function useEmployeeLeaves(params?: Record<string, any>, options?: { enab
 }
 
 /**
+ * Hook query untuk mengambil kategori / jenis cuti & izin
+ * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/leaves/types atau /pwa/coach/leaves/types
+ */
+export function useEmployeeLeaveTypes(options?: { enabled?: boolean }) {
+  const actor = usePwaUserStore((s) => s.user?.active_actor);
+  return useQuery({
+    queryKey: ["employee", "leaves", "types", actor],
+    queryFn: async () => {
+      try {
+        const response = await employeeService.getEmployeeLeaveTypes(actor);
+        let data = response?.data ?? response;
+        if (Array.isArray(data)) return data;
+        if (data && typeof data === "object") {
+          if (Array.isArray(data.data)) return data.data;
+          if (Array.isArray(data.types)) return data.types;
+          if (Array.isArray(data.categories)) return data.categories;
+          if (Array.isArray(data.items)) return data.items;
+          if (Array.isArray(data.leave_types)) return data.leave_types;
+        }
+        return Array.isArray(response) ? response : [];
+      } catch {
+        return [];
+      }
+    },
+    enabled: options?.enabled ?? true,
+    staleTime: 1000 * 60 * 10,
+  });
+}
+
+/**
  * Hook mutasi untuk mengajukan cuti / izin pegawai
  * POST {{baseUrl}}{{apiBasePath}}/pwa/employee/leaves
  */
@@ -225,6 +255,36 @@ export function useCancelEmployeeLeave() {
   return useMutation({
     mutationFn: async (id: string | number) => {
       return await employeeService.cancelEmployeeLeave(id);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["employee", "leaves"] });
+    },
+  });
+}
+
+/**
+ * Hook mutasi untuk menyetujui pengajuan cuti pegawai / staf / pelatih
+ */
+export function useApproveEmployeeLeave() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, notes }: { id: string | number; notes?: string }) => {
+      return await employeeService.approveEmployeeLeave(id, notes);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["employee", "leaves"] });
+    },
+  });
+}
+
+/**
+ * Hook mutasi untuk menolak pengajuan cuti pegawai / staf / pelatih
+ */
+export function useRejectEmployeeLeave() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, reason }: { id: string | number; reason?: string }) => {
+      return await employeeService.rejectEmployeeLeave(id, reason);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["employee", "leaves"] });

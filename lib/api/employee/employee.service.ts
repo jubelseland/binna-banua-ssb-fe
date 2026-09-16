@@ -34,6 +34,9 @@ export interface RescheduleSessionPayload {
 }
 
 export interface EmployeeLeavePayload {
+  leave_type?: string;
+  type?: string;
+  category?: string;
   start_date: string;
   end_date: string;
   reason: string;
@@ -864,10 +867,10 @@ export const employeeService = {
     });
   },
 
-  // ==================== 03 - LEAVES (CUTI) ====================
+  // ==================== 03 - LEAVES (CUTI & IZIN) ====================
   /**
    * Mengambil riwayat pengajuan cuti pegawai / staf / pelatih
-   * GET {{baseUrl}}/api/v1/pwa/employee/leaves
+   * GET {{baseUrl}}/api/v1/pwa/employee/leave-requests atau /api/v1/pwa/employee/leaves
    */
   getEmployeeLeaves: async (params?: Record<string, any>) => {
     let query = "";
@@ -882,51 +885,164 @@ export const employeeService = {
       if (qs) query = `?${qs}`;
     }
 
-    return await fetchApi<any>(`/api/v1/pwa/employee/leaves${query}`, {
-      method: "GET",
-      requireAuth: true,
-    });
-  },
-
-  /**
-   * Mengambil detail pengajuan cuti pegawai / pelatih berdasarkan ID
-   * GET {{baseUrl}}/api/v1/pwa/employee/leaves/{{employeeLeaveId}}
-   */
-  getEmployeeLeaveDetail: async (id: string | number) => {
     try {
-      return await fetchApi<any>(`/api/v1/pwa/employee/leaves/${id}`, {
+      return await fetchApi<any>(`/api/v1/pwa/employee/leave-requests${query}`, {
         method: "GET",
         requireAuth: true,
       });
     } catch {
-      return null;
+      return await fetchApi<any>(`/api/v1/pwa/employee/leaves${query}`, {
+        method: "GET",
+        requireAuth: true,
+      });
+    }
+  },
+
+  /**
+   * Mengambil detail pengajuan cuti pegawai / pelatih berdasarkan ID
+   * GET {{baseUrl}}/api/v1/pwa/employee/leave-requests/{{id}}
+   */
+  getEmployeeLeaveDetail: async (id: string | number) => {
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/leave-requests/${id}`, {
+        method: "GET",
+        requireAuth: true,
+      });
+    } catch {
+      try {
+        return await fetchApi<any>(`/api/v1/pwa/employee/leaves/${id}`, {
+          method: "GET",
+          requireAuth: true,
+        });
+      } catch {
+        return null;
+      }
     }
   },
 
   /**
    * Membatalkan / menghapus pengajuan cuti pegawai (jika status masih pending)
-   * DELETE {{baseUrl}}/api/v1/pwa/employee/leaves/{{employeeLeaveId}}
+   * DELETE {{baseUrl}}/api/v1/pwa/employee/leave-requests/{{id}}
    */
   cancelEmployeeLeave: async (id: string | number) => {
-    return await fetchApi<any>(`/api/v1/pwa/employee/leaves/${id}`, {
-      method: "DELETE",
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/leave-requests/${id}`, {
+        method: "DELETE",
+        requireAuth: true,
+      });
+    } catch {
+      return await fetchApi<any>(`/api/v1/pwa/employee/leaves/${id}`, {
+        method: "DELETE",
+        requireAuth: true,
+      });
+    }
+  },
+
+  /**
+   * Mengambil kategori / tipe cuti & izin pegawai / coach
+   * GET {{baseUrl}}/api/v1/pwa/employee/leave-requests/types atau /pwa/employee/leaves/types
+   */
+  getEmployeeLeaveTypes: async (actor?: string) => {
+    const isCoach = actor === "coach";
+    const primaryEndpoint = isCoach
+      ? `/api/v1/pwa/coach/leaves/types`
+      : `/api/v1/pwa/employee/leave-requests/types`;
+    const secondaryEndpoint = `/api/v1/pwa/employee/leaves/types`;
+    const fallbackEndpoint = isCoach
+      ? `/api/v1/pwa/employee/leaves/types`
+      : `/api/v1/pwa/coach/leaves/types`;
+
+    try {
+      return await fetchApi<any>(primaryEndpoint, {
+        method: "GET",
+        requireAuth: true,
+      });
+    } catch {
+      try {
+        return await fetchApi<any>(secondaryEndpoint, {
+          method: "GET",
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>(fallbackEndpoint, {
+            method: "GET",
+            requireAuth: true,
+          });
+        } catch {
+          return null;
+        }
+      }
+    }
+  },
+
+  /**
+   * Menyetujui pengajuan cuti pegawai / staf / pelatih
+   * POST {{baseUrl}}/api/v1/pwa/employee/leave-requests/:id/approve
+   */
+  approveEmployeeLeave: async (id: string | number, notes?: string) => {
+    const text = typeof notes === "string" && notes.trim() ? notes.trim() : "Disetujui oleh Admin";
+    const payload = {
+      notes: text,
+      review_notes: text,
+      reason: text,
+    };
+    return await fetchApi<any>(`/api/v1/pwa/employee/leave-requests/${id}/approve`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+      headers: {
+        "X-Active-Actor": "employee",
+      },
+      requireAuth: true,
+    });
+  },
+
+  /**
+   * Menolak pengajuan cuti pegawai / staf / pelatih
+   * POST {{baseUrl}}/api/v1/pwa/employee/leave-requests/:id/reject
+   */
+  rejectEmployeeLeave: async (id: string | number, reason?: string) => {
+    const text = typeof reason === "string" && reason.trim() ? reason.trim() : "Ditolak oleh Admin";
+    const payload = {
+      reason: text,
+      rejection_reason: text,
+      review_notes: text,
+      notes: text,
+    };
+    return await fetchApi<any>(`/api/v1/pwa/employee/leave-requests/${id}/reject`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+      headers: {
+        "X-Active-Actor": "employee",
+      },
       requireAuth: true,
     });
   },
 
   /**
    * Mengajukan cuti / izin pegawai / staf / pelatih
-   * POST {{baseUrl}}/api/v1/pwa/employee/leaves
+   * POST {{baseUrl}}/api/v1/pwa/employee/leave-requests (khusus employee) atau /leaves
    */
   createEmployeeLeave: async (payload: EmployeeLeavePayload | FormData | Record<string, any>) => {
     const isFormData = typeof FormData !== "undefined" && payload instanceof FormData;
     const body = isFormData ? payload : JSON.stringify(payload);
 
-    return await fetchApi<any>(`/api/v1/pwa/employee/leaves`, {
-      method: "POST",
-      body,
-      requireAuth: true,
-    });
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/leave-requests`, {
+        method: "POST",
+        body,
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status === 404 || err?.status === 405) {
+        return await fetchApi<any>(`/api/v1/pwa/employee/leaves`, {
+          method: "POST",
+          body,
+          requireAuth: true,
+        });
+      }
+      throw err;
+    }
   },
 
   // ==================== 03 - STUDENT LEAVES (IZIN SISWA) ====================

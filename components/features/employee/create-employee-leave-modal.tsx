@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { toast } from "sonner";
 import {
   X,
@@ -10,8 +10,13 @@ import {
   Loader2,
   Briefcase,
   Paperclip,
+  HeartPulse,
+  Building2,
+  Check,
+  CalendarDays,
+  Sparkles,
 } from "lucide-react";
-import { useCreateEmployeeLeave } from "@/lib/api/employee/use-employee";
+import { useCreateEmployeeLeave, useEmployeeLeaveTypes } from "@/lib/api/employee/use-employee";
 
 interface CreateEmployeeLeaveModalProps {
   isOpen: boolean;
@@ -19,11 +24,116 @@ interface CreateEmployeeLeaveModalProps {
   onSuccess?: () => void;
 }
 
+type LeaveType = string;
+
+interface LeaveTypeOption {
+  value: LeaveType;
+  label: string;
+  desc: string;
+  icon: typeof Briefcase;
+  accentBg: string;
+  accentText: string;
+  accentBorder: string;
+}
+
+const DEFAULT_LEAVE_TYPES: LeaveTypeOption[] = [
+  {
+    value: "annual_leave",
+    label: "Cuti Kerja",
+    desc: "Cuti tahunan",
+    icon: Briefcase,
+    accentBg: "bg-sky-50",
+    accentText: "text-sky-600",
+    accentBorder: "border-sky-500 ring-2 ring-sky-500/20",
+  },
+  {
+    value: "permission",
+    label: "Izin Kerja",
+    desc: "Keperluan izin",
+    icon: FileText,
+    accentBg: "bg-amber-50",
+    accentText: "text-amber-600",
+    accentBorder: "border-amber-500 ring-2 ring-amber-500/20",
+  },
+  {
+    value: "sick",
+    label: "Sakit",
+    desc: "Istirahat medis",
+    icon: HeartPulse,
+    accentBg: "bg-rose-50",
+    accentText: "text-rose-600",
+    accentBorder: "border-rose-500 ring-2 ring-rose-500/20",
+  },
+];
+
 export function CreateEmployeeLeaveModal({
   isOpen,
   onClose,
   onSuccess,
 }: CreateEmployeeLeaveModalProps) {
+  const { data: apiLeaveTypes } = useEmployeeLeaveTypes({ enabled: isOpen });
+
+  const resolvedOptions: LeaveTypeOption[] = useMemo(() => {
+    if (!apiLeaveTypes || !Array.isArray(apiLeaveTypes) || apiLeaveTypes.length === 0) {
+      return DEFAULT_LEAVE_TYPES;
+    }
+
+    return apiLeaveTypes.map((item: any) => {
+      const val =
+        typeof item === "string"
+          ? item
+          : String(item.value || item.id || item.code || item.slug || item.key || "annual_leave");
+      const name =
+        typeof item === "string"
+          ? item
+          : String(item.name || item.label || item.title || val);
+      const desc =
+        typeof item === "object" ? String(item.description || item.desc || "") : "";
+
+      const lowerVal = val.toLowerCase();
+      let icon = Briefcase;
+      let accentBg = "bg-sky-50";
+      let accentText = "text-sky-600";
+      let accentBorder = "border-sky-500 ring-2 ring-sky-500/20";
+      let fallbackDesc = "Cuti kerja";
+
+      if (lowerVal.includes("sick") || lowerVal.includes("sakit")) {
+        icon = HeartPulse;
+        accentBg = "bg-rose-50";
+        accentText = "text-rose-600";
+        accentBorder = "border-rose-500 ring-2 ring-rose-500/20";
+        fallbackDesc = "Istirahat medis";
+      } else if (
+        lowerVal.includes("permit") ||
+        lowerVal.includes("permission") ||
+        lowerVal.includes("izin")
+      ) {
+        icon = FileText;
+        accentBg = "bg-amber-50";
+        accentText = "text-amber-600";
+        accentBorder = "border-amber-500 ring-2 ring-amber-500/20";
+        fallbackDesc = "Keperluan izin";
+      } else if (lowerVal.includes("dinas") || lowerVal.includes("tugas")) {
+        icon = Building2;
+        accentBg = "bg-indigo-50";
+        accentText = "text-indigo-600";
+        accentBorder = "border-indigo-500 ring-2 ring-indigo-500/20";
+        fallbackDesc = "Kegiatan luar";
+      }
+
+      return {
+        value: val,
+        label: name || val,
+        desc: desc || fallbackDesc,
+        icon,
+        accentBg,
+        accentText,
+        accentBorder,
+      };
+    });
+  }, [apiLeaveTypes]);
+
+  const [leaveType, setLeaveType] = useState<LeaveType>("annual_leave");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [reason, setReason] = useState("");
@@ -31,6 +141,16 @@ export function CreateEmployeeLeaveModal({
   const [filePreview, setFilePreview] = useState<string | null>(null);
 
   const createLeaveMutation = useCreateEmployeeLeave();
+
+  // Hitung durasi hari secara dinamis
+  const durationDays = useMemo(() => {
+    if (!startDate || !endDate) return null;
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) return null;
+    const diffTime = Math.abs(end.getTime() - start.getTime());
+    return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+  }, [startDate, endDate]);
 
   if (!isOpen) return null;
 
@@ -54,7 +174,7 @@ export function CreateEmployeeLeaveModal({
     e.preventDefault();
 
     if (!startDate || !endDate) {
-      toast.error("Pilih tanggal mulai dan tanggal selesai cuti");
+      toast.error("Pilih tanggal mulai dan tanggal selesai pengajuan");
       return;
     }
 
@@ -64,15 +184,18 @@ export function CreateEmployeeLeaveModal({
     }
 
     if (!reason.trim()) {
-      toast.error("Tuliskan alasan atau keterangan permohonan cuti");
+      toast.error("Tuliskan alasan atau keterangan permohonan");
       return;
     }
 
-    const toastId = toast.loading("Mengirim pengajuan cuti...");
+    const toastId = toast.loading("Mengirim pengajuan izin / cuti...");
 
     try {
-      // Body payload murni: start_date, end_date, reason, attachment
+      // Body payload lengkap: leave_type, start_date, end_date, reason, attachment
       const formData = new FormData();
+      formData.append("leave_type", leaveType);
+      formData.append("type", leaveType);
+      formData.append("category", leaveType);
       formData.append("start_date", startDate);
       formData.append("end_date", endDate);
       formData.append("reason", reason.trim());
@@ -82,13 +205,14 @@ export function CreateEmployeeLeaveModal({
 
       await createLeaveMutation.mutateAsync(formData);
 
-      toast.success("Pengajuan Cuti Berhasil Dikirim!", {
+      toast.success("Pengajuan Berhasil Dikirim!", {
         id: toastId,
-        description: "Permohonan cuti Anda akan segera ditinjau.",
+        description: "Permohonan izin / cuti Anda akan segera ditinjau.",
         duration: 4000,
       });
 
       // Reset form
+      setLeaveType("annual_leave");
       setStartDate("");
       setEndDate("");
       setReason("");
@@ -105,9 +229,9 @@ export function CreateEmployeeLeaveModal({
         msg.toLowerCase().includes("conflict") ||
         msg.toLowerCase().includes("bertabrakan")
       ) {
-        msg = "Anda sudah memiliki pengajuan cuti yang masih aktif atau bertabrakan pada rentang tanggal tersebut. Silakan pilih tanggal lain atau batalkan permohonan sebelumnya.";
+        msg = "Anda sudah memiliki pengajuan yang masih aktif atau bertabrakan pada rentang tanggal tersebut. Silakan pilih tanggal lain atau batalkan permohonan sebelumnya.";
       }
-      toast.error("Gagal Mengirim Cuti", {
+      toast.error("Gagal Mengirim Pengajuan", {
         id: toastId,
         description: msg,
         duration: 5000,
@@ -123,27 +247,27 @@ export function CreateEmployeeLeaveModal({
         onClick={onClose}
       />
 
-      {/* PWA Shell Container: aligns perfectly with max-w-md bottom sheet drawer */}
+      {/* PWA Shell Container */}
       <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10">
         <div
-          className="bg-white w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[90vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
+          className="bg-white w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[92vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Drag Handle Bar */}
           <div className="w-12 h-1.5 bg-slate-200 hover:bg-slate-300 rounded-full mx-auto mt-3 shrink-0" />
 
           {/* Header */}
-          <div className="px-5 pt-3.5 pb-3.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
+          <div className="px-5 pt-3 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
             <div className="flex items-center space-x-3">
               <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shrink-0 shadow-xs">
                 <Briefcase className="w-4 h-4" />
               </div>
               <div>
                 <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
-                  Ajukan Cuti Pegawai
+                  Ajukan Izin & Cuti
                 </h2>
                 <p className="text-xs text-slate-400 font-medium">
-                  Formulir permohonan cuti kerja Anda
+                  Formulir permohonan izin & cuti kerja
                 </p>
               </div>
             </div>
@@ -159,41 +283,109 @@ export function CreateEmployeeLeaveModal({
 
           {/* Form Content */}
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-            <div className="overflow-y-auto px-5 py-4 space-y-3.5 flex-1">
-              {/* Tanggal Mulai & Hingga */}
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                <div>
-                  <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-sky-500" />
-                    <span>Mulai Dari</span>
+            <div className="overflow-y-auto px-5 py-4 space-y-4 flex-1">
+              {/* 1. Jenis Pengajuan */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
+                    <Sparkles className="w-3.5 h-3.5 text-sky-500" />
+                    <span>Jenis Pengajuan</span>
                     <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden"
-                    required
-                  />
                 </div>
-
-                <div>
-                  <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-sky-500" />
-                    <span>Hingga</span>
-                    <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden"
-                    required
-                  />
+                <div className="grid grid-cols-3 gap-2">
+                  {resolvedOptions.map((opt) => {
+                    const isSelected = leaveType === opt.value;
+                    const Icon = opt.icon;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setLeaveType(opt.value)}
+                        className={`relative p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[72px] ${
+                          isSelected
+                            ? `${opt.accentBg} ${opt.accentBorder} shadow-xs`
+                            : "border-slate-200 bg-slate-50/50 hover:bg-slate-100/70 hover:border-slate-300"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <div
+                            className={`w-7 h-7 rounded-xl flex items-center justify-center ${
+                              isSelected ? `${opt.accentText} bg-white shadow-2xs` : "text-slate-400 bg-white/80"
+                            }`}
+                          >
+                            <Icon className="w-3.5 h-3.5" />
+                          </div>
+                          {isSelected && (
+                            <div className="w-4 h-4 rounded-full bg-sky-500 text-white flex items-center justify-center shadow-2xs">
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="mt-1.5">
+                          <span
+                            className={`block text-xs font-extrabold leading-tight ${
+                              isSelected ? "text-slate-900" : "text-slate-700"
+                            }`}
+                          >
+                            {opt.label}
+                          </span>
+                          <span className="block text-[10px] text-slate-400 font-medium leading-tight mt-0.5 truncate">
+                            {opt.desc}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Alasan / Keterangan */}
+              {/* 2. Tanggal Mulai & Hingga */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
+                    <CalendarDays className="w-3.5 h-3.5 text-sky-500" />
+                    <span>Rentang Tanggal</span>
+                    <span className="text-red-500">*</span>
+                  </label>
+                  {durationDays !== null && (
+                    <span className="text-[10px] font-black bg-sky-50 text-sky-600 px-2 py-0.5 rounded-full border border-sky-100">
+                      {durationDays} Hari
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                  <div>
+                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                      Mulai Dari
+                    </span>
+                    <input
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                      Hingga
+                    </span>
+                    <input
+                      type="date"
+                      value={endDate}
+                      min={startDate || undefined}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden"
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Alasan / Keterangan */}
               <div>
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
                   <FileText className="w-3.5 h-3.5 text-amber-500" />
@@ -204,13 +396,13 @@ export function CreateEmployeeLeaveModal({
                   rows={3}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  placeholder="Tuliskan keperluan atau alasan cuti..."
+                  placeholder="Tuliskan keperluan izin, alasan cuti, atau kondisi medis..."
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-medium placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden resize-none"
                   required
                 />
               </div>
 
-              {/* Dokumen Lampiran */}
+              {/* 4. Dokumen Pendukung */}
               <div>
                 <label className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
                   <span className="flex items-center space-x-1.5">
@@ -221,7 +413,7 @@ export function CreateEmployeeLeaveModal({
                     (opsional, maks. 5MB)
                   </span>
                 </label>
-                <div className="border-2 border-dashed border-slate-200 hover:border-sky-400 rounded-2xl p-4 text-center transition-colors bg-slate-50/60 relative">
+                <div className="border-2 border-dashed border-slate-200 hover:border-sky-400 rounded-2xl p-3.5 text-center transition-colors bg-slate-50/60 relative">
                   <input
                     type="file"
                     accept="image/*,.pdf,.doc,.docx"
@@ -234,23 +426,40 @@ export function CreateEmployeeLeaveModal({
                       {file ? file.name : "Klik untuk memilih file dokumen"}
                     </span>
                     <span className="text-[10px] text-slate-400">
-                      Format JPG, PNG, atau PDF (maks. 5MB)
+                      Format JPG, PNG, PDF, atau DOC (maks. 5MB)
                     </span>
                   </div>
                 </div>
 
-                {filePreview && (
-                  <div className="mt-2.5 relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200 shadow-2xs">
-                    <img src={filePreview} alt="Preview" className="w-full h-full object-cover" />
+                {file && (
+                  <div className="mt-2.5 flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+                    <div className="flex items-center space-x-2.5 min-w-0">
+                      {filePreview ? (
+                        <div className="w-10 h-10 rounded-lg overflow-hidden border border-slate-200 shrink-0">
+                          <img src={filePreview} alt="Preview" className="w-full h-full object-cover" />
+                        </div>
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shrink-0">
+                          <Paperclip className="w-4 h-4" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <span className="block text-xs font-bold text-slate-800 truncate">{file.name}</span>
+                        <span className="block text-[10px] text-slate-400">
+                          {(file.size / 1024).toFixed(0)} KB
+                        </span>
+                      </div>
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
                         setFile(null);
                         setFilePreview(null);
                       }}
-                      className="absolute top-1 right-1 w-5 h-5 bg-rose-600 text-white rounded-full flex items-center justify-center text-[10px] font-bold shadow-xs cursor-pointer"
+                      className="w-7 h-7 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg flex items-center justify-center text-xs font-bold transition-colors cursor-pointer shrink-0 ml-2"
+                      title="Hapus file"
                     >
-                      ✕
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 )}
@@ -280,7 +489,7 @@ export function CreateEmployeeLeaveModal({
                 ) : (
                   <>
                     <Briefcase className="w-3.5 h-3.5" />
-                    <span>Kirim Permohonan</span>
+                    <span>Kirim Pengajuan</span>
                   </>
                 )}
               </button>
