@@ -26,6 +26,7 @@ import type { StudentBill } from "@/lib/api/payments/payments.schemas";
 import { useTranslation } from "@/store/i18n-store";
 import styles from "./checkout-wallet.module.css";
 import { InvoiceSheet } from "./invoice-sheet";
+import { useCountUp } from "../_utils/use-count-up";
 
 interface CheckoutViewProps {
   bill: StudentBill;
@@ -62,6 +63,7 @@ export function CheckoutView({
   const lipId = useId().replace(/:/g, "");
   const title = getBillTitle(bill, lang);
   const amount = getBillPayAmount(bill);
+  const animatedAmount = useCountUp(amount, undefined, bill.id);
   const selected =
     PAYMENT_CHANNELS.find((method) => method.id === selectedChannel) ??
     PAYMENT_CHANNELS[0];
@@ -238,7 +240,7 @@ export function CheckoutView({
               ) : null}
             </div>
 
-            <p className={styles.amount}>{formatIdr(amount)}</p>
+            <p className={styles.amount}>{formatIdr(animatedAmount)}</p>
 
             <div className={styles.actions}>
               <button

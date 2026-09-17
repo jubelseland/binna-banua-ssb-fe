@@ -171,6 +171,7 @@ export default function StudentPaymentPage() {
                   totalDue={totalDue}
                   activeCount={activeCount}
                   bills={pendingBills}
+                  playKey={`${view}-${activeTab}`}
                   onPay={startPay}
                   onRetry={retryList}
                 />
@@ -187,6 +188,7 @@ export default function StudentPaymentPage() {
                 <HistoryPaymentsPanel
                   isLoading={isHistoryLoading}
                   items={historyItems}
+                  playKey={`${view}-${activeTab}`}
                   onOpenReceipt={openHistoryReceipt}
                 />
               </div>

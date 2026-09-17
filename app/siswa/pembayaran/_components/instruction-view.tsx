@@ -15,6 +15,7 @@ import {
 } from "@/lib/api/payments/payments.catalog";
 import type { StudentBill, StudentPaymentAttempt } from "@/lib/api/payments/payments.schemas";
 import { useTranslation } from "@/store/i18n-store";
+import { useCountUp } from "../_utils/use-count-up";
 
 interface InstructionViewProps {
   bill: StudentBill;
@@ -44,6 +45,7 @@ export function InstructionView({
   const [copied, setCopied] = useState(false);
   const title = getBillTitle(bill, lang);
   const amount = getBillPayAmount(bill);
+  const animatedAmount = useCountUp(amount, undefined, bill.id);
   const vaNumber = getAttemptVaNumber(attempt);
   const qrisSrc = getAttemptQrisSrc(attempt);
   const uiMethod = resolveUiMethod(selectedChannel, attempt?.channel, Boolean(qrisSrc));
@@ -99,7 +101,9 @@ export function InstructionView({
           <span className="text-xs font-medium tracking-wider text-slate-400 uppercase">
             {t("student_spp_total_to_pay")}
           </span>
-          <div className="mt-1 text-2xl font-bold text-sky-600 sm:text-3xl">{formatIdr(amount)}</div>
+          <div className="mt-1 text-2xl font-bold tabular-nums text-sky-600 sm:text-3xl">
+            {formatIdr(animatedAmount)}
+          </div>
         </div>
 
         {isQris ? (

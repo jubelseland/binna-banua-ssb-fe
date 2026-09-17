@@ -216,6 +216,7 @@
   line-height: 1;
   color: #fff;
   letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
   text-shadow: 0 10px 24px rgb(15 23 42 / 18%);
 }
 

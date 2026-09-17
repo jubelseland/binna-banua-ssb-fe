@@ -13,6 +13,7 @@ interface PendingBillsPanelProps {
   totalDue: number;
   activeCount: number;
   bills: StudentBill[];
+  playKey?: string;
   onPay: (bill: StudentBill) => void;
   onRetry: () => void;
 }
@@ -23,6 +24,7 @@ export function PendingBillsPanel({
   totalDue,
   activeCount,
   bills,
+  playKey,
   onPay,
   onRetry,
 }: PendingBillsPanelProps) {
@@ -39,7 +41,7 @@ export function PendingBillsPanel({
 
   if (isError) {
     return (
-      <div className="rounded-[22px] border border-slate-100 bg-white p-8 text-center">
+      <div className="rounded-[22px] bg-white p-8 text-center">
         <AlertCircle className="mx-auto mb-3 h-10 w-10 text-rose-300" />
         <p className="text-sm font-semibold text-slate-700">{t("student_spp_load_error")}</p>
         <button
@@ -56,7 +58,7 @@ export function PendingBillsPanel({
 
   return (
     <>
-      <BillsSummaryCard totalDue={totalDue} activeCount={activeCount} />
+      <BillsSummaryCard totalDue={totalDue} activeCount={activeCount} playKey={playKey} />
 
       <div className="space-y-3">
         <div className="flex items-center justify-between px-1 text-[13px] font-medium text-slate-500">
@@ -65,14 +67,14 @@ export function PendingBillsPanel({
         </div>
 
         {bills.length === 0 ? (
-          <div className="rounded-[22px] border border-slate-100 bg-white p-8 text-center">
+          <div className="rounded-[22px] bg-white p-8 text-center">
             <p className="text-sm font-semibold text-slate-700">{t("student_spp_empty_title")}</p>
             <p className="mt-1 text-xs text-slate-400">{t("student_spp_empty_desc")}</p>
           </div>
         ) : (
-          <div className="rounded-[22px] border border-slate-100 bg-white p-1">
+          <div className="rounded-[22px] bg-white p-1">
             {bills.map((bill) => (
-              <PendingBillCard key={bill.id} bill={bill} onPay={onPay} />
+              <PendingBillCard key={bill.id} bill={bill} playKey={playKey} onPay={onPay} />
             ))}
           </div>
         )}

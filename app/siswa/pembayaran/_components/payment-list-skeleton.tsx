@@ -6,7 +6,7 @@ export function PaymentListSkeleton() {
       <div className="h-36 animate-pulse rounded-[28px] bg-slate-200/70" />
       <div className="space-y-3">
         <div className="h-4 w-40 animate-pulse rounded-md bg-slate-200/80" />
-        <div className="space-y-1 rounded-[22px] border border-slate-100 bg-white p-1">
+        <div className="space-y-1 rounded-[22px] bg-white p-1">
           {Array.from({ length: 2 }).map((_, index) => (
             <div key={index} className="flex items-center gap-3 rounded-2xl px-2.5 py-2">
               <div className="size-9 shrink-0 animate-pulse rounded-xl bg-slate-200/80" />

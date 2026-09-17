@@ -8,12 +8,14 @@ import { PaymentListSkeleton } from "./payment-list-skeleton";
 interface HistoryPaymentsPanelProps {
   isLoading: boolean;
   items: StudentPayment[];
+  playKey?: string;
   onOpenReceipt: (payment: StudentPayment) => void;
 }
 
 export function HistoryPaymentsPanel({
   isLoading,
   items,
+  playKey,
   onOpenReceipt,
 }: HistoryPaymentsPanelProps) {
   const { t } = useTranslation();
@@ -32,14 +34,19 @@ export function HistoryPaymentsPanel({
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-[22px] border border-slate-100 bg-white p-8 text-center">
+        <div className="rounded-[22px] bg-white p-8 text-center">
           <p className="text-sm font-semibold text-slate-700">{t("student_spp_history_empty_title")}</p>
           <p className="mt-1 text-xs text-slate-400">{t("student_spp_history_empty_desc")}</p>
         </div>
       ) : (
-        <div className="rounded-[22px] border border-slate-100 bg-white p-1">
+        <div className="rounded-[22px] bg-white p-1">
           {items.map((item) => (
-            <HistoryPaymentCard key={item.id} payment={item} onOpenReceipt={onOpenReceipt} />
+            <HistoryPaymentCard
+              key={item.id}
+              payment={item}
+              playKey={playKey}
+              onOpenReceipt={onOpenReceipt}
+            />
           ))}
         </div>
       )}
