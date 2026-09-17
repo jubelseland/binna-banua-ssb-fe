@@ -1,33 +1,134 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { tokenStore } from "@/lib/auth/token";
+import { usePwaUserStore } from "@/store/pwa-user-store";
 import { paymentsService } from "./payments.service";
-import type { ConfirmPaymentPayload, StudentPayments } from "./payments.schemas";
+import type { CreatePaymentAttemptPayload, StudentBill, StudentBillDetail } from "./payments.schemas";
 
 export const paymentQueryKeys = {
-  all: ["payments"] as const,
-  mine: ["payments", "mine"] as const,
+  all: ["student-bills"] as const,
+  list: ["student-bills", "list"] as const,
+  summary: ["student-bills", "summary"] as const,
+  history: ["student-bills", "history"] as const,
+  detail: (billId: string) => ["student-bills", "detail", billId] as const,
+  payments: (billId: string) => ["student-bills", "payments", billId] as const,
+  receipt: (billId: string) => ["student-bills", "receipt", billId] as const,
 };
 
-const EMPTY_PAYMENTS: StudentPayments = {
-  pending: [],
-  history: [],
-  methods: [],
-};
+function usePaymentsEnabled() {
+  const isAuthenticated = usePwaUserStore((state) => state.isAuthenticated);
+  return isAuthenticated && Boolean(tokenStore.get());
+}
 
-export function useStudentPayments() {
+function asBillList(value: unknown): StudentBill[] {
+  return Array.isArray(value) ? value : [];
+}
+
+export function useStudentBills(options?: { enabled?: boolean }) {
+  const authEnabled = usePaymentsEnabled();
+
   return useQuery({
-    queryKey: paymentQueryKeys.mine,
+    queryKey: paymentQueryKeys.list,
+    enabled: (options?.enabled ?? true) && authEnabled,
     queryFn: async () => {
-      const response = await paymentsService.listMine();
-      return response.data ?? EMPTY_PAYMENTS;
+      const response = await paymentsService.listBills();
+      return asBillList(response.data);
     },
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
-    refetchInterval: 5_000,
-    refetchIntervalInBackground: false,
   });
 }
 
-export function useConfirmPayment() {
+export function useStudentBill(billId?: string | null, options?: { refetchInterval?: number | false }) {
+  const queryClient = useQueryClient();
+  const authEnabled = usePaymentsEnabled();
+
+  return useQuery({
+    queryKey: paymentQueryKeys.detail(billId || "none"),
+    enabled: Boolean(billId) && authEnabled,
+    queryFn: async () => {
+      if (!billId) return null;
+      const response = await paymentsService.getBill(billId);
+      return response.data ?? null;
+    },
+    refetchInterval: options?.refetchInterval,
+    placeholderData: (): StudentBillDetail | undefined => {
+      if (!billId) return undefined;
+      const lists = queryClient.getQueriesData<StudentBill[]>({ queryKey: paymentQueryKeys.list });
+      for (const [, bills] of lists) {
+        const matchingBill = asBillList(bills).find((bill) => bill.id === billId);
+        if (matchingBill) {
+          return {
+            ...matchingBill,
+            payments: [],
+            payment_attempts: [],
+          };
+        }
+      }
+      return undefined;
+    },
+  });
+}
+
+export function useStudentBillsSummary() {
+  const authEnabled = usePaymentsEnabled();
+
+  return useQuery({
+    queryKey: paymentQueryKeys.summary,
+    enabled: authEnabled,
+    queryFn: async () => {
+      const response = await paymentsService.getSummary();
+      return response.data ?? {};
+    },
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useStudentBillPayments(billId?: string | null) {
+  const authEnabled = usePaymentsEnabled();
+
+  return useQuery({
+    queryKey: paymentQueryKeys.payments(billId || "none"),
+    enabled: Boolean(billId) && authEnabled,
+    queryFn: async () => {
+      if (!billId) return [];
+      const response = await paymentsService.listBillPayments(billId);
+      return Array.isArray(response.data) ? response.data : [];
+    },
+  });
+}
+
+export function useStudentPaymentHistory() {
+  const authEnabled = usePaymentsEnabled();
+
+  return useQuery({
+    queryKey: paymentQueryKeys.history,
+    enabled: authEnabled,
+    queryFn: async () => {
+      const response = await paymentsService.listPaymentHistory();
+      return Array.isArray(response.data) ? response.data : [];
+    },
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useStudentBillReceipt(billId?: string | null) {
+  const authEnabled = usePaymentsEnabled();
+
+  return useQuery({
+    queryKey: paymentQueryKeys.receipt(billId || "none"),
+    enabled: Boolean(billId) && authEnabled,
+    queryFn: async () => {
+      if (!billId) return null;
+      return paymentsService.getReceipt(billId);
+    },
+    staleTime: 30_000,
+    retry: 0,
+  });
+}
+
+export function useCreateBillPaymentAttempt() {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -36,12 +137,19 @@ export function useConfirmPayment() {
       payload,
     }: {
       billId: string;
-      payload: ConfirmPaymentPayload;
+      payload: CreatePaymentAttemptPayload;
     }) => {
-      return paymentsService.confirm(billId, payload);
+      return paymentsService.createPaymentAttempt(billId, payload);
     },
-    onSuccess: () => {
+    onSuccess: (_response, variables) => {
       queryClient.invalidateQueries({ queryKey: paymentQueryKeys.all });
+      queryClient.invalidateQueries({ queryKey: paymentQueryKeys.detail(variables.billId) });
     },
+  });
+}
+
+export function useDownloadBillReceipt() {
+  return useMutation({
+    mutationFn: (billId: string) => paymentsService.downloadReceipt(billId),
   });
 }

@@ -7,8 +7,15 @@ import { HomeBannerCarousel } from "@/components/features/student/home-banner-ca
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { resolveAvatarUrl } from "@/lib/auth/config";
 import { useSsbProfile } from "@/lib/api/home/use-home";
-import { sumPendingAmount } from "@/lib/api/payments/payments.catalog";
-import { useStudentPayments } from "@/lib/api/payments/use-payments";
+import {
+  getSummaryActiveCount,
+  getSummaryOutstanding,
+  hasSummaryAmount,
+  hasSummaryCount,
+  isBillOutstanding,
+  sumOutstandingAmount,
+} from "@/lib/api/payments/payments.catalog";
+import { useStudentBills, useStudentBillsSummary } from "@/lib/api/payments/use-payments";
 import {
   useStudentAttendanceSummary,
   useStudentSessions,
@@ -36,7 +43,8 @@ export default function StudentDashboardPage() {
   }, [dashboardNow]);
   const { data: ssbProfile } = useSsbProfile();
   const { data: attendanceSummaryResponse } = useStudentAttendanceSummary(dashboardPeriod);
-  const { data: paymentsResponse } = useStudentPayments();
+  const { data: billsSummary } = useStudentBillsSummary();
+  const { data: studentBills } = useStudentBills();
   const { data: studentSessionsResponse } = useStudentSessions();
   const { data: studentTeam } = useStudentTeam({
     id: user?.id,
@@ -51,14 +59,21 @@ export default function StudentDashboardPage() {
     [attendanceSummaryResponse],
   );
   const paymentSummary = useMemo(() => {
-    if (!paymentsResponse) return { total: null, activeBills: null };
-
-    const pendingBills = paymentsResponse.pending ?? [];
-    return {
-      total: sumPendingAmount(pendingBills),
+    const pendingBills = (studentBills ?? []).filter(isBillOutstanding);
+    const fromBills = {
+      total: sumOutstandingAmount(pendingBills),
       activeBills: pendingBills.length,
     };
-  }, [paymentsResponse]);
+
+    if (!billsSummary && !studentBills) return { total: null, activeBills: null };
+
+    return {
+      total: hasSummaryAmount(billsSummary) ? getSummaryOutstanding(billsSummary) : fromBills.total,
+      activeBills: hasSummaryCount(billsSummary)
+        ? getSummaryActiveCount(billsSummary)
+        : fromBills.activeBills,
+    };
+  }, [billsSummary, studentBills]);
 
   const dashboardSessions = useMemo(() => {
     const sessions = unwrapStudentSessions(studentSessionsResponse);

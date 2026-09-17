@@ -1,0 +1,74 @@
+"use client";
+
+import { ArrowLeft, History, ReceiptText } from "lucide-react";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
+import { useTranslation } from "@/store/i18n-store";
+import type { PaymentView } from "@/store/payment-ui-store";
+import type { PaymentTab } from "../_utils";
+
+interface PaymentHeaderProps {
+  view: PaymentView;
+  activeTab: PaymentTab;
+  pendingCount: number;
+  historyCount: number;
+  onBack: () => void;
+  onTabChange: (tab: PaymentTab) => void;
+}
+
+export function PaymentHeader({
+  view,
+  activeTab,
+  pendingCount,
+  historyCount,
+  onBack,
+  onTabChange,
+}: PaymentHeaderProps) {
+  const { t } = useTranslation();
+
+  return (
+    <div className="sticky top-0 z-30 border-b border-slate-100 bg-white px-5 pb-4 pt-7 shadow-xs transition-all">
+      <div className={`flex items-center space-x-3.5 ${view === "list" ? "mb-4" : ""}`}>
+        <button
+          type="button"
+          onClick={onBack}
+          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-700 shadow-xs transition-all hover:bg-slate-200 active:scale-95"
+          aria-label="Kembali"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        <div>
+          <h1 className="text-lg font-bold text-slate-900">
+            {view === "list" && t("student_spp_title_list")}
+            {view === "checkout" && t("student_spp_title_checkout")}
+            {view === "instruction" && t("student_spp_title_instruction")}
+          </h1>
+        </div>
+      </div>
+
+      {view === "list" && (
+        <SegmentedTabs
+          value={activeTab}
+          onValueChange={onTabChange}
+          aria-label={t("student_spp_title_list")}
+          className="rounded-2xl"
+          trackClassName="bg-slate-100/90 shadow-inner"
+          indicatorClassName="rounded-xl"
+          itemClassName="py-2.5 text-xs sm:text-sm"
+          iconClassName="size-4"
+          items={[
+            {
+              value: "tagihan",
+              label: `${t("student_spp_tab_pending")} (${pendingCount})`,
+              icon: ReceiptText,
+            },
+            {
+              value: "riwayat",
+              label: `${t("student_spp_tab_history")} (${historyCount})`,
+              icon: History,
+            },
+          ]}
+        />
+      )}
+    </div>
+  );
+}
