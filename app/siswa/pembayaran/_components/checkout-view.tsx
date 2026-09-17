@@ -2,11 +2,13 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import {
+  ArrowLeftRight,
   Banknote,
   CalendarDays,
   Check,
   ChevronRight,
   Copy,
+  CreditCard,
   FileText,
   Landmark,
   QrCode,
@@ -18,9 +20,7 @@ import {
   getBillPayAmount,
   getBillTitle,
   getPaymentChannelLabel,
-  PAYMENT_CHANNELS,
-  type PaymentChannelOption,
-  type PaymentMethodId,
+  type CheckoutPaymentMethod,
 } from "@/lib/api/payments/payments.catalog";
 import type { StudentBill } from "@/lib/api/payments/payments.schemas";
 import { useTranslation } from "@/store/i18n-store";
@@ -30,20 +30,24 @@ import { useCountUp } from "../_utils/use-count-up";
 
 interface CheckoutViewProps {
   bill: StudentBill;
+  methods: CheckoutPaymentMethod[];
   selectedChannel: string;
   isSubmitting: boolean;
   onSelectChannel: (channel: string) => void;
   onSubmit: () => void;
 }
 
-const METHOD_ICONS: Record<PaymentMethodId, typeof QrCode> = {
+const METHOD_ICONS: Record<string, typeof QrCode> = {
   qris: QrCode,
   va: Landmark,
+  transfer: ArrowLeftRight,
+  credit_card: CreditCard,
   cash: Banknote,
 };
 
 const HEM_SEAM = "M18 34 H372";
 const CARD_SWAP_MS = 460;
+const MAX_STACK_CARDS = 3;
 
 /** Bibir saku digambar berlapis: tiap lapisan mengikuti lengkung yang sama, digeser turun. */
 function lipCurve(offsetY: number) {
@@ -54,6 +58,7 @@ function lipCurve(offsetY: number) {
 
 export function CheckoutView({
   bill,
+  methods,
   selectedChannel,
   isSubmitting,
   onSelectChannel,
@@ -65,27 +70,35 @@ export function CheckoutView({
   const amount = getBillPayAmount(bill);
   const animatedAmount = useCountUp(amount, undefined, bill.id);
   const selected =
-    PAYMENT_CHANNELS.find((method) => method.id === selectedChannel) ??
-    PAYMENT_CHANNELS[0];
+    methods.find(
+      (method) =>
+        method.id === selectedChannel ||
+        method.kind === selectedChannel ||
+        method.paymentMethodId === selectedChannel,
+    ) ??
+    methods[0] ??
+    null;
   const dueLabel = formatPaymentDate(bill.due_date, lang);
 
-  /** Satu kartu untuk satu metode: yang aktif di depan, sisanya menumpuk di belakang. */
-  const stackedCards = PAYMENT_CHANNELS.filter((method) => method.id !== selected.id);
+  /** Maksimal 3 kartu belakang, biar tumpukan di saku tetap rapi. */
+  const stackedCards = methods
+    .filter((method) => method.paymentMethodId !== selected?.paymentMethodId)
+    .slice(0, MAX_STACK_CARDS);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
-  const [leavingCard, setLeavingCard] = useState<PaymentChannelOption | null>(null);
-  const shownCardRef = useRef(selected.id);
+  const [leavingCard, setLeavingCard] = useState<CheckoutPaymentMethod | null>(null);
+  const shownCardRef = useRef(selected?.paymentMethodId ?? "");
 
   useEffect(() => {
-    if (shownCardRef.current === selected.id) return;
+    if (!selected || shownCardRef.current === selected.paymentMethodId) return;
 
     const previous =
-      PAYMENT_CHANNELS.find((method) => method.id === shownCardRef.current) ?? null;
-    shownCardRef.current = selected.id;
+      methods.find((method) => method.paymentMethodId === shownCardRef.current) ?? null;
+    shownCardRef.current = selected.paymentMethodId;
     setLeavingCard(previous);
 
     const timer = window.setTimeout(() => setLeavingCard(null), CARD_SWAP_MS);
     return () => window.clearTimeout(timer);
-  }, [selected.id]);
+  }, [methods, selected]);
 
   const copyInvoice = () => {
     if (!bill.invoice_number) return;
@@ -100,16 +113,16 @@ export function CheckoutView({
 
         {stackedCards.map((method, index) => (
           <div
-            key={method.id}
+            key={method.paymentMethodId}
             className={styles.stack}
-            data-depth={Math.min(stackedCards.length - index, 4)}
+            data-depth={stackedCards.length - index}
             aria-hidden
           />
         ))}
 
         {leavingCard ? (
           <article
-            key={`${leavingCard.id}-leaving`}
+            key={`${leavingCard.paymentMethodId}-leaving`}
             className={`${styles.card} ${styles.cardLeaving}`}
             aria-hidden
           >
@@ -118,9 +131,9 @@ export function CheckoutView({
           </article>
         ) : null}
 
-        <article key={selected.id} className={styles.card}>
+        <article key={selected?.paymentMethodId ?? "empty"} className={styles.card}>
           <h3 className={styles.cardTitle}>{title}</h3>
-          <span className={styles.cardBadge}>{selected.badge}</span>
+          <span className={styles.cardBadge}>{selected?.badge ?? "PAY"}</span>
         </article>
 
         <section
@@ -273,14 +286,17 @@ export function CheckoutView({
         </span>
 
         <div className="rounded-[28px] bg-white p-2 shadow-[0_12px_40px_rgba(15,23,42,0.05)]">
-          {PAYMENT_CHANNELS.map((method) => {
-            const isSelected = selectedChannel === method.id;
-            const Icon = METHOD_ICONS[method.id];
+          {methods.map((method) => {
+            const isSelected =
+              selectedChannel === method.id ||
+              selectedChannel === method.kind ||
+              selected?.paymentMethodId === method.paymentMethodId;
+            const Icon = METHOD_ICONS[method.kind] ?? METHOD_ICONS[method.id] ?? Landmark;
             const name = lang === "en" ? method.nameEn : method.nameId;
 
             return (
               <button
-                key={method.id}
+                key={method.paymentMethodId}
                 type="button"
                 onClick={() => onSelectChannel(method.id)}
                 aria-pressed={isSelected}
@@ -321,20 +337,32 @@ export function CheckoutView({
       <button
         type="button"
         onClick={onSubmit}
-        disabled={isSubmitting || amount <= 0}
+        disabled={isSubmitting || amount <= 0 || !selected?.paymentMethodId}
         className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0b1220] py-4 text-sm font-semibold text-white shadow-[0_12px_24px_rgba(15,23,42,0.18)] transition-all hover:bg-slate-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
       >
         <span>
           {isSubmitting
             ? t("student_spp_toast_prepare_payment")
-            : `${t("student_spp_continue_with")} ${getPaymentChannelLabel(selectedChannel, lang)}`}
+            : `${t("student_spp_continue_with")} ${
+                selected
+                  ? lang === "en"
+                    ? selected.nameEn
+                    : selected.nameId
+                  : getPaymentChannelLabel(selectedChannel, lang)
+              }`}
         </span>
         {!isSubmitting ? <ChevronRight className="h-4 w-4" /> : null}
       </button>
 
       <InvoiceSheet
         bill={bill}
-        methodLabel={lang === "en" ? selected.nameEn : selected.nameId}
+        methodLabel={
+          selected
+            ? lang === "en"
+              ? selected.nameEn
+              : selected.nameId
+            : getPaymentChannelLabel(selectedChannel, lang)
+        }
         open={invoiceOpen}
         onClose={() => setInvoiceOpen(false)}
       />

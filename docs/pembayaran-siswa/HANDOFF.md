@@ -33,7 +33,7 @@ Back di checkout/instruksi mundur view. Back di list ke dashboard.
 | Path | Peran |
 |---|---|
 | `app/siswa/pembayaran/page.tsx` | Shell: tab swipe, filter state, view checkout/instruksi |
-| `app/siswa/pembayaran/_utils/use-student-payment-page.ts` | Query bills/summary/history, create attempt, mapping channel |
+| `app/siswa/pembayaran/_utils/use-student-payment-page.ts` | Query bills/summary/history/methods, create attempt |
 | `app/siswa/pembayaran/_utils/filter-payments.ts` | Filter list + sort due date |
 | `app/siswa/pembayaran/_utils/use-count-up.ts` | Animasi nominal |
 | `app/siswa/pembayaran/_components/payment-header.tsx` | Judul, tab, tombol filter |
@@ -50,11 +50,20 @@ Back di checkout/instruksi mundur view. Back di list ke dashboard.
 | `app/siswa/pembayaran/_components/instruction-view.tsx` | Instruksi QRIS / VA / tunai |
 | `app/siswa/pembayaran/_components/receipt-sheet.tsx` | Preview kwitansi + unduh |
 | `components/ui/date-picker.tsx` | `DatePicker` + `DateRangePicker` (Calendar `mode="range"`) |
-| `lib/api/payments/payments.catalog.ts` | `formatIdr`, tanggal, channel UI↔API, invoice/nota HTML |
+| `lib/api/payments/payments.service.ts` | GET bills/methods, POST attempt `payment_method_id` |
+| `lib/api/payments/payments.catalog.ts` | `formatIdr`, tanggal, copy metode, invoice/nota HTML |
 | `lib/i18n/dictionaries/student/pembayaran.ts` | Copy `student_spp_*` (id/en) |
 | `store/payment-ui-store.ts` | `view`, tab, bill terpilih, channel, receipt id |
 
-Metode UI `qris` / `va` / `cash`. API channel: `qris`/`va` → `transfer`, `cash` → `cash` (`toApiPaymentChannel`).
+Metode checkout diambil dari `GET /pwa/student/payment-methods` (`code` + UUID). POST attempt mengirim `payment_method_id`, bukan `channel`.
+
+```
+GET  /api/v1/pwa/student/payment-methods
+POST /api/v1/pwa/student/bills/{billId}/payment-attempts
+     { amount, payment_method_id }
+```
+
+Daftar metode di wallet mengikuti `sort_order` API (`cash`, `transfer`, `qris`, `va`). Copy/ikon tetap dari catalog berdasarkan `code`.
 
 ## UI yang harus dipertahankan
 
@@ -126,7 +135,7 @@ Keys baru filter: `student_spp_filter_*`.
 1. Login siswa → `/siswa/pembayaran`.
 2. Summary biru, kartu kaca rapi, tepi gelap, count-up hanya di total.
 3. List tidak gemuk, tidak ada halo abu di sudut rounded.
-4. Bayar → wallet, ganti QRIS/VA/tunai, kartu stack sesuai jumlah metode.
+4. Bayar → wallet menampilkan metode dari API (Tunai, Transfer Bank, QRIS, VA), kartu stack sesuai jumlah metode.
 5. Lihat invoice → sheet unpaid, satu tombol cetak.
 6. Lanjut → instruksi sesuai metode.
 7. Riwayat → buka kwitansi, nominal count-up, unduh.

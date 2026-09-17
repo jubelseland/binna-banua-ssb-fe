@@ -5,15 +5,14 @@ import type {
   StudentBillsSummary,
   StudentPayment,
   StudentPaymentAttempt,
+  StudentPaymentMethod,
 } from "./payments.schemas";
 
 export type BillIconKind = "urgent" | "event" | "spp";
-export type PaymentMethodId = "qris" | "va" | "cash";
-export type PaymentApiChannel = "cash" | "transfer";
+export type PaymentMethodId = "qris" | "va" | "cash" | "transfer" | "credit_card";
 
 export type PaymentChannelOption = {
   id: PaymentMethodId;
-  apiChannel: PaymentApiChannel;
   badge: string;
   nameId: string;
   nameEn: string;
@@ -21,10 +20,15 @@ export type PaymentChannelOption = {
   descriptionEn: string;
 };
 
+export type CheckoutPaymentMethod = Omit<PaymentChannelOption, "id"> & {
+  id: string;
+  kind: string;
+  paymentMethodId: string;
+};
+
 export const PAYMENT_CHANNELS: PaymentChannelOption[] = [
   {
     id: "qris",
-    apiChannel: "transfer",
     badge: "QRIS",
     nameId: "QRIS",
     nameEn: "QRIS",
@@ -33,7 +37,6 @@ export const PAYMENT_CHANNELS: PaymentChannelOption[] = [
   },
   {
     id: "va",
-    apiChannel: "transfer",
     badge: "VA",
     nameId: "Virtual Account",
     nameEn: "Virtual Account",
@@ -41,8 +44,23 @@ export const PAYMENT_CHANNELS: PaymentChannelOption[] = [
     descriptionEn: "Bank transfer, verified by SSB admin",
   },
   {
+    id: "transfer",
+    badge: "TF",
+    nameId: "Transfer Bank",
+    nameEn: "Bank Transfer",
+    descriptionId: "Transfer ke rekening SSB, dicek admin",
+    descriptionEn: "Transfer to the SSB account, verified by admin",
+  },
+  {
+    id: "credit_card",
+    badge: "CC",
+    nameId: "Kartu Kredit",
+    nameEn: "Credit Card",
+    descriptionId: "Bayar dengan kartu kredit atau debit",
+    descriptionEn: "Pay with a credit or debit card",
+  },
+  {
     id: "cash",
-    apiChannel: "cash",
     badge: "CASH",
     nameId: "Uang Tunai",
     nameEn: "Cash",
@@ -51,8 +69,69 @@ export const PAYMENT_CHANNELS: PaymentChannelOption[] = [
   },
 ];
 
-export function toApiPaymentChannel(methodId: string | null | undefined): PaymentApiChannel {
-  return PAYMENT_CHANNELS.find((item) => item.id === methodId)?.apiChannel ?? "transfer";
+const CREDIT_CARD_CODES = new Set(["credit_card", "credit-card", "creditcard", "cc", "card"]);
+
+function paymentMethodCode(value: string | null | undefined) {
+  return String(value || "").trim().toLowerCase();
+}
+
+export function normalizePaymentMethodCode(
+  code: string | null | undefined,
+  name?: string | null,
+) {
+  const value = paymentMethodCode(code);
+  const haystack = `${value} ${paymentMethodCode(name)}`;
+  if (CREDIT_CARD_CODES.has(value) || /credit|kredit/.test(haystack)) return "credit_card";
+  if (value === "bank") return "transfer";
+  return value;
+}
+
+export function toCheckoutPaymentMethods(
+  methods: StudentPaymentMethod[],
+): CheckoutPaymentMethod[] {
+  const seen = new Set<string>();
+
+  return [...methods]
+    .sort((left, right) => (left.sort_order ?? 0) - (right.sort_order ?? 0))
+    .flatMap((method) => {
+      const code = paymentMethodCode(method.code) || method.id;
+      if (!method.id || !code || seen.has(method.id) || seen.has(code)) return [];
+      seen.add(method.id);
+      seen.add(code);
+
+      const kind = normalizePaymentMethodCode(method.code, method.name);
+      const catalog = PAYMENT_CHANNELS.find((item) => item.id === kind);
+
+      return [
+        {
+          id: code,
+          kind,
+          badge: catalog?.badge || (method.name || code).slice(0, 4).toUpperCase(),
+          nameId: catalog?.nameId || method.name || code,
+          nameEn: catalog?.nameEn || method.name || code,
+          descriptionId: catalog?.descriptionId || "",
+          descriptionEn: catalog?.descriptionEn || "",
+          paymentMethodId: method.id,
+        },
+      ];
+    });
+}
+
+export function findCheckoutPaymentMethod(
+  methods: CheckoutPaymentMethod[],
+  selectedChannel: string | null | undefined,
+) {
+  const code = paymentMethodCode(selectedChannel);
+  return (
+    methods.find(
+      (method) =>
+        method.id === code ||
+        method.kind === code ||
+        method.paymentMethodId === selectedChannel,
+    ) ??
+    methods[0] ??
+    null
+  );
 }
 
 const PAID_STATUS_CODES = new Set(["paid", "lunas", "settled", "completed", "success"]);
@@ -268,10 +347,7 @@ export function getBillIconTone(bill: StudentBill) {
 }
 
 export function getPaymentChannelOption(channel: string | null | undefined) {
-  const normalized = String(channel || "").trim().toLowerCase();
-  if (normalized === "transfer" || normalized === "bank") {
-    return PAYMENT_CHANNELS.find((item) => item.id === "va") ?? null;
-  }
+  const normalized = normalizePaymentMethodCode(channel);
   return PAYMENT_CHANNELS.find((item) => item.id === normalized) ?? null;
 }
 

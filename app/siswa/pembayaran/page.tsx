@@ -36,6 +36,7 @@ export default function StudentPaymentPage() {
     setTab,
     selectedBill,
     selectedChannel,
+    paymentMethods,
     setChannel,
     pendingBills,
     historyItems,
@@ -226,6 +227,7 @@ export default function StudentPaymentPage() {
         {view === "checkout" && selectedBill && (
           <CheckoutView
             bill={selectedBill}
+            methods={paymentMethods}
             selectedChannel={selectedChannel}
             isSubmitting={isSubmitting}
             onSelectChannel={setChannel}

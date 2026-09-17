@@ -11,6 +11,7 @@ import {
   studentBillReceiptJsonSchema,
   studentBillsSummaryResponseSchema,
   studentPaymentHistoryResponseSchema,
+  studentPaymentMethodsResponseSchema,
   type CreatePaymentAttemptPayload,
 } from "./payments.schemas";
 
@@ -163,6 +164,14 @@ export const paymentsService = {
     return studentPaymentHistoryResponseSchema.parse(raw);
   },
 
+  listPaymentMethods: async () => {
+    const raw = await fetchApi<unknown>("/api/v1/pwa/student/payment-methods", {
+      method: "GET",
+      requireAuth: true,
+    });
+    return studentPaymentMethodsResponseSchema.parse(raw);
+  },
+
   createPaymentAttempt: async (billId: string, payload: CreatePaymentAttemptPayload) => {
     const parsed = createPaymentAttemptPayloadSchema.parse(payload);
     const raw = await fetchApi<unknown>(
@@ -171,7 +180,10 @@ export const paymentsService = {
         method: "POST",
         body: JSON.stringify({
           amount: parsed.amount,
-          channel: parsed.channel,
+          payment_method_id: parsed.payment_method_id,
+          ...(parsed.external_reference
+            ? { external_reference: parsed.external_reference }
+            : {}),
         }),
         requireAuth: true,
       },
