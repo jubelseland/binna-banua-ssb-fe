@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { toast } from "sonner";
 import { X, AlertTriangle, XCircle } from "lucide-react";
 import { employeeService } from "@/lib/api/employee/employee.service";
-import type { TrainingSession } from "@/app/pelatih/jadwal/page";
+import type { TrainingSession } from "@/app/pelatih/jadwal/_utils";
 
 interface AdminCancelSessionModalProps {
   session: TrainingSession | null;

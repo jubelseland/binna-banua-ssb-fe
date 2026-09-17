@@ -1,73 +1,247 @@
 import { z } from "zod";
 
-export const paymentKindSchema = z.enum(["spp", "event", "other"]);
+const idSchema = z.union([z.string(), z.number()]).transform(String);
+const nullableStringSchema = z.string().nullable().optional();
+const moneySchema = z.preprocess((value) => {
+  if (value == null || value === "") return 0;
+  const amount = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(amount) ? amount : 0;
+}, z.number());
 
-export const paymentMethodTypeSchema = z.enum(["bank", "qris"]);
+const optionalMoneySchema = z.preprocess((value) => {
+  if (value == null || value === "") return undefined;
+  const amount = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(amount) ? amount : undefined;
+}, z.number().optional());
 
-export const paymentBillSchema = z
+export const localizedTextSchema = z
+  .union([
+    z.string(),
+    z
+      .object({
+        id: z.string().nullable().optional(),
+        en: z.string().nullable().optional(),
+      })
+      .passthrough(),
+  ])
+  .nullable()
+  .optional();
+
+export const paymentChannelSchema = z.string().trim().min(1);
+
+export const billStudentSchema = z
   .object({
-    id: z.union([z.string(), z.number()]).transform((v) => String(v)),
-    title: z.string(),
-    due_date: z.string(),
-    amount: z.number(),
-    kind: paymentKindSchema.optional().default("spp"),
-    is_urgent: z.boolean().optional().default(false),
+    id: idSchema,
+    name: nullableStringSchema,
   })
   .passthrough();
 
-export const paymentHistorySchema = z
+export const billTypeSchema = z
   .object({
-    id: z.union([z.string(), z.number()]).transform((v) => String(v)),
-    title: z.string(),
-    paid_at: z.string(),
-    amount: z.number(),
-    method: z.string(),
+    id: idSchema.optional(),
+    name: nullableStringSchema,
+    code: nullableStringSchema,
   })
   .passthrough();
 
-export const paymentMethodSchema = z
+export const studentBillSchema = z
   .object({
-    id: z.union([z.string(), z.number()]).transform((v) => String(v)),
-    name: z.string(),
-    type: paymentMethodTypeSchema,
-    logo: z.string(),
-    va_number: z.string().nullable().optional(),
+    id: idSchema,
+    invoice_number: nullableStringSchema,
+    tenant_id: idSchema.nullable().optional(),
+    student_id: idSchema.nullable().optional(),
+    bill_type_id: idSchema.nullable().optional(),
+    title: localizedTextSchema,
+    original_amount: moneySchema,
+    discount_amount: moneySchema,
+    amount_due: moneySchema,
+    total_paid: moneySchema,
+    outstanding_amount: moneySchema,
+    issued_at: nullableStringSchema,
+    due_date: nullableStringSchema,
+    status: nullableStringSchema,
+    status_code: nullableStringSchema,
+    notes: localizedTextSchema,
+    receipt_available: z.boolean().optional().default(false),
+    receipt_url: nullableStringSchema,
+    download_url: nullableStringSchema,
+    student: billStudentSchema.nullable().optional(),
+    bill_type: billTypeSchema.nullable().optional(),
   })
   .passthrough();
 
-export const studentPaymentsSchema = z
+export const studentPaymentAttemptSchema = z
   .object({
-    pending: z.array(paymentBillSchema).optional().default([]),
-    history: z.array(paymentHistorySchema).optional().default([]),
-    methods: z.array(paymentMethodSchema).optional().default([]),
+    id: idSchema,
+    finance_bill_id: idSchema.nullable().optional(),
+    invoice_number: nullableStringSchema,
+    provider: nullableStringSchema,
+    channel: nullableStringSchema,
+    external_reference: nullableStringSchema,
+    idempotency_key: nullableStringSchema,
+    amount: optionalMoneySchema,
+    status: nullableStringSchema,
+    status_code: nullableStringSchema,
+    expires_at: nullableStringSchema,
+    payment_id: nullableStringSchema,
   })
   .passthrough();
 
-export const studentPaymentsResponseSchema = z
+export const studentPaymentSchema = z
   .object({
-    success: z.boolean(),
-    message: z.string().optional(),
-    data: studentPaymentsSchema.nullable(),
+    id: idSchema,
+    finance_bill_id: idSchema.nullable().optional(),
+    payment_attempt_id: idSchema.nullable().optional(),
+    amount_paid: optionalMoneySchema,
+    amount: optionalMoneySchema,
+    fee_amount: optionalMoneySchema,
+    paid_at: nullableStringSchema,
+    settled_at: nullableStringSchema,
+    status: nullableStringSchema,
+    status_code: nullableStringSchema,
+    channel: nullableStringSchema,
+    method: nullableStringSchema,
+    external_reference: nullableStringSchema,
+    invoice_number: nullableStringSchema,
+    bill: studentBillSchema.nullable().optional(),
   })
   .passthrough();
 
-export const confirmPaymentPayloadSchema = z.object({
-  method_id: z.string(),
+export const studentBillDetailSchema = studentBillSchema.extend({
+  payments: z.array(studentPaymentSchema).optional().default([]),
+  payment_attempts: z.array(studentPaymentAttemptSchema).optional().default([]),
 });
 
-export const confirmPaymentResponseSchema = z
+export const studentBillsSummarySchema = z
   .object({
-    success: z.boolean(),
-    message: z.string().optional(),
-    data: paymentHistorySchema,
+    outstanding_amount: optionalMoneySchema,
+    total_outstanding: optionalMoneySchema,
+    outstanding_total: optionalMoneySchema,
+    amount_due: optionalMoneySchema,
+    total_due: optionalMoneySchema,
+    total_unpaid: optionalMoneySchema,
+    unpaid_count: optionalMoneySchema,
+    pending_count: optionalMoneySchema,
+    active_count: optionalMoneySchema,
+    issued_count: optionalMoneySchema,
+    overdue_count: optionalMoneySchema,
+    paid_count: optionalMoneySchema,
+    total_paid: optionalMoneySchema,
+    bill_count: optionalMoneySchema,
+    active_bills: optionalMoneySchema,
   })
   .passthrough();
 
-export type PaymentKind = z.infer<typeof paymentKindSchema>;
-export type PaymentBill = z.infer<typeof paymentBillSchema>;
-export type PaymentHistoryItem = z.infer<typeof paymentHistorySchema>;
-export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
-export type StudentPayments = z.infer<typeof studentPaymentsSchema>;
-export type StudentPaymentsResponse = z.infer<typeof studentPaymentsResponseSchema>;
-export type ConfirmPaymentPayload = z.infer<typeof confirmPaymentPayloadSchema>;
-export type ConfirmPaymentResponse = z.infer<typeof confirmPaymentResponseSchema>;
+export const createPaymentAttemptPayloadSchema = z.object({
+  amount: z.number().positive(),
+  channel: paymentChannelSchema,
+});
+
+function asArray(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  if (!value || typeof value !== "object") return [];
+
+  const record = value as Record<string, unknown>;
+  for (const key of ["data", "items", "bills", "payments", "history", "results"]) {
+    if (Array.isArray(record[key])) return record[key] as unknown[];
+  }
+
+  return [];
+}
+
+export const studentBillListResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: z.preprocess(asArray, z.array(studentBillSchema)),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export const studentBillDetailResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: studentBillDetailSchema.nullable().optional(),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export const studentBillsSummaryResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: z.preprocess(
+      (value) => (value && typeof value === "object" && !Array.isArray(value) ? value : {}),
+      studentBillsSummarySchema,
+    ),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export const studentBillPaymentsResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: z.preprocess(asArray, z.array(studentPaymentSchema)),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export const studentPaymentHistoryResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: z.preprocess(asArray, z.array(studentPaymentSchema)),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export const createPaymentAttemptResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: studentPaymentAttemptSchema.nullable().optional(),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export const studentBillReceiptJsonSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: z.unknown().nullable().optional(),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export type LocalizedText = z.infer<typeof localizedTextSchema>;
+export type PaymentChannel = z.infer<typeof paymentChannelSchema>;
+export type StudentBill = z.infer<typeof studentBillSchema>;
+export type StudentBillDetail = z.infer<typeof studentBillDetailSchema>;
+export type StudentPayment = z.infer<typeof studentPaymentSchema>;
+export type StudentPaymentAttempt = z.infer<typeof studentPaymentAttemptSchema>;
+export type StudentBillsSummary = z.infer<typeof studentBillsSummarySchema>;
+export type CreatePaymentAttemptPayload = z.infer<typeof createPaymentAttemptPayloadSchema>;
+export type CreatePaymentAttemptResponse = z.infer<typeof createPaymentAttemptResponseSchema>;
+
+/** @deprecated Use StudentBill. Kept so older payment UI types still compile during the bills migration. */
+export type PaymentBill = StudentBill;
+/** @deprecated Use StudentPayment. */
+export type PaymentHistoryItem = StudentPayment;
+export type PaymentKind = "spp" | "event" | "other";
+export type PaymentMethodType = "bank" | "qris";
+
+export type PaymentMethod = {
+  id: string;
+  name: string;
+  type: PaymentMethodType;
+  logo: string;
+  va_number?: string | null;
+};
+
+export type StudentPayments = {
+  pending: StudentBill[];
+  history: StudentPayment[];
+  methods: PaymentMethod[];
+};

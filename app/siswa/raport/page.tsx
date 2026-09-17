@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -12,7 +13,6 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { MobileDock } from "@/components/layouts/mobile-dock";
-import { ReportDetailSheet } from "./_components/report-detail-sheet";
 import { ReportFilterSheet } from "./_components/report-filter-sheet";
 import { resolveAvatarUrl } from "@/lib/auth/config";
 import { useStudentProfile } from "@/lib/api/students/use-students";
@@ -26,7 +26,6 @@ import { useStudentReports } from "@/lib/api/reports/use-reports";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/store/i18n-store";
 import { usePwaUserStore } from "@/store/pwa-user-store";
-import { useReportUiStore } from "@/store/report-ui-store";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -115,14 +114,9 @@ export default function StudentReportCardPage() {
     isFetching,
     refetch,
   } = useStudentReports(storedUser?.id);
-  const selectedReportId = useReportUiStore((state) => state.selectedReportId);
-  const openReportDetail = useReportUiStore((state) => state.openReportDetail);
-  const closeReportDetail = useReportUiStore((state) => state.closeReportDetail);
   const [filterOpen, setFilterOpen] = useState(false);
   const [periodId, setPeriodId] = useState<string | null>(null);
   const [draftPeriodId, setDraftPeriodId] = useState<string | null>(null);
-
-  useEffect(() => () => closeReportDetail(), [closeReportDetail]);
 
   const storedProfile = asRecord(storedUser?.profiles?.student);
   const fetchedProfile = asRecord(apiStudentProfile);
@@ -170,7 +164,6 @@ export default function StudentReportCardPage() {
         : reports,
     [appliedPeriodId, reports],
   );
-  const selectedReport = reports.find((report) => report.id === selectedReportId);
   const filterActive = Boolean(appliedPeriodId);
 
   const openFilter = () => {
@@ -330,10 +323,8 @@ export default function StudentReportCardPage() {
 
                 return (
                   <li key={report.id}>
-                    <button
-                      type="button"
-                      onClick={() => openReportDetail(report.id)}
-                      aria-haspopup="dialog"
+                    <Link
+                      href={`/siswa/raport/${report.id}`}
                       aria-label={`${t("student_raport_open_detail")}: ${reportTitle}`}
                       className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-[20px] border border-slate-100 bg-white p-4 text-left shadow-sm transition-all hover:border-sky-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30 active:scale-[0.99]"
                     >
@@ -354,7 +345,7 @@ export default function StudentReportCardPage() {
                         <span>{t("student_raport_open_detail")}</span>
                         <ChevronRight className="size-4" aria-hidden="true" />
                       </span>
-                    </button>
+                    </Link>
                   </li>
                 );
               })}
@@ -364,13 +355,6 @@ export default function StudentReportCardPage() {
       </main>
 
       <MobileDock />
-
-      <ReportDetailSheet
-        open={Boolean(selectedReportId)}
-        reportId={selectedReportId}
-        summaryReport={selectedReport}
-        onClose={closeReportDetail}
-      />
 
       <ReportFilterSheet
         open={filterOpen}

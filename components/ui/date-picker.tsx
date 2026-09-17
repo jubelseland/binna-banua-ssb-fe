@@ -23,6 +23,8 @@ function dateToIso(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
+export { isoToDate, dateToIso };
+
 type DatePickerProps = {
   value: string;
   onChange: (value: string) => void;
@@ -95,6 +97,83 @@ export function DatePicker({
             if (!date) return;
             onChange(dateToIso(date));
             setOpen(false);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+type DateRangePickerProps = {
+  from: string;
+  to: string;
+  onChange: (next: { from: string; to: string }) => void;
+  placeholder?: string;
+  className?: string;
+};
+
+export function DateRangePicker({
+  from,
+  to,
+  onChange,
+  placeholder = "Pilih rentang tanggal",
+  className,
+}: DateRangePickerProps) {
+  const [open, setOpen] = React.useState(false);
+  const range = {
+    from: from ? isoToDate(from) : undefined,
+    to: to ? isoToDate(to) : undefined,
+  };
+  const hasRange = Boolean(range.from);
+
+  const label = range.from
+    ? range.to
+      ? `${format(range.from, "d MMM yyyy", { locale: dateFnsId })} – ${format(range.to, "d MMM yyyy", { locale: dateFnsId })}`
+      : format(range.from, "d MMM yyyy", { locale: dateFnsId })
+    : placeholder;
+
+  return (
+    <Popover open={open} onOpenChange={setOpen} modal>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          data-empty={!hasRange}
+          className={cn(
+            buttonVariants({ variant: "outline" }),
+            "flex h-12 w-full min-w-0 shrink justify-start rounded-2xl px-3.5 text-left text-xs font-semibold",
+            "data-[empty=true]:text-muted-foreground",
+            className,
+          )}
+        >
+          <CalendarIcon className="size-4 shrink-0 text-slate-400" />
+          <span className="truncate">{label}</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        className="w-[var(--radix-popover-trigger-width)] min-w-[300px] border-0 p-0 shadow-md"
+        align="start"
+        side="top"
+        collisionPadding={16}
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+      >
+        <Calendar
+          mode="range"
+          locale={dayPickerId}
+          captionLayout="dropdown"
+          selected={range.from ? range : undefined}
+          defaultMonth={range.from}
+          className="w-full"
+          classNames={{
+            root: "w-full",
+            months: "w-full",
+            month: "w-full",
+          }}
+          onSelect={(next) => {
+            onChange({
+              from: next?.from ? dateToIso(next.from) : "",
+              to: next?.to ? dateToIso(next.to) : "",
+            });
           }}
         />
       </PopoverContent>
