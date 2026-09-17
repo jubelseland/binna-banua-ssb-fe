@@ -47,7 +47,7 @@ const METHOD_ICONS: Record<string, typeof QrCode> = {
 
 const HEM_SEAM = "M18 34 H372";
 const CARD_SWAP_MS = 460;
-const MAX_STACK_CARDS = 3;
+const MAX_STACK_CARDS = 2;
 
 /** Bibir saku digambar berlapis: tiap lapisan mengikuti lengkung yang sama, digeser turun. */
 function lipCurve(offsetY: number) {
@@ -80,19 +80,23 @@ export function CheckoutView({
     null;
   const dueLabel = formatPaymentDate(bill.due_date, lang);
 
-  /** Maksimal 3 kartu belakang, biar tumpukan di saku tetap rapi. */
+  /** 2 kartu belakang + 1 kartu depan = 3 lapis. */
   const stackedCards = methods
     .filter((method) => method.paymentMethodId !== selected?.paymentMethodId)
     .slice(0, MAX_STACK_CARDS);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
-  const [leavingCard, setLeavingCard] = useState<CheckoutPaymentMethod | null>(null);
+  const [leavingCard, setLeavingCard] = useState<CheckoutPaymentMethod | null>(
+    null,
+  );
   const shownCardRef = useRef(selected?.paymentMethodId ?? "");
 
   useEffect(() => {
     if (!selected || shownCardRef.current === selected.paymentMethodId) return;
 
     const previous =
-      methods.find((method) => method.paymentMethodId === shownCardRef.current) ?? null;
+      methods.find(
+        (method) => method.paymentMethodId === shownCardRef.current,
+      ) ?? null;
     shownCardRef.current = selected.paymentMethodId;
     setLeavingCard(previous);
 
@@ -131,7 +135,10 @@ export function CheckoutView({
           </article>
         ) : null}
 
-        <article key={selected?.paymentMethodId ?? "empty"} className={styles.card}>
+        <article
+          key={selected?.paymentMethodId ?? "empty"}
+          className={styles.card}
+        >
           <h3 className={styles.cardTitle}>{title}</h3>
           <span className={styles.cardBadge}>{selected?.badge ?? "PAY"}</span>
         </article>
@@ -291,7 +298,8 @@ export function CheckoutView({
               selectedChannel === method.id ||
               selectedChannel === method.kind ||
               selected?.paymentMethodId === method.paymentMethodId;
-            const Icon = METHOD_ICONS[method.kind] ?? METHOD_ICONS[method.id] ?? Landmark;
+            const Icon =
+              METHOD_ICONS[method.kind] ?? METHOD_ICONS[method.id] ?? Landmark;
             const name = lang === "en" ? method.nameEn : method.nameId;
 
             return (
