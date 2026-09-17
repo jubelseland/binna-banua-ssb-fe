@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useSwipeTabs } from "@/lib/hooks/use-swipe-tabs";
 import { usePaymentUiStore } from "@/store/payment-ui-store";
+import { BillsFilterSheet } from "./_components/bills-filter-sheet";
 import { CheckoutView } from "./_components/checkout-view";
 import { HistoryPaymentsPanel } from "./_components/history-payments-panel";
 import { InstructionView } from "./_components/instruction-view";
@@ -13,10 +14,17 @@ import { PaymentHeader } from "./_components/payment-header";
 import { PendingBillsPanel } from "./_components/pending-bills-panel";
 import { ReceiptSheet } from "./_components/receipt-sheet";
 import {
+  EMPTY_PAYMENT_FILTER,
   PAYMENT_PANEL_WIDTH,
   PAYMENT_TAB_COUNT,
   PAYMENT_TAB_VALUES,
+  filterHistoryPayments,
+  filterPendingBills,
+  getBillTypeOptions,
+  isPaymentFilterActive,
+  sortBillsByDueDate,
   useStudentPaymentPage,
+  type PaymentListFilter,
   type PaymentTab,
 } from "./_utils";
 
@@ -48,6 +56,8 @@ export default function StudentPaymentPage() {
   } = useStudentPaymentPage();
   const receiptBillId = usePaymentUiStore((state) => state.receiptBillId);
   const closeReceipt = usePaymentUiStore((state) => state.closeReceipt);
+  const [listFilter, setListFilter] = useState<PaymentListFilter>(EMPTY_PAYMENT_FILTER);
+  const [filterOpen, setFilterOpen] = useState(false);
 
   const panelRefs = useRef<Record<PaymentTab, HTMLDivElement | null>>({
     tagihan: null,
@@ -62,6 +72,20 @@ export default function StudentPaymentPage() {
     if (nextTab === activeTab) return;
     setTab(nextTab);
   };
+
+  const visibleBills = useMemo(
+    () => sortBillsByDueDate(filterPendingBills(pendingBills, listFilter)),
+    [listFilter, pendingBills],
+  );
+  const visibleHistory = useMemo(
+    () => filterHistoryPayments(historyItems, listFilter),
+    [historyItems, listFilter],
+  );
+  const billTypes = useMemo(
+    () => getBillTypeOptions(pendingBills, historyItems),
+    [historyItems, pendingBills],
+  );
+  const filterActive = isPaymentFilterActive(listFilter);
   const { swipeOffsetX, isSwiping, ...swipeTabHandlers } = useSwipeTabs({
     value: activeTab,
     values: PAYMENT_TAB_VALUES,
@@ -102,7 +126,7 @@ export default function StudentPaymentPage() {
     const observer = new ResizeObserver(updatePanelHeights);
     panels.forEach((panel) => observer.observe(panel.element));
     return () => observer.disconnect();
-  }, [view, pendingBills.length, historyItems.length, isListLoading, isHistoryLoading]);
+  }, [view, visibleBills.length, visibleHistory.length, isListLoading, isHistoryLoading]);
 
   const handleBackClick = () => {
     if (view !== "list") {
@@ -135,8 +159,10 @@ export default function StudentPaymentPage() {
         activeTab={activeTab}
         pendingCount={pendingBills.length}
         historyCount={historyItems.length}
+        filterActive={filterActive}
         onBack={handleBackClick}
         onTabChange={setTab}
+        onOpenFilter={() => setFilterOpen(true)}
       />
 
       <div className="mx-auto w-full max-w-lg space-y-5 p-5">
@@ -170,7 +196,8 @@ export default function StudentPaymentPage() {
                   isError={isListError}
                   totalDue={totalDue}
                   activeCount={activeCount}
-                  bills={pendingBills}
+                  bills={visibleBills}
+                  isFiltered={filterActive}
                   playKey={`${view}-${activeTab}`}
                   onPay={startPay}
                   onRetry={retryList}
@@ -187,8 +214,8 @@ export default function StudentPaymentPage() {
               >
                 <HistoryPaymentsPanel
                   isLoading={isHistoryLoading}
-                  items={historyItems}
-                  playKey={`${view}-${activeTab}`}
+                  items={visibleHistory}
+                  isFiltered={filterActive}
                   onOpenReceipt={openHistoryReceipt}
                 />
               </div>
@@ -217,6 +244,14 @@ export default function StudentPaymentPage() {
         )}
       </div>
 
+      <BillsFilterSheet
+        open={filterOpen}
+        tab={activeTab}
+        filter={listFilter}
+        billTypes={billTypes}
+        onChange={setListFilter}
+        onClose={() => setFilterOpen(false)}
+      />
       <ReceiptSheet
         billId={receiptBillId}
         open={Boolean(receiptBillId)}

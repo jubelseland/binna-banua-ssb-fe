@@ -8,14 +8,14 @@ import { PaymentListSkeleton } from "./payment-list-skeleton";
 interface HistoryPaymentsPanelProps {
   isLoading: boolean;
   items: StudentPayment[];
-  playKey?: string;
+  isFiltered?: boolean;
   onOpenReceipt: (payment: StudentPayment) => void;
 }
 
 export function HistoryPaymentsPanel({
   isLoading,
   items,
-  playKey,
+  isFiltered = false,
   onOpenReceipt,
 }: HistoryPaymentsPanelProps) {
   const { t } = useTranslation();
@@ -35,8 +35,12 @@ export function HistoryPaymentsPanel({
 
       {items.length === 0 ? (
         <div className="rounded-[22px] bg-white p-8 text-center">
-          <p className="text-sm font-semibold text-slate-700">{t("student_spp_history_empty_title")}</p>
-          <p className="mt-1 text-xs text-slate-400">{t("student_spp_history_empty_desc")}</p>
+          <p className="text-sm font-semibold text-slate-700">
+            {isFiltered ? t("student_spp_filter_empty_title") : t("student_spp_history_empty_title")}
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            {isFiltered ? t("student_spp_filter_empty_desc") : t("student_spp_history_empty_desc")}
+          </p>
         </div>
       ) : (
         <div className="rounded-[22px] bg-white p-1">
@@ -44,7 +48,6 @@ export function HistoryPaymentsPanel({
             <HistoryPaymentCard
               key={item.id}
               payment={item}
-              playKey={playKey}
               onOpenReceipt={onOpenReceipt}
             />
           ))}

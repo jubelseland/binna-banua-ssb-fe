@@ -11,7 +11,6 @@ import {
 } from "@/lib/api/payments/payments.catalog";
 import type { StudentBill } from "@/lib/api/payments/payments.schemas";
 import { useTranslation } from "@/store/i18n-store";
-import { useCountUp } from "../_utils/use-count-up";
 
 const BILL_ICONS = {
   urgent: AlertTriangle,
@@ -21,16 +20,14 @@ const BILL_ICONS = {
 
 interface PendingBillCardProps {
   bill: StudentBill;
-  playKey?: string;
   onPay: (bill: StudentBill) => void;
 }
 
-export function PendingBillCard({ bill, playKey, onPay }: PendingBillCardProps) {
+export function PendingBillCard({ bill, onPay }: PendingBillCardProps) {
   const { t, lang } = useTranslation();
   const Icon = BILL_ICONS[getBillIconKind(bill)];
   const dueDate = formatPaymentDateShort(bill.due_date, lang);
   const daysLeft = getBillDaysLeft(bill);
-  const animatedAmount = useCountUp(getBillPayAmount(bill), undefined, playKey);
 
   const countdown =
     daysLeft === null
@@ -70,7 +67,7 @@ export function PendingBillCard({ bill, playKey, onPay }: PendingBillCardProps) 
       </span>
 
       <span className="shrink-0 text-sm font-bold tabular-nums text-slate-900">
-        {formatIdr(animatedAmount)}
+        {formatIdr(getBillPayAmount(bill))}
       </span>
     </button>
   );

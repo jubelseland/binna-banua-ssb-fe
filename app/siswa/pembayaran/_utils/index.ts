@@ -7,3 +7,4 @@ export const PAYMENT_PANEL_WIDTH = 100 / PAYMENT_TAB_COUNT;
 
 export * from "./use-student-payment-page";
 export * from "./use-count-up";
+export * from "./filter-payments";

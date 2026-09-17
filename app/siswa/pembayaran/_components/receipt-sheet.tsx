@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertCircle,
+  CheckCircle2,
   Download,
   Loader2,
   RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { useSsbProfile } from "@/lib/api/home/use-home";
 import {
   buildNotaHtml,
   formatIdr,
@@ -27,6 +29,7 @@ import {
   useStudentBillReceipt,
 } from "@/lib/api/payments/use-payments";
 import { useTranslation } from "@/store/i18n-store";
+import { useCountUp } from "../_utils/use-count-up";
 
 interface ReceiptSheetProps {
   billId: string | null;
@@ -36,6 +39,7 @@ interface ReceiptSheetProps {
 
 export function ReceiptSheet({ billId, open, onClose }: ReceiptSheetProps) {
   const { t, lang } = useTranslation();
+  const { data: ssbProfile } = useSsbProfile();
   const billQuery = useStudentBill(billId);
   const paymentsQuery = useStudentBillPayments(billId);
   const receiptQuery = useStudentBillReceipt(billId);
@@ -50,6 +54,12 @@ export function ReceiptSheet({ billId, open, onClose }: ReceiptSheetProps) {
       : [];
   const receipt = receiptQuery.data ?? null;
   const latestPayment = payments[0];
+  const tenantName = ssbProfile?.name?.trim() || "SSB Binna Banua";
+  const tenantLogo = ssbProfile?.image?.trim() || "/bb.png";
+  const paidAmount = bill
+    ? bill.total_paid || getPaymentAmount(latestPayment) || bill.amount_due
+    : 0;
+  const animatedAmount = useCountUp(paidAmount, undefined, open ? billId : `closed-${billId}`);
 
   useEffect(() => {
     if (receipt?.kind !== "file") {
@@ -63,11 +73,6 @@ export function ReceiptSheet({ billId, open, onClose }: ReceiptSheetProps) {
 
   const isLoading = Boolean(billId) && billQuery.isPending && !bill;
   const title = bill ? getBillTitle(bill, lang) : t("student_spp_receipt_title");
-
-  const htmlPreview = useMemo(() => {
-    if (receipt?.kind === "html") return receipt.html;
-    return null;
-  }, [receipt]);
 
   const handleDownload = async () => {
     if (!billId) return;
@@ -140,58 +145,70 @@ export function ReceiptSheet({ billId, open, onClose }: ReceiptSheetProps) {
             </button>
           </div>
         ) : (
-          <>
-            {htmlPreview ? (
-              <div className="h-[36dvh] overflow-hidden rounded-2xl border border-slate-100 bg-white">
-                <iframe title={title} srcDoc={htmlPreview} className="h-full w-full border-0" />
-              </div>
-            ) : fileUrl ? (
-              <div className="h-[36dvh] overflow-hidden rounded-2xl border border-slate-100 bg-slate-100">
-                {receipt?.kind === "file" && receipt.mimeType.startsWith("image/") ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={fileUrl} alt={title} className="h-full w-full object-contain" />
-                ) : (
-                  <iframe title={title} src={fileUrl} className="h-full w-full border-0" />
-                )}
-              </div>
-            ) : null}
+          <article className="overflow-hidden rounded-[24px] bg-white">
+            <header className="relative overflow-hidden px-5 pt-5 pb-4 text-white">
+              <div
+                aria-hidden
+                className="absolute inset-0 bg-[linear-gradient(180deg,#16338f_0%,#23489f_18%,#2f5cd8_52%,#1d45c4_100%)]"
+              />
+              <div
+                aria-hidden
+                className="absolute inset-0 bg-[radial-gradient(28%_80%_at_0%_40%,rgb(10_28_92_/_0.45),transparent_72%),radial-gradient(30%_80%_at_100%_80%,rgb(8_22_78_/_0.4),transparent_74%)]"
+              />
 
-            <div className="overflow-hidden rounded-[24px] border border-slate-100 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
-              <div className="bg-slate-900 px-5 py-4 text-white">
-                <p className="text-[11px] font-semibold tracking-[0.18em] text-slate-400 uppercase">
-                  {t("student_spp_receipt_title")}
+              <div className="relative z-10 flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={tenantLogo}
+                    alt={tenantName}
+                    className="size-10 shrink-0 rounded-lg border border-white/20 bg-white object-contain"
+                  />
+                  <p className="min-w-0 truncate text-[12px] font-bold tracking-wide text-white/90 uppercase">
+                    {tenantName}
+                  </p>
+                </div>
+                <p className="shrink-0 text-right text-[11px] font-bold tracking-[0.18em] text-white/70 uppercase">
+                  {t("student_spp_receipt")}
                 </p>
-                <p className="mt-2 text-2xl font-bold tracking-tight">
-                  {formatIdr(bill.total_paid || getPaymentAmount(latestPayment) || bill.amount_due)}
-                </p>
-                <p className="mt-1 text-xs text-emerald-300">{bill.status || t("student_spp_paid")}</p>
               </div>
 
-              <div className="divide-y divide-slate-100 px-5 py-1 text-sm">
-                <NotaRow label={t("student_spp_invoice")} value={bill.invoice_number || "-"} />
-                <NotaRow label={t("student_spp_nota_student")} value={bill.student?.name || "-"} />
-                <NotaRow label={t("student_spp_bill_type")} value={bill.bill_type?.name || "-"} />
-                <NotaRow
-                  label={t("student_spp_nota_date")}
-                  value={
-                    formatPaymentDateTime(getPaymentPaidAt(latestPayment) || bill.issued_at, lang) ||
-                    formatPaymentDate(bill.due_date, lang) ||
-                    "-"
-                  }
-                />
-                <NotaRow
-                  label={t("student_spp_nota_channel")}
-                  value={getPaymentChannelLabel(latestPayment?.channel || latestPayment?.method, lang)}
-                />
-              </div>
-            </div>
+              <p className="relative z-10 mt-5 text-[11px] font-semibold tracking-[0.18em] text-white/65 uppercase">
+                {t("student_spp_receipt_title")}
+              </p>
+              <p className="relative z-10 mt-2 text-3xl font-extrabold tracking-tight tabular-nums">
+                {formatIdr(animatedAmount)}
+              </p>
+              <span className="relative z-10 mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
+                {bill.status || t("student_spp_paid")}
+              </span>
+            </header>
+
+            <dl className="divide-y divide-slate-100 px-5">
+              <NotaRow label={t("student_spp_invoice")} value={bill.invoice_number || "-"} />
+              <NotaRow label={t("student_spp_nota_student")} value={bill.student?.name || "-"} />
+              <NotaRow label={t("student_spp_bill_type")} value={bill.bill_type?.name || "-"} />
+              <NotaRow
+                label={t("student_spp_nota_date")}
+                value={
+                  formatPaymentDateTime(getPaymentPaidAt(latestPayment) || bill.issued_at, lang) ||
+                  formatPaymentDate(bill.due_date, lang) ||
+                  "-"
+                }
+              />
+              <NotaRow
+                label={t("student_spp_nota_channel")}
+                value={getPaymentChannelLabel(latestPayment?.channel || latestPayment?.method, lang)}
+              />
+            </dl>
 
             {payments.length > 0 ? (
-              <div className="space-y-2">
+              <div className="space-y-2 border-t border-slate-100 px-5 py-4">
                 {payments.map((payment) => (
                   <div
                     key={payment.id}
-                    className="flex items-center justify-between rounded-2xl border border-slate-100 bg-white px-4 py-3"
+                    className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3"
                   >
                     <div>
                       <p className="text-xs font-semibold text-slate-700">
@@ -201,14 +218,21 @@ export function ReceiptSheet({ billId, open, onClose }: ReceiptSheetProps) {
                         {formatPaymentDateTime(getPaymentPaidAt(payment), lang) || "-"}
                       </p>
                     </div>
-                    <p className="text-sm font-bold text-slate-900">
+                    <p className="text-sm font-bold tabular-nums text-slate-900">
                       {formatIdr(getPaymentAmount(payment))}
                     </p>
                   </div>
                 ))}
               </div>
             ) : null}
-          </>
+
+            {fileUrl && receipt?.kind === "file" && receipt.mimeType.startsWith("image/") ? (
+              <div className="px-5 pb-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={fileUrl} alt={title} className="w-full rounded-2xl object-contain" />
+              </div>
+            ) : null}
+          </article>
         )}
 
         <button
@@ -234,8 +258,10 @@ export function ReceiptSheet({ billId, open, onClose }: ReceiptSheetProps) {
 function NotaRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-4 py-3">
-      <span className="text-xs text-slate-400">{label}</span>
-      <span className="max-w-[60%] text-right text-xs font-semibold text-slate-800">{value}</span>
+      <dt className="shrink-0 text-xs text-slate-400">{label}</dt>
+      <dd className="max-w-[62%] text-right text-xs font-semibold break-all text-slate-800">
+        {value}
+      </dd>
     </div>
   );
 }

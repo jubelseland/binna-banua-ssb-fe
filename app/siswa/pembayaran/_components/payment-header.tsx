@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, History, ReceiptText } from "lucide-react";
+import { ArrowLeft, History, ReceiptText, SlidersHorizontal } from "lucide-react";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { useTranslation } from "@/store/i18n-store";
 import type { PaymentView } from "@/store/payment-ui-store";
@@ -11,8 +11,10 @@ interface PaymentHeaderProps {
   activeTab: PaymentTab;
   pendingCount: number;
   historyCount: number;
+  filterActive?: boolean;
   onBack: () => void;
   onTabChange: (tab: PaymentTab) => void;
+  onOpenFilter?: () => void;
 }
 
 export function PaymentHeader({
@@ -20,8 +22,10 @@ export function PaymentHeader({
   activeTab,
   pendingCount,
   historyCount,
+  filterActive = false,
   onBack,
   onTabChange,
+  onOpenFilter,
 }: PaymentHeaderProps) {
   const { t } = useTranslation();
 
@@ -59,28 +63,46 @@ export function PaymentHeader({
       )}
 
       {view === "list" && (
-        <SegmentedTabs
-          value={activeTab}
-          onValueChange={onTabChange}
-          aria-label={t("student_spp_title_list")}
-          className="rounded-2xl"
-          trackClassName="bg-slate-100/90 shadow-inner"
-          indicatorClassName="rounded-xl"
-          itemClassName="py-2.5 text-xs sm:text-sm"
-          iconClassName="size-4"
-          items={[
-            {
-              value: "tagihan",
-              label: `${t("student_spp_tab_pending")} (${pendingCount})`,
-              icon: ReceiptText,
-            },
-            {
-              value: "riwayat",
-              label: `${t("student_spp_tab_history")} (${historyCount})`,
-              icon: History,
-            },
-          ]}
-        />
+        <div className="flex items-center gap-2">
+          <SegmentedTabs
+            value={activeTab}
+            onValueChange={onTabChange}
+            aria-label={t("student_spp_title_list")}
+            className="min-w-0 flex-1 rounded-2xl"
+            trackClassName="bg-slate-100/90 shadow-inner"
+            indicatorClassName="rounded-xl"
+            itemClassName="py-2.5 text-xs sm:text-sm"
+            iconClassName="size-4"
+            items={[
+              {
+                value: "tagihan",
+                label: `${t("student_spp_tab_pending")} (${pendingCount})`,
+                icon: ReceiptText,
+              },
+              {
+                value: "riwayat",
+                label: `${t("student_spp_tab_history")} (${historyCount})`,
+                icon: History,
+              },
+            ]}
+          />
+          <button
+            type="button"
+            onClick={onOpenFilter}
+            aria-label={t("student_spp_filter_title")}
+            aria-pressed={filterActive}
+            className={`relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl transition-colors ${
+              filterActive
+                ? "bg-slate-900 text-white"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            {filterActive ? (
+              <span className="absolute top-2 right-2 size-1.5 rounded-full bg-sky-400" />
+            ) : null}
+          </button>
+        </div>
       )}
     </div>
   );

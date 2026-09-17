@@ -12,20 +12,17 @@ import {
 } from "@/lib/api/payments/payments.catalog";
 import type { StudentPayment } from "@/lib/api/payments/payments.schemas";
 import { useTranslation } from "@/store/i18n-store";
-import { useCountUp } from "../_utils/use-count-up";
 
 interface HistoryPaymentCardProps {
   payment: StudentPayment;
-  playKey?: string;
   onOpenReceipt?: (payment: StudentPayment) => void;
 }
 
-export function HistoryPaymentCard({ payment, playKey, onOpenReceipt }: HistoryPaymentCardProps) {
+export function HistoryPaymentCard({ payment, onOpenReceipt }: HistoryPaymentCardProps) {
   const { t, lang } = useTranslation();
   const canOpenNota = Boolean(getPaymentBillId(payment));
   const paidAt = formatPaymentDateShort(getPaymentPaidAt(payment), lang);
   const channel = getPaymentChannelLabel(payment.channel || payment.method, lang);
-  const animatedAmount = useCountUp(getPaymentAmount(payment), undefined, playKey);
 
   return (
     <button
@@ -51,7 +48,7 @@ export function HistoryPaymentCard({ payment, playKey, onOpenReceipt }: HistoryP
       </span>
 
       <span className="shrink-0 text-sm font-bold tabular-nums text-slate-900">
-        {formatIdr(animatedAmount)}
+        {formatIdr(getPaymentAmount(payment))}
       </span>
     </button>
   );

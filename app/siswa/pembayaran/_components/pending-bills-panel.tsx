@@ -13,6 +13,7 @@ interface PendingBillsPanelProps {
   totalDue: number;
   activeCount: number;
   bills: StudentBill[];
+  isFiltered?: boolean;
   playKey?: string;
   onPay: (bill: StudentBill) => void;
   onRetry: () => void;
@@ -24,6 +25,7 @@ export function PendingBillsPanel({
   totalDue,
   activeCount,
   bills,
+  isFiltered = false,
   playKey,
   onPay,
   onRetry,
@@ -68,13 +70,17 @@ export function PendingBillsPanel({
 
         {bills.length === 0 ? (
           <div className="rounded-[22px] bg-white p-8 text-center">
-            <p className="text-sm font-semibold text-slate-700">{t("student_spp_empty_title")}</p>
-            <p className="mt-1 text-xs text-slate-400">{t("student_spp_empty_desc")}</p>
+            <p className="text-sm font-semibold text-slate-700">
+              {isFiltered ? t("student_spp_filter_empty_title") : t("student_spp_empty_title")}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              {isFiltered ? t("student_spp_filter_empty_desc") : t("student_spp_empty_desc")}
+            </p>
           </div>
         ) : (
           <div className="rounded-[22px] bg-white p-1">
             {bills.map((bill) => (
-              <PendingBillCard key={bill.id} bill={bill} playKey={playKey} onPay={onPay} />
+              <PendingBillCard key={bill.id} bill={bill} onPay={onPay} />
             ))}
           </div>
         )}
