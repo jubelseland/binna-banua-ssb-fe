@@ -1,6 +1,7 @@
 "use client";
 
 import { SlidersHorizontal } from "lucide-react";
+import { DateRangePicker } from "@/components/ui/date-picker";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { useTranslation } from "@/store/i18n-store";
 import type { PaymentTab } from "../_utils";
@@ -45,7 +46,10 @@ export function BillsFilterSheet({
           <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
             {t("student_spp_filter_kicker")}
           </p>
-          <h2 id="bills-filter-title" className="mt-1 text-base font-bold text-slate-900">
+          <h2
+            id="bills-filter-title"
+            className="mt-1 text-base font-bold text-slate-900"
+          >
             {t("student_spp_filter_title")}
           </h2>
         </div>
@@ -64,7 +68,9 @@ export function BillsFilterSheet({
                     type="button"
                     onClick={() => onChange({ ...filter, duePreset: preset })}
                     className={`rounded-full px-3.5 py-2 text-[12px] font-semibold transition-colors ${
-                      active ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"
+                      active
+                        ? "bg-slate-900 text-white"
+                        : "bg-slate-100 text-slate-600"
                     }`}
                   >
                     {dueLabels[preset]}
@@ -72,6 +78,9 @@ export function BillsFilterSheet({
                 );
               })}
             </div>
+            <p className="px-1 text-[11px] text-slate-400">
+              {t("student_spp_filter_due_hint")}
+            </p>
           </section>
         ) : null}
 
@@ -99,7 +108,9 @@ export function BillsFilterSheet({
                   type="button"
                   onClick={() => onChange({ ...filter, billTypeId: type.id })}
                   className={`rounded-full px-3.5 py-2 text-[12px] font-semibold transition-colors ${
-                    active ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"
+                    active
+                      ? "bg-slate-900 text-white"
+                      : "bg-slate-100 text-slate-600"
                   }`}
                 >
                   {type.name}
@@ -113,30 +124,14 @@ export function BillsFilterSheet({
           <p className="px-1 text-[12px] font-semibold text-slate-500">
             {t("student_spp_filter_date_range")}
           </p>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="space-y-1">
-              <span className="block px-1 text-[11px] text-slate-400">
-                {t("student_spp_filter_date_from")}
-              </span>
-              <input
-                type="date"
-                value={filter.dateFrom}
-                onChange={(event) => onChange({ ...filter, dateFrom: event.target.value })}
-                className="w-full rounded-2xl bg-slate-100 px-3 py-2.5 text-sm text-slate-800 outline-none"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="block px-1 text-[11px] text-slate-400">
-                {t("student_spp_filter_date_to")}
-              </span>
-              <input
-                type="date"
-                value={filter.dateTo}
-                onChange={(event) => onChange({ ...filter, dateTo: event.target.value })}
-                className="w-full rounded-2xl bg-slate-100 px-3 py-2.5 text-sm text-slate-800 outline-none"
-              />
-            </label>
-          </div>
+          <DateRangePicker
+            from={filter.dateFrom}
+            to={filter.dateTo}
+            placeholder={t("student_spp_filter_date_placeholder")}
+            onChange={({ from, to }) =>
+              onChange({ ...filter, dateFrom: from, dateTo: to })
+            }
+          />
         </section>
 
         <div className="flex gap-2 pt-1">

@@ -27,10 +27,32 @@ export function BillsSummaryCard({ totalDue, activeCount, playKey }: BillsSummar
     <div className={styles.card}>
       <div className={styles.foils} aria-hidden>
         <div className={styles.foil} data-layer="back">
+          <span className={styles.stripe} />
+          <span className={styles.cvcBox}>
+            <span className={styles.cvcLabel}>CVC</span>
+            <span className={styles.cvcValue}>•••</span>
+          </span>
           <span className={`${styles.sign} ${signature.className}`}>SSB</span>
         </div>
         <div className={styles.foil} data-layer="front">
           <span className={styles.chip} />
+          <svg className={styles.nfc} viewBox="0 0 24 24" fill="none" aria-hidden>
+            <path d="M7 8.2c2.2 1.9 2.2 5.7 0 7.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            <path d="M10.4 5.6c3.4 3 3.4 9.8 0 12.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            <path d="M13.8 3.2c4.6 4 4.6 13.6 0 17.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+          <span className={styles.pan}>••••  ••••  ••••  8821</span>
+          <span className={styles.foilMeta}>
+            <span>
+              <span className={styles.metaLabel}>Card holder</span>
+              <span className={styles.metaValue}>SISWA SSB</span>
+            </span>
+            <span>
+              <span className={styles.metaLabel}>Valid thru</span>
+              <span className={styles.metaValue}>09/28</span>
+            </span>
+          </span>
+          <span className={styles.signBand} />
           <span className={`${styles.sign} ${signature.className}`}>Bina Mulia</span>
         </div>
       </div>
