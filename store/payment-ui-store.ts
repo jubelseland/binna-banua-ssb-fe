@@ -24,7 +24,7 @@ interface PaymentUiState {
 const INITIAL_FLOW = {
   view: "list" as const,
   selectedBillId: null,
-  selectedChannel: "transfer",
+  selectedChannel: "qris",
   lastAttemptId: null,
 };
 
@@ -37,7 +37,7 @@ export const usePaymentUiStore = create<PaymentUiState>((set, get) => ({
     set({
       selectedBillId,
       view: "checkout",
-      selectedChannel: "transfer",
+      selectedChannel: "qris",
       lastAttemptId: null,
     }),
   openInstruction: (attemptId) =>

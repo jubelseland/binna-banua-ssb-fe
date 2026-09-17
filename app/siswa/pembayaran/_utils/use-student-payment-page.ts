@@ -14,6 +14,7 @@ import {
   isBillOutstanding,
   isBillPaid,
   sumOutstandingAmount,
+  toApiPaymentChannel,
 } from "@/lib/api/payments/payments.catalog";
 import type { StudentBill, StudentPayment, StudentPaymentAttempt } from "@/lib/api/payments/payments.schemas";
 import {
@@ -107,7 +108,7 @@ export function useStudentPaymentPage() {
         billId: selectedBill.id,
         payload: {
           amount,
-          channel: selectedChannel || "transfer",
+          channel: toApiPaymentChannel(selectedChannel),
         },
       });
       const attempt = response.data ?? null;

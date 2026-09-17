@@ -1,6 +1,17 @@
 "use client";
 
-import { Banknote, Check, ChevronRight, Landmark } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  Banknote,
+  CalendarDays,
+  Check,
+  ChevronRight,
+  Copy,
+  FileText,
+  Landmark,
+  QrCode,
+} from "lucide-react";
+import { toast } from "sonner";
 import {
   formatIdr,
   formatPaymentDate,
@@ -8,9 +19,13 @@ import {
   getBillTitle,
   getPaymentChannelLabel,
   PAYMENT_CHANNELS,
+  type PaymentChannelOption,
+  type PaymentMethodId,
 } from "@/lib/api/payments/payments.catalog";
 import type { StudentBill } from "@/lib/api/payments/payments.schemas";
 import { useTranslation } from "@/store/i18n-store";
+import styles from "./checkout-wallet.module.css";
+import { InvoiceSheet } from "./invoice-sheet";
 
 interface CheckoutViewProps {
   bill: StudentBill;
@@ -18,6 +33,22 @@ interface CheckoutViewProps {
   isSubmitting: boolean;
   onSelectChannel: (channel: string) => void;
   onSubmit: () => void;
+}
+
+const METHOD_ICONS: Record<PaymentMethodId, typeof QrCode> = {
+  qris: QrCode,
+  va: Landmark,
+  cash: Banknote,
+};
+
+const HEM_SEAM = "M18 34 H372";
+const CARD_SWAP_MS = 460;
+
+/** Bibir saku digambar berlapis: tiap lapisan mengikuti lengkung yang sama, digeser turun. */
+function lipCurve(offsetY: number) {
+  const top = offsetY.toFixed(1);
+  const dip = (40 + offsetY).toFixed(1);
+  return `M22 ${top} H56 C118 ${top} 150 ${dip} 195 ${dip} C240 ${dip} 272 ${top} 334 ${top} H368`;
 }
 
 export function CheckoutView({
@@ -28,105 +59,283 @@ export function CheckoutView({
   onSubmit,
 }: CheckoutViewProps) {
   const { t, lang } = useTranslation();
+  const lipId = useId().replace(/:/g, "");
   const title = getBillTitle(bill, lang);
   const amount = getBillPayAmount(bill);
+  const selected =
+    PAYMENT_CHANNELS.find((method) => method.id === selectedChannel) ??
+    PAYMENT_CHANNELS[0];
+  const dueLabel = formatPaymentDate(bill.due_date, lang);
+
+  /** Satu kartu untuk satu metode: yang aktif di depan, sisanya menumpuk di belakang. */
+  const stackedCards = PAYMENT_CHANNELS.filter((method) => method.id !== selected.id);
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
+  const [leavingCard, setLeavingCard] = useState<PaymentChannelOption | null>(null);
+  const shownCardRef = useRef(selected.id);
+
+  useEffect(() => {
+    if (shownCardRef.current === selected.id) return;
+
+    const previous =
+      PAYMENT_CHANNELS.find((method) => method.id === shownCardRef.current) ?? null;
+    shownCardRef.current = selected.id;
+    setLeavingCard(previous);
+
+    const timer = window.setTimeout(() => setLeavingCard(null), CARD_SWAP_MS);
+    return () => window.clearTimeout(timer);
+  }, [selected.id]);
+
+  const copyInvoice = () => {
+    if (!bill.invoice_number) return;
+    void navigator.clipboard.writeText(bill.invoice_number);
+    toast.success(t("student_spp_toast_copied_invoice"));
+  };
 
   return (
-    <div className="animate-in fade-in slide-in-from-right-4 space-y-5 duration-200">
-      <div className="relative overflow-hidden rounded-2xl bg-slate-900 p-5 text-white shadow-sm">
-        <div className="pointer-events-none absolute top-0 right-0 h-32 w-32 rounded-full bg-sky-500/10 blur-xl" />
+    <div className="animate-in fade-in slide-in-from-bottom-3 space-y-6 duration-200">
+      <div className={styles.wallet}>
+        <div className={styles.cover} aria-hidden />
 
-        <div className="mb-3.5 flex items-start justify-between border-b border-slate-800 pb-3.5">
-          <div>
-            <span className="block text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-              {t("student_spp_checkout_detail")}
-            </span>
-            <h3 className="mt-1 text-sm font-bold text-white">{title}</h3>
-            {bill.invoice_number ? (
-              <span className="mt-0.5 block text-xs text-slate-400">
-                {t("student_spp_invoice")}: {bill.invoice_number}
+        {stackedCards.map((method, index) => (
+          <div
+            key={method.id}
+            className={styles.stack}
+            data-depth={Math.min(stackedCards.length - index, 4)}
+            aria-hidden
+          />
+        ))}
+
+        {leavingCard ? (
+          <article
+            key={`${leavingCard.id}-leaving`}
+            className={`${styles.card} ${styles.cardLeaving}`}
+            aria-hidden
+          >
+            <h3 className={styles.cardTitle}>{title}</h3>
+            <span className={styles.cardBadge}>{leavingCard.badge}</span>
+          </article>
+        ) : null}
+
+        <article key={selected.id} className={styles.card}>
+          <h3 className={styles.cardTitle}>{title}</h3>
+          <span className={styles.cardBadge}>{selected.badge}</span>
+        </article>
+
+        <section
+          className={styles.pocketShell}
+          aria-label={t("student_spp_total_to_pay")}
+        >
+          <div className={styles.pocket}>
+            <svg
+              className={styles.lip}
+              viewBox="0 0 390 52"
+              preserveAspectRatio="none"
+              aria-hidden
+            >
+              <defs>
+                <filter
+                  id={`${lipId}-soft`}
+                  x="-5%"
+                  y="-120%"
+                  width="110%"
+                  height="340%"
+                >
+                  <feGaussianBlur stdDeviation="0.6" />
+                </filter>
+                <filter
+                  id={`${lipId}-deep`}
+                  x="-5%"
+                  y="-120%"
+                  width="110%"
+                  height="340%"
+                >
+                  <feGaussianBlur stdDeviation="2.8" />
+                </filter>
+              </defs>
+
+              {/* Bayangan kartu yang masuk ke dalam saku. */}
+              <path
+                d={lipCurve(3.2)}
+                fill="none"
+                stroke="rgba(8, 24, 80, 0.5)"
+                strokeWidth="9"
+                strokeLinecap="round"
+                filter={`url(#${lipId}-deep)`}
+              />
+              {/* Punggung lipatan yang memantulkan cahaya, dibuat kabur agar bukan garis tempel. */}
+              <path
+                d={lipCurve(1.1)}
+                fill="none"
+                stroke="rgba(233, 243, 255, 0.62)"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                filter={`url(#${lipId}-soft)`}
+              />
+              {/* Permukaan kulit yang melandai kembali di bawah lipatan. */}
+              <path
+                d={lipCurve(6.8)}
+                fill="none"
+                stroke="rgba(255, 255, 255, 0.11)"
+                strokeWidth="6"
+                strokeLinecap="round"
+                filter={`url(#${lipId}-deep)`}
+              />
+              <path
+                d={lipCurve(9)}
+                fill="none"
+                stroke="rgba(10, 27, 88, 0.28)"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                filter={`url(#${lipId}-soft)`}
+              />
+              <path
+                d={lipCurve(9)}
+                fill="none"
+                stroke="rgba(184, 208, 255, 0.62)"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeDasharray="1.7 4.1"
+              />
+            </svg>
+
+            <svg
+              className={styles.hem}
+              viewBox="0 0 390 40"
+              preserveAspectRatio="none"
+              aria-hidden
+            >
+              <path
+                d={HEM_SEAM}
+                fill="none"
+                stroke="rgba(9, 26, 84, 0.26)"
+                strokeWidth="3"
+                strokeLinecap="round"
+              />
+              <path
+                d={HEM_SEAM}
+                fill="none"
+                stroke="rgba(176, 201, 255, 0.55)"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeDasharray="1.7 4.1"
+              />
+            </svg>
+
+            <div className={styles.meta}>
+              <span className={styles.label}>
+                {t("student_spp_wallet_label")}
               </span>
-            ) : null}
-            <span className="mt-0.5 block text-xs font-medium text-rose-400">
-              {t("student_spp_checkout_due").replace(
-                "{date}",
-                formatPaymentDate(bill.due_date, lang) || "-",
-              )}
-            </span>
-          </div>
-        </div>
+              {dueLabel ? (
+                <span className={styles.dueBlock}>
+                  <span className={styles.dueLabel}>
+                    {t("student_spp_due_label")}
+                  </span>
+                  <span className={styles.due}>
+                    <CalendarDays className="h-3.5 w-3.5" />
+                    {dueLabel}
+                  </span>
+                </span>
+              ) : null}
+            </div>
 
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-slate-300">{t("student_spp_checkout_total")}</span>
-          <span className="text-xl font-bold text-sky-400 sm:text-2xl">{formatIdr(amount)}</span>
-        </div>
+            <p className={styles.amount}>{formatIdr(amount)}</p>
+
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className={styles.pill}
+                onClick={() => setInvoiceOpen(true)}
+              >
+                <FileText className="h-4 w-4" />
+                <span className="truncate">
+                  {t("student_spp_view_invoice")}
+                </span>
+              </button>
+              <button
+                type="button"
+                className={styles.iconBtn}
+                onClick={copyInvoice}
+                disabled={!bill.invoice_number}
+                aria-label={t("student_spp_copy_invoice")}
+              >
+                <Copy className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </section>
       </div>
 
       <div className="space-y-3">
-        <span className="block px-1 text-xs font-medium text-slate-400">
+        <span className="block px-1 text-[13px] font-medium text-slate-500">
           {t("student_spp_choose_method")}
         </span>
 
-        <div className="space-y-2.5">
+        <div className="rounded-[28px] bg-white p-2 shadow-[0_12px_40px_rgba(15,23,42,0.05)]">
           {PAYMENT_CHANNELS.map((method) => {
             const isSelected = selectedChannel === method.id;
+            const Icon = METHOD_ICONS[method.id];
+            const name = lang === "en" ? method.nameEn : method.nameId;
+
             return (
               <button
                 key={method.id}
                 type="button"
                 onClick={() => onSelectChannel(method.id)}
-                className={`flex w-full cursor-pointer items-center justify-between rounded-2xl border-2 p-4 transition-all ${
+                aria-pressed={isSelected}
+                className={`flex w-full cursor-pointer items-center gap-3.5 rounded-[22px] px-3.5 py-3.5 text-left transition-colors ${
                   isSelected
-                    ? "border-sky-500 bg-sky-50/70 shadow-xs"
-                    : "border-slate-100 bg-white shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:border-slate-200"
+                    ? "bg-slate-50"
+                    : "bg-transparent hover:bg-slate-50/80"
                 }`}
               >
-                <div className="flex items-center space-x-3.5">
-                  <div className="flex h-10 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-100 bg-white p-1.5 shadow-xs">
-                    {method.id === "cash" ? (
-                      <Banknote className="h-5 w-5 text-slate-700" />
-                    ) : (
-                      <Landmark className="h-5 w-5 text-slate-700" />
-                    )}
-                  </div>
-                  <div className="flex flex-col text-left">
-                    <span className="text-sm font-bold text-slate-800">
-                      {lang === "en" ? method.nameEn : method.nameId}
-                    </span>
-                    <span className="mt-0.5 text-[11px] font-normal text-slate-400">
-                      {lang === "en" ? method.descriptionEn : method.descriptionId}
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  className={`flex h-6 w-6 items-center justify-center rounded-full border transition-colors ${
-                    isSelected ? "border-sky-500 bg-sky-500 text-white" : "border-slate-300 bg-slate-50"
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-slate-900">
+                    {name}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-slate-400">
+                    {lang === "en"
+                      ? method.descriptionEn
+                      : method.descriptionId}
+                  </span>
+                </span>
+                <span
+                  className={`flex size-5.5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                    isSelected
+                      ? "border-slate-900 bg-slate-900 text-white"
+                      : "border-slate-300 bg-white"
                   }`}
                 >
-                  {isSelected ? <Check className="h-3.5 w-3.5 stroke-[3]" /> : null}
-                </div>
+                  {isSelected ? <Check className="h-3 w-3 stroke-3" /> : null}
+                </span>
               </button>
             );
           })}
         </div>
       </div>
 
-      <div className="pt-2">
-        <button
-          type="button"
-          onClick={onSubmit}
-          disabled={isSubmitting || amount <= 0}
-          className="flex w-full cursor-pointer items-center justify-center space-x-2 rounded-2xl bg-slate-900 py-3.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-sky-600 active:scale-98 disabled:cursor-not-allowed disabled:opacity-70"
-        >
-          <span>
-            {isSubmitting
-              ? t("student_spp_toast_prepare_payment")
-              : `${t("student_spp_continue_with")} ${getPaymentChannelLabel(selectedChannel, lang)}`}
-          </span>
-          {!isSubmitting ? <ChevronRight className="h-4 w-4" /> : null}
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={onSubmit}
+        disabled={isSubmitting || amount <= 0}
+        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0b1220] py-4 text-sm font-semibold text-white shadow-[0_12px_24px_rgba(15,23,42,0.18)] transition-all hover:bg-slate-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
+      >
+        <span>
+          {isSubmitting
+            ? t("student_spp_toast_prepare_payment")
+            : `${t("student_spp_continue_with")} ${getPaymentChannelLabel(selectedChannel, lang)}`}
+        </span>
+        {!isSubmitting ? <ChevronRight className="h-4 w-4" /> : null}
+      </button>
+
+      <InvoiceSheet
+        bill={bill}
+        methodLabel={lang === "en" ? selected.nameEn : selected.nameId}
+        open={invoiceOpen}
+        onClose={() => setInvoiceOpen(false)}
+      />
     </div>
   );
 }

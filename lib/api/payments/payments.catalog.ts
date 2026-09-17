@@ -8,8 +8,13 @@ import type {
 } from "./payments.schemas";
 
 export type BillIconKind = "urgent" | "event" | "spp";
+export type PaymentMethodId = "qris" | "va" | "cash";
+export type PaymentApiChannel = "cash" | "transfer";
+
 export type PaymentChannelOption = {
-  id: "cash" | "transfer";
+  id: PaymentMethodId;
+  apiChannel: PaymentApiChannel;
+  badge: string;
   nameId: string;
   nameEn: string;
   descriptionId: string;
@@ -18,20 +23,37 @@ export type PaymentChannelOption = {
 
 export const PAYMENT_CHANNELS: PaymentChannelOption[] = [
   {
+    id: "qris",
+    apiChannel: "transfer",
+    badge: "QRIS",
+    nameId: "QRIS",
+    nameEn: "QRIS",
+    descriptionId: "Scan DANA, GoPay, OVO, atau m-banking",
+    descriptionEn: "Scan with DANA, GoPay, OVO, or m-banking",
+  },
+  {
+    id: "va",
+    apiChannel: "transfer",
+    badge: "VA",
+    nameId: "Virtual Account",
+    nameEn: "Virtual Account",
+    descriptionId: "Transfer bank, dicek admin SSB",
+    descriptionEn: "Bank transfer, verified by SSB admin",
+  },
+  {
     id: "cash",
-    nameId: "Tunai",
+    apiChannel: "cash",
+    badge: "CASH",
+    nameId: "Uang Tunai",
     nameEn: "Cash",
     descriptionId: "Bayar langsung di sekretariat SSB",
     descriptionEn: "Pay in person at the SSB office",
   },
-  {
-    id: "transfer",
-    nameId: "Transfer Bank",
-    nameEn: "Bank Transfer",
-    descriptionId: "Diverifikasi admin SSB • Tanpa biaya gateway",
-    descriptionEn: "Verified by SSB admin • No gateway fee",
-  },
 ];
+
+export function toApiPaymentChannel(methodId: string | null | undefined): PaymentApiChannel {
+  return PAYMENT_CHANNELS.find((item) => item.id === methodId)?.apiChannel ?? "transfer";
+}
 
 const PAID_STATUS_CODES = new Set(["paid", "lunas", "settled", "completed", "success"]);
 const OUTSTANDING_STATUS_CODES = new Set([
@@ -222,6 +244,9 @@ export function getBillIconTone(bill: StudentBill) {
 
 export function getPaymentChannelOption(channel: string | null | undefined) {
   const normalized = String(channel || "").trim().toLowerCase();
+  if (normalized === "transfer" || normalized === "bank") {
+    return PAYMENT_CHANNELS.find((item) => item.id === "va") ?? null;
+  }
   return PAYMENT_CHANNELS.find((item) => item.id === normalized) ?? null;
 }
 
@@ -231,7 +256,7 @@ export function getPaymentChannelLabel(
 ) {
   const option = getPaymentChannelOption(channel);
   if (option) return lang === "en" ? option.nameEn : option.nameId;
-  return firstText(channel) || (lang === "en" ? "Bank Transfer" : "Transfer Bank");
+  return firstText(channel) || "Virtual Account";
 }
 
 export function getPaymentAmount(payment?: StudentPayment | null) {
@@ -387,6 +412,170 @@ export function buildNotaHtml(
         : ""
     }
   </body>
+</html>`;
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export interface InvoiceDocumentOptions {
+  lang?: LanguageCode;
+  tenantName: string;
+  tenantLogo?: string | null;
+  tenantContact?: string | null;
+  methodLabel?: string | null;
+  withToolbar?: boolean;
+}
+
+/**
+ * Dokumen tagihan yang belum dibayar. Tata letaknya sengaja dibuat sama dengan
+ * kwitansi dari backend supaya siswa melihat berkas yang konsisten sebelum dan sesudah lunas.
+ */
+export function buildInvoiceHtml(bill: StudentBill, options: InvoiceDocumentOptions) {
+  const lang = options.lang ?? "id";
+  const en = lang === "en";
+  const withToolbar = options.withToolbar ?? true;
+
+  const title = getBillTitle(bill, lang);
+  const amount = getBillPayAmount(bill);
+  const invoiceNumber = bill.invoice_number || "-";
+  const billType = bill.bill_type?.name || "";
+  const dueDate = formatPaymentDate(bill.due_date, lang) || "-";
+  const issuedDate = formatPaymentDate(bill.issued_at, lang) || formatPaymentDate(todayIsoDate(), lang);
+  const notes = getBillNotes(bill, lang);
+
+  const rows: Array<[string, string]> = [
+    [en ? "Billed To" : "Ditagihkan Kepada", `: ${bill.student?.name || "-"}`],
+    [en ? "Amount Due" : "Jumlah Tagihan", `<span class="amount">${formatIdr(amount)}</span>`],
+    [
+      en ? "For Payment Of" : "Untuk Pembayaran",
+      `: ${title}${billType ? ` (${billType})` : ""}`,
+    ],
+    [en ? "Due Date" : "Jatuh Tempo", `: ${dueDate}`],
+  ];
+
+  if (options.methodLabel) {
+    rows.push([en ? "Payment Method" : "Metode Bayar", `: ${options.methodLabel}`]);
+  }
+
+  const detailCells = rows
+    .map(
+      ([label, value]) =>
+        `<div class="detail-label">${escapeHtml(label)}</div><div class="detail-value">${value}</div>`,
+    )
+    .join("");
+
+  const logo = options.tenantLogo
+    ? `<img src="${escapeHtml(options.tenantLogo)}" alt="Logo ${escapeHtml(options.tenantName)}">`
+    : escapeHtml(options.tenantName.slice(0, 3));
+
+  return `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(en ? "Invoice" : "Tagihan")} ${escapeHtml(options.tenantName)} — ${escapeHtml(invoiceNumber)}</title>
+<style>
+  @page { size: 210mm 130mm; margin: 0; }
+  :root { color-scheme: light; font-family: "Helvetica Neue", Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #0f172a; background: #f4f6fb; }
+  .toolbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; color: #fff; background: #0f172a; }
+  .toolbar-title { font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .toolbar button { padding: 8px 14px; color: #fff; font-size: 13px; font-weight: 600; border: 0; border-radius: 8px; cursor: pointer; background: #2563eb; }
+  .paper { position: relative; width: 210mm; min-height: 130mm; margin: 24px auto; overflow: hidden; padding: 16mm 18mm; background: #fff; box-shadow: 0 6px 24px rgba(15, 23, 42, .12); }
+  .watermark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(15, 23, 42, .04); font-size: 32pt; font-weight: 800; letter-spacing: 6px; text-transform: uppercase; transform: rotate(-22deg); user-select: none; pointer-events: none; }
+  .content { position: relative; z-index: 1; height: 100%; }
+  .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding-bottom: 12px; border-bottom: 2px solid #0f172a; }
+  .identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .logo { display: flex; align-items: center; justify-content: center; flex: 0 0 56px; width: 56px; height: 56px; overflow: hidden; color: #64748b; font-size: 8pt; font-weight: 700; letter-spacing: 1px; text-align: center; text-transform: uppercase; border: 1px solid #cbd5f5; border-radius: 6px; }
+  .logo img { width: 100%; height: 100%; object-fit: contain; }
+  .tenant-name { color: #0f172a; font-size: 14pt; font-weight: 700; text-transform: uppercase; }
+  .tenant-contact { max-width: 350px; margin-top: 2px; color: #64748b; font-size: 9pt; line-height: 1.35; }
+  .invoice-heading { text-align: right; }
+  .invoice-title { padding-bottom: 2px; color: #0f172a; font-size: 22pt; font-weight: 800; letter-spacing: 4px; text-transform: uppercase; border-bottom: 3px solid #0f172a; }
+  .invoice-number { margin-top: 4px; color: #475569; font-size: 9.5pt; letter-spacing: 1px; }
+  .invoice-issued { margin-top: 2px; color: #94a3b8; font-size: 9pt; }
+  .details { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 11px 12px; margin-top: 18px; font-size: 11pt; }
+  .detail-label { color: #64748b; }
+  .detail-value { color: #0f172a; font-weight: 600; }
+  .amount { display: inline-block; padding: 6px 14px; color: #1e3a8a; font-size: 12pt; font-weight: 700; background: #f1f5f9; border: 1px solid #cbd5f5; border-radius: 6px; }
+  .unpaid-stamp { position: absolute; top: 38%; right: 8%; padding: 4px 18px; color: rgba(217, 119, 6, .2); font-size: 30pt; font-weight: 900; letter-spacing: 4px; border: 6px solid rgba(217, 119, 6, .2); border-radius: 12px; transform: rotate(-12deg); user-select: none; pointer-events: none; }
+  .footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; margin-top: 28px; }
+  .note { max-width: 260px; color: #94a3b8; font-size: 8.5pt; font-style: italic; line-height: 1.35; }
+  .signature { min-width: 180px; color: #475569; text-align: center; }
+  .signature-date { margin-bottom: 36px; font-size: 10pt; }
+  .signature-line { border-top: 1px solid #0f172a; }
+  .signature-title { padding-top: 4px; color: #0f172a; font-size: 10.5pt; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  @media (max-width: 850px) {
+    .paper { width: auto; height: auto; min-height: 0; margin: 12px; padding: 20px; }
+    .header, .footer { flex-direction: column; }
+    .invoice-heading { align-self: flex-end; }
+    .details { grid-template-columns: 1fr; gap: 4px 0; }
+    .detail-label { margin-top: 10px; font-size: 10pt; }
+    .unpaid-stamp { position: static; display: inline-block; margin: 22px 0 6px; font-size: 16pt; transform: rotate(-4deg); }
+    .footer { margin-top: 12px; align-items: flex-start; }
+    .note { max-width: none; }
+  }
+  @media print {
+    body { background: #fff; }
+    .no-print { display: none !important; }
+    .paper { margin: 0; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+${
+  withToolbar
+    ? `  <div class="toolbar no-print">
+    <span class="toolbar-title">${escapeHtml(en ? "Invoice" : "Tagihan Pembayaran")}</span>
+    <button type="button" onclick="window.print()">${escapeHtml(en ? "Print / Save PDF" : "Cetak / Simpan PDF")}</button>
+  </div>`
+    : ""
+}
+  <main class="paper">
+    <div class="watermark">${escapeHtml(options.tenantName)}</div>
+    <div class="content">
+      <header class="header">
+        <div class="identity">
+          <div class="logo">${logo}</div>
+          <div>
+            <div class="tenant-name">${escapeHtml(options.tenantName)}</div>
+            ${options.tenantContact ? `<div class="tenant-contact">${escapeHtml(options.tenantContact)}</div>` : ""}
+          </div>
+        </div>
+        <div class="invoice-heading">
+          <div class="invoice-title">${escapeHtml(en ? "Invoice" : "Tagihan")}</div>
+          <div class="invoice-number">NO: ${escapeHtml(invoiceNumber)}</div>
+          <div class="invoice-issued">${escapeHtml(en ? "Issued" : "Diterbitkan")}: ${escapeHtml(issuedDate)}</div>
+        </div>
+      </header>
+
+      <section class="details">${detailCells}</section>
+
+      <div class="unpaid-stamp">${escapeHtml(en ? "UNPAID" : "BELUM DIBAYAR")}</div>
+
+      <footer class="footer">
+        <div class="note">${escapeHtml(
+          notes ||
+            (en
+              ? "This invoice is issued electronically and is not proof of payment. A receipt will be issued once the payment is verified."
+              : "Dokumen ini adalah tagihan yang diterbitkan secara elektronik dan bukan bukti pembayaran. Kwitansi terbit setelah pembayaran diverifikasi."),
+        )}</div>
+        <div class="signature">
+          <div class="signature-date">${escapeHtml(issuedDate)}</div>
+          <div class="signature-line"></div>
+          <div class="signature-title">${escapeHtml(en ? "SSB Treasurer" : "Bendahara SSB")}</div>
+        </div>
+      </footer>
+    </div>
+  </main>
+</body>
 </html>`;
 }
 

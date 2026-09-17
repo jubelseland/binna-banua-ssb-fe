@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Banknote, Check, Copy, Landmark, Loader2, QrCode, ShieldCheck, Zap } from "lucide-react";
 import { toast } from "sonner";
+import { STATIC_QRIS_SRC } from "@/lib/api/marketplace/marketplace.catalog";
 import {
   formatIdr,
   formatVaNumber,
@@ -23,6 +24,15 @@ interface InstructionViewProps {
   onCheckStatus: () => void;
 }
 
+function resolveUiMethod(selectedChannel?: string, attemptChannel?: string | null, hasQris?: boolean) {
+  const selected = String(selectedChannel || "").trim().toLowerCase();
+  if (selected === "qris" || selected === "va" || selected === "cash") return selected;
+  const channel = String(attemptChannel || "").trim().toLowerCase();
+  if (channel === "cash") return "cash";
+  if (hasQris) return "qris";
+  return "va";
+}
+
 export function InstructionView({
   bill,
   attempt,
@@ -36,9 +46,17 @@ export function InstructionView({
   const amount = getBillPayAmount(bill);
   const vaNumber = getAttemptVaNumber(attempt);
   const qrisSrc = getAttemptQrisSrc(attempt);
-  const channel = attempt?.channel || selectedChannel || "transfer";
-  const channelLabel = getPaymentChannelLabel(channel, lang);
-  const isCash = channel === "cash";
+  const uiMethod = resolveUiMethod(selectedChannel, attempt?.channel, Boolean(qrisSrc));
+  const channelLabel = getPaymentChannelLabel(uiMethod, lang);
+  const isCash = uiMethod === "cash";
+  const isQris = uiMethod === "qris";
+  const qrImage = qrisSrc || (isQris ? STATIC_QRIS_SRC : "");
+
+  const pendingLabel = isCash
+    ? t("student_spp_pending_cash")
+    : isQris
+      ? t("student_spp_pending_qris")
+      : t("student_spp_pending_transfer");
 
   const handleCopyVA = () => {
     if (!vaNumber) return;
@@ -53,12 +71,12 @@ export function InstructionView({
       <div className="relative space-y-5 overflow-hidden rounded-[24px] border border-slate-100 bg-white p-6 text-center shadow-sm">
         <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/60 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
           <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" />
-          {isCash ? t("student_spp_pending_cash") : t("student_spp_pending_transfer")}
+          {pendingLabel}
         </div>
 
         <div className="flex flex-col items-center justify-center">
           <div className="mb-2 flex h-12 w-16 items-center justify-center rounded-2xl border border-slate-200/60 bg-slate-50 p-2 shadow-2xs">
-            {qrisSrc ? (
+            {isQris ? (
               <QrCode className="h-8 w-8 text-slate-800" />
             ) : isCash ? (
               <Banknote className="h-7 w-7 text-slate-800" />
@@ -84,12 +102,12 @@ export function InstructionView({
           <div className="mt-1 text-2xl font-bold text-sky-600 sm:text-3xl">{formatIdr(amount)}</div>
         </div>
 
-        {qrisSrc ? (
+        {isQris ? (
           <div className="mx-auto max-w-[220px] rounded-2xl border border-slate-200 bg-slate-50 p-5 text-center shadow-xs">
             <div className="mb-3 inline-block rounded-xl border border-slate-100 bg-white p-3 shadow-xs">
-              {qrisSrc.startsWith("http") || qrisSrc.startsWith("data:") ? (
+              {qrImage.startsWith("http") || qrImage.startsWith("data:") || qrImage.startsWith("/") ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={qrisSrc} alt="QRIS" className="h-40 w-40 object-contain" />
+                <img src={qrImage} alt="QRIS" className="h-40 w-40 object-contain" />
               ) : (
                 <QrCode className="h-40 w-40 text-slate-900" />
               )}
@@ -131,7 +149,7 @@ export function InstructionView({
             type="button"
             onClick={onCheckStatus}
             disabled={isCheckingStatus}
-            className="flex w-full cursor-pointer items-center justify-center space-x-2 rounded-2xl bg-emerald-600 py-3.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-98 disabled:opacity-70"
+            className="flex w-full cursor-pointer items-center justify-center space-x-2 rounded-full bg-emerald-600 py-3.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-98 disabled:opacity-70"
           >
             {isCheckingStatus ? (
               <Loader2 className="h-5 w-5 animate-spin" />

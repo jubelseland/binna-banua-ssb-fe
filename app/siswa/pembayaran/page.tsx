@@ -125,7 +125,11 @@ export default function StudentPaymentPage() {
       : activePanelHeight;
 
   return (
-    <div className="flex min-h-screen select-none flex-col bg-slate-50 pb-8 font-sans text-slate-800">
+    <div
+      className={`flex min-h-screen select-none flex-col pb-8 font-sans text-slate-800 ${
+        view === "list" ? "bg-slate-50" : "bg-[#f3f6fb]"
+      }`}
+    >
       <PaymentHeader
         view={view}
         activeTab={activeTab}

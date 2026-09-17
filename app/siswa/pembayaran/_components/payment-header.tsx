@@ -26,7 +26,13 @@ export function PaymentHeader({
   const { t } = useTranslation();
 
   return (
-    <div className="sticky top-0 z-30 border-b border-slate-100 bg-white px-5 pb-4 pt-7 shadow-xs transition-all">
+    <div
+      className={`sticky top-0 z-30 px-5 pt-7 pb-4 transition-all ${
+        view === "list"
+          ? "border-b border-slate-100 bg-white shadow-xs"
+          : "border-b border-transparent bg-[#f3f6fb]"
+      }`}
+    >
       <div className={`flex items-center space-x-3.5 ${view === "list" ? "mb-4" : ""}`}>
         <button
           type="button"
@@ -44,6 +50,13 @@ export function PaymentHeader({
           </h1>
         </div>
       </div>
+
+      {view !== "list" && (
+        <div className="mt-4 flex gap-2 px-1" aria-hidden>
+          <span className="h-[3px] flex-1 rounded-full bg-slate-900" />
+          <span className={`h-[3px] flex-1 rounded-full ${view === "instruction" ? "bg-slate-900" : "bg-slate-200"}`} />
+        </div>
+      )}
 
       {view === "list" && (
         <SegmentedTabs
