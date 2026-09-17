@@ -102,6 +102,17 @@ export function formatPaymentDate(iso: string | null | undefined, lang: Language
   });
 }
 
+export function formatPaymentDateShort(iso: string | null | undefined, lang: LanguageCode) {
+  if (!iso) return "";
+  const date = iso.includes("T") ? new Date(iso) : new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString(lang === "en" ? "en-GB" : "id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export function formatPaymentDateTime(iso: string | null | undefined, lang: LanguageCode) {
   if (!iso) return "";
   const date = iso.includes("T") ? new Date(iso) : new Date(`${iso}T00:00:00`);
@@ -154,6 +165,20 @@ export function isBillOverdue(bill: StudentBill) {
     : new Date(`${bill.due_date}T23:59:59`);
   if (Number.isNaN(due.getTime())) return false;
   return due.getTime() < Date.now();
+}
+
+/** Sisa hari menuju jatuh tempo. Negatif berarti sudah lewat, null bila tanggalnya tidak ada. */
+export function getBillDaysLeft(bill: StudentBill) {
+  if (!bill.due_date) return null;
+  const due = bill.due_date.includes("T")
+    ? new Date(bill.due_date)
+    : new Date(`${bill.due_date}T00:00:00`);
+  if (Number.isNaN(due.getTime())) return null;
+
+  const atMidnight = (date: Date) =>
+    new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+  return Math.round((atMidnight(due) - atMidnight(new Date())) / 86_400_000);
 }
 
 export function getBillPayAmount(bill: StudentBill) {

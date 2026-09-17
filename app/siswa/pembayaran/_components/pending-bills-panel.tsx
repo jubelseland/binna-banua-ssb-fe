@@ -39,7 +39,7 @@ export function PendingBillsPanel({
 
   if (isError) {
     return (
-      <div className="rounded-2xl border border-rose-100 bg-white p-8 text-center shadow-xs">
+      <div className="rounded-[22px] border border-slate-100 bg-white p-8 text-center">
         <AlertCircle className="mx-auto mb-3 h-10 w-10 text-rose-300" />
         <p className="text-sm font-semibold text-slate-700">{t("student_spp_load_error")}</p>
         <button
@@ -59,18 +59,22 @@ export function PendingBillsPanel({
       <BillsSummaryCard totalDue={totalDue} activeCount={activeCount} />
 
       <div className="space-y-3">
-        <div className="flex items-center justify-between px-1 text-xs font-medium text-slate-400">
+        <div className="flex items-center justify-between px-1 text-[13px] font-medium text-slate-500">
           <span>{t("student_spp_list_detail_title")}</span>
-          <span>{t("student_spp_this_month")}</span>
+          <span className="text-slate-400">{t("student_spp_this_month")}</span>
         </div>
 
         {bills.length === 0 ? (
-          <div className="rounded-2xl border border-slate-100 bg-white p-8 text-center shadow-xs">
+          <div className="rounded-[22px] border border-slate-100 bg-white p-8 text-center">
             <p className="text-sm font-semibold text-slate-700">{t("student_spp_empty_title")}</p>
             <p className="mt-1 text-xs text-slate-400">{t("student_spp_empty_desc")}</p>
           </div>
         ) : (
-          bills.map((bill) => <PendingBillCard key={bill.id} bill={bill} onPay={onPay} />)
+          <div className="rounded-[22px] border border-slate-100 bg-white p-1">
+            {bills.map((bill) => (
+              <PendingBillCard key={bill.id} bill={bill} onPay={onPay} />
+            ))}
+          </div>
         )}
       </div>
     </>
