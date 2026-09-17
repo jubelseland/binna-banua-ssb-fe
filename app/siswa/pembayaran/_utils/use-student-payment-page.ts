@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import {
+  findCheckoutPaymentMethod,
   getBillPayAmount,
   getBillTitle,
   getPaymentBillId,
@@ -14,7 +15,7 @@ import {
   isBillOutstanding,
   isBillPaid,
   sumOutstandingAmount,
-  toApiPaymentChannel,
+  toCheckoutPaymentMethods,
 } from "@/lib/api/payments/payments.catalog";
 import type { StudentBill, StudentPayment, StudentPaymentAttempt } from "@/lib/api/payments/payments.schemas";
 import {
@@ -23,6 +24,7 @@ import {
   useStudentBills,
   useStudentBillsSummary,
   useStudentPaymentHistory,
+  useStudentPaymentMethods,
 } from "@/lib/api/payments/use-payments";
 import { usePaymentUiStore } from "@/store/payment-ui-store";
 import { useTranslation } from "@/store/i18n-store";
@@ -45,6 +47,7 @@ export function useStudentPaymentPage() {
   const billsQuery = useStudentBills();
   const summaryQuery = useStudentBillsSummary();
   const historyQuery = useStudentPaymentHistory();
+  const methodsQuery = useStudentPaymentMethods();
   const createAttempt = useCreateBillPaymentAttempt();
   const selectedBillQuery = useStudentBill(selectedBillId, {
     refetchInterval: view === "instruction" ? 5_000 : false,
@@ -69,6 +72,17 @@ export function useStudentPaymentPage() {
       bill,
     }));
   }, [historyFromApi, paidBills]);
+
+  const paymentMethods = useMemo(
+    () => toCheckoutPaymentMethods(Array.isArray(methodsQuery.data) ? methodsQuery.data : []),
+    [methodsQuery.data],
+  );
+  const selectedMethod = findCheckoutPaymentMethod(paymentMethods, selectedChannel);
+
+  useEffect(() => {
+    if (!selectedMethod || selectedMethod.id === selectedChannel) return;
+    setChannel(selectedMethod.id);
+  }, [selectedChannel, selectedMethod, setChannel]);
 
   const selectedBill = selectedBillQuery.data ?? pendingBills.find((bill) => bill.id === selectedBillId) ?? null;
 
@@ -103,12 +117,18 @@ export function useStudentPaymentPage() {
       return;
     }
 
+    const paymentMethodId = selectedMethod?.paymentMethodId;
+    if (!paymentMethodId) {
+      toast.error(t("student_spp_toast_confirm_error"));
+      return;
+    }
+
     try {
       const response = await createAttempt.mutateAsync({
         billId: selectedBill.id,
         payload: {
           amount,
-          channel: toApiPaymentChannel(selectedChannel),
+          payment_method_id: paymentMethodId,
         },
       });
       const attempt = response.data ?? null;
@@ -168,6 +188,7 @@ export function useStudentPaymentPage() {
     setTab,
     selectedBill,
     selectedChannel,
+    paymentMethods,
     setChannel,
     pendingBills,
     historyItems,
@@ -179,6 +200,7 @@ export function useStudentPaymentPage() {
       void billsQuery.refetch();
       void summaryQuery.refetch();
       void historyQuery.refetch();
+      void methodsQuery.refetch();
     },
     isHistoryLoading: historyQuery.isPending && historyFromApi.length === 0 && paidBills.length === 0,
     isSubmitting: createAttempt.isPending,

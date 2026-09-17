@@ -9,6 +9,7 @@ export const paymentQueryKeys = {
   list: ["student-bills", "list"] as const,
   summary: ["student-bills", "summary"] as const,
   history: ["student-bills", "history"] as const,
+  methods: ["student-bills", "methods"] as const,
   detail: (billId: string) => ["student-bills", "detail", billId] as const,
   payments: (billId: string) => ["student-bills", "payments", billId] as const,
   receipt: (billId: string) => ["student-bills", "receipt", billId] as const,
@@ -108,6 +109,22 @@ export function useStudentPaymentHistory() {
       const response = await paymentsService.listPaymentHistory();
       return Array.isArray(response.data) ? response.data : [];
     },
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useStudentPaymentMethods() {
+  const authEnabled = usePaymentsEnabled();
+
+  return useQuery({
+    queryKey: paymentQueryKeys.methods,
+    enabled: authEnabled,
+    queryFn: async () => {
+      const response = await paymentsService.listPaymentMethods();
+      return Array.isArray(response.data) ? response.data : [];
+    },
+    staleTime: 5 * 60_000,
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });

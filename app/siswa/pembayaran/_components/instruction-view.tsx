@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Banknote, Check, Copy, Landmark, Loader2, QrCode, ShieldCheck, Zap } from "lucide-react";
+import { Banknote, Check, Copy, CreditCard, Landmark, Loader2, QrCode, ShieldCheck, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { STATIC_QRIS_SRC } from "@/lib/api/marketplace/marketplace.catalog";
 import {
@@ -27,10 +27,24 @@ interface InstructionViewProps {
 
 function resolveUiMethod(selectedChannel?: string, attemptChannel?: string | null, hasQris?: boolean) {
   const selected = String(selectedChannel || "").trim().toLowerCase();
-  if (selected === "qris" || selected === "va" || selected === "cash") return selected;
+  if (
+    selected === "qris" ||
+    selected === "va" ||
+    selected === "cash" ||
+    selected === "transfer" ||
+    selected === "credit_card" ||
+    selected === "cc" ||
+    selected === "card"
+  ) {
+    if (selected === "cc" || selected === "card") return "credit_card";
+    return selected;
+  }
   const channel = String(attemptChannel || "").trim().toLowerCase();
   if (channel === "cash") return "cash";
+  if (channel === "qris") return "qris";
   if (hasQris) return "qris";
+  if (channel === "credit_card" || channel === "cc" || /credit|kredit/.test(channel)) return "credit_card";
+  if (channel === "transfer") return "transfer";
   return "va";
 }
 
@@ -52,6 +66,7 @@ export function InstructionView({
   const channelLabel = getPaymentChannelLabel(uiMethod, lang);
   const isCash = uiMethod === "cash";
   const isQris = uiMethod === "qris";
+  const isCreditCard = uiMethod === "credit_card";
   const qrImage = qrisSrc || (isQris ? STATIC_QRIS_SRC : "");
 
   const pendingLabel = isCash
@@ -82,6 +97,8 @@ export function InstructionView({
               <QrCode className="h-8 w-8 text-slate-800" />
             ) : isCash ? (
               <Banknote className="h-7 w-7 text-slate-800" />
+            ) : isCreditCard ? (
+              <CreditCard className="h-7 w-7 text-slate-800" />
             ) : (
               <Landmark className="h-7 w-7 text-slate-800" />
             )}
