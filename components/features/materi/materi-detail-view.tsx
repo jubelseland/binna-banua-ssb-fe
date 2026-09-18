@@ -13,6 +13,7 @@ import {
 import { useTranslation } from "@/store/i18n-store";
 import type { TrainingMaterial } from "@/lib/api/materials/materials.schemas";
 import { looksLikeHtml, stripHtml } from "@/lib/api/materials/materials.catalog";
+import { getLocalizedText } from "@/lib/api/home/home.catalog";
 
 export interface MateriSessionInfo {
   id?: string;
@@ -140,8 +141,9 @@ export function MateriDetailView({
   isLoading = false,
 }: MateriDetailViewProps) {
   const { t } = useTranslation();
-  const title = material?.title || session.materi || "Materi Latihan";
-  const trainingFocusDesc =
+  const rawTitle = material?.title || session.materi || "Materi Latihan";
+  const title = getLocalizedText(rawTitle) || "Materi Latihan";
+  const rawTrainingFocusDesc =
     (material as any)?.training_focus_description ||
     material?.description ||
     material?.objective ||
@@ -149,12 +151,17 @@ export function MateriDetailView({
     (session.session as any)?.training_focus_description ||
     (session.session as any)?.trainingFocusDescription ||
     material?.notes;
+  const trainingFocusDesc = getLocalizedText(rawTrainingFocusDesc);
+
+  const rawDescription = getLocalizedText(material?.description);
+  const rawObjective = getLocalizedText(material?.objective);
+  const rawNotes = getLocalizedText(material?.notes);
 
   const body = [
     trainingFocusDesc,
-    material?.description,
-    material?.objective,
-    material?.notes,
+    rawDescription,
+    rawObjective,
+    rawNotes,
   ].find((value) => {
     if (!value?.trim()) return false;
     if (looksLikeHtml(value)) return true;
@@ -192,14 +199,14 @@ export function MateriDetailView({
           {session.location && (
             <div className="flex items-center">
               <MapPin className="w-4 h-4 text-rose-500 mr-2 flex-shrink-0" />
-              <span>{session.location}</span>
+              <span>{getLocalizedText(session.location)}</span>
             </div>
           )}
           {session.coach && session.coach !== "Coach SSB" && session.coach !== "-" && (
             <div className="flex items-center">
               <User className="w-4 h-4 text-amber-500 mr-2 flex-shrink-0" />
               <span>
-                {t("student_schedule_coach_label")}: <strong className="text-slate-900">{session.coach}</strong>
+                {t("student_schedule_coach_label")}: <strong className="text-slate-900">{getLocalizedText(session.coach)}</strong>
               </span>
             </div>
           )}
@@ -209,7 +216,7 @@ export function MateriDetailView({
           <div className="pt-1">
             <span className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1 rounded-xl">
               <Users className="w-3.5 h-3.5 text-slate-500" />
-              {session.ku}
+              {getLocalizedText(session.ku)}
             </span>
           </div>
         )}

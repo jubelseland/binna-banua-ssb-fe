@@ -3,6 +3,7 @@
 import React from "react";
 import { Check, Clock, Layers, Search, Users, X } from "lucide-react";
 import { type SquadItem } from "@/lib/api/coach/coach-attendance.types";
+import { getLocalizedText } from "@/lib/api/home/home.catalog";
 import { getTeamBadgeDetails } from "../_utils";
 
 interface SquadSelectionModalProps {
@@ -10,6 +11,7 @@ interface SquadSelectionModalProps {
   onClose: () => void;
   selectedSquadId: string;
   onSelectSquad: (squad: SquadItem) => void;
+  onSelectAll?: () => void;
   kuFilter: string;
   onKuFilterChange: (ku: string, ageClassId?: string | number) => void;
   dynamicKuOptions: { id?: string | number; label: string; value: string }[];
@@ -31,6 +33,7 @@ export function SquadSelectionModal({
   onModalSearchChange,
   modalFilteredSquads,
   availableSquads,
+  onSelectAll,
 }: SquadSelectionModalProps) {
   if (!isOpen) return null;
 
@@ -136,9 +139,64 @@ export function SquadSelectionModal({
 
           {/* Squads List */}
           <div className="overflow-y-auto px-5 py-3 space-y-2.5 flex-1">
+            {onSelectAll && kuFilter === "ALL" && !modalSearch && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectAll();
+                  onClose();
+                }}
+                className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start space-x-3.5 relative overflow-hidden group ${
+                  !selectedSquadId || selectedSquadId === "ALL"
+                    ? "bg-blue-50/70 border-blue-500 shadow-sm ring-2 ring-blue-500/25"
+                    : "bg-white border-slate-200/80 hover:border-blue-300 hover:bg-slate-50/70 hover:shadow-xs"
+                }`}
+              >
+                <div
+                  className={`w-12 h-12 rounded-2xl flex flex-col items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105 ${
+                    !selectedSquadId || selectedSquadId === "ALL"
+                      ? "bg-[#0D47A1] text-white"
+                      : "bg-blue-100 text-[#0D47A1]"
+                  }`}
+                >
+                  <Layers className="w-5 h-5" />
+                  <span className="text-[9px] font-black tracking-tight mt-0.5 opacity-90">
+                    ALL
+                  </span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <h4
+                      className={`text-sm font-bold truncate ${
+                        !selectedSquadId || selectedSquadId === "ALL"
+                          ? "text-blue-950"
+                          : "text-slate-800"
+                      }`}
+                    >
+                      Semua Skuad / Tim SSB
+                    </h4>
+                    {!selectedSquadId || selectedSquadId === "ALL" ? (
+                      <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
+                        <Check className="w-3 h-3 stroke-[3]" />
+                      </div>
+                    ) : (
+                      <div className="w-5 h-5 rounded-full border border-slate-300 group-hover:border-blue-400 flex items-center justify-center shrink-0" />
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500 font-medium truncate">
+                    Tampilkan ringkasan seluruh skuad & jadwal
+                  </p>
+                </div>
+              </button>
+            )}
+
             {modalFilteredSquads.map((squad) => {
               const isSelected = squad.id === selectedSquadId;
-              const badgeInfo = getTeamBadgeDetails(squad.teamName);
+              const displayTeamName = getLocalizedText(squad.teamName) || "Skuad SSB";
+              const displayKu = getLocalizedText(squad.ku);
+              const displayName = getLocalizedText(squad.name);
+              const displaySchedule = getLocalizedText(squad.schedule);
+              const badgeInfo = getTeamBadgeDetails(displayTeamName);
               const TeamIcon = badgeInfo.icon;
 
               return (
@@ -160,7 +218,7 @@ export function SquadSelectionModal({
                   >
                     <TeamIcon className="w-5 h-5" />
                     <span className="text-[9px] font-black tracking-tight mt-0.5 opacity-90">
-                      {squad.ku}
+                      {displayKu}
                     </span>
                   </div>
 
@@ -173,7 +231,7 @@ export function SquadSelectionModal({
                             isSelected ? "text-blue-950" : "text-slate-800"
                           }`}
                         >
-                          {squad.teamName}
+                          {displayTeamName}
                         </h4>
                       </div>
 
@@ -186,17 +244,17 @@ export function SquadSelectionModal({
                       )}
                     </div>
 
-                    {squad.name && squad.name !== squad.teamName && (
+                    {displayName && displayName !== displayTeamName && (
                       <p className="text-[11px] text-slate-500 font-medium truncate mb-2">
-                        {squad.name}
+                        {displayName}
                       </p>
                     )}
 
                     <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-600">
-                      {squad.schedule && (
+                      {displaySchedule && (
                         <span className="font-semibold text-blue-700 bg-blue-50/90 px-2 py-0.5 rounded-md border border-blue-100 flex items-center space-x-1">
                           <Clock className="w-3 h-3 text-blue-600" />
-                          <span>{squad.schedule.split("•")[0]?.trim()}</span>
+                          <span>{displaySchedule.split("•")[0]?.trim()}</span>
                         </span>
                       )}
 

@@ -85,7 +85,7 @@ export function SessionsList({
                 className="inline-flex items-center space-x-1 bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-semibold px-2.5 py-1 rounded-full border border-sky-200/70 transition-colors cursor-pointer flex-shrink-0"
                 title="Reset filter dan tampilkan semua jadwal"
               >
-                <span>Filter: {selectedDay}</span>
+                <span>Filter: {typeof selectedDay === "string" ? selectedDay : ""}</span>
                 <X className="w-3 h-3 text-sky-500 ml-1" />
               </button>
             ) : (

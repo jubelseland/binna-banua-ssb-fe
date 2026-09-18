@@ -1,6 +1,7 @@
 import { useMemo, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatKelompokUsia } from "@/lib/api/coach/use-coach";
+import { getLocalizedText } from "@/lib/api/home/home.catalog";
 import {
   useCoachSchedules,
 } from "@/lib/api/schedules/use-schedules";
@@ -86,7 +87,10 @@ export function useCoachScheduleData({
     if (Array.isArray(apiClasses)) {
       apiClasses.forEach((ac: any) => {
         const rawName =
-          ac?.name || ac?.title || ac?.code || (ac?.age ? `U ${ac.age}` : "");
+          getLocalizedText(ac?.name) ||
+          getLocalizedText(ac?.title) ||
+          ac?.code ||
+          (ac?.age ? `U ${ac.age}` : "");
         if (ac?.id && rawName) {
           const formatted = formatKelompokUsia(String(rawName)).replace(/^U-?/i, "U ");
           map.set(String(ac.id), formatted);
@@ -114,7 +118,10 @@ export function useCoachScheduleData({
     if (Array.isArray(apiClasses) && apiClasses.length > 0) {
       apiClasses.forEach((ac: any) => {
         const rawName =
-          ac?.name || ac?.title || ac?.code || (ac?.age ? `U ${ac.age}` : `ID-${ac?.id}`);
+          getLocalizedText(ac?.name) ||
+          getLocalizedText(ac?.title) ||
+          ac?.code ||
+          (ac?.age ? `U ${ac.age}` : `ID-${ac?.id}`);
         const formatted = formatKelompokUsia(String(rawName)).replace(/^U-?/i, "U ");
         if (!seen.has(formatted)) {
           seen.add(formatted);
@@ -143,13 +150,13 @@ export function useCoachScheduleData({
         const mappedFromId = sqAgeClassId ? ageClassMap.get(String(sqAgeClassId)) : undefined;
         const rawKu =
           mappedFromId ||
-          sq?.age_class?.name ||
+          getLocalizedText(sq?.age_class?.name) ||
           sq?.age_class?.code ||
-          sq?.age_class_name ||
-          (typeof sq?.age_class === "string" ? sq.age_class : null) ||
-          sq?.age_group ||
-          sq?.age_category ||
-          sq?.ku;
+          getLocalizedText(sq?.age_class_name) ||
+          getLocalizedText(sq?.age_class) ||
+          getLocalizedText(sq?.age_group) ||
+          getLocalizedText(sq?.age_category) ||
+          getLocalizedText(sq?.ku);
 
         if (rawKu) {
           const formatted = formatKelompokUsia(String(rawKu)).replace(/^U-?/i, "U ");
@@ -187,38 +194,39 @@ export function useCoachScheduleData({
         let cleanKu = sqAgeClassId ? ageClassMap.get(sqAgeClassId) : undefined;
         if (!cleanKu) {
           const rawKu =
-            sq?.age_class?.name ||
+            getLocalizedText(sq?.age_class?.name) ||
             sq?.age_class?.code ||
-            sq?.age_class_name ||
-            (typeof sq?.age_class === "string" ? sq.age_class : null) ||
-            sq?.age_group ||
-            sq?.age_category ||
-            sq?.ku;
+            getLocalizedText(sq?.age_class_name) ||
+            getLocalizedText(sq?.age_class) ||
+            getLocalizedText(sq?.age_group) ||
+            getLocalizedText(sq?.age_category) ||
+            getLocalizedText(sq?.ku);
           if (rawKu) {
             cleanKu = formatKelompokUsia(String(rawKu)).replace(/^U-?/i, "U ");
           }
         }
 
-        if (!cleanKu && sq?.name) {
-          const match = String(sq.name).match(/U[- ]?(\d+)/i);
+        const rawTeamName = getLocalizedText(sq?.name) || getLocalizedText(sq?.team_name);
+        if (!cleanKu && rawTeamName) {
+          const match = rawTeamName.match(/U[- ]?(\d+)/i);
           if (match) {
             cleanKu = `U ${match[1]}`;
           }
         }
 
-        const teamName = sq?.name || sq?.team_name || (cleanKu ? `${cleanKu} (Tim ${idx + 1})` : `Tim ${idx + 1}`);
+        const teamName = rawTeamName || (cleanKu ? `${cleanKu} (Tim ${idx + 1})` : `Tim ${idx + 1}`);
         const coachName =
-          sq?.coach?.full_name ||
-          sq?.coach?.name ||
-          sq?.coach_name ||
-          sq?.head_coach ||
-          sq?.instructor ||
+          getLocalizedText(sq?.coach?.full_name) ||
+          getLocalizedText(sq?.coach?.name) ||
+          getLocalizedText(sq?.coach_name) ||
+          getLocalizedText(sq?.head_coach) ||
+          getLocalizedText(sq?.instructor) ||
           "";
 
         const scheduleStr =
-          sq?.schedule ||
-          sq?.training_schedule ||
-          sq?.days_schedule ||
+          getLocalizedText(sq?.schedule) ||
+          getLocalizedText(sq?.training_schedule) ||
+          getLocalizedText(sq?.days_schedule) ||
           "";
 
         return {
@@ -227,15 +235,15 @@ export function useCoachScheduleData({
           ageClassId: sqAgeClassId || undefined,
           age_class_id: sqAgeClassId || undefined,
           teamName,
-          shortName: sq?.short_name || teamName,
-          name: sq?.name || teamName,
+          shortName: getLocalizedText(sq?.short_name) || teamName,
+          name: rawTeamName || teamName,
           ageCategory:
-            sq?.age_category ||
-            sq?.age_class?.description ||
-            sq?.description ||
+            getLocalizedText(sq?.age_category) ||
+            getLocalizedText(sq?.age_class?.description) ||
+            getLocalizedText(sq?.description) ||
             (cleanKu ? `Kelompok Usia ${cleanKu}` : ""),
           schedule: scheduleStr,
-          field: sq?.field || sq?.location || "",
+          field: getLocalizedText(sq?.field) || getLocalizedText(sq?.location) || "",
           headCoach: coachName,
           students: Array.isArray(sq?.students) ? sq.students : [],
         };
@@ -470,8 +478,9 @@ export function useCoachScheduleData({
       "Pelatih SSB";
 
     const cleanKu = (val: any) => {
-      if (!val || typeof val !== "string") return "";
-      const formatted = formatKelompokUsia(val);
+      const text = getLocalizedText(val);
+      if (!text) return "";
+      const formatted = formatKelompokUsia(text);
       if (!formatted) return "";
       return formatted.replace(/^U-?/i, "U ");
     };
@@ -485,7 +494,8 @@ export function useCoachScheduleData({
         cleanKu(first.kelompok_usia) ||
         cleanKu(coachProfile?.kelompok_usia) ||
         "";
-      const teamName = first.team_name || first.teamName || first.name || "";
+      const rawTeam = first.team_name || first.teamName || first.name || "";
+      const teamName = getLocalizedText(rawTeam);
       
       let title = teamName;
       if (rawKu && teamName) {
@@ -513,7 +523,7 @@ export function useCoachScheduleData({
     if (rawSessionsList && rawSessionsList.length > 0) {
       const firstSch = rawSessionsList[0];
       const targetSquadId = firstSch.squad_id ?? firstSch.squad?.id ?? firstSch.batch_id;
-      const resolved = resolveSquadNameFromId(
+      const rawResolved = resolveSquadNameFromId(
         targetSquadId,
         firstSch.squad || firstSch.batch,
         "",
@@ -521,6 +531,7 @@ export function useCoachScheduleData({
         firstSch,
         ageClassMap
       );
+      const resolved = getLocalizedText(rawResolved);
       if (resolved && resolved !== "SSB Binna Banua" && !resolved.includes("U 12 (Tim Utama)")) {
         return {
           ku: "",
@@ -539,7 +550,8 @@ export function useCoachScheduleData({
         cleanKu(first.age_category) ||
         cleanKu(coachProfile?.kelompok_usia) ||
         "";
-      const teamName = first.team_name || first.name || "";
+      const rawTeam = first.team_name || first.name || "";
+      const teamName = getLocalizedText(rawTeam);
       const title =
         rawKu && teamName
           ? `${rawKu} (${teamName})`
@@ -554,7 +566,7 @@ export function useCoachScheduleData({
     }
 
     if (coachProfile?.kelompok_usia) {
-      const ku = cleanKu(String(coachProfile.kelompok_usia));
+      const ku = cleanKu(coachProfile.kelompok_usia);
       return {
         ku,
         teamName: ku ? `Kelas ${ku}` : "Skuad Binaan",
@@ -587,10 +599,11 @@ export function useCoachScheduleData({
         const sessionDate = formatToIsoDate(schDate);
         const isToday = Boolean(sessionDate === todayIso);
         const time = resolveSessionTime(sch);
-        const location =
+        const rawLocation =
           typeof sch.location === "string" && sch.location.trim()
             ? sch.location.trim()
-            : sch.location?.name || sch.venue || currentSquad?.field || "Lapangan SSB";
+            : sch.location?.name || sch.location || sch.venue || currentSquad?.field || "Lapangan SSB";
+        const location = getLocalizedText(rawLocation) || "Lapangan SSB";
 
         const targetSquadId = sch.squad_id ?? sch.squadId ?? sch.squad?.id ?? sch.batch_id ?? sch.batch?.id;
         const resolvedSquadObj = sch.squad || sch.batch;
@@ -714,7 +727,7 @@ export function useCoachScheduleData({
           coach = "Belum ditentukan";
         }
 
-        const materi =
+        const rawMateri =
           sch.training_focus ||
           sch.trainingFocus ||
           sch.focus ||
@@ -722,7 +735,9 @@ export function useCoachScheduleData({
           sch.topic ||
           sch.title ||
           sch.notes ||
-          sch.materi ||
+          sch.materi;
+        const materi =
+          getLocalizedText(rawMateri) ||
           (ku ? `Materi Latihan ${ku}` : "Materi Latihan");
         const status = sessionStatusOverrides[String(sch.id)] || resolveSessionStatus(sch);
 
@@ -752,13 +767,17 @@ export function useCoachScheduleData({
           fullDate,
           time,
           location,
-          ku,
+          ku: getLocalizedText(ku),
           squad_id: targetSquadId,
           squadId: targetSquadId,
           squad: resolvedSquadObj,
           coach,
           materi,
-          periodName: sch.period?.name || sch.period_name || sch.academic_year?.name || "Periode Aktif",
+          periodName:
+            getLocalizedText(sch.period?.name) ||
+            getLocalizedText(sch.period_name) ||
+            getLocalizedText(sch.academic_year?.name) ||
+            "Periode Aktif",
           status,
           isToday,
           rawSession: sch,

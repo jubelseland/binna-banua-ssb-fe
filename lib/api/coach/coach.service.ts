@@ -135,6 +135,16 @@ export const coachService = {
   },
 
   /**
+   * Mengambil ringkasan kehadiran skuad pelatih (/api/v1/pwa/coach/squads/:id/attendance/summary).
+   */
+  getSquadAttendanceSummary: async (squadId: string, date?: string) => {
+    const query = date ? `?date=${encodeURIComponent(date)}` : "";
+    return await fetchCoachApi<any>(`/pwa/coach/squads/${squadId}/attendance/summary${query}`, {
+      method: "GET",
+    });
+  },
+
+  /**
    * Mengambil daftar sesi jadwal latihan pelatih (/api/v1/pwa/coach/sessions).
    */
   getSessions: async (params?: Record<string, any>) => {
