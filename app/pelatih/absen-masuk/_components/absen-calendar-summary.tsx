@@ -5,6 +5,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, CheckCircle2, Clock, MapPin, S
 import { useTranslation } from "@/store/i18n-store";
 import type { CoachSessionItem } from "@/lib/api/coach/coach-checkin.types";
 import { formatSessionTitle } from "@/lib/api/coach/coach-checkin.utils";
+import { getLocalizedText } from "@/lib/api/home/home.catalog";
 
 interface AbsenCalendarSummaryProps {
   monthTitle: string;
@@ -232,7 +233,7 @@ export function AbsenCalendarSummary({
                       <div className={`text-[11px] flex items-center mt-0.5 ${isActive ? "text-sky-100" : "text-slate-400"}`}>
                         <Clock className="w-3 h-3 mr-1" />
                         {s.start_time ? s.start_time.slice(0, 5) : "08:00"} - {s.end_time ? s.end_time.slice(0, 5) : "10:00"}
-                        {s.location || s.field ? ` • ${s.location || s.field}` : ""}
+                        {getLocalizedText(s.location) || getLocalizedText(s.field) ? ` • ${getLocalizedText(s.location) || getLocalizedText(s.field)}` : ""}
                       </div>
                     </div>
                     <span className={`text-[10px] px-2 py-0.5 rounded-md font-bold ${isActive ? "bg-white/20 text-white" : "bg-sky-50 text-sky-600"}`}>

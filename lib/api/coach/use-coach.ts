@@ -452,6 +452,34 @@ export function useCoachSquadStudents(squadId?: string | number | null, options?
 }
 
 /**
+ * Hook untuk mengambil ringkasan kehadiran skuad pelatih (GET /api/v1/pwa/coach/squads/:id/attendance/summary).
+ */
+export function useCoachSquadAttendanceSummary(
+  squadId?: string | number | null,
+  date?: string,
+  options?: { enabled?: boolean }
+) {
+  const isValid = isValidSquadId(squadId);
+  const validId = isValid ? String(squadId).trim() : "";
+
+  return useQuery({
+    queryKey: ["coach", "squad", validId, "attendance-summary", date],
+    queryFn: async () => {
+      if (!isValid || !validId) return null;
+      try {
+        const response: any = await coachService.getSquadAttendanceSummary(validId, date);
+        return response?.data ?? response ?? null;
+      } catch (error) {
+        console.warn(`Gagal mengambil summary kehadiran skuad ${validId}:`, error);
+        return null;
+      }
+    },
+    enabled: isValid && (options?.enabled ?? true),
+    staleTime: 60 * 1000,
+  });
+}
+
+/**
  * Hook untuk mengambil daftar sesi latihan pelatih (GET /api/v1/pwa/coach/sessions).
  */
 export function useCoachSessions(params?: Record<string, any>, options?: { enabled?: boolean }) {

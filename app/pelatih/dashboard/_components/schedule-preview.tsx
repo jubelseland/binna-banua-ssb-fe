@@ -18,15 +18,22 @@ import { useEmployeeSessions, useEmployeeSessionFilters, useEmployeeSquads } fro
 import { useCoachSquads, useCoachProfile, formatKelompokUsia } from "@/lib/api/coach/use-coach";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { resolveSquadNameFromId } from "@/app/pelatih/jadwal/_utils";
+import { getLocalizedText } from "@/lib/api/home/home.catalog";
 import type { DashboardSchedule } from "../_utils/types";
 
-type SchedulePreviewProps = {
+export type SchedulePreviewProps = {
   schedules?: DashboardSchedule[];
   isLoading?: boolean;
   title?: string;
   onOpenSchedule: () => void;
   onOpenMaterials?: () => void;
   onOpenMaterial: (schedule: DashboardSchedule) => void;
+  selectedDay?: string | null;
+  onSelectDay?: (dayIso: string | null) => void;
+  currentWeekMonday?: Date;
+  onWeekChange?: (monday: Date) => void;
+  selectedSquadId?: string;
+  selectedAgeClassId?: string | number;
 };
 
 const MONTH_NAMES = [
@@ -112,6 +119,12 @@ export function SchedulePreview({
   isLoading: isPropLoading,
   onOpenSchedule,
   onOpenMaterial,
+  selectedDay: propSelectedDay,
+  onSelectDay,
+  currentWeekMonday: propCurrentWeekMonday,
+  onWeekChange,
+  selectedSquadId,
+  selectedAgeClassId,
 }: SchedulePreviewProps) {
   const { t } = useTranslation();
   const user = usePwaUserStore((state) => state.user);
@@ -119,12 +132,23 @@ export function SchedulePreview({
     user?.active_actor === "employee" ||
     (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
 
-  const [currentWeekMonday, setCurrentWeekMonday] = useState<Date>(() =>
+  const [internalWeekMonday, setInternalWeekMonday] = useState<Date>(() =>
     getMondayOfWeek(new Date())
   );
-  const [selectedDay, setSelectedDay] = useState<string | null>(() =>
+  const currentWeekMonday = propCurrentWeekMonday ?? internalWeekMonday;
+
+  const [internalSelectedDay, setInternalSelectedDay] = useState<string | null>(() =>
     formatToIsoDate(new Date())
   );
+  const selectedDay = propSelectedDay !== undefined ? propSelectedDay : internalSelectedDay;
+
+  const handleSelectDay = (dayIso: string | null) => {
+    if (propSelectedDay === undefined) {
+      setInternalSelectedDay(dayIso);
+    }
+    onSelectDay?.(dayIso);
+  };
+  const setSelectedDay = handleSelectDay;
 
   const todayIso = useMemo(() => formatToIsoDate(new Date()), []);
 
@@ -148,6 +172,8 @@ export function SchedulePreview({
       date_from: weekRangeIso.start,
       date_to: weekRangeIso.end,
       sort: "session_date",
+      squad_id: selectedSquadId && selectedSquadId !== "ALL" ? selectedSquadId : undefined,
+      age_class_id: selectedAgeClassId || undefined,
     },
     { enabled: isStaff }
   );
@@ -196,9 +222,9 @@ export function SchedulePreview({
   // Unpack array sesi dari seluruh kemungkinan format response backend
   const allWeekSchedules = useMemo<DashboardSchedule[]>(() => {
     const sources = [
+      propSchedules,
       rawCoachWeekSchedules,
       rawEmpWeekSchedules,
-      propSchedules,
       rawSessionFilters,
     ];
 
@@ -257,8 +283,19 @@ export function SchedulePreview({
       }
     }
 
+    if (selectedSquadId && selectedSquadId !== "ALL") {
+      const filtered = extracted.filter((s: any) => {
+        const sqId = s.squad_id || s.squad?.id || s.team_id;
+        const agId = s.age_class_id || s.age_class?.id;
+        if (sqId && String(sqId) === String(selectedSquadId)) return true;
+        if (!sqId && selectedAgeClassId && agId && String(agId) === String(selectedAgeClassId)) return true;
+        return false;
+      });
+      return filtered as DashboardSchedule[];
+    }
+
     return extracted as DashboardSchedule[];
-  }, [rawCoachWeekSchedules, rawEmpWeekSchedules, propSchedules, rawSessionFilters]);
+  }, [propSchedules, rawCoachWeekSchedules, rawEmpWeekSchedules, rawSessionFilters, selectedSquadId, selectedAgeClassId]);
 
   // Header week title: e.g. "7 – 13 September 2026"
   const weekRangeTitle = useMemo(() => {
@@ -320,13 +357,19 @@ export function SchedulePreview({
   const handlePrevWeek = () => {
     const next = new Date(currentWeekMonday);
     next.setDate(currentWeekMonday.getDate() - 7);
-    setCurrentWeekMonday(next);
+    if (!propCurrentWeekMonday) {
+      setInternalWeekMonday(next);
+    }
+    onWeekChange?.(next);
   };
 
   const handleNextWeek = () => {
     const next = new Date(currentWeekMonday);
     next.setDate(currentWeekMonday.getDate() + 7);
-    setCurrentWeekMonday(next);
+    if (!propCurrentWeekMonday) {
+      setInternalWeekMonday(next);
+    }
+    onWeekChange?.(next);
   };
 
   // Filtered schedules for selected day or week
@@ -377,9 +420,9 @@ export function SchedulePreview({
                 type="button"
                 onClick={() => {
                   if (isSelected) {
-                    setSelectedDay(null);
+                    handleSelectDay(null);
                   } else {
-                    setSelectedDay(item.dateIso);
+                    handleSelectDay(item.dateIso);
                   }
                 }}
                 className={`flex flex-col items-center justify-center py-2 px-1 rounded-2xl transition-all cursor-pointer select-none ${
@@ -529,10 +572,10 @@ export function SchedulePreview({
             const timeStr = `${timePart(startT)} – ${timePart(endT)} WIB`;
 
             const locationStr =
-              (typeof schedule.location === "string" && schedule.location.trim() ? schedule.location.trim() : null) ||
-              (schedule as any).location?.name ||
-              (schedule as any).venue ||
-              (schedule as any).field ||
+              getLocalizedText(schedule.location) ||
+              getLocalizedText((schedule as any).location?.name) ||
+              getLocalizedText((schedule as any).venue) ||
+              getLocalizedText((schedule as any).field) ||
               "Lapangan SSB";
 
             // Coach Name Resolution
@@ -551,15 +594,16 @@ export function SchedulePreview({
               user?.name ||
               "Pelatih SSB";
 
-            const coachStr = !isUuid(rawCoachName) ? rawCoachName : "Pelatih SSB";
+            const coachStr = !isUuid(getLocalizedText(rawCoachName)) ? getLocalizedText(rawCoachName) : "Pelatih SSB";
 
             // Materi / Topic
             const materiStr =
-              schedule.notes ||
-              (schedule as any).materi_title ||
-              (schedule as any).material?.title ||
-              (schedule as any).title ||
-              (schedule as any).topic ||
+              getLocalizedText((schedule as any).training_focus) ||
+              getLocalizedText(schedule.notes) ||
+              getLocalizedText((schedule as any).materi_title) ||
+              getLocalizedText((schedule as any).material?.title) ||
+              getLocalizedText((schedule as any).title) ||
+              getLocalizedText((schedule as any).topic) ||
               "Latihan Sesi Lapangan";
 
             // Squad / KU Resolution (same as /pelatih/jadwal)
@@ -576,9 +620,9 @@ export function SchedulePreview({
 
             const kuStr =
               resolvedKuName ||
-              (schedule as any).batch?.name ||
-              (schedule as any).ku ||
-              (schedule as any).age_group ||
+              getLocalizedText((schedule as any).batch?.name) ||
+              getLocalizedText((schedule as any).ku) ||
+              getLocalizedText((schedule as any).age_group) ||
               "Skuad SSB";
 
             return (

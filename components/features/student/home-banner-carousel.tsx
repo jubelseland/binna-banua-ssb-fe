@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, ImageOff, RefreshCw } from "lucide-react";
 import { useHomeBanners } from "@/lib/api/home/use-home";
-import { stripHtml } from "@/lib/api/home/home.catalog";
+import { stripHtml, getLocalizedText } from "@/lib/api/home/home.catalog";
 import { useHomeUiStore } from "@/store/home-ui-store";
 import type { HomeBanner } from "@/lib/api/home/home.schemas";
 
@@ -85,7 +85,7 @@ export function HomeBannerCarousel({ detailBasePath = "/siswa/banner" }: HomeBan
     );
   }
 
-  const description = stripHtml(activeBanner.description || "");
+  const description = stripHtml(getLocalizedText(activeBanner.description) || "");
   const openDetail = () => router.push(`${detailBasePath}/${activeBanner.id}`);
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Enter" || event.key === " ") {

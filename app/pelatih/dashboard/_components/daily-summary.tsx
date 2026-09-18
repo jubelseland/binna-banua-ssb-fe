@@ -6,18 +6,25 @@ import { useTranslation } from "@/store/i18n-store";
 export type DailySummaryProps = {
   totalActivePlayers?: number;
   presentPlayers?: number;
+  attendanceRate?: number;
   isLoading?: boolean;
 };
 
 export function DailySummary({
   totalActivePlayers,
   presentPlayers,
+  attendanceRate: customAttendanceRate,
   isLoading = false,
 }: DailySummaryProps) {
   const { t } = useTranslation();
-  const displayTotal = typeof totalActivePlayers === "number" && totalActivePlayers > 0 ? totalActivePlayers : 32;
-  const displayPresent = typeof presentPlayers === "number" && presentPlayers > 0 ? presentPlayers : 27;
-  const attendanceRate = Math.min(100, Math.round((displayPresent / displayTotal) * 100)) || 85;
+  const displayTotal = typeof totalActivePlayers === "number" ? totalActivePlayers : 0;
+  const displayPresent = typeof presentPlayers === "number" ? presentPlayers : 0;
+  const attendanceRate =
+    typeof customAttendanceRate === "number"
+      ? Math.min(100, Math.max(0, Math.round(customAttendanceRate)))
+      : displayTotal > 0
+        ? Math.min(100, Math.round((displayPresent / displayTotal) * 100))
+        : 0;
 
   return (
     <section>

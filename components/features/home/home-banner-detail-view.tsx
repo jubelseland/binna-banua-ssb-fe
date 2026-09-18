@@ -3,6 +3,7 @@
 import { ArrowLeft, ImageOff, RefreshCw } from "lucide-react";
 import Image from "next/image";
 import { AnnouncementRichText } from "@/components/features/announcements/announcement-rich-text";
+import { getLocalizedText } from "@/lib/api/home/home.catalog";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useHomeBannerDetail, useSsbProfile } from "@/lib/api/home/use-home";
 import { useSectionBack } from "@/lib/nav/use-section-back";
@@ -131,11 +132,11 @@ export function HomeBannerDetailView({ bannerId }: HomeBannerDetailViewProps) {
           </figcaption>
         </figure>
 
-        {banner.description && (
+        {getLocalizedText(banner.description) && (
           <section className="mt-8 border-t border-slate-200 pt-7">
             <p className="mb-5 text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#e45d36]">Keterangan</p>
             <AnnouncementRichText
-              content={banner.description}
+              content={getLocalizedText(banner.description)}
               className="text-[15px] leading-7 text-slate-600"
             />
           </section>

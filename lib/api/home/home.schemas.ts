@@ -36,7 +36,7 @@ export const homeBannerSchema = z
     id: idSchema,
     tenant_id: z.union([z.string(), z.number()]).transform(String).optional(),
     image_path: z.string().nullable().optional(),
-    description: z.string().nullable().optional(),
+    description: localizedTextSchema,
     sort_order: z.coerce.number().optional().default(0),
     is_active: z.boolean().optional().default(true),
     created_at: z.string().nullable().optional(),

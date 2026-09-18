@@ -16,6 +16,7 @@ import {
 import { useTranslation } from "@/store/i18n-store";
 import type { CoachSessionItem, EmployeeTodayAttendanceData } from "@/lib/api/coach/coach-checkin.types";
 import { formatSessionTitle } from "@/lib/api/coach/coach-checkin.utils";
+import { getLocalizedText } from "@/lib/api/home/home.catalog";
 
 interface AbsenActionCardProps {
   isEmployee: boolean;
@@ -161,7 +162,7 @@ export function AbsenActionCard({
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span className="flex items-center truncate max-w-[200px]">
               <MapPin className="w-3.5 h-3.5 mr-1 text-rose-500 shrink-0" />
-              <span className="truncate">{activeSession.location || "Lapangan SSB"}</span>
+              <span className="truncate">{getLocalizedText(activeSession.location) || "Lapangan SSB"}</span>
             </span>
             {activeSession.session_date && (
               <span className="text-[10px] text-slate-400">
