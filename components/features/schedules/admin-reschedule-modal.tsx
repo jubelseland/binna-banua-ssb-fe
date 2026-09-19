@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { X, CalendarClock, Clock, Calendar } from "lucide-react";
 import { employeeService } from "@/lib/api/employee/employee.service";
+import { getLocalizedText } from "@/lib/api/home/home.catalog";
 import type { TrainingSession } from "@/app/pelatih/jadwal/_utils";
 
 interface AdminRescheduleModalProps {
@@ -117,11 +118,11 @@ export function AdminRescheduleModal({
           <div className="px-5 pt-3 shrink-0">
             <div className="bg-slate-50 border border-slate-100 rounded-2xl p-3 text-xs space-y-1">
               <div className="flex items-center justify-between font-bold text-slate-800">
-                <span className="text-slate-900 font-extrabold">{session.ku}</span>
+                <span className="text-slate-900 font-extrabold">{getLocalizedText(session.ku)}</span>
                 <span className="text-slate-600 font-semibold">{session.time}</span>
               </div>
               <div className="text-[11px] text-slate-500">
-                {session.dayName}, {session.fullDate} &bull; {session.location}
+                {session.dayName}, {session.fullDate} &bull; {getLocalizedText(session.location)}
               </div>
             </div>
           </div>

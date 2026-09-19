@@ -29,6 +29,15 @@ export const localizedTextSchema = z
 
 export const paymentChannelSchema = z.string().trim().min(1);
 
+export const studentPaymentMethodSchema = z
+  .object({
+    id: idSchema,
+    code: nullableStringSchema,
+    name: nullableStringSchema,
+    sort_order: optionalMoneySchema,
+  })
+  .passthrough();
+
 export const billStudentSchema = z
   .object({
     id: idSchema,
@@ -77,6 +86,7 @@ export const studentPaymentAttemptSchema = z
     invoice_number: nullableStringSchema,
     provider: nullableStringSchema,
     channel: nullableStringSchema,
+    payment_method_id: nullableStringSchema,
     external_reference: nullableStringSchema,
     idempotency_key: nullableStringSchema,
     amount: optionalMoneySchema,
@@ -101,6 +111,7 @@ export const studentPaymentSchema = z
     status_code: nullableStringSchema,
     channel: nullableStringSchema,
     method: nullableStringSchema,
+    payment_method_id: nullableStringSchema,
     external_reference: nullableStringSchema,
     invoice_number: nullableStringSchema,
     bill: studentBillSchema.nullable().optional(),
@@ -134,7 +145,8 @@ export const studentBillsSummarySchema = z
 
 export const createPaymentAttemptPayloadSchema = z.object({
   amount: z.number().positive(),
-  channel: paymentChannelSchema,
+  payment_method_id: z.string().trim().min(1),
+  external_reference: z.string().trim().min(1).optional(),
 });
 
 function asArray(value: unknown): unknown[] {
@@ -197,6 +209,15 @@ export const studentPaymentHistoryResponseSchema = z
   })
   .passthrough();
 
+export const studentPaymentMethodsResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: z.preprocess(asArray, z.array(studentPaymentMethodSchema)),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
 export const createPaymentAttemptResponseSchema = z
   .object({
     success: z.boolean().optional(),
@@ -217,6 +238,7 @@ export const studentBillReceiptJsonSchema = z
 
 export type LocalizedText = z.infer<typeof localizedTextSchema>;
 export type PaymentChannel = z.infer<typeof paymentChannelSchema>;
+export type StudentPaymentMethod = z.infer<typeof studentPaymentMethodSchema>;
 export type StudentBill = z.infer<typeof studentBillSchema>;
 export type StudentBillDetail = z.infer<typeof studentBillDetailSchema>;
 export type StudentPayment = z.infer<typeof studentPaymentSchema>;

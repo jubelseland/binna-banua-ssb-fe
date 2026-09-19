@@ -7,6 +7,7 @@ Colocated structure berarti kode yang hanya dipakai oleh satu route atau satu fe
 Implementasi yang sudah mengikuti pola ini:
 
 - `app/siswa/dashboard/`
+- `app/siswa/absensi/`
 - `app/pelatih/dashboard/`
 
 ## Struktur standar

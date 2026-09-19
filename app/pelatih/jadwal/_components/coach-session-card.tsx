@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
+import { getLocalizedText } from "@/lib/api/home/home.catalog";
 import { sessionStatusLabel } from "../_utils";
 import type { TrainingSession } from "../_utils/types";
 
@@ -48,29 +49,36 @@ export function CoachSessionCard({
 }: CoachSessionCardProps) {
   const router = useRouter();
   const { t } = useTranslation();
-  const hasMateri = Boolean(item.materi && item.materi !== "-");
-  const handleOpenSession = onOpenSession || onOpenAbsensi;
-
   const raw = item.rawSession || {};
   const ageClassName =
-    raw.age_class?.name ||
-    raw.age_class?.title ||
-    raw.ageClass?.name ||
-    raw.ageClass?.title ||
-    raw.age_class_name ||
-    raw.ageClassName ||
-    (typeof raw.age_class === "string" ? raw.age_class : "") ||
-    raw.squad?.age_class?.name ||
-    raw.squad?.age_class?.title ||
-    raw.squad?.ageClass?.name ||
-    raw.squad?.ageClass?.title ||
-    raw.squad?.age_class_name ||
-    (typeof raw.squad?.age_class === "string" ? raw.squad?.age_class : "") ||
-    raw.batch?.age_class?.name ||
-    raw.batch?.age_class?.title ||
-    raw.batch?.ageClass?.name ||
-    item.ku ||
+    getLocalizedText(raw.age_class?.name) ||
+    getLocalizedText(raw.age_class?.title) ||
+    getLocalizedText(raw.ageClass?.name) ||
+    getLocalizedText(raw.ageClass?.title) ||
+    getLocalizedText(raw.age_class_name) ||
+    getLocalizedText(raw.ageClassName) ||
+    getLocalizedText(raw.age_class) ||
+    getLocalizedText(raw.squad?.age_class?.name) ||
+    getLocalizedText(raw.squad?.age_class?.title) ||
+    getLocalizedText(raw.squad?.ageClass?.name) ||
+    getLocalizedText(raw.squad?.ageClass?.title) ||
+    getLocalizedText(raw.squad?.age_class_name) ||
+    getLocalizedText(raw.squad?.age_class) ||
+    getLocalizedText(raw.batch?.age_class?.name) ||
+    getLocalizedText(raw.batch?.age_class?.title) ||
+    getLocalizedText(raw.batch?.ageClass?.name) ||
+    getLocalizedText(item.ku) ||
     "SSB";
+
+  const displayDayName = getLocalizedText(item.dayName);
+  const displayFullDate = getLocalizedText(item.fullDate);
+  const displayTime = getLocalizedText(item.time);
+  const displayLocation = getLocalizedText(item.location) || "Lapangan SSB";
+  const displayCoach = getLocalizedText(item.coach) || "Pelatih SSB";
+  const displayKu = getLocalizedText(item.ku) || ageClassName;
+  const displayMateri = getLocalizedText(item.materi) || (displayKu ? `Materi Latihan ${displayKu}` : "Materi Latihan");
+  const hasMateri = Boolean(displayMateri && displayMateri !== "-");
+  const handleOpenSession = onOpenSession || onOpenAbsensi;
 
   const canReschedule = raw.can_reschedule !== false && item.status !== "completed" && item.status !== "cancelled";
   const canCancel = raw.can_cancel !== false && item.status !== "completed" && item.status !== "cancelled";
@@ -102,7 +110,7 @@ export function CoachSessionCard({
             }`}
           />
           <span className="text-sm font-semibold text-slate-800">
-            {item.dayName}, {item.fullDate}
+            {displayDayName}, {displayFullDate}
           </span>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap justify-end">
@@ -130,19 +138,19 @@ export function CoachSessionCard({
       <div className="space-y-2 text-xs text-slate-600 font-medium">
         <div className="flex items-center">
           <Clock className="w-4 h-4 text-sky-500 mr-2 flex-shrink-0" />
-          <span>{item.time}</span>
+          <span>{displayTime}</span>
         </div>
 
         <div className="flex items-center">
           <MapPin className="w-4 h-4 text-rose-500 mr-2 flex-shrink-0" />
-          <span>{item.location}</span>
+          <span>{displayLocation}</span>
         </div>
 
         <div className="flex items-center text-slate-700 font-semibold pt-1">
           <User className="w-4 h-4 text-amber-500 mr-2 flex-shrink-0" />
           <span>
             {t("student_schedule_coach_label")}:{" "}
-            <strong className="text-slate-900">{item.coach || "Pelatih SSB"}</strong>
+            <strong className="text-slate-900">{displayCoach}</strong>
           </span>
         </div>
 
@@ -157,7 +165,7 @@ export function CoachSessionCard({
             <span className="flex-1 min-w-0">
               {t("student_schedule_materi_label")}:{" "}
               <strong className="text-sky-700 underline decoration-sky-300 underline-offset-2">
-                {item.materi}
+                {displayMateri}
               </strong>
             </span>
             <ChevronRight className="w-4 h-4 text-sky-500 flex-shrink-0 ml-1 group-hover:translate-x-0.5 transition-transform" />
@@ -166,7 +174,7 @@ export function CoachSessionCard({
           <div className="flex items-center text-slate-700 font-semibold pt-1">
             <BookOpen className="w-4 h-4 text-sky-500 mr-2 flex-shrink-0" />
             <span>
-              {t("student_schedule_materi_label")}: <strong className="text-slate-900">{item.materi}</strong>
+              {t("student_schedule_materi_label")}: <strong className="text-slate-900">{displayMateri}</strong>
             </span>
           </div>
         )}
@@ -176,7 +184,7 @@ export function CoachSessionCard({
       <div className="pt-3 mt-3 border-t border-slate-50 flex items-center">
         <span className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1 rounded-xl">
           <Users className="w-3.5 h-3.5 text-slate-500" />
-          {item.ku || ageClassName}
+          {displayKu}
         </span>
       </div>
 

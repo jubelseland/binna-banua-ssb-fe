@@ -29,7 +29,7 @@ export default function MerchandiseDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { goBack } = useSectionBack();
-  const { lang } = useTranslation();
+  const { lang, t } = useTranslation();
   const { data: rawProduct, isLoading } = useMarketplaceProduct(params.id);
   const { data: catalog = [] } = useMarketplaceProducts();
   const productView = rawProduct ? toProductView(rawProduct, lang) : null;
@@ -88,13 +88,13 @@ export default function MerchandiseDetailPage() {
     return (
       <div className="min-h-screen bg-[#f8f7ff] flex flex-col items-center justify-center p-6 text-center">
         <p className="text-sm font-bold text-slate-700">
-          Produk tidak ditemukan
+          {t("student_merch_not_found")}
         </p>
         <button
           onClick={() => router.push("/siswa/merchandise")}
           className="mt-3 px-5 py-2.5 rounded-full bg-slate-900 text-white text-sm font-semibold"
         >
-          Kembali ke Store
+          {t("student_merch_pay_back_store")}
         </button>
       </div>
     );
@@ -111,11 +111,8 @@ export default function MerchandiseDetailPage() {
   const handleAdd = async () => {
     if (activeOption?.kind !== "variant") {
       if (product.hasVariants) {
-        toast.info(lang === "en" ? "Choose a variant first" : "Pilih varian dulu", {
-          description:
-            lang === "en"
-              ? "Price and stock change per variant and size."
-              : "Harga dan stok beda per varian & ukuran.",
+        toast.info(t("student_merch_pick_variant"), {
+          description: t("student_merch_pick_variant_desc"),
         });
         return false;
       }
@@ -125,7 +122,7 @@ export default function MerchandiseDetailPage() {
           quantity: qty,
         });
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Gagal masuk keranjang");
+        toast.error(error instanceof Error ? error.message : t("student_merch_cart_add_error"));
         return false;
       }
     } else if (optionSizeKeys(activeOption).length === 0) {
@@ -136,13 +133,13 @@ export default function MerchandiseDetailPage() {
           quantity: qty,
         });
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Gagal masuk keranjang");
+        toast.error(error instanceof Error ? error.message : t("student_merch_cart_add_error"));
         return false;
       }
     } else {
       const size = resolveOptionSize(activeOption, selectedSize);
       if (!size) {
-        toast.error(lang === "en" ? "Choose a size first" : "Pilih ukuran dulu");
+        toast.error(t("student_merch_pick_size"));
         return false;
       }
       try {
@@ -153,11 +150,11 @@ export default function MerchandiseDetailPage() {
           quantity: qty,
         });
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Gagal masuk keranjang");
+        toast.error(error instanceof Error ? error.message : t("student_merch_cart_add_error"));
         return false;
       }
     }
-    toast.success("Masuk keranjang", {
+    toast.success(t("student_merch_added_cart"), {
       description: [displayName, selectedSize, `x${qty}`].filter(Boolean).join(" • "),
     });
     return true;
@@ -177,16 +174,16 @@ export default function MerchandiseDetailPage() {
         >
           <ArrowLeft className="w-5 h-5 text-slate-700" />
         </button>
-        <h1 className="text-[16px] font-bold text-slate-900">Details</h1>
+        <h1 className="text-[16px] font-bold text-slate-900">{t("student_merch_details")}</h1>
         <button
           onClick={() => {
             toggleFavorite.mutate(
               { productId: product.id, favorite: isFav },
               {
                 onSuccess: () =>
-                  toast.success(isFav ? "Dihapus dari favorit" : "Ditambah ke favorit"),
+                  toast.success(isFav ? t("student_merch_fav_removed") : t("student_merch_fav_added")),
                 onError: (error) =>
-                  toast.error(error instanceof Error ? error.message : "Gagal mengubah favorit"),
+                  toast.error(error instanceof Error ? error.message : t("student_merch_fav_error")),
               },
             );
           }}
@@ -222,13 +219,13 @@ export default function MerchandiseDetailPage() {
               <p className="text-sm text-slate-500">
                 {product.category}
                 {typeof displayStock === "number" && (
-                  <span className="text-slate-400"> · Stok {displayStock}</span>
+                  <span className="text-slate-400"> · {t("student_merch_stock")} {displayStock}</span>
                 )}
               </p>
             </div>
             {(product.variantCount ?? 0) > 0 && (
               <span className="shrink-0 text-[11px] font-bold text-[#4f46e5] bg-[#ede9fe] border border-[#ddd6fe] px-2.5 py-1 rounded-full">
-                {product.variantCount} {lang === "en" ? "variants" : "varian"}
+                {product.variantCount} {t("student_merch_variant").toLowerCase()}
               </span>
             )}
           </div>
@@ -257,7 +254,7 @@ export default function MerchandiseDetailPage() {
                         </span>
                       </div>
                       <p className="mt-1 text-[11px] font-semibold text-emerald-600">
-                        Hemat {fmt(saving)} • Diskon {percent}%
+                        {t("student_merch_save_amount")} {fmt(saving)} • {t("student_merch_discount")} {percent}%
                       </p>
                     </>
                   ) : (
@@ -296,10 +293,10 @@ export default function MerchandiseDetailPage() {
           {sizes.length > 0 && (
           <div className="mt-5">
             <h3 className="text-sm font-bold text-slate-900 mb-2.5">
-              Select Size
+              {t("student_merch_select_size")}
               {displayStock != null && (
                 <span className="ml-2 text-xs font-semibold text-slate-400">
-                  · Stok {displayStock}
+                  · {t("student_merch_stock")} {displayStock}
                 </span>
               )}
             </h3>
@@ -327,7 +324,7 @@ export default function MerchandiseDetailPage() {
 
           {product.description && (
           <div className="mt-5">
-            <h3 className="text-sm font-bold text-slate-900">Description</h3>
+            <h3 className="text-sm font-bold text-slate-900">{t("student_merch_description")}</h3>
             <div className={cn("relative overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] mt-1.5", longDescription && !expanded ? "max-h-[66px]" : "max-h-[260px]")}>
               <p className="text-sm text-slate-500 leading-relaxed whitespace-pre-wrap">{product.description}</p>
               {longDescription && !expanded && <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white via-white/80 to-transparent pointer-events-none" />}
@@ -337,7 +334,7 @@ export default function MerchandiseDetailPage() {
               onClick={() => setExpanded((v) => !v)}
               className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#4f46e5] hover:text-[#4338ca] active:scale-[0.98] transition"
             >
-              {expanded ? "Show less" : "Read more"}
+              {expanded ? t("student_merch_show_less") : t("student_merch_read_more")}
               <ChevronDown className={cn("w-3.5 h-3.5 transition-transform duration-300", expanded && "rotate-180")} />
             </button>
             )}
@@ -371,14 +368,14 @@ export default function MerchandiseDetailPage() {
               disabled={addCartItem.isPending}
               className="h-[52px] rounded-full bg-[#ede9fe] border border-[#ddd6fe] text-[#4f46e5] font-bold text-sm active:scale-[0.98] transition disabled:opacity-60"
             >
-              Add to Cart
+              {t("student_merch_add_cart_full")}
             </button>
             <button
               onClick={handleBuy}
               disabled={addCartItem.isPending}
               className="h-[52px] rounded-full bg-[#4f46e5] hover:bg-[#4338ca] text-white font-bold text-sm shadow-lg shadow-indigo-500/20 active:scale-[0.98] transition"
             >
-              Buy Now
+              {t("student_merch_buy_now")}
             </button>
           </div>
         </div>
@@ -386,13 +383,13 @@ export default function MerchandiseDetailPage() {
         <div className="mt-6">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-bold text-slate-900">
-              You may also like
+              {t("student_merch_also_like")}
             </h3>
             <button
               onClick={() => router.push("/siswa/merchandise")}
               className="text-xs font-semibold text-[#4f46e5]"
             >
-              See all
+              {t("student_merch_see_all")}
             </button>
           </div>
           <div className="grid grid-cols-2 gap-3">

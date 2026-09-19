@@ -18,6 +18,7 @@ import {
   QrCode as QrCodeIcon,
 } from "lucide-react";
 import { type TrainingSession, resolveSquadNameFromId } from "@/app/pelatih/jadwal/_utils";
+import { getLocalizedText } from "@/lib/api/home/home.catalog";
 import { useCoachSquads } from "@/lib/api/coach/use-coach";
 import { schedulesService } from "@/lib/api/schedules/schedules.service";
 import { getApiBaseUrl } from "@/lib/auth/config";
@@ -428,7 +429,7 @@ export function CoachSessionQrModal({
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center text-slate-900 font-black text-sm gap-1.5">
                   <Users className="w-4 h-4 text-sky-600" />
-                  {displayKu || session.ku}
+                  {getLocalizedText(displayKu) || getLocalizedText(session.ku)}
                 </span>
                 <span className="inline-flex items-center text-slate-600 font-semibold gap-1 bg-white px-2 py-0.5 rounded-lg border border-slate-200 text-[11px]">
                   <Clock className="w-3 h-3 text-slate-400" />
@@ -437,7 +438,7 @@ export function CoachSessionQrModal({
               </div>
               <div className="text-[11px] text-slate-500 flex items-center space-x-1 truncate">
                 <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span className="truncate">{session.dayName}, {session.fullDate} &bull; {session.location}</span>
+                <span className="truncate">{session.dayName}, {session.fullDate} &bull; {getLocalizedText(session.location)}</span>
               </div>
             </div>
 

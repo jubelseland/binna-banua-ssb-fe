@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { getLocalizedText } from "@/lib/api/home/home.catalog";
 
 /**
  * Memeriksa apakah item kehadiran berstatus Hadir / Check-In
@@ -239,40 +240,41 @@ export function extractSquadAndAgeName(s: any): { squadName: string; ageName: st
 
   // 1. Ekstrak nama skuad
   const squadName =
-    s.squad?.name ||
-    s.squad?.title ||
-    s.squad_name ||
-    s.squadName ||
-    s.batch?.name ||
-    s.batch?.title ||
-    s.batch_name ||
-    s.team_name ||
-    s.group_name ||
+    getLocalizedText(s.squad?.name) ||
+    getLocalizedText(s.squad?.title) ||
+    getLocalizedText(s.squad_name) ||
+    getLocalizedText(s.squadName) ||
+    getLocalizedText(s.batch?.name) ||
+    getLocalizedText(s.batch?.title) ||
+    getLocalizedText(s.batch_name) ||
+    getLocalizedText(s.team_name) ||
+    getLocalizedText(s.group_name) ||
     (typeof s.squad === "string" && !s.squad.startsWith("01") && s.squad.length < 35 ? s.squad : "") ||
     "";
 
   // 2. Ekstrak nama kelompok usia (Age Class)
   const ageName =
-    s.age_class?.name ||
-    s.age_class?.title ||
-    s.ageClass?.name ||
-    s.ageClass?.title ||
-    s.age_class_name ||
-    s.ageClassName ||
-    s.squad?.age_class?.name ||
-    s.squad?.age_class?.title ||
-    s.squad?.ageClass?.name ||
-    s.squad?.ageClass?.title ||
-    s.squad?.age_class_name ||
+    getLocalizedText(s.age_class?.name) ||
+    getLocalizedText(s.age_class?.title) ||
+    getLocalizedText(s.ageClass?.name) ||
+    getLocalizedText(s.ageClass?.title) ||
+    getLocalizedText(s.age_class_name) ||
+    getLocalizedText(s.ageClassName) ||
+    getLocalizedText(s.squad?.age_class?.name) ||
+    getLocalizedText(s.squad?.age_class?.title) ||
+    getLocalizedText(s.squad?.ageClass?.name) ||
+    getLocalizedText(s.squad?.ageClass?.title) ||
+    getLocalizedText(s.squad?.age_class_name) ||
     (typeof s.age_class === "string" && !s.age_class.startsWith("01") && s.age_class.length < 25 ? s.age_class : "") ||
     (typeof s.squad?.age_class === "string" ? s.squad.age_class : "") ||
-    s.ku ||
-    s.age_category ||
-    s.age_group ||
+    getLocalizedText(s.ku) ||
+    getLocalizedText(s.age_category) ||
+    getLocalizedText(s.age_group) ||
     "";
 
   // 3. Ekstrak topik / materi latihan
-  const topic = s.training_focus || s.topic || s.title || s.name || "";
+  const rawTopic = s.training_focus || s.topic || s.title || s.name || "";
+  const topic = getLocalizedText(rawTopic);
   const cleanTopic = topic && !topic.startsWith("01a0") && topic.length < 60 ? topic : "";
 
   let fullTitle = "";

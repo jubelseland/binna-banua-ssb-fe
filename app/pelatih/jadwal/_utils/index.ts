@@ -1,5 +1,6 @@
 import { Users } from "lucide-react";
 import type { DictionaryKey } from "@/lib/i18n/dictionaries";
+import { getLocalizedText } from "@/lib/api/home/home.catalog";
 import type { TrainingSession } from "./types";
 
 export * from "./types";
@@ -96,15 +97,15 @@ export function resolveSquadNameFromId(
   // 1. Prioritas Utama: Ambil dari field age_class.name (sesuai spesifikasi backend)
   const extractAgeClassName = (obj: any) => {
     if (!obj || typeof obj !== "object") return "";
-    return (
+    const rawVal =
       obj.age_class?.name ||
       obj.age_class?.title ||
       obj.ageClass?.name ||
       obj.ageClass?.title ||
       obj.age_class_name ||
       obj.ageClassName ||
-      (typeof obj.age_class === "string" ? obj.age_class : "")
-    );
+      (typeof obj.age_class === "string" ? obj.age_class : "");
+    return getLocalizedText(rawVal);
   };
 
   const directAge =
@@ -149,9 +150,9 @@ export function resolveSquadNameFromId(
       const matchAge =
         extractAgeClassName(apiMatch) ||
         (apiMatch.age_class_id && ageClassMap ? ageClassMap.get(String(apiMatch.age_class_id)) : "") ||
-        apiMatch.ku ||
-        apiMatch.age_group ||
-        apiMatch.age_category ||
+        getLocalizedText(apiMatch.ku) ||
+        getLocalizedText(apiMatch.age_group) ||
+        getLocalizedText(apiMatch.age_category) ||
         "";
       if (matchAge && typeof matchAge === "string" && matchAge.trim()) {
         return matchAge.trim();
@@ -161,19 +162,29 @@ export function resolveSquadNameFromId(
 
   // 4. Cek fallback dari properti skuad (ku, age_category, age_group)
   if (squadObj && typeof squadObj === "object") {
-    const ku = squadObj.ku || squadObj.age_category || squadObj.age_group || "";
+    const ku =
+      getLocalizedText(squadObj.ku) ||
+      getLocalizedText(squadObj.age_category) ||
+      getLocalizedText(squadObj.age_group) ||
+      "";
     if (ku) return ku;
-    if (squadObj.name) return squadObj.name;
+    const name = getLocalizedText(squadObj.name);
+    if (name) return name;
   }
 
   if (squadIdOrData && typeof squadIdOrData === "object") {
-    const ku = squadIdOrData.ku || squadIdOrData.age_category || squadIdOrData.age_group || "";
+    const ku =
+      getLocalizedText(squadIdOrData.ku) ||
+      getLocalizedText(squadIdOrData.age_category) ||
+      getLocalizedText(squadIdOrData.age_group) ||
+      "";
     if (ku) return ku;
-    if (squadIdOrData.name) return squadIdOrData.name;
+    const name = getLocalizedText(squadIdOrData.name);
+    if (name) return name;
   }
 
   if (fallbackKu) {
-    return fallbackKu;
+    return getLocalizedText(fallbackKu);
   }
 
   return rawId ? `Skuad #${rawId}` : "";
