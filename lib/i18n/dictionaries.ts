@@ -13,6 +13,7 @@ import { studentSppDict } from "./dictionaries/student/pembayaran";
 import { studentRaportDict } from "./dictionaries/student/raport";
 import { studentJadwalDict } from "./dictionaries/student/jadwal";
 import { studentTurnamenDict } from "./dictionaries/student/turnamen";
+import { studentAbsensiDict } from "./dictionaries/student/absensi";
 
 import { coachDashboardDict } from "./dictionaries/coach/dashboard";
 import { coachProfileDict } from "./dictionaries/coach/profile";
@@ -40,6 +41,7 @@ export const dictionaries = {
     ...studentRaportDict.id,
     ...studentJadwalDict.id,
     ...studentTurnamenDict.id,
+    ...studentAbsensiDict.id,
     
     ...coachDashboardDict.id,
     ...coachProfileDict.id,
@@ -66,6 +68,7 @@ export const dictionaries = {
     ...studentRaportDict.en,
     ...studentJadwalDict.en,
     ...studentTurnamenDict.en,
+    ...studentAbsensiDict.en,
     
     ...coachDashboardDict.en,
     ...coachProfileDict.en,

@@ -35,14 +35,12 @@ const DEFAULT_ACCENT: CategoryAccent = {
   inactive: "bg-slate-100 text-slate-500",
 };
 
+const ALL_ACCENT: CategoryAccent = {
+  active: "bg-[#4f46e5] text-white",
+  inactive: "bg-indigo-50 text-[#4f46e5]",
+};
+
 const CATEGORY_ACCENTS: Array<{ matches: string[]; accent: CategoryAccent }> = [
-  {
-    matches: ["all", "semua"],
-    accent: {
-      active: "bg-[#4f46e5] text-white",
-      inactive: "bg-indigo-50 text-[#4f46e5]",
-    },
-  },
   {
     matches: ["jersey", "shirt", "kaos"],
     accent: {
@@ -51,30 +49,31 @@ const CATEGORY_ACCENTS: Array<{ matches: string[]; accent: CategoryAccent }> = [
     },
   },
   {
-    matches: ["celana", "training", "pants"],
+    matches: ["celana", "shorts", "short", "pants", "training"],
     accent: {
-      active: "bg-amber-400 text-amber-950",
-      inactive: "bg-amber-50 text-amber-600",
+      active: "bg-orange-400 text-white",
+      inactive: "bg-orange-50 text-orange-400",
     },
   },
   {
     matches: ["sepatu", "footwear", "shoe"],
     accent: {
-      active: "bg-sky-500 text-white",
-      inactive: "bg-sky-50 text-sky-600",
+      active: "bg-blue-500 text-white",
+      inactive: "bg-blue-50 text-blue-500",
     },
   },
   {
     matches: ["accessor", "aksesor"],
     accent: {
-      active: "bg-violet-500 text-white",
-      inactive: "bg-violet-50 text-violet-600",
+      active: "bg-emerald-500 text-white",
+      inactive: "bg-emerald-50 text-emerald-600",
     },
   },
 ];
 
-function getCategoryAccent(id: string, label: string) {
-  const haystack = `${id} ${label}`.toLocaleLowerCase("id-ID");
+function getCategoryAccent(id: string, label: string, icon?: string | null) {
+  if (id === "all") return ALL_ACCENT;
+  const haystack = `${label} ${icon ?? ""}`.toLocaleLowerCase("id-ID");
   return (
     CATEGORY_ACCENTS.find(({ matches }) => matches.some((match) => haystack.includes(match)))
       ?.accent ?? DEFAULT_ACCENT
@@ -123,7 +122,7 @@ function CategoryPill({
   onSelect: () => void;
 }) {
   const [replay, setReplay] = useState(0);
-  const accent = getCategoryAccent(item.id, item.label);
+  const accent = getCategoryAccent(item.id, item.label, item.icon);
   const kind = getCategoryIconKind(item.id, item.label, item.icon);
 
   return (

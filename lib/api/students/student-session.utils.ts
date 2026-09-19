@@ -1,3 +1,5 @@
+import { getLocalizedText } from "@/lib/api/home/home.catalog";
+
 type SessionRecord = Record<string, unknown>;
 
 export function isSessionIdentifier(value: unknown): boolean {
@@ -250,16 +252,22 @@ function readTextValue(value: unknown): string | null {
     return null;
   }
 
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(value);
+  }
+
   if (Array.isArray(value)) {
-    const first = value[0];
-    if (typeof first === "string") return readTextValue(first);
-    if (isRecord(first)) {
-      return readTextValue(first.title || first.name || first.topic);
-    }
+    return readTextValue(value[0]);
   }
 
   if (isRecord(value)) {
-    return readTextValue(value.title || value.name || value.topic);
+    const nested = readTextValue(
+      value.title || value.name || value.topic || value.label,
+    );
+    if (nested) return nested;
+
+    const localized = getLocalizedText(value).trim();
+    if (localized && !isSessionIdentifier(localized)) return localized;
   }
 
   return null;

@@ -137,7 +137,7 @@ export function AddToCartSheet({
               </p>
               <p className="text-xs text-slate-500 mt-1">
                 {view.card.category}
-                <span className="text-slate-400"> · {lang === "en" ? "Stock" : "Stok"} {stock}</span>
+                <span className="text-slate-400"> · {t("student_merch_stock")} {stock}</span>
               </p>
               <p className="text-[18px] font-black text-slate-900 mt-2">{formatPrice(unitPrice, lang)}</p>
             </div>
@@ -178,7 +178,7 @@ export function AddToCartSheet({
               <h3 className="text-sm font-bold text-slate-900 mb-2.5">
                 {t("student_merch_select_size")}
                 <span className="ml-2 text-xs font-semibold text-slate-400">
-                  · {lang === "en" ? "Stock" : "Stok"} {stock}
+                  · {t("student_merch_stock")} {stock}
                 </span>
               </h3>
               <div className="flex flex-wrap gap-2">

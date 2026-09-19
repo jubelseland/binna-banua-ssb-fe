@@ -148,9 +148,13 @@ export function useScanAttendanceQr() {
   });
 }
 
-export function useStudentAttendance(params?: Record<string, any>) {
+export function useStudentAttendance(
+  params?: Record<string, any>,
+  options?: { enabled?: boolean },
+) {
   return useQuery({
     queryKey: ["student", "attendance", params],
+    enabled: options?.enabled ?? true,
     queryFn: async () => {
       try {
         const response = await studentsService.getStudentAttendance(params);
