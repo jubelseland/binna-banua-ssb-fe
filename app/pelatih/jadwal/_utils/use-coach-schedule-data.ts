@@ -32,6 +32,11 @@ import {
   type TrainingSession,
 } from "./index";
 import type { WeekDayItem } from "../_components/weekly-calendar-strip";
+import {
+  checkItemPresent,
+  getUserScopedKey,
+  loadStorageSet,
+} from "@/lib/api/coach/coach-checkin.utils";
 
 interface UseCoachScheduleDataParams {
   user: AuthUser | null;
@@ -583,6 +588,17 @@ export function useCoachScheduleData({
     };
   }, [apiSquads, rawSessionsList, coachProfile, user, ageClassMap]);
 
+  // Tracking absensi masuk lokal yang tersimpan di device user
+  const effectiveUserId = user?.id || (user as any)?.profiles?.coach?.id || (user as any)?.profiles?.employee?.id;
+  const localCheckedInSessionIds = useMemo(() => {
+    const coachInKey = getUserScopedKey(effectiveUserId, "coach_checked_in_sessions");
+    return loadStorageSet(coachInKey);
+  }, [effectiveUserId]);
+  const localCheckedInDates = useMemo(() => {
+    const empInKey = getUserScopedKey(effectiveUserId, "employee_checked_in");
+    return loadStorageSet(empInKey);
+  }, [effectiveUserId]);
+
   // Normalisasi data sesi murni dari API backend
   const allSessions: TrainingSession[] = useMemo(() => {
     if (rawSessionsList && rawSessionsList.length > 0) {
@@ -746,17 +762,41 @@ export function useCoachScheduleData({
         const dayName = DAY_NAMES[dayIdx];
         const fullDate = `${schDate.getDate()} ${MONTH_NAMES[monthIdx]} ${schDate.getFullYear()}`;
 
-        const hasCoachAttended = Boolean(
-          sch.coach_attendance ||
-          sch.coach_attended ||
-          sch.is_coach_attended ||
-          sch.coach_checked_in ||
-          sch.has_coach_attendance ||
-          sch.coach_attendance_id ||
-          sch.coach_attendance_at ||
-          (Array.isArray(sch.attendances) && sch.attendances.some((a: any) => a.role === "coach" || a.type === "coach" || a.actor === "coach")) ||
-          sch.coach_profile?.attendance
-        );
+        const isCoachAttendancePresent =
+          checkItemPresent(sch.coach_attendance) ||
+          checkItemPresent(sch.employee_attendance) ||
+          checkItemPresent(sch) ||
+          Boolean(
+            sch.coach_attendance ||
+            sch.coach_attended ||
+            sch.is_coach_attended ||
+            sch.coach_checked_in ||
+            sch.has_coach_attendance ||
+            sch.coach_attendance_id ||
+            sch.coach_attendance_at ||
+            sch.employee_attendance ||
+            sch.is_employee_attended ||
+            sch.has_employee_attendance ||
+            sch.employee_checked_in ||
+            (Array.isArray(sch.attendances) &&
+              sch.attendances.some(
+                (a: any) =>
+                  (a.role === "coach" ||
+                    a.type === "coach" ||
+                    a.actor === "coach" ||
+                    a.role === "employee" ||
+                    a.type === "employee" ||
+                    a.actor === "employee") &&
+                  checkItemPresent(a),
+              )) ||
+            sch.coach_profile?.attendance,
+          );
+
+        const isLocallyCheckedIn =
+          Boolean(sch.id && localCheckedInSessionIds.has(String(sch.id))) ||
+          Boolean(localCheckedInDates.has(sessionDate));
+
+        const hasCoachAttended = isCoachAttendancePresent || isLocallyCheckedIn;
 
         return {
           id: String(sch.id ?? `sess-${sessionDate}-${Math.random()}`),
@@ -811,6 +851,8 @@ export function useCoachScheduleData({
     coachProfile,
     user?.name,
     ageClassMap,
+    localCheckedInSessionIds,
+    localCheckedInDates,
   ]);
 
   // Kalender mingguan

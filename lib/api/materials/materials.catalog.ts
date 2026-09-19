@@ -10,10 +10,66 @@ function isUuid(val?: string | null): boolean {
 }
 
 function cleanText(val: unknown): string | null {
-  if (typeof val !== "string") return null;
-  const trimmed = val.trim();
-  if (!trimmed || isUuid(trimmed)) return null;
-  return trimmed;
+  if (val == null) return null;
+
+  if (typeof val === "string") {
+    let trimmed = val.trim();
+    if (!trimmed || trimmed === "-" || isUuid(trimmed)) return null;
+
+    if (
+      (trimmed.startsWith("[") && trimmed.endsWith("]")) ||
+      (trimmed.startsWith("{") && trimmed.endsWith("}"))
+    ) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        const res = cleanText(parsed);
+        if (res) return res;
+      } catch {
+        // continue
+      }
+    }
+
+    return trimmed;
+  }
+
+  if (Array.isArray(val)) {
+    const items: string[] = [];
+    for (const item of val) {
+      const parsed = cleanText(item);
+      if (parsed && !items.includes(parsed)) {
+        items.push(parsed);
+      }
+    }
+    return items.length > 0 ? items.join(", ") : null;
+  }
+
+  if (typeof val === "object") {
+    const obj = val as Record<string, unknown>;
+    const candidates = [
+      obj.training_focus,
+      obj.trainingFocus,
+      obj.focus,
+      obj.title,
+      obj.name,
+      obj.topic,
+      obj.label,
+      obj.text,
+      obj.value,
+      obj.description,
+    ];
+    for (const cand of candidates) {
+      const candText = cleanText(cand);
+      if (candText) return candText;
+    }
+    if (typeof obj.id === "string" && !isUuid(obj.id) && obj.id.trim()) {
+      return obj.id.trim();
+    }
+    if (typeof obj.en === "string" && !isUuid(obj.en) && obj.en.trim()) {
+      return obj.en.trim();
+    }
+  }
+
+  return null;
 }
 
 function looksLikeHtml(value: string) {
@@ -85,16 +141,24 @@ function pickTitle(source: Record<string, unknown>, hint?: MaterialSessionHint):
     asRecord(source.material) ||
     asRecord(source.materi) ||
     asRecord(source.module) ||
-    asRecord(source.syllabus);
+    asRecord(source.syllabus) ||
+    asRecord(source.session) ||
+    asRecord(source.training_session) ||
+    asRecord(source.schedule);
 
   const candidates = [
     source.training_focus,
     source.trainingFocus,
     nested?.training_focus,
+    nested?.trainingFocus,
+    source.training_focus_description,
+    nested?.training_focus_description,
     source.focus,
+    nested?.focus,
     nested?.title,
     nested?.name,
     nested?.topic,
+    source.material_title,
     source.materi,
     source.materi_latihan,
     source.topic,

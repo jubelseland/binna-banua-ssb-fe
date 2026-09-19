@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState, useEffect } from "react";
 import Image from "next/image";
 import { ArrowLeft, BadgeCheck, Loader2, Pencil, ShieldCheck, UserRound, UsersRound } from "lucide-react";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
@@ -28,6 +28,14 @@ export function AccountHeader({
 }: AccountHeaderProps) {
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [account.avatarSrc]);
+
+  const initial = (account.fullName || "").trim().charAt(0).toUpperCase() || "S";
+  const canShowAvatar = Boolean(account.avatarSrc && !avatarError);
 
   return (
     <header className="relative overflow-hidden rounded-b-[32px] bg-gradient-to-b from-sky-500 via-sky-400 to-sky-300 px-5 pb-8 pt-7 text-white shadow-[0_8px_24px_rgba(2,132,199,0.18)]">
@@ -63,20 +71,20 @@ export function AccountHeader({
             }}
           />
           <div className="size-24 rounded-full bg-gradient-to-tr from-sky-100 to-white p-1 shadow-[0_8px_25px_rgba(0,0,0,0.15)] sm:size-28">
-            <div className="relative size-full overflow-hidden rounded-full bg-slate-100">
-              <Image
-                fill
-                unoptimized
-                src={account.avatarSrc}
-                alt={`Foto profil ${account.fullName}`}
-                sizes="112px"
-                className="size-full select-none object-cover"
-                onError={(event) => {
-                  if (!event.currentTarget.src.endsWith("/agim.png")) {
-                    event.currentTarget.src = "/agim.png";
-                  }
-                }}
-              />
+            <div className="relative size-full overflow-hidden rounded-full bg-gradient-to-tr from-sky-600 to-blue-700 flex items-center justify-center text-white font-black text-2xl select-none">
+              {canShowAvatar ? (
+                <Image
+                  fill
+                  unoptimized
+                  src={account.avatarSrc}
+                  alt={`Foto profil ${account.fullName}`}
+                  sizes="112px"
+                  className="size-full select-none object-cover"
+                  onError={() => setAvatarError(true)}
+                />
+              ) : (
+                <span>{initial}</span>
+              )}
             </div>
           </div>
           <button

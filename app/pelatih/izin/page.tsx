@@ -38,14 +38,15 @@ export default function CoachIzinPage() {
   const user = usePwaUserStore((state) => state.user);
 
   // Cek apakah user memiliki hak akses Admin
+  const roleStr = String(user?.role || "").toLowerCase();
+  const rolesList = (user?.roles ?? []).map((r) => String(r).toLowerCase());
   const isAdmin = Boolean(
-    (user?.role as string) === "admin" ||
-    (user?.role as string) === "superadmin" ||
+    roleStr === "admin" ||
+    roleStr === "superadmin" ||
+    roleStr === "super admin" ||
+    roleStr === "administrator" ||
     user?.active_actor === "admin" ||
-    (Array.isArray(user?.roles) &&
-      (user.roles.includes("admin") ||
-       user.roles.includes("superadmin") ||
-       user.roles.includes("management")))
+    rolesList.some((r) => /admin|superadmin|management|administrator/i.test(r))
   );
 
   // Mode tampilan: "siswa" (pelatih review izin siswa) atau "pegawai" (pegawai ajukan & riwayat cuti)
@@ -72,7 +73,7 @@ export default function CoachIzinPage() {
     isLoading: isLoadingEmpLeaves,
     refetch: refetchEmpLeaves,
     isRefetching: isRefetchingEmpLeaves,
-  } = useEmployeeLeaves(undefined, { enabled: true });
+  } = useEmployeeLeaves(undefined, { enabled: viewScope === "pegawai" });
 
   const approveStudentMutation = useApproveStudentLeave();
   const rejectStudentMutation = useRejectStudentLeave();
@@ -135,15 +136,18 @@ export default function CoachIzinPage() {
     try {
       if (viewScope === "siswa") {
         await approveStudentMutation.mutateAsync({ id, notes: notes || "Disetujui oleh Pelatih" });
+        await refetchStudentLeaves();
       } else {
         await approveEmployeeMutation.mutateAsync({ id, notes: notes || "Disetujui" });
+        await refetchEmpLeaves();
       }
-      await refetchStudentLeaves();
-      await refetchEmpLeaves();
       toast.success(`Pengajuan ${name} berhasil disetujui.`, { id: toastId, duration: 3500 });
     } catch (err: any) {
-      await refetchStudentLeaves();
-      await refetchEmpLeaves();
+      if (viewScope === "siswa") {
+        await refetchStudentLeaves();
+      } else {
+        await refetchEmpLeaves();
+      }
       toast.error(err?.message || `Gagal menyetujui ${name}.`, { id: toastId, duration: 4000 });
     } finally {
       setProcessingId(null);
@@ -158,15 +162,18 @@ export default function CoachIzinPage() {
     try {
       if (viewScope === "siswa") {
         await rejectStudentMutation.mutateAsync({ id, reason: finalReason });
+        await refetchStudentLeaves();
       } else {
         await rejectEmployeeMutation.mutateAsync({ id, reason: finalReason });
+        await refetchEmpLeaves();
       }
-      await refetchStudentLeaves();
-      await refetchEmpLeaves();
       toast.info(`Pengajuan ${name} ditolak.`, { id: toastId, duration: 3500 });
     } catch (err: any) {
-      await refetchStudentLeaves();
-      await refetchEmpLeaves();
+      if (viewScope === "siswa") {
+        await refetchStudentLeaves();
+      } else {
+        await refetchEmpLeaves();
+      }
       toast.error(err?.message || `Gagal menolak ${name}.`, { id: toastId, duration: 4000 });
     } finally {
       setProcessingId(null);

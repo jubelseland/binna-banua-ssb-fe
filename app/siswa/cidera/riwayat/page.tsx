@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, AlertCircle } from "lucide-react";
 import { MobileDock } from "@/components/layouts/mobile-dock";
@@ -7,6 +8,7 @@ import { CideraReportCard } from "@/components/cards/CideraReportCard";
 import { useTranslation } from "@/store/i18n-store";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { useStudentInjuries } from "@/lib/api/injuries/use-injuries";
+import { sortStudentInjuriesDesc } from "@/lib/api/injuries/injuries.catalog";
 import { Button } from "@/components/ui/button";
 
 export default function StudentInjuryHistoryPage() {
@@ -16,6 +18,7 @@ export default function StudentInjuryHistoryPage() {
   const studentId = user?.id || "siswa-local";
   const { data: reports = [], isLoading, isError, refetch, isFetching } =
     useStudentInjuries(studentId);
+  const sortedReports = useMemo(() => sortStudentInjuriesDesc(reports), [reports]);
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 pb-28 font-sans text-slate-800 select-none">
@@ -33,7 +36,7 @@ export default function StudentInjuryHistoryPage() {
             {t("student_injury_history_title")}
           </h1>
           <p className="text-[11px] text-slate-400 font-medium">
-            {t("student_injury_history_total")}: {reports.length} {t("student_injury_history_archive")}
+            {t("student_injury_history_total")}: {sortedReports.length} {t("student_injury_history_archive")}
           </p>
         </div>
       </div>
@@ -58,13 +61,13 @@ export default function StudentInjuryHistoryPage() {
               {t("student_injury_retry")}
             </Button>
           </div>
-        ) : reports.length === 0 ? (
+        ) : sortedReports.length === 0 ? (
           <div className="bg-white rounded-2xl p-7 text-center border border-slate-100 text-slate-400 shadow-2xs">
             <AlertCircle className="w-8 h-8 mx-auto mb-2 text-slate-300" />
             <p className="text-xs font-medium">{t("student_injury_history_empty")}</p>
           </div>
         ) : (
-          reports.map((item) => (
+          sortedReports.map((item) => (
             <CideraReportCard
               key={item.id}
               data={item}

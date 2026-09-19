@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { fetchApi } from "@/lib/api/core/api";
 import { type StudentProfileResponse } from "./students.schemas";
+import { preparePhotoFile } from "@/lib/utils/image-compression";
 
 export const studentsService = {
   /**
@@ -177,8 +178,14 @@ export const studentsService = {
    * Mengunggah foto profil siswa (/api/v1/pwa/student/me/photo).
    */
   updateStudentPhoto: async (file: File) => {
+    let processedFile: File = file;
+    try {
+      processedFile = await preparePhotoFile(file);
+    } catch (err) {
+      console.warn("[updateStudentPhoto] Kompresi gagal, memakai file asli:", err);
+    }
     const formData = new FormData();
-    formData.append("photo", file);
+    formData.append("photo", processedFile, processedFile.name || "photo.jpg");
 
     try {
       return await fetchApi<any>("/api/v1/pwa/student/me/photo", {

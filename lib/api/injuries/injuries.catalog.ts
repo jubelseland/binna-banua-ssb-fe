@@ -59,12 +59,86 @@ export const INJURY_SEVERITY_STYLES: Record<InjurySeverity, string> = {
 };
 
 export const INJURY_STATUS_STYLES: Record<InjuryStatus, string> = {
-  pending: "bg-amber-50 text-amber-800 border-amber-200/60",
+  pending: "bg-orange-50 text-orange-800 border-orange-200/60",
   reviewed: "bg-emerald-50 text-emerald-800 border-emerald-200/60",
   recovering: "bg-orange-50 text-orange-800 border-orange-200/60",
   recovered: "bg-emerald-50 text-emerald-800 border-emerald-200/60",
   rejected: "bg-rose-50 text-rose-800 border-rose-200/60",
 };
+
+export type NormalizedInjuryStatus = InjuryStatus;
+
+export function resolveInjuryStatus(
+  statusCode?: string | null,
+  status?: string | null,
+): NormalizedInjuryStatus {
+  const combined = `${statusCode ?? ""} ${status ?? ""}`.toLocaleLowerCase("id-ID").trim();
+
+  if (
+    combined.includes("tolak") ||
+    combined.includes("reject") ||
+    combined.includes("decline") ||
+    combined.includes("batal")
+  ) {
+    return "rejected";
+  }
+
+  if (
+    combined.includes("setuju") ||
+    combined.includes("review") ||
+    combined.includes("approve") ||
+    combined.includes("terima") ||
+    combined.includes("accept") ||
+    combined.includes("verif")
+  ) {
+    return "reviewed";
+  }
+
+  if (
+    combined.includes("sembuh") ||
+    combined.includes("recovered") ||
+    combined.includes("pulih") ||
+    combined.includes("selesai") ||
+    combined.includes("resolved")
+  ) {
+    return "recovered";
+  }
+
+  if (
+    combined.includes("rawat") ||
+    combined.includes("pemulihan") ||
+    combined.includes("recovering")
+  ) {
+    return "recovering";
+  }
+
+  return "pending";
+}
+
+export function isMachineInjuryStatus(val?: string | null): boolean {
+  if (!val) return true;
+  return ["pending", "reviewed", "rejected", "recovering", "recovered"].includes(
+    val.trim().toLowerCase(),
+  );
+}
+
+export function sortStudentInjuriesDesc<T extends { created_at?: string | null; occurred_on?: string | null; id?: string | number }>(
+  list: T[],
+): T[] {
+  return [...list].sort((a, b) => {
+    const timeA = new Date(a.created_at || a.occurred_on || 0).getTime();
+    const timeB = new Date(b.created_at || b.occurred_on || 0).getTime();
+    if (timeB !== timeA && !isNaN(timeA) && !isNaN(timeB)) {
+      return timeB - timeA;
+    }
+    const numA = Number(a.id);
+    const numB = Number(b.id);
+    if (!isNaN(numA) && !isNaN(numB) && numA !== numB) {
+      return numB - numA;
+    }
+    return String(b.id ?? "").localeCompare(String(a.id ?? ""));
+  });
+}
 
 export function todayIsoDate() {
   const now = new Date();

@@ -151,11 +151,12 @@ export const schedulesService = {
    * Membatalkan sesi latihan
    * POST {{baseUrl}}/api/v1/pwa/employee/sessions/{{sessionId}}/cancel
    */
-  cancelSession: async (sessionId: string, reason?: string) => {
-    const body = JSON.stringify({ reason: reason || "Sesi latihan dibatalkan" });
-    return await fetchApi<any>(sessionEndpoint(sessionId, "/cancel"), {
+  cancelSession: async (sessionId: string | number, reason?: string) => {
+    const text = typeof reason === "string" && reason.trim() ? reason.trim() : "Sesi latihan dibatalkan";
+    const body = JSON.stringify({ reason: text });
+    return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}/cancel`, {
       method: "POST",
-      headers: { "X-Active-Actor": getSessionActor() },
+      headers: { "X-Active-Actor": "employee" },
       body,
       requireAuth: true,
     });
@@ -167,9 +168,15 @@ export const schedulesService = {
    */
   rescheduleSession: async (
     sessionId: string | number,
-    payload: { date: string; start_time: string; end_time: string; reason?: string }
+    payload: { session_date?: string; date?: string; start_time: string; end_time: string; reason?: string }
   ) => {
-    const body = JSON.stringify(payload);
+    const sessionDate = payload.session_date || payload.date || "";
+    const cleanTime = (t: string) => (t || "").replace(/[^0-9:]/g, "").trim().slice(0, 5);
+    const body = JSON.stringify({
+      session_date: sessionDate,
+      start_time: cleanTime(payload.start_time),
+      end_time: cleanTime(payload.end_time),
+    });
     try {
       return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}/reschedule`, {
         method: "PATCH",

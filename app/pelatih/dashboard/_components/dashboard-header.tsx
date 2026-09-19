@@ -1,9 +1,15 @@
 "use client";
 
-import { Bell, BookOpen } from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import { Bell, BookOpen, Camera, Loader2, User } from "lucide-react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useTranslation } from "@/store/i18n-store";
 import { resolveAvatarUrl } from "@/lib/auth/config";
+import { coachService } from "@/lib/api/coach/coach.service";
+import { usePwaUserStore } from "@/store/pwa-user-store";
 import type { DashboardProfile } from "../_utils/types";
 
 type DashboardHeaderProps = {
@@ -15,6 +21,7 @@ type DashboardHeaderProps = {
   coachTeamBadges: string[];
   unreadCount?: number;
   onOpenNotifications: () => void;
+  onOpenProfile?: () => void;
 };
 
 export function DashboardHeader({
@@ -26,8 +33,90 @@ export function DashboardHeader({
   coachTeamBadges,
   unreadCount = 0,
   onOpenNotifications,
+  onOpenProfile,
 }: DashboardHeaderProps) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation();
+
+  const [hasImgError, setHasImgError] = useState(false);
+  const [localPhotoUrl, setLocalPhotoUrl] = useState<string | null>(null);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+
+  const resolvedAvatar = localPhotoUrl || resolveAvatarUrl(avatarUrl);
+  const canShowAvatar = Boolean(resolvedAvatar && !hasImgError);
+
+  useEffect(() => {
+    setHasImgError(false);
+  }, [avatarUrl, localPhotoUrl]);
+
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Ukuran foto maksimal 5 MB");
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    setLocalPhotoUrl(previewUrl);
+    setIsUploadingPhoto(true);
+    const toastId = toast.loading("Mengunggah foto profil...");
+
+    try {
+      // POST langsung ke api/v1/pwa/coach/me/photo
+      const res = await coachService.uploadPhoto(file);
+      const uploadedUrl =
+        res?.data?.photo_url ||
+        res?.data?.photo_path ||
+        res?.data?.avatar_url ||
+        res?.data?.url ||
+        res?.photo_url ||
+        res?.photo_path ||
+        res?.avatar_url ||
+        res?.url;
+
+      if (uploadedUrl) {
+        const store = usePwaUserStore.getState();
+        if (store.user) {
+          store.updateUser({
+            avatar_url: uploadedUrl,
+            profiles: {
+              ...store.user.profiles,
+              coach: {
+                ...(store.user.profiles?.coach || {}),
+                photo_url: uploadedUrl,
+                photo_path: uploadedUrl,
+              },
+            },
+          });
+        }
+      }
+
+      await queryClient.invalidateQueries({ queryKey: ["coach", "me"] });
+      await queryClient.invalidateQueries({ queryKey: ["employee", "me"] });
+      await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+
+      toast.success("Foto profil berhasil diperbarui!", { id: toastId, duration: 3500 });
+    } catch (err: any) {
+      console.error("Gagal mengunggah foto profil coach:", err);
+      setLocalPhotoUrl(null);
+      toast.error(err?.message || "Gagal mengunggah foto profil ke server.", { id: toastId, duration: 4000 });
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
+  // Clean initial from name
+  const cleanName =
+    (displayName || "")
+      .replace(/^(Coach|Staff|Pelatih|Admin)\s+/i, "")
+      .trim() || displayName || "";
+  const initial = cleanName.charAt(0).toUpperCase() || (isStaff ? "S" : "C");
+
   const heading = isStaff
     ? displayName.toLowerCase().startsWith("staff")
       ? displayName
@@ -61,22 +150,56 @@ export function DashboardHeader({
 
       <div className="relative z-10 flex items-center justify-between">
         <div className="flex items-center space-x-3.5 min-w-0">
-          <div className="relative w-14 h-14 rounded-full border-2 border-white/80 p-0.5 shadow-md flex-shrink-0 bg-white/10 overflow-hidden">
-            <div className="relative w-full h-full rounded-full overflow-hidden bg-slate-200">
-              <Image
-                fill
-                unoptimized
-                src={resolveAvatarUrl(avatarUrl)}
-                alt={isStaff ? "Avatar Admin" : "Avatar Pelatih"}
-                sizes="56px"
-                className="object-cover rounded-full"
-                onError={(event) => {
-                  event.currentTarget.src = "/agim.png";
-                }}
-              />
-            </div>
+          <div className="relative w-14 h-14 rounded-full border-2 border-white/80 p-0.5 shadow-md flex-shrink-0 bg-white/10">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handlePhotoSelect}
+            />
+            <button
+              type="button"
+              onClick={onOpenProfile || (() => router.push("/pelatih/dashboard/akun"))}
+              className="relative w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-blue-700/60 text-white font-black text-lg select-none shadow-inner cursor-pointer"
+              title="Buka Akun Profil"
+              aria-label="Buka Akun Profil"
+            >
+              {canShowAvatar ? (
+                <Image
+                  fill
+                  unoptimized
+                  src={resolvedAvatar}
+                  alt={isStaff ? "Avatar Admin" : "Avatar Pelatih"}
+                  sizes="56px"
+                  className="object-cover rounded-full"
+                  onError={() => setHasImgError(true)}
+                />
+              ) : (
+                <span className="drop-shadow-xs">{initial}</span>
+              )}
+            </button>
+
+            {/* Tombol Kamera Cepat untuk Ganti Foto Langsung di Dashboard */}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploadingPhoto}
+              className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-sky-500 hover:bg-sky-400 active:scale-90 border-2 border-white flex items-center justify-center text-white shadow-md cursor-pointer transition-transform disabled:opacity-60"
+              title="Ubah Foto Profil"
+              aria-label="Ubah Foto Profil"
+            >
+              {isUploadingPhoto ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <Camera className="w-3 h-3" />
+              )}
+            </button>
           </div>
-          <div className="min-w-0 flex-1">
+          <div
+            className="min-w-0 flex-1 cursor-pointer"
+            onClick={onOpenProfile || (() => router.push("/pelatih/dashboard/akun"))}
+          >
             <p className="text-blue-100 text-xs font-medium mb-0.5">{t("coach_dash_morning")}</p>
             <h1 className="text-white text-lg sm:text-xl font-extrabold tracking-tight truncate drop-shadow-xs">
               {heading}
