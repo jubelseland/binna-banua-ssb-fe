@@ -15,8 +15,10 @@ import {
   Check,
   CalendarDays,
   Sparkles,
+  Info,
 } from "lucide-react";
 import { useCreateEmployeeLeave, useEmployeeLeaveTypes } from "@/lib/api/employee/use-employee";
+import { calculateLeaveDuration } from "@/lib/utils/leave-calculator";
 
 interface CreateEmployeeLeaveModalProps {
   isOpen: boolean;
@@ -142,15 +144,12 @@ export function CreateEmployeeLeaveModal({
 
   const createLeaveMutation = useCreateEmployeeLeave();
 
-  // Hitung durasi hari secara dinamis
-  const durationDays = useMemo(() => {
-    if (!startDate || !endDate) return null;
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) return null;
-    const diffTime = Math.abs(end.getTime() - start.getTime());
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+  // Hitung durasi hari secara dinamis (Hari Minggu & Hari Libur Nasional tidak dihitung)
+  const leaveCalculation = useMemo(() => {
+    return calculateLeaveDuration(startDate, endDate);
   }, [startDate, endDate]);
+
+  const durationDays = leaveCalculation?.totalDays ?? null;
 
   if (!isOpen) return null;
 
@@ -183,6 +182,11 @@ export function CreateEmployeeLeaveModal({
       return;
     }
 
+    if (leaveCalculation && leaveCalculation.totalDays <= 0) {
+      toast.error("Rentang tanggal yang dipilih jatuh pada hari Minggu atau hari libur nasional sehingga tidak memerlukan pengajuan cuti.");
+      return;
+    }
+
     if (!reason.trim()) {
       toast.error("Tuliskan alasan atau keterangan permohonan");
       return;
@@ -191,7 +195,7 @@ export function CreateEmployeeLeaveModal({
     const toastId = toast.loading("Mengirim pengajuan izin / cuti...");
 
     try {
-      // Body payload lengkap: leave_type, start_date, end_date, reason, attachment
+      // Body payload lengkap: leave_type, start_date, end_date, reason, attachment, duration
       const formData = new FormData();
       formData.append("leave_type", leaveType);
       formData.append("type", leaveType);
@@ -199,6 +203,11 @@ export function CreateEmployeeLeaveModal({
       formData.append("start_date", startDate);
       formData.append("end_date", endDate);
       formData.append("reason", reason.trim());
+      if (durationDays !== null) {
+        formData.append("duration", String(durationDays));
+        formData.append("total_days", String(durationDays));
+        formData.append("days", String(durationDays));
+      }
       if (file) {
         formData.append("attachment", file);
       }
@@ -349,8 +358,14 @@ export function CreateEmployeeLeaveModal({
                     <span className="text-red-500">*</span>
                   </label>
                   {durationDays !== null && (
-                    <span className="text-[10px] font-black bg-sky-50 text-sky-600 px-2 py-0.5 rounded-full border border-sky-100">
-                      {durationDays} Hari
+                    <span
+                      className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+                        durationDays > 0
+                          ? "bg-sky-50 text-sky-600 border-sky-100"
+                          : "bg-amber-50 text-amber-700 border-amber-200"
+                      }`}
+                    >
+                      {durationDays} Hari Cuti
                     </span>
                   )}
                 </div>
@@ -383,6 +398,27 @@ export function CreateEmployeeLeaveModal({
                     />
                   </div>
                 </div>
+
+                {/* Info Hari Minggu & Libur Nasional yang dilewati */}
+                {leaveCalculation && (leaveCalculation.sundaysCount > 0 || leaveCalculation.holidaysCount > 0) && (
+                  <div className="mt-2 text-[11px] font-medium text-slate-600 bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 space-y-1">
+                    <div className="flex items-center space-x-1.5 text-slate-700 font-bold text-[10.5px]">
+                      <Info className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                      <span>{leaveCalculation.excludedDaysCount} hari dilewati (tidak dihitung cuti):</span>
+                    </div>
+                    <div className="space-y-0.5 text-[10px] text-slate-500 pl-5">
+                      {leaveCalculation.sundaysCount > 0 && (
+                        <p>• {leaveCalculation.sundaysCount} hari Minggu (libur mingguan)</p>
+                      )}
+                      {leaveCalculation.holidays.map((h) => (
+                        <p key={h.date}>• {h.name} ({h.date})</p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <p className="text-[10px] text-slate-400 mt-1.5">
+                  * Hari Minggu dan Hari Libur Nasional otomatis tidak dihitung sebagai hari cuti.
+                </p>
               </div>
 
               {/* 3. Alasan / Keterangan */}

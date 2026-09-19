@@ -5,10 +5,11 @@ import { getApiBaseUrl } from "@/lib/auth/config";
 interface FetchOptions extends RequestInit {
   requireAuth?: boolean;
   sameOrigin?: boolean;
+  silent?: boolean;
 }
 
 export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
-  const { requireAuth = true, sameOrigin = false, ...customOptions } = options;
+  const { requireAuth = true, sameOrigin = false, silent = false, ...customOptions } = options;
   const headers = new Headers(customOptions.headers);
 
   // Selalu pastikan FormData tidak memiliki header Content-Type agar browser otomatis menyematkan boundary multipart
@@ -74,8 +75,8 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
   let errorData: any = null;
   try {
     errorData = await response.json();
-    if (statusCode === 422) {
-      console.error(`[API 422 Validation Error] ${url}:`, errorData);
+    if (statusCode === 422 && !silent) {
+      console.warn(`[API 422 Validation Error] ${url}:`, errorData);
     }
     if (errorData) {
       const rawErrors = errorData.errors || errorData.data?.errors;

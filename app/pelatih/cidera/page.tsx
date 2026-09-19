@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Loader2,
   XCircle,
+  Clock3,
   Eye,
 } from "lucide-react";
 import {
@@ -21,6 +22,7 @@ import {
   getInjuryCategory,
   INJURY_SEVERITY_STYLES,
   INJURY_STATUS_STYLES,
+  sortStudentInjuriesDesc,
 } from "@/lib/api/injuries/injuries.catalog";
 import type { InjuryReport } from "@/lib/api/injuries/injuries.schemas";
 import {
@@ -118,8 +120,15 @@ function CoachInjuryCard({ report }: { report: InjuryReport }) {
         <p className="text-[11px] text-slate-600 leading-relaxed bg-white p-2 rounded-lg border border-slate-100">
           {report.description}
         </p>
-        <div className={`mt-2 w-full px-3 py-1.5 rounded-lg text-[11px] font-medium border ${INJURY_STATUS_STYLES[report.status]}`}>
-          {t(`student_injury_status_${report.status}`)}
+        <div className={`mt-2 flex items-center gap-1.5 w-full px-3 py-1.5 rounded-lg text-[11px] font-medium border ${INJURY_STATUS_STYLES[report.status]}`}>
+          {report.status === "reviewed" || report.status === "recovered" ? (
+            <CheckCircle2 className="size-3.5" />
+          ) : report.status === "rejected" ? (
+            <XCircle className="size-3.5" />
+          ) : (
+            <Clock3 className="size-3.5" />
+          )}
+          <span>{t(`student_injury_status_${report.status}`)}</span>
         </div>
       </div>
 
@@ -195,12 +204,7 @@ export default function CoachInjuryPage() {
     else if (activeTab === "reviewed") list = list.filter((item) => item.status === "reviewed");
     else if (activeTab === "rejected") list = list.filter((item) => item.status === "rejected");
 
-    return list.sort((a, b) => {
-      const timeA = new Date(a.created_at || a.occurred_on || 0).getTime();
-      const timeB = new Date(b.created_at || b.occurred_on || 0).getTime();
-      if (timeB !== timeA) return timeB - timeA;
-      return Number(b.id) - Number(a.id);
-    });
+    return sortStudentInjuriesDesc(list);
   }, [activeTab, reports]);
 
   return (

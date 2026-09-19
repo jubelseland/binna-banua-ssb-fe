@@ -1,11 +1,13 @@
 import React from "react";
-import { CalendarDays, CheckCircle2, ChevronRight, Clock } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronRight, Clock, XCircle } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import type { StudentInjury } from "@/lib/api/injuries/injuries.schemas";
 import {
   formatIdDate,
   getInjuryCategoryByValue,
-  isStudentInjuryActive,
+  INJURY_STATUS_STYLES,
+  isMachineInjuryStatus,
+  resolveInjuryStatus,
 } from "@/lib/api/injuries/injuries.catalog";
 
 interface CideraReportCardProps {
@@ -14,27 +16,17 @@ interface CideraReportCardProps {
   onOpen?: (id: string) => void;
 }
 
-const KNOWN_STATUSES = ["pending", "reviewed", "recovering", "recovered"] as const;
-
-function isKnownStatus(status: string): status is (typeof KNOWN_STATUSES)[number] {
-  return KNOWN_STATUSES.includes(status as (typeof KNOWN_STATUSES)[number]);
-}
-
-function sentenceCase(value: string) {
-  const normalized = value.replaceAll("_", " ").trim();
-  return normalized ? normalized.charAt(0).toLocaleUpperCase("id-ID") + normalized.slice(1) : "";
-}
-
 export function CideraReportCard({ data, expanded = false, onOpen }: CideraReportCardProps) {
   const { t } = useTranslation();
   const category = getInjuryCategoryByValue(data.category);
-  const statusCode = data.status_code ?? data.status;
-  const normalizedStatus = statusCode?.toLocaleLowerCase("id-ID") ?? "";
-  const isActive = isStudentInjuryActive(statusCode);
-  const statusLabel = isKnownStatus(normalizedStatus)
-    ? data.status?.trim() || t(`student_injury_status_${normalizedStatus}`)
-    : sentenceCase(data.status ?? statusCode ?? "");
+  const resolvedStatus = resolveInjuryStatus(data.status_code, data.status);
+  const statusLabel =
+    data.status && !isMachineInjuryStatus(data.status)
+      ? data.status.trim()
+      : t(`student_injury_status_${resolvedStatus}`);
   const submittedOn = data.created_at?.slice(0, 10);
+  const isApproved = resolvedStatus === "reviewed" || resolvedStatus === "recovered";
+  const isRejected = resolvedStatus === "rejected";
 
   return (
     <article className="rounded-2xl border border-slate-100/90 bg-white p-4 shadow-2xs transition-shadow hover:shadow-sm sm:p-4.5">
@@ -58,13 +50,15 @@ export function CideraReportCard({ data, expanded = false, onOpen }: CideraRepor
 
         {statusLabel ? (
           <span
-            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[9px] font-black uppercase tracking-wider ${
-              isActive
-                ? "border-amber-200/60 bg-amber-50 text-amber-800"
-                : "border-emerald-200/60 bg-emerald-50 text-emerald-800"
-            }`}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[9px] font-black uppercase tracking-wider ${INJURY_STATUS_STYLES[resolvedStatus]}`}
           >
-            {isActive ? <Clock className="size-3" /> : <CheckCircle2 className="size-3" />}
+            {isApproved ? (
+              <CheckCircle2 className="size-3" />
+            ) : isRejected ? (
+              <XCircle className="size-3" />
+            ) : (
+              <Clock className="size-3" />
+            )}
             {statusLabel}
           </span>
         ) : null}

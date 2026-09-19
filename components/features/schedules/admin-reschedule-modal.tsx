@@ -24,7 +24,6 @@ export function AdminRescheduleModal({
   const [newDate, setNewDate] = useState("");
   const [startTime, setStartTime] = useState("16:00");
   const [endTime, setEndTime] = useState("18:00");
-  const [reason, setReason] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
@@ -35,7 +34,6 @@ export function AdminRescheduleModal({
         if (parts[0]) setStartTime(parts[0].trim());
         if (parts[1]) setEndTime(parts[1].trim());
       }
-      setReason("");
     }
   }, [session]);
 
@@ -54,14 +52,18 @@ export function AdminRescheduleModal({
 
     setIsLoading(true);
     try {
+      const cleanTime = (t: string) => (t || "").replace(/[^0-9:]/g, "").trim().slice(0, 5);
+      const cleanStartTime = cleanTime(startTime);
+      const cleanEndTime = cleanTime(endTime);
+
       await employeeService.rescheduleSession(session.id, {
+        session_date: newDate,
         date: newDate,
-        start_time: startTime,
-        end_time: endTime,
-        reason: reason || "Penyesuaian jadwal operasional SSB",
+        start_time: cleanStartTime,
+        end_time: cleanEndTime,
       });
       toast.success("Jadwal sesi berhasil di-reschedule!");
-      onSuccess(session.id, newDate, `${startTime} - ${endTime} WIB`);
+      onSuccess(session.id, newDate, `${cleanStartTime} - ${cleanEndTime} WIB`);
       onClose();
     } catch (err: any) {
       toast.error("Gagal reschedule sesi", {
@@ -179,19 +181,6 @@ export function AdminRescheduleModal({
                       />
                     </div>
                   </div>
-                </div>
-
-                {/* Alasan Reschedule */}
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Alasan Reschedule</label>
-                  <textarea
-                    rows={2}
-                    required
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    placeholder="e.g. Kondisi cuaca hujan lebat / perbaikan lapangan..."
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-800 focus:outline-none focus:bg-white focus:ring-2 focus:ring-amber-500 resize-none"
-                  />
                 </div>
               </div>
 

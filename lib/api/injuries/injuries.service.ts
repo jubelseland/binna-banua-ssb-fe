@@ -22,6 +22,7 @@ import {
   type StudentInjuryDetailResponse,
   type StudentInjuryListResponse,
 } from "./injuries.schemas";
+import { sortStudentInjuriesDesc } from "./injuries.catalog";
 
 /**
  * Flag untuk mengaktifkan API backend secara default.
@@ -30,7 +31,7 @@ import {
 const INJURY_API_ENABLED = true;
 
 function asList(data: InjuryListResponse["data"], message = "OK"): InjuryListResponse {
-  return { success: true, message, data };
+  return { success: true, message, data: sortStudentInjuriesDesc(data) };
 }
 
 function asMutation(data: InjuryMutationResponse["data"], message = "OK"): InjuryMutationResponse {
@@ -70,10 +71,11 @@ function normalizeStudentInjury(item: any): StudentInjury {
 }
 
 function asStudentList(items: any[], message = "OK"): StudentInjuryListResponse {
+  const mapped = items.map(normalizeStudentInjury);
   return {
     success: true,
     message,
-    data: items.map(normalizeStudentInjury),
+    data: sortStudentInjuriesDesc(mapped),
   };
 }
 
@@ -365,7 +367,10 @@ export const injuriesService = {
 
       const studentResponse = studentInjuryListResponseSchema.safeParse(res);
       if (studentResponse.success && !studentId) {
-        return studentResponse.data;
+        return {
+          ...studentResponse.data,
+          data: sortStudentInjuriesDesc(studentResponse.data.data ?? []),
+        };
       }
 
       if (list) {

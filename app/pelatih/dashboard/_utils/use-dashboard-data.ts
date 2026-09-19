@@ -283,7 +283,9 @@ export function useDashboardData() {
     });
   }, [rawStudentLeaves]);
 
-  const { data: rawEmpLeaves } = useEmployeeLeaves(undefined);
+  const { data: rawEmpLeaves } = useEmployeeLeaves(undefined, {
+    enabled: isStaff,
+  });
   const employeeLeaves = useMemo<DashboardLeave[]>(() => {
     return unwrapRecords(rawEmpLeaves) as DashboardLeave[];
   }, [rawEmpLeaves]);

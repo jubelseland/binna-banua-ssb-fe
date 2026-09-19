@@ -7,10 +7,11 @@ import { cn } from "@/lib/utils";
 
 export type SegmentedTabItem<T extends string = string> = {
   value: T;
-  label: string;
+  label: React.ReactNode;
   icon?: LucideIcon;
   className?: string;
   iconClassName?: string;
+  badge?: React.ReactNode;
 };
 
 export interface SegmentedTabsProps<T extends string = string> {
@@ -121,6 +122,7 @@ export function SegmentedTabs<T extends string>({
               />
             ) : null}
             <span className="truncate">{item.label}</span>
+            {item.badge ? <span className="shrink-0">{item.badge}</span> : null}
           </button>
         );
       })}

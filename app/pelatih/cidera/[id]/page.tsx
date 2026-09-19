@@ -148,10 +148,23 @@ export default function CoachInjuryDetailPage() {
 
             <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
               <div className="flex items-center gap-3 border-b border-slate-100 p-4">
-                <Clock3 className="size-4 text-slate-500" />
+                {report.status === "reviewed" || report.status === "recovered" ? (
+                  <CheckCircle2 className="size-4 text-emerald-600" />
+                ) : report.status === "rejected" ? (
+                  <XCircle className="size-4 text-rose-600" />
+                ) : (
+                  <Clock3 className="size-4 text-orange-600" />
+                )}
                 <span className="text-xs font-semibold text-slate-500">Status</span>
-                <span className={`ml-auto rounded-lg border px-2 py-1 text-[10px] font-bold ${INJURY_STATUS_STYLES[report.status]}`}>
-                  {report.status === "reviewed" ? "Disetujui" : report.status === "rejected" ? "Ditolak" : "Menunggu"}
+                <span className={`ml-auto inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold ${INJURY_STATUS_STYLES[report.status]}`}>
+                  {report.status === "reviewed" || report.status === "recovered" ? (
+                    <CheckCircle2 className="size-3" />
+                  ) : report.status === "rejected" ? (
+                    <XCircle className="size-3" />
+                  ) : (
+                    <Clock3 className="size-3" />
+                  )}
+                  <span>{report.status === "reviewed" ? "Disetujui" : report.status === "rejected" ? "Ditolak" : "Menunggu"}</span>
                 </span>
               </div>
               <div className="flex items-center gap-3 p-4">

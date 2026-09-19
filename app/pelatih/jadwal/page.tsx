@@ -34,10 +34,22 @@ export default function TeacherSchedulePage() {
   const queryClient = useQueryClient();
   const user = usePwaUserStore((state) => state.user);
 
-  // HANYA true jika aktif sebagai Staff/Employee. Jika Pelatih (coach), isStaff PASTI FALSE!
+  // HANYA true jika aktif sebagai Staff/Employee/Admin. Jika Pelatih (coach), isStaff PASTI FALSE!
+  const roleStr = String(user?.role || "").toLowerCase();
+  const rolesList = (user?.roles ?? []).map((r) => String(r).toLowerCase());
+  const activeActor = String(user?.active_actor || "").toLowerCase();
+
   const isStaff =
-    user?.active_actor === "employee" ||
-    (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"));
+    activeActor === "employee" ||
+    activeActor === "admin" ||
+    (activeActor !== "coach" && (
+      roleStr === "employee" ||
+      roleStr === "staff" ||
+      roleStr === "pegawai" ||
+      roleStr === "admin" ||
+      roleStr === "superadmin" ||
+      rolesList.some((r) => /employee|staff|pegawai|admin|superadmin/i.test(r))
+    ));
   const isAdmin = isStaff;
 
   // Filter & State Pemilihan Skuad
@@ -338,10 +350,12 @@ export default function TeacherSchedulePage() {
         onClose={() => setRescheduleTargetSession(null)}
         onSuccess={() => {
           queryClient.invalidateQueries({ queryKey: ["schedules"] });
+          queryClient.invalidateQueries({ queryKey: ["employee", "sessions"] });
         }}
         onCancelSuccess={(sessionId) => {
           setSessionStatusOverrides((prev) => ({ ...prev, [sessionId]: "cancelled" }));
           queryClient.invalidateQueries({ queryKey: ["schedules"] });
+          queryClient.invalidateQueries({ queryKey: ["employee", "sessions"] });
         }}
       />
 
