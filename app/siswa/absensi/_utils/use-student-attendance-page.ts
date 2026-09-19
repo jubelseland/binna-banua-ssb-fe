@@ -5,14 +5,25 @@ import {
   useStudentAttendance,
   useStudentAttendanceSummary,
 } from "@/lib/api/students/use-students";
+import { useTranslation } from "@/store/i18n-store";
 import { mapAttendanceMonth } from "./attendance-map";
-import { MONTH_NAMES } from "./types";
+import {
+  buildPeriodKeys,
+  formatMonthName,
+  formatPeriodLabel,
+  parsePeriodKey,
+  toPeriodKey,
+} from "./periods";
 
 export function useStudentAttendancePage() {
+  const { lang } = useTranslation();
   const now = useMemo(() => new Date(), []);
   const [currentYear, setCurrentYear] = useState(() => now.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(() => now.getMonth() + 1);
   const [selectedDate, setSelectedDate] = useState<number | null>(null);
+
+  const periodKeys = useMemo(() => buildPeriodKeys(now), [now]);
+  const periodKey = toPeriodKey(currentYear, currentMonth);
 
   const attendanceQuery = useStudentAttendance({
     month: currentMonth,
@@ -45,34 +56,38 @@ export function useStudentAttendancePage() {
   const isCurrentMonthNow =
     now.getFullYear() === currentYear && now.getMonth() + 1 === currentMonth;
   const todayDate = isCurrentMonthNow ? now.getDate() : null;
-  const currentMonthName = MONTH_NAMES[currentMonth - 1];
-  const periodLabel = `${currentMonthName} ${currentYear}`;
+  const currentMonthName = formatMonthName(currentMonth, lang);
+  const periodLabel = formatPeriodLabel(currentYear, currentMonth, lang);
+  const periodIndex = periodKeys.indexOf(periodKey);
+
+  const setPeriod = (key: string) => {
+    const parsed = parsePeriodKey(key);
+    if (!parsed || key === periodKey) return;
+    setSelectedDate(null);
+    setCurrentYear(parsed.year);
+    setCurrentMonth(parsed.month);
+  };
 
   const handlePrevMonth = () => {
-    setSelectedDate(null);
-    if (currentMonth === 1) {
-      setCurrentMonth(12);
-      setCurrentYear((year) => year - 1);
-      return;
-    }
-    setCurrentMonth((month) => month - 1);
+    if (periodIndex <= 0) return;
+    const previous = periodKeys[periodIndex - 1];
+    if (previous) setPeriod(previous);
   };
 
   const handleNextMonth = () => {
-    setSelectedDate(null);
-    if (currentMonth === 12) {
-      setCurrentMonth(1);
-      setCurrentYear((year) => year + 1);
-      return;
-    }
-    setCurrentMonth((month) => month + 1);
+    if (periodIndex < 0 || periodIndex >= periodKeys.length - 1) return;
+    const next = periodKeys[periodIndex + 1];
+    if (next) setPeriod(next);
   };
 
   return {
     currentYear,
-    currentMonth,
     currentMonthName,
     periodLabel,
+    periodKey,
+    periodKeys,
+    canGoPrev: periodIndex > 0,
+    canGoNext: periodIndex >= 0 && periodIndex < periodKeys.length - 1,
     isLoading: attendanceQuery.isLoading || summaryQuery.isLoading,
     summaryStats,
     attendanceRecords,
@@ -81,6 +96,7 @@ export function useStudentAttendancePage() {
     emptyOffset,
     totalDays,
     todayDate,
+    setPeriod,
     handlePrevMonth,
     handleNextMonth,
     selectDate: setSelectedDate,

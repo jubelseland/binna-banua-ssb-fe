@@ -16,6 +16,10 @@ export default function StudentAttendancePage() {
     currentYear,
     currentMonthName,
     periodLabel,
+    periodKey,
+    periodKeys,
+    canGoPrev,
+    canGoNext,
     isLoading,
     summaryStats,
     attendanceRecords,
@@ -24,6 +28,7 @@ export default function StudentAttendancePage() {
     emptyOffset,
     totalDays,
     todayDate,
+    setPeriod,
     handlePrevMonth,
     handleNextMonth,
     selectDate,
@@ -47,12 +52,17 @@ export default function StudentAttendancePage() {
           periodLabel={periodLabel}
           monthName={currentMonthName}
           year={currentYear}
+          periodKey={periodKey}
+          periodKeys={periodKeys}
+          canGoPrev={canGoPrev}
+          canGoNext={canGoNext}
           emptyOffset={emptyOffset}
           totalDays={totalDays}
           todayDate={todayDate}
           selectedDateValue={selectedDateValue}
           selectedRecord={selectedRecord}
           attendanceRecords={attendanceRecords}
+          onPeriodChange={setPeriod}
           onPrevMonth={handlePrevMonth}
           onNextMonth={handleNextMonth}
           onSelectDate={selectDate}
