@@ -193,7 +193,7 @@ export function AttendanceCalendar({
           {windowSlides.map((slide, slot) => (
             <div
               key={slide?.periodKey ?? `grid-empty-${slot}`}
-              className="min-w-0 shrink-0"
+              className="min-w-0 shrink-0 p-1.5"
               style={{ width: `${WINDOW_PANEL_WIDTH}%` }}
               aria-hidden={slot !== 1}
             >

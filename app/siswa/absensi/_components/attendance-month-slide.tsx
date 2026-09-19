@@ -47,6 +47,12 @@ export function AttendanceMonthSlideView({
           const isSelected = isActive && selectedDateValue === dateNum;
           const isToday = dateNum === slide.todayDate;
 
+          const borderClass = isSelected
+            ? "border-slate-900"
+            : isToday
+              ? "border-dashed border-sky-500 bg-sky-50/50 text-sky-600!"
+              : "border-transparent";
+
           return (
             <button
               key={`${slide.periodKey}-${dateNum}`}
@@ -54,19 +60,9 @@ export function AttendanceMonthSlideView({
               onClick={() => {
                 if (isActive) onSelectDate(dateNum);
               }}
-              className={`relative flex h-10 cursor-pointer items-center justify-center rounded-2xl text-xs font-extrabold transition-all outline-none sm:h-11 sm:text-sm ${
-                record && badge
-                  ? `${badge.bg} scale-100 font-black shadow-md hover:scale-105`
-                  : "text-slate-600 hover:bg-slate-50"
-              } ${
-                isSelected
-                  ? "z-10 scale-105 font-black ring-2 ring-slate-900 ring-offset-2"
-                  : ""
-              } ${
-                isToday
-                  ? "border-2 border-dashed border-sky-500 bg-sky-50/50 font-black text-sky-600!"
-                  : ""
-              }`}
+              className={`relative box-border flex h-10 cursor-pointer items-center justify-center rounded-2xl border-2 text-xs font-extrabold transition-colors outline-none sm:h-11 sm:text-sm ${
+                record && badge ? `${badge.bg} font-black shadow-sm` : "text-slate-600 hover:bg-slate-50"
+              } ${isSelected || isToday ? "font-black" : ""} ${borderClass}`}
             >
               <span>{dateNum}</span>
             </button>

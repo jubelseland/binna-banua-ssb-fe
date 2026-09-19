@@ -26,7 +26,7 @@ Terkait tapi **bukan** bagian scan ini:
 
 | Route | Status |
 |---|---|
-| `/siswa/absensi` | Masih dummy hardcoded (Agustus 2026), tidak ter-update setelah scan |
+| `/siswa/absensi` | Live kalender + summary API — lihat `docs/attendance/HANDOFF.md` |
 | `/siswa/jadwal` | Pakai `useStudentSessions` — ter-invalidate setelah scan sukses |
 | `/pelatih/absensi` | Dummy lokal, **tidak generate QR** di PWA ini |
 
@@ -113,7 +113,6 @@ QR kemasan / tiket / kode random **harus** gagal. Bukan bug scanner.
 ## 9) Yang Belum / TODO
 
 - **E2E live:** QR sesi pelatih + backend terima token + CORS origin FE. PWA pelatih **belum** punya layar QR.
-- **`/siswa/absensi`** masih mock — scan sukses tidak kelihatan di kalender riwayat. Hubungkan ke API kehadiran.
 - CORS staging vs `localhost:3001` (dev). Production HTTPS origin harus di-allow.
 - `scanAttendanceQr` throw error request pertama (CORS) meski fallback 422 — pertimbangkan throw error terakhir / satukan path `/api/v1/...` saja.
 - Pelatih: generate/tampilkan QR sesi (`attendance_opened_at`) di PWA atau admin.
