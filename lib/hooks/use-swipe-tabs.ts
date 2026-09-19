@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import type { PointerEvent } from "react";
+import type { MouseEvent, PointerEvent } from "react";
 
 type SwipeStart = {
   pointerId: number;
@@ -25,6 +25,7 @@ export interface SwipeTabsHandlers {
   onPointerUp: (event: PointerEvent<HTMLElement>) => void;
   onPointerCancel: (event: PointerEvent<HTMLElement>) => void;
   onLostPointerCapture: (event: PointerEvent<HTMLElement>) => void;
+  onClickCapture: (event: MouseEvent<HTMLElement>) => void;
 }
 
 export interface SwipeTabsState {
@@ -33,6 +34,7 @@ export interface SwipeTabsState {
 }
 
 const DEFAULT_THRESHOLD = 56;
+const ALLOW_SWIPE_SELECTOR = "[data-allow-tab-swipe]";
 const NON_SWIPEABLE_SELECTOR = [
   "button",
   "a",
@@ -51,6 +53,7 @@ export function useSwipeTabs<T extends string>({
   threshold = DEFAULT_THRESHOLD,
 }: UseSwipeTabsOptions<T>): SwipeTabsHandlers & SwipeTabsState {
   const startRef = useRef<SwipeStart | null>(null);
+  const suppressClickRef = useRef(false);
   const [swipeOffsetX, setSwipeOffsetX] = useState(0);
   const [isSwiping, setIsSwiping] = useState(false);
 
@@ -63,7 +66,10 @@ export function useSwipeTabs<T extends string>({
     }
 
     const target = event.target;
-    return !(target instanceof Element && target.closest(NON_SWIPEABLE_SELECTOR));
+    if (!(target instanceof Element)) return true;
+    if (target.closest("[data-no-tab-swipe]")) return false;
+    if (target.closest(ALLOW_SWIPE_SELECTOR)) return true;
+    return !target.closest(NON_SWIPEABLE_SELECTOR);
   }, []);
 
   const onPointerDown = useCallback((event: PointerEvent<HTMLElement>) => {
@@ -140,6 +146,9 @@ export function useSwipeTabs<T extends string>({
     const deltaX = event.clientX - start.x;
     const deltaY = event.clientY - start.y;
     const isHorizontalSwipe = Math.abs(deltaX) >= threshold && Math.abs(deltaX) > Math.abs(deltaY);
+    if (start.captured || isHorizontalSwipe) {
+      suppressClickRef.current = true;
+    }
 
     setSwipeOffsetX(0);
     setIsSwiping(false);
@@ -170,12 +179,20 @@ export function useSwipeTabs<T extends string>({
     }
   }, []);
 
+  const onClickCapture = useCallback((event: MouseEvent<HTMLElement>) => {
+    if (!suppressClickRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressClickRef.current = false;
+  }, []);
+
   return {
     onPointerDown,
     onPointerMove,
     onPointerUp,
     onPointerCancel,
     onLostPointerCapture,
+    onClickCapture,
     swipeOffsetX,
     isSwiping,
   };

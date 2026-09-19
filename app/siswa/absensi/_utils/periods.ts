@@ -51,3 +51,21 @@ export function weekdayInitials(lang: LanguageCode) {
     return day.toLocaleDateString(localeFor(lang), { weekday: "narrow" });
   });
 }
+
+export function shiftPeriod(year: number, month: number, delta: number) {
+  const cursor = new Date(year, month - 1 + delta, 1);
+  return {
+    year: cursor.getFullYear(),
+    month: cursor.getMonth() + 1,
+  };
+}
+
+export function getMonthLayout(year: number, month: number, now: Date) {
+  const firstDayIndex = new Date(year, month - 1, 1).getDay();
+  return {
+    emptyOffset: (firstDayIndex + 6) % 7,
+    totalDays: new Date(year, month, 0).getDate(),
+    todayDate:
+      now.getFullYear() === year && now.getMonth() + 1 === month ? now.getDate() : null,
+  };
+}

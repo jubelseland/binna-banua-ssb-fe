@@ -23,6 +23,18 @@ export interface AttendanceDateParts {
   day: number;
 }
 
+export interface AttendanceMonthSlide {
+  periodKey: string;
+  year: number;
+  month: number;
+  periodLabel: string;
+  monthName: string;
+  emptyOffset: number;
+  totalDays: number;
+  todayDate: number | null;
+  attendanceRecords: Record<number, AttendanceRecord>;
+}
+
 export const EMPTY_ATTENDANCE_SUMMARY: AttendanceSummary = {
   hadir: 0,
   izin: 0,

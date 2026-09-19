@@ -18,15 +18,14 @@ export default function StudentAttendancePage() {
     periodLabel,
     periodKey,
     periodKeys,
+    periodIndex,
+    monthSlides,
     canGoPrev,
     canGoNext,
     isLoading,
     summaryStats,
-    attendanceRecords,
     selectedDateValue,
     selectedRecord,
-    emptyOffset,
-    totalDays,
     todayDate,
     setPeriod,
     handlePrevMonth,
@@ -49,19 +48,17 @@ export default function StudentAttendancePage() {
         />
 
         <AttendanceCalendar
-          periodLabel={periodLabel}
           monthName={currentMonthName}
           year={currentYear}
           periodKey={periodKey}
           periodKeys={periodKeys}
+          periodIndex={periodIndex}
+          monthSlides={monthSlides}
           canGoPrev={canGoPrev}
           canGoNext={canGoNext}
-          emptyOffset={emptyOffset}
-          totalDays={totalDays}
           todayDate={todayDate}
           selectedDateValue={selectedDateValue}
           selectedRecord={selectedRecord}
-          attendanceRecords={attendanceRecords}
           onPeriodChange={setPeriod}
           onPrevMonth={handlePrevMonth}
           onNextMonth={handleNextMonth}

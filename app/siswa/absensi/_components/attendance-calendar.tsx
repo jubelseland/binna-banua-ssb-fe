@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import {
   AlertCircle,
@@ -19,9 +18,11 @@ import {
   ATTENDANCE_STATUS_I18N,
   ATTENDANCE_STATUS_STYLES,
   weekdayInitials,
+  type AttendanceMonthSlide,
   type AttendanceRecord,
   type AttendanceStatus,
 } from "../_utils";
+import { AttendanceMonthSlideView } from "./attendance-month-slide";
 
 const STATUS_ICONS: Record<AttendanceStatus, ReactNode> = {
   hadir: <CheckCircle2 className="h-4 w-4 text-emerald-600" />,
@@ -31,21 +32,22 @@ const STATUS_ICONS: Record<AttendanceStatus, ReactNode> = {
 };
 
 const LEGEND_STATUSES: AttendanceStatus[] = ["hadir", "izin", "sakit", "alpa"];
+const WINDOW_SIZE = 3;
+const WINDOW_PANEL_WIDTH = 100 / WINDOW_SIZE;
+const WINDOW_TRACK_WIDTH = WINDOW_SIZE * 100;
 
 interface AttendanceCalendarProps {
-  periodLabel: string;
   monthName: string;
   year: number;
   periodKey: string;
   periodKeys: string[];
+  periodIndex: number;
+  monthSlides: AttendanceMonthSlide[];
   canGoPrev: boolean;
   canGoNext: boolean;
-  emptyOffset: number;
-  totalDays: number;
   todayDate: number | null;
   selectedDateValue: number;
   selectedRecord?: AttendanceRecord;
-  attendanceRecords: Record<number, AttendanceRecord>;
   onPeriodChange: (periodKey: string) => void;
   onPrevMonth: () => void;
   onNextMonth: () => void;
@@ -53,45 +55,43 @@ interface AttendanceCalendarProps {
 }
 
 export function AttendanceCalendar({
-  periodLabel,
   monthName,
   year,
   periodKey,
   periodKeys,
+  periodIndex,
+  monthSlides,
   canGoPrev,
   canGoNext,
-  emptyOffset,
-  totalDays,
   todayDate,
   selectedDateValue,
   selectedRecord,
-  attendanceRecords,
   onPeriodChange,
   onPrevMonth,
   onNextMonth,
   onSelectDate,
 }: AttendanceCalendarProps) {
   const { t, lang } = useTranslation();
-  const reduceMotion = useReducedMotion();
   const weekdays = weekdayInitials(lang);
+  const safeIndex = Math.max(0, periodIndex);
   const { swipeOffsetX, isSwiping, ...swipeHandlers } = useSwipeTabs({
     value: periodKey,
     values: periodKeys,
     onValueChange: onPeriodChange,
   });
 
-  const swipeStyle = {
-    transform: `translate3d(${swipeOffsetX}px, 0, 0)`,
-    transition:
-      reduceMotion || isSwiping ? "none" : "transform 260ms cubic-bezier(0.2, 0, 0, 1)",
-    willChange: isSwiping ? "transform" : "auto",
-  } as const;
+  const windowSlides = [
+    monthSlides[safeIndex - 1] ?? null,
+    monthSlides[safeIndex] ?? null,
+    monthSlides[safeIndex + 1] ?? null,
+  ];
 
   const statusLabel = (status: AttendanceStatus) => t(ATTENDANCE_STATUS_I18N[status]);
 
   const handleSelectDate = (dateNum: number) => {
     onSelectDate(dateNum);
-    const record = attendanceRecords[dateNum];
+    const activeSlide = monthSlides[safeIndex];
+    const record = activeSlide?.attendanceRecords[dateNum];
     const badge = record ? ATTENDANCE_STATUS_STYLES[record.status] : null;
 
     if (record && badge) {
@@ -127,14 +127,18 @@ export function AttendanceCalendar({
     ? ATTENDANCE_STATUS_STYLES[selectedRecord.status]
     : null;
 
+  const trackStyle = {
+    width: `${WINDOW_TRACK_WIDTH}%`,
+    transform: `translate3d(calc(-${WINDOW_PANEL_WIDTH}% + ${swipeOffsetX}px), 0, 0)`,
+    willChange: isSwiping ? "transform" : "auto",
+  } as const;
+
   return (
-    <div
-      {...swipeHandlers}
-      className="touch-pan-y rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-[0_6px_25px_rgba(0,0,0,0.04)] sm:p-6"
-    >
+    <div className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-[0_6px_25px_rgba(0,0,0,0.04)] sm:p-6">
       <div className="mb-4 flex items-center gap-1 border-b border-slate-100 pb-4">
         <button
           type="button"
+          data-no-tab-swipe
           onClick={onPrevMonth}
           disabled={!canGoPrev}
           className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-400 transition-all hover:bg-slate-100 hover:text-slate-600 active:scale-95 disabled:cursor-default disabled:opacity-30"
@@ -144,23 +148,33 @@ export function AttendanceCalendar({
         </button>
 
         <div className="min-w-0 flex-1 overflow-hidden">
-          <div className="flex items-center justify-between gap-3" style={swipeStyle}>
-            <span className="truncate text-[15px] font-black tracking-tight whitespace-nowrap text-slate-900">
-              {periodLabel}
-            </span>
-            <div className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[10px] font-bold text-slate-500">
-              {LEGEND_STATUSES.map((status) => (
-                <span key={status} className="flex items-center gap-1">
-                  <span className={`h-2 w-2 rounded-full ${ATTENDANCE_STATUS_STYLES[status].dot}`} />
-                  {statusLabel(status)}
+          <div className="flex items-center" style={trackStyle}>
+            {windowSlides.map((slide, slot) => (
+              <div
+                key={slide?.periodKey ?? `month-empty-${slot}`}
+                className="min-w-0 shrink-0 px-1"
+                style={{ width: `${WINDOW_PANEL_WIDTH}%` }}
+              >
+                <span className="block truncate text-[15px] font-black tracking-tight whitespace-nowrap text-slate-900">
+                  {slide?.periodLabel ?? ""}
                 </span>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[10px] font-bold text-slate-500">
+          {LEGEND_STATUSES.map((status) => (
+            <span key={status} className="flex items-center gap-1">
+              <span className={`h-2 w-2 rounded-full ${ATTENDANCE_STATUS_STYLES[status].dot}`} />
+              {statusLabel(status)}
+            </span>
+          ))}
         </div>
 
         <button
           type="button"
+          data-no-tab-swipe
           onClick={onNextMonth}
           disabled={!canGoNext}
           className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-400 transition-all hover:bg-slate-100 hover:text-slate-600 active:scale-95 disabled:cursor-default disabled:opacity-30"
@@ -170,57 +184,30 @@ export function AttendanceCalendar({
         </button>
       </div>
 
-      <div className="overflow-hidden">
-        <div style={swipeStyle}>
-          <div className="mb-3 grid grid-cols-7 gap-1 text-center">
-            {weekdays.map((day, index) => (
-              <div
-                key={`${day}-${index}`}
-                className={`py-1 text-xs font-extrabold ${
-                  index >= 5 ? "text-rose-500" : "text-slate-400"
-                }`}
-              >
-                {day}
-              </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-7 gap-1 text-center sm:gap-2">
-            {Array.from({ length: emptyOffset }).map((_, idx) => (
-              <div key={`empty-${idx}`} className="pointer-events-none h-10 sm:h-11" />
-            ))}
-
-            {Array.from({ length: totalDays }).map((_, idx) => {
-              const dateNum = idx + 1;
-              const record = attendanceRecords[dateNum];
-              const badge = record ? ATTENDANCE_STATUS_STYLES[record.status] : null;
-              const isSelected = selectedDateValue === dateNum;
-              const isToday = dateNum === todayDate;
-
-              return (
-                <button
-                  key={dateNum}
-                  type="button"
-                  onClick={() => handleSelectDate(dateNum)}
-                  className={`relative flex h-10 cursor-pointer items-center justify-center rounded-2xl text-xs font-extrabold transition-all outline-none sm:h-11 sm:text-sm ${
-                    record && badge
-                      ? `${badge.bg} scale-100 font-black shadow-md hover:scale-105`
-                      : "text-slate-600 hover:bg-slate-50"
-                  } ${
-                    isSelected
-                      ? "z-10 scale-105 font-black ring-2 ring-slate-900 ring-offset-2"
-                      : ""
-                  } ${
-                    isToday
-                      ? "border-2 border-dashed border-sky-500 bg-sky-50/50 font-black text-sky-600!"
-                      : ""
-                  }`}
-                >
-                  <span>{dateNum}</span>
-                </button>
-              );
-            })}
-          </div>
+      <div
+        {...swipeHandlers}
+        data-allow-tab-swipe
+        className="touch-pan-y overflow-hidden"
+      >
+        <div className="flex items-start" style={trackStyle}>
+          {windowSlides.map((slide, slot) => (
+            <div
+              key={slide?.periodKey ?? `grid-empty-${slot}`}
+              className="min-w-0 shrink-0"
+              style={{ width: `${WINDOW_PANEL_WIDTH}%` }}
+              aria-hidden={slot !== 1}
+            >
+              {slide ? (
+                <AttendanceMonthSlideView
+                  slide={slide}
+                  weekdays={weekdays}
+                  selectedDateValue={selectedDateValue}
+                  isActive={slot === 1}
+                  onSelectDate={handleSelectDate}
+                />
+              ) : null}
+            </div>
+          ))}
         </div>
       </div>
 
