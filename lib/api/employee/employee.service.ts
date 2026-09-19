@@ -3,6 +3,7 @@ import { fetchApi } from "@/lib/api/core/api";
 import { tokenStore } from "@/lib/auth/token";
 import { getApiBaseUrl } from "@/lib/auth/config";
 import { usePwaUserStore } from "@/store/pwa-user-store";
+import { preparePhotoFile } from "@/lib/utils/image-compression";
 
 function getEffectiveActor(): string {
   if (typeof window === "undefined") return "employee";
@@ -146,8 +147,14 @@ export const employeeService = {
     if (file instanceof FormData) {
       body = file;
     } else {
+      let processedFile: File = file;
+      try {
+        processedFile = await preparePhotoFile(file);
+      } catch (err) {
+        console.warn("[employeeService.uploadPhoto] Kompresi gagal, memakai file asli:", err);
+      }
       body = new FormData();
-      body.append("photo", file);
+      body.append("photo", processedFile, processedFile.name || "photo.jpg");
     }
 
     return await fetchApi<any>("/api/v1/pwa/employee/me/photo", {

@@ -104,14 +104,20 @@ export default function CoachInjuryDetailPage() {
           <>
             <section className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
               <div className="flex items-start gap-3">
-                <img
-                  src={report.student_avatar || "/agim.png"}
-                  alt={report.student_name}
-                  className="size-14 rounded-full border-2 border-white object-cover shadow-sm"
-                  onError={(event) => {
-                    event.currentTarget.src = "/agim.png";
-                  }}
-                />
+                <div className="size-14 rounded-full border-2 border-white shadow-sm bg-blue-50 shrink-0 flex items-center justify-center text-blue-600 font-black text-lg select-none overflow-hidden">
+                  {report.student_avatar && !report.student_avatar.includes("agim.png") ? (
+                    <img
+                      src={report.student_avatar}
+                      alt={report.student_name}
+                      className="size-full object-cover"
+                      onError={(event) => {
+                        event.currentTarget.style.display = "none";
+                      }}
+                    />
+                  ) : (
+                    <span>{(report.student_name || "S").charAt(0).toUpperCase()}</span>
+                  )}
+                </div>
                 <div className="min-w-0 flex-1">
                   <h2 className="text-base font-bold text-slate-900">{report.student_name}</h2>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-500">

@@ -77,15 +77,19 @@ function CoachInjuryCard({ report }: { report: InjuryReport }) {
       )}
 
       <div className="flex items-start space-x-3 mb-4 mt-1">
-        <div className="w-12 h-12 rounded-full bg-slate-100 overflow-hidden border-2 border-white shadow-sm shrink-0">
-          <img
-            src={report.student_avatar || "/agim.png"}
-            alt={report.student_name}
-            className="w-full h-full object-cover"
-            onError={(event) => {
-              event.currentTarget.src = "/agim.png";
-            }}
-          />
+        <div className="w-12 h-12 rounded-full bg-blue-50 overflow-hidden border-2 border-white shadow-sm shrink-0 flex items-center justify-center text-blue-600 font-black text-sm select-none">
+          {report.student_avatar && !report.student_avatar.includes("agim.png") ? (
+            <img
+              src={report.student_avatar}
+              alt={report.student_name}
+              className="w-full h-full object-cover"
+              onError={(event) => {
+                event.currentTarget.style.display = "none";
+              }}
+            />
+          ) : (
+            <span>{(report.student_name || "S").charAt(0).toUpperCase()}</span>
+          )}
         </div>
         <div className="min-w-0 flex-1 pr-10">
           <h3 className="font-bold text-sm text-slate-800">{report.student_name}</h3>

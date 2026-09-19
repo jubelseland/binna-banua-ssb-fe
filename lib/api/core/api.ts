@@ -11,8 +11,10 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
   const { requireAuth = true, sameOrigin = false, ...customOptions } = options;
   const headers = new Headers(customOptions.headers);
 
-  // Selalu set Content-Type JSON jika belum ada dan bukan FormData
-  if (!headers.has("Content-Type") && !(customOptions.body instanceof FormData)) {
+  // Selalu pastikan FormData tidak memiliki header Content-Type agar browser otomatis menyematkan boundary multipart
+  if (customOptions.body instanceof FormData) {
+    headers.delete("Content-Type");
+  } else if (!headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
   
@@ -69,8 +71,12 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
   // Jika gagal, tangkap pesan error
   let errorMessage = "Terjadi kesalahan pada server.";
   const statusCode = response.status;
+  let errorData: any = null;
   try {
-    const errorData = await response.json();
+    errorData = await response.json();
+    if (statusCode === 422) {
+      console.error(`[API 422 Validation Error] ${url}:`, errorData);
+    }
     if (errorData) {
       const rawErrors = errorData.errors || errorData.data?.errors;
       if (rawErrors && typeof rawErrors === "object") {
@@ -114,5 +120,7 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
 
   const apiError: any = new Error(errorMessage);
   apiError.status = statusCode;
+  apiError.data = errorData;
+  apiError.errors = errorData?.errors || errorData?.data?.errors;
   throw apiError;
 }

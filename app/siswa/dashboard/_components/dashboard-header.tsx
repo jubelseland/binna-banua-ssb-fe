@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import Image from "next/image";
 import styles from "./dashboard-header.module.css";
 
@@ -9,7 +9,7 @@ interface DashboardHeaderProps {
   ssbImage: string;
   userName: string;
   avatarSrc: string;
-  onOpenPremium: () => void;
+  onOpenPremium?: () => void;
   onOpenProfile: () => void;
   children: ReactNode;
 }
@@ -19,10 +19,17 @@ export function DashboardHeader({
   ssbImage,
   userName,
   avatarSrc,
-  onOpenPremium,
   onOpenProfile,
   children,
 }: DashboardHeaderProps) {
+  const [hasImgError, setHasImgError] = useState(false);
+
+  useEffect(() => {
+    setHasImgError(false);
+  }, [avatarSrc]);
+
+  const initial = (userName || "").trim().charAt(0).toUpperCase() || "S";
+  const canShowAvatar = Boolean(avatarSrc && !hasImgError);
   return (
     <div className="relative bg-[#0D47A1] pt-10 px-5 pb-20 text-white overflow-hidden rounded-b-[28px] shadow-sm">
       <div className={styles.backgroundMotion} aria-hidden="true">
@@ -64,13 +71,9 @@ export function DashboardHeader({
             <span className="font-bold text-xs sm:text-sm leading-tight text-white drop-shadow">
               {userName}
             </span>
-            <button
-              type="button"
-              onClick={onOpenPremium}
-              className="mt-0.5 cursor-pointer touch-manipulation bg-orange-500 active:scale-95 text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center shadow-sm transition-transform whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D47A1]"
-            >
-              <span>Utama &gt;</span>
-            </button>
+            <span className="mt-0.5 bg-orange-500 text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center shadow-sm select-none pointer-events-none">
+              Utama
+            </span>
           </div>
           {/* Avatar */}
           <button
@@ -80,17 +83,21 @@ export function DashboardHeader({
             title="Buka Akun Profil"
             aria-label="Buka Akun Profil"
           >
-            <Image
-              fill
-              unoptimized
-              src={avatarSrc}
-              alt="Avatar Profil"
-              sizes="44px"
-              className="w-full h-full object-cover"
-              onError={(event) => {
-                if (event.currentTarget.src !== "/agim.png") event.currentTarget.src = "/agim.png";
-              }}
-            />
+            {canShowAvatar ? (
+              <Image
+                fill
+                unoptimized
+                src={avatarSrc}
+                alt="Avatar Profil"
+                sizes="44px"
+                className="w-full h-full object-cover"
+                onError={() => setHasImgError(true)}
+              />
+            ) : (
+              <span className="text-[#0D47A1] font-black text-xs sm:text-sm select-none">
+                {initial}
+              </span>
+            )}
           </button>
         </div>
       </div>

@@ -123,6 +123,20 @@ export default function TeacherSchedulePage() {
 
   // Handler membuka absensi sesi latihan
   const handleOpenSession = async (session: TrainingSession) => {
+    // Validasi Prasyarat: Pelatih/pegawai harus sudah melakukan absen masuk (check-in)
+    if (!session.hasCoachAttended) {
+      toast.warning("Wajib Absen Masuk Terlebih Dahulu!", {
+        description:
+          "Pelatih atau staf yang bertugas harus melakukan Absen Masuk sebelum membuka absensi sesi latihan.",
+        action: {
+          label: "Absen Masuk",
+          onClick: () => router.push(`/pelatih/absen-masuk?sessionId=${session.id}`),
+        },
+        duration: 4500,
+      });
+      return;
+    }
+
     const toastId = toast.loading("Membuka absensi sesi...");
     try {
       await openSessionMutation.mutateAsync(session.id);
@@ -130,11 +144,9 @@ export default function TeacherSchedulePage() {
       setActiveQrSession({ ...session, status: "opened" });
       toast.success("Absensi sesi dibuka! QR Code presensi siap dipindai.", { id: toastId, duration: 3500 });
     } catch (err: any) {
-      setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "opened" }));
-      setActiveQrSession({ ...session, status: "opened" });
-      toast.error("Kendala sinkronisasi absensi ke server", {
+      toast.error("Gagal membuka absensi sesi di server", {
         id: toastId,
-        description: err?.message || "Absensi sesi dibuka dengan status lokal.",
+        description: err?.message || "Terjadi kendala saat membuka sesi di server.",
         duration: 3500,
       });
     }

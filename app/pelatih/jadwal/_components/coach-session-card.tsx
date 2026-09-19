@@ -3,12 +3,14 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   BookOpen,
   CalendarClock,
   Camera,
   CheckCircle2,
   ChevronRight,
   Clock,
+  Lock,
   MapPin,
   PlayCircle,
   QrCode,
@@ -16,6 +18,7 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useTranslation } from "@/store/i18n-store";
 import { getLocalizedText } from "@/lib/api/home/home.catalog";
 import { sessionStatusLabel } from "../_utils";
@@ -84,7 +87,17 @@ export function CoachSessionCard({
   const canCancel = raw.can_cancel !== false && item.status !== "completed" && item.status !== "cancelled";
   const canOpen = raw.can_open !== false && raw.can_start !== false && item.status === "scheduled" && !raw.attendance_opened_at;
   const canComplete = raw.can_complete !== false && (item.status === "opened" || Boolean(raw.attendance_opened_at && !raw.attendance_closed_at));
-  const hasCoachAttended = Boolean(item.hasCoachAttended || raw.coach_attendance || raw.is_coach_attended || raw.coach_checked_in || raw.has_coach_attendance);
+  const hasCoachAttended = Boolean(
+    item.hasCoachAttended ||
+    raw.coach_attendance ||
+    raw.is_coach_attended ||
+    raw.coach_checked_in ||
+    raw.has_coach_attendance ||
+    raw.employee_attendance ||
+    raw.is_employee_attended ||
+    raw.has_employee_attendance ||
+    raw.employee_checked_in
+  );
 
   return (
     <div
@@ -303,19 +316,52 @@ export function CoachSessionCard({
               )}
 
               {canOpen && handleOpenSession ? (
-                <button
-                  type="button"
-                  onClick={() => handleOpenSession(item)}
-                  className="w-full inline-flex items-center justify-center space-x-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 py-2.5 px-3 rounded-xl border border-emerald-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
-                  title="Buka Absensi Sesi Latihan"
-                >
-                  <PlayCircle className="w-4 h-4 text-emerald-600" />
-                  <span>Buka Absensi</span>
-                </button>
+                hasCoachAttended ? (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenSession(item)}
+                    className="w-full inline-flex items-center justify-center space-x-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 py-2.5 px-3 rounded-xl border border-emerald-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+                    title="Buka Absensi Sesi Latihan"
+                  >
+                    <PlayCircle className="w-4 h-4 text-emerald-600" />
+                    <span>Buka Absensi</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toast.warning("Wajib Absen Masuk Terlebih Dahulu!", {
+                        description:
+                          "Pelatih atau pegawai wajib melakukan Absen Masuk (selfie) sebelum membuka sesi latihan.",
+                        action: {
+                          label: "Absen Masuk",
+                          onClick: () =>
+                            router.push(`/pelatih/absen-masuk?sessionId=${item.id}`),
+                        },
+                        duration: 4500,
+                      });
+                    }}
+                    className="w-full inline-flex items-center justify-center space-x-1.5 text-xs font-bold text-slate-400 bg-slate-100 hover:bg-slate-200/70 py-2.5 px-3 rounded-xl border border-slate-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+                    title="Terkunci: Wajib Absen Masuk terlebih dahulu"
+                  >
+                    <Lock className="w-4 h-4 text-slate-400" />
+                    <span>Buka Absensi</span>
+                  </button>
+                )
               ) : (
                 <div />
               )}
             </div>
+
+            {/* Peringatan visual jika belum absen masuk */}
+            {!hasCoachAttended && (
+              <div className="flex items-center space-x-1.5 px-2.5 py-1.5 bg-amber-50/90 rounded-xl border border-amber-200/70 text-[11px] text-amber-800 font-medium">
+                <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <span>
+                  Sesi terkunci. Silakan lakukan <strong>Absen Masuk</strong> sebelum membuka presensi sesi.
+                </span>
+              </div>
+            )}
 
             {/* Baris 2: Manajemen Jadwal Sesi (Ukuran Seragam) */}
             {(canReschedule || canCancel) && (

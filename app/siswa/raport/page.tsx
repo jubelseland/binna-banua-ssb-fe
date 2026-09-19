@@ -228,19 +228,20 @@ export default function StudentReportCardPage() {
           <div className="pointer-events-none absolute -right-8 -bottom-8 size-36 rounded-full bg-white/15 blur-xl" />
 
           <div className="relative z-10 flex items-center gap-3.5">
-            <div className="size-16 shrink-0 overflow-hidden rounded-full bg-white p-0.5 shadow-md">
-              {/* Dynamic media URLs come from the authenticated student API. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={avatarUrl}
-                alt={`Foto ${studentName}`}
-                className="size-full rounded-full object-cover"
-                onError={(event) => {
-                  if (!event.currentTarget.src.endsWith("/agim.png")) {
-                    event.currentTarget.src = "/agim.png";
-                  }
-                }}
-              />
+            <div className="relative size-16 shrink-0 overflow-hidden rounded-full bg-sky-600 p-0.5 shadow-md flex items-center justify-center text-white font-black text-xl select-none">
+              <span className="drop-shadow-xs">{(studentName || "S").charAt(0).toUpperCase()}</span>
+              {avatarUrl ? (
+                /* Dynamic media URLs come from the authenticated student API. */
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={avatarUrl}
+                  alt={`Foto ${studentName}`}
+                  className="absolute inset-0 size-full rounded-full object-cover"
+                  onError={(event) => {
+                    event.currentTarget.style.display = "none";
+                  }}
+                />
+              ) : null}
             </div>
             <div className="min-w-0">
               <h2 className="truncate text-lg font-bold leading-snug drop-shadow-xs">

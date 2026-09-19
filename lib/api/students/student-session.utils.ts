@@ -175,21 +175,47 @@ export function createStudentCoachNameMap(team: unknown): Map<string, string> {
 }
 
 export function resolveStudentSessionTitle(session: SessionRecord): string {
-  const raw =
-    session.training_focus ||
-    session.materi ||
-    session.materi_latihan ||
-    session.topic ||
-    session.topic_title ||
-    session.title ||
-    session.notes ||
-    session.catatan ||
-    session.theme ||
-    session.deskripsi ||
-    session.description;
+  const sources = [
+    session,
+    nestedRecord(session.session),
+    nestedRecord(session.training_session),
+    nestedRecord(session.training_material),
+    nestedRecord(session.material),
+    nestedRecord(session.schedule),
+  ];
 
-  const title = readTextValue(raw);
-  if (title) return title;
+  for (const src of sources) {
+    if (!src) continue;
+    const focus = readTextValue(
+      src.training_focus ??
+      src.trainingFocus ??
+      src.training_focus_name ??
+      src.training_focus_title ??
+      src.training_focus_label ??
+      src.focus ??
+      src.training_focus_description
+    );
+    if (focus) return focus;
+  }
+
+  for (const src of sources) {
+    if (!src) continue;
+    const raw =
+      src.material_title ??
+      src.materi ??
+      src.materi_latihan ??
+      src.topic ??
+      src.topic_title ??
+      src.title ??
+      src.name ??
+      src.theme ??
+      src.notes ??
+      src.catatan ??
+      src.description ??
+      src.deskripsi;
+    const title = readTextValue(raw);
+    if (title) return title;
+  }
 
   const squadName = readTextValue(
     nestedRecord(session.squad)?.name || session.squad_name,
@@ -246,10 +272,31 @@ function nestedRecord(value: unknown): SessionRecord | null {
 }
 
 function readTextValue(value: unknown): string | null {
+  if (value == null) return null;
+
   if (typeof value === "string") {
-    const text = value.trim();
-    if (text && !isSessionIdentifier(text)) return text;
-    return null;
+    let text = value.trim();
+    if (!text || text === "-" || isSessionIdentifier(text)) return null;
+
+    if (
+      (text.startsWith("[") && text.endsWith("]")) ||
+      (text.startsWith("{") && text.endsWith("}"))
+    ) {
+      try {
+        const parsed = JSON.parse(text);
+        const res = readTextValue(parsed);
+        if (res) return res;
+      } catch {
+        // continue
+      }
+    }
+
+    if (/<\/?[a-z][\s\S]*>/i.test(text)) {
+      text = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+      if (!text || text === "-" || isSessionIdentifier(text)) return null;
+    }
+
+    return text;
   }
 
   if (typeof value === "number" && Number.isFinite(value)) {
@@ -257,12 +304,25 @@ function readTextValue(value: unknown): string | null {
   }
 
   if (Array.isArray(value)) {
-    return readTextValue(value[0]);
+    for (const item of value) {
+      const res = readTextValue(item);
+      if (res) return res;
+    }
+    return null;
   }
 
   if (isRecord(value)) {
     const nested = readTextValue(
-      value.title || value.name || value.topic || value.label,
+      value.training_focus ||
+      value.trainingFocus ||
+      value.focus ||
+      value.title ||
+      value.name ||
+      value.topic ||
+      value.label ||
+      value.text ||
+      value.value ||
+      value.description
     );
     if (nested) return nested;
 
