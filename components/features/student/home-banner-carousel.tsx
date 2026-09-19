@@ -3,9 +3,14 @@
 import { useEffect, useMemo, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, ImageOff, RefreshCw } from "lucide-react";
+import { ImageOff, RefreshCw } from "lucide-react";
 import { useHomeBanners } from "@/lib/api/home/use-home";
 import { stripHtml, getLocalizedText } from "@/lib/api/home/home.catalog";
+import {
+  getSwipePanelWidth,
+  getSwipeTrackStyle,
+  useSwipeTabs,
+} from "@/lib/hooks/use-swipe-tabs";
 import { useHomeUiStore } from "@/store/home-ui-store";
 import type { HomeBanner } from "@/lib/api/home/home.schemas";
 
@@ -35,26 +40,35 @@ export function HomeBannerCarousel({ detailBasePath = "/siswa/banner" }: HomeBan
   const activeBannerIndex = useHomeUiStore((state) => state.activeBannerIndex);
   const setActiveBannerIndex = useHomeUiStore((state) => state.setActiveBannerIndex);
   const nextBanner = useHomeUiStore((state) => state.nextBanner);
-  const previousBanner = useHomeUiStore((state) => state.previousBanner);
   const resetBanner = useHomeUiStore((state) => state.resetBanner);
   const banners = useMemo(() => sortBanners(data ?? []), [data]);
+  const bannerIds = useMemo(() => banners.map((banner) => banner.id), [banners]);
 
   const safeIndex = banners.length
     ? Math.min(activeBannerIndex, banners.length - 1)
     : 0;
   const activeBanner = banners[safeIndex];
+  const activeBannerId = activeBanner?.id ?? bannerIds[0] ?? "__empty__";
+  const { swipeOffsetX, isSwiping, ...swipeHandlers } = useSwipeTabs({
+    value: activeBannerId,
+    values: bannerIds.length > 0 ? bannerIds : ["__empty__"],
+    onValueChange: (id) => {
+      const nextIndex = bannerIds.indexOf(id);
+      if (nextIndex >= 0) setActiveBannerIndex(nextIndex);
+    },
+  });
 
   useEffect(() => {
     resetBanner();
   }, [banners.length, resetBanner]);
 
   useEffect(() => {
-    if (banners.length < 2 || typeof window === "undefined") return;
+    if (isSwiping || banners.length < 2 || typeof window === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const interval = window.setInterval(() => nextBanner(banners.length), 5000);
     return () => window.clearInterval(interval);
-  }, [banners.length, nextBanner]);
+  }, [banners.length, isSwiping, nextBanner]);
 
   if (isLoading) return <BannerSkeleton />;
 
@@ -85,84 +99,79 @@ export function HomeBannerCarousel({ detailBasePath = "/siswa/banner" }: HomeBan
     );
   }
 
-  const description = stripHtml(getLocalizedText(activeBanner.description) || "");
-  const openDetail = () => router.push(`${detailBasePath}/${activeBanner.id}`);
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const openDetail = (bannerId: string) => router.push(`${detailBasePath}/${bannerId}`);
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>, bannerId: string) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      openDetail();
+      openDetail(bannerId);
     }
   };
 
   return (
-    <div className="relative">
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={openDetail}
-        onKeyDown={handleKeyDown}
-        className="group relative aspect-[2.55/1] w-full cursor-pointer overflow-hidden rounded-2xl border border-white/20 bg-slate-900/20 shadow-md outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D47A1]"
-        aria-label="Buka detail banner"
-      >
-        {activeBanner.image_path ? (
-          <Image
-            fill
-            unoptimized
-            src={activeBanner.image_path}
-            alt={description || "Banner SSB Binna Banua"}
-            sizes="(max-width: 640px) 100vw, 420px"
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center bg-gradient-to-br from-sky-700 to-emerald-700 px-6 text-center text-sm font-semibold text-white">
-            {description || "Informasi terbaru SSB Binna Banua"}
-          </div>
-        )}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/35 to-transparent" />
+    <div
+      data-allow-tab-swipe
+      className="relative touch-pan-y overflow-hidden rounded-2xl"
+      {...swipeHandlers}
+    >
+      <div style={getSwipeTrackStyle(safeIndex, banners.length, swipeOffsetX, isSwiping)}>
+        {banners.map((banner) => {
+          const description = stripHtml(getLocalizedText(banner.description) || "");
+
+          return (
+            <div
+              key={banner.id}
+              role="button"
+              tabIndex={banner.id === activeBanner.id ? 0 : -1}
+              onClick={() => openDetail(banner.id)}
+              onKeyDown={(event) => handleKeyDown(event, banner.id)}
+              className="relative aspect-[2.55/1] min-w-full shrink-0 cursor-pointer overflow-hidden rounded-2xl border border-white/20 bg-slate-900/20 shadow-md outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D47A1]"
+              style={{ width: getSwipePanelWidth(banners.length) }}
+              aria-label="Buka detail banner"
+              aria-hidden={banner.id === activeBanner.id ? undefined : true}
+            >
+              {banner.image_path ? (
+                <Image
+                  fill
+                  unoptimized
+                  src={banner.image_path}
+                  alt={description || "Banner SSB Binna Banua"}
+                  sizes="(max-width: 640px) 100vw, 420px"
+                  className="h-full w-full object-cover"
+                  draggable={false}
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center bg-linear-to-br from-sky-700 to-emerald-700 px-6 text-center text-sm font-semibold text-white">
+                  {description || "Informasi terbaru SSB Binna Banua"}
+                </div>
+              )}
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-slate-950/35 to-transparent" />
+            </div>
+          );
+        })}
       </div>
 
       {banners.length > 1 && (
-        <>
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              previousBanner(banners.length);
-            }}
-            className="absolute left-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/35 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            aria-label="Banner sebelumnya"
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              nextBanner(banners.length);
-            }}
-            className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/35 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            aria-label="Banner berikutnya"
-          >
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <div className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-slate-950/25 px-2 py-1 backdrop-blur">
-            {banners.map((banner, index) => (
-              <button
-                key={banner.id}
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setActiveBannerIndex(index);
-                }}
-                className={`h-1.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-                  index === safeIndex ? "w-5 bg-white" : "w-1.5 bg-white/60"
-                }`}
-                aria-label={`Tampilkan banner ${index + 1}`}
-                aria-current={index === safeIndex ? "true" : undefined}
-              />
-            ))}
-          </div>
-        </>
+        <div
+          data-no-tab-swipe
+          className="pointer-events-none absolute bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-slate-950/25 px-2 py-1 backdrop-blur"
+        >
+          {banners.map((banner, index) => (
+            <button
+              key={banner.id}
+              type="button"
+              data-no-tab-swipe
+              onClick={(event) => {
+                event.stopPropagation();
+                setActiveBannerIndex(index);
+              }}
+              className={`pointer-events-auto h-1.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                index === safeIndex ? "w-5 bg-white" : "w-1.5 bg-white/60"
+              }`}
+              aria-label={`Tampilkan banner ${index + 1}`}
+              aria-current={index === safeIndex ? "true" : undefined}
+            />
+          ))}
+        </div>
       )}
     </div>
   );

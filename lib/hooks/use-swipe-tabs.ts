@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import type { MouseEvent, PointerEvent } from "react";
+import type { CSSProperties, MouseEvent, PointerEvent } from "react";
 
 type SwipeStart = {
   pointerId: number;
@@ -196,4 +196,25 @@ export function useSwipeTabs<T extends string>({
     swipeOffsetX,
     isSwiping,
   };
+}
+
+export function getSwipeTrackStyle(
+  activeIndex: number,
+  count: number,
+  offsetX: number,
+  isSwiping: boolean,
+): CSSProperties {
+  const gap = count > 1 ? 4 : 0;
+
+  return {
+    display: "flex",
+    gap,
+    transform: `translate3d(calc(-${activeIndex} * (100% + ${gap}px) + ${offsetX}px), 0, 0)`,
+    transition: isSwiping ? "none" : "transform 260ms cubic-bezier(0.2, 0, 0, 1)",
+    willChange: isSwiping ? "transform" : "auto",
+  };
+}
+
+export function getSwipePanelWidth(_count = 1) {
+  return "100%";
 }
