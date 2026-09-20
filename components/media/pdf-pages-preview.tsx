@@ -14,10 +14,15 @@ let pdfjsLoader: Promise<Pdfjs> | null = null;
 
 function loadPdfjs() {
   if (!pdfjsLoader) {
-    pdfjsLoader = import("pdfjs-dist").then((pdfjs) => {
-      pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
-      return pdfjs;
-    });
+    pdfjsLoader = import("pdfjs-dist")
+      .then((pdfjs) => {
+        pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+        return pdfjs;
+      })
+      .catch((error) => {
+        pdfjsLoader = null;
+        throw error;
+      });
   }
   return pdfjsLoader;
 }
@@ -31,22 +36,24 @@ function PdfPageCanvas({
   pageNumber,
   width,
   active,
+  paint,
 }: {
   pdf: PDFDocumentProxy;
   pageNumber: number;
   width: number;
   active: boolean;
+  paint: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || width < 32) return;
+    if (!canvas || !paint || width < 32) return;
 
     let cancelled = false;
     let renderTask: RenderTask | null = null;
 
-    const paint = async () => {
+    const draw = async () => {
       const pdfPage = await pdf.getPage(pageNumber);
       if (cancelled) return;
       const unscaled = pdfPage.getViewport({ scale: 1 });
@@ -64,19 +71,19 @@ function PdfPageCanvas({
       await renderTask.promise;
     };
 
-    void paint().catch(() => undefined);
+    void draw().catch(() => undefined);
 
     return () => {
       cancelled = true;
       renderTask?.cancel();
     };
-  }, [pdf, pageNumber, width]);
+  }, [pdf, pageNumber, width, paint]);
 
   return (
     <canvas
       ref={canvasRef}
       aria-hidden={!active}
-      className="block h-auto w-full bg-white"
+      className="block h-auto min-h-72 w-full bg-white"
     />
   );
 }
@@ -154,7 +161,9 @@ export function PdfPagesPreview({
   if (failed) {
     return (
       <div className="flex min-h-64 items-center justify-center bg-slate-50 px-6 text-center">
-        <p className="text-xs font-semibold text-slate-500">Pratinjau PDF tidak dapat ditampilkan</p>
+        <p className="text-xs font-semibold leading-relaxed text-slate-500">
+          Pratinjau PDF gagal dimuat. Periksa koneksi lalu buka ulang halaman ini.
+        </p>
       </div>
     );
   }
@@ -188,6 +197,7 @@ export function PdfPagesPreview({
                   pageNumber={index + 1}
                   width={containerWidth}
                   active={id === activePage}
+                  paint={Math.abs(index - activeIndex) <= 1}
                 />
               ) : (
                 <div className="min-h-72 w-full bg-white" />

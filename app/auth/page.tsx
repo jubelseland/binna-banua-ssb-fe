@@ -126,7 +126,9 @@ export default function AuthPage() {
   };
 
   const ctaPad =
-    "pb-[calc(var(--safe-bottom)+var(--vv-bottom)+var(--browser-chrome)+1rem)]";
+    "pb-[calc(var(--safe-bottom)+var(--browser-chrome)+1rem)]";
+  const sheetPad =
+    "pb-[max(1.75rem,calc(var(--safe-bottom)+1.25rem))]";
 
   return (
     <div className="relative flex h-[var(--app-height,100svh)] max-h-[var(--app-height,100svh)] min-h-0 w-full flex-col overflow-hidden bg-slate-950 font-sans select-none">
@@ -216,7 +218,7 @@ export default function AuthPage() {
           </div>
 
           {/* BOTTOM SHEET CARD - FORM CLEAN, ELEGAN, DAN TIDAK COPY-PASTE PEACH */}
-          <div className="bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 pb-[max(1.75rem,calc(var(--safe-bottom)+var(--vv-bottom)+var(--browser-chrome)+1.25rem))] shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4">
+          <div className={`bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 ${sheetPad} shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4`}>
             <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />{" "}
             {/* Handle strip ala iOS */}
             <form onSubmit={handleLogin} className="space-y-4">
@@ -370,7 +372,7 @@ export default function AuthPage() {
             </p>
           </div>
 
-          <div className="bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 pb-[max(1.75rem,calc(var(--safe-bottom)+var(--vv-bottom)+var(--browser-chrome)+1.25rem))] shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4">
+          <div className={`bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 ${sheetPad} shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4`}>
             <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />
 
             <form onSubmit={handleForgotPassword} className="space-y-4">
@@ -438,7 +440,7 @@ export default function AuthPage() {
             </p>
           </div>
 
-          <div className="bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 pb-[max(1.75rem,calc(var(--safe-bottom)+var(--vv-bottom)+var(--browser-chrome)+1.25rem))] shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4">
+          <div className={`bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 ${sheetPad} shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4`}>
             <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />
 
             <form onSubmit={handleResetPassword} className="space-y-4">

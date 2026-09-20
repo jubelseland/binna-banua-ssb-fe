@@ -130,6 +130,7 @@ export const createMarketplaceOrderItemSchema = z.object({
   product_id: z.string().min(1),
   variant_id: z.string().min(1).optional(),
   variant_size_id: z.string().min(1).optional(),
+  size_id: z.string().min(1).optional(),
   quantity: z.number().int().positive(),
 });
 
@@ -298,6 +299,7 @@ export const addMarketplaceCartItemPayloadSchema = z.object({
   product_id: z.string().min(1),
   variant_id: z.string().min(1).optional(),
   variant_size_id: z.string().min(1).optional(),
+  size_id: z.string().min(1).optional(),
   quantity: z.number().int().positive(),
 });
 

@@ -7,6 +7,7 @@ import {
   resolveProductImage,
 } from "@/lib/api/marketplace/marketplace.catalog";
 import type {
+  AddMarketplaceCartItemPayload,
   MarketplaceCategory,
   MarketplaceProduct,
   MarketplaceVariant,
@@ -176,6 +177,38 @@ export function formatSizeLabel(size: string) {
 
 export function defaultCartOptionIndex(_options: ProductOptionView[]) {
   return 0;
+}
+
+export function buildAddCartPayload(
+  productId: string,
+  option: ProductOptionView,
+  selectedSize: string | null,
+  quantity: number,
+): { ok: true; payload: AddMarketplaceCartItemPayload } | { ok: false } {
+  const needsSize = optionSizeKeys(option).length > 0;
+  const size = needsSize ? resolveOptionSize(option, selectedSize) : undefined;
+  if (needsSize && !size) return { ok: false };
+
+  if (option.kind === "variant") {
+    return {
+      ok: true,
+      payload: {
+        product_id: productId,
+        variant_id: option.id,
+        quantity,
+        ...(size ? { variant_size_id: size.id } : {}),
+      },
+    };
+  }
+
+  return {
+    ok: true,
+    payload: {
+      product_id: productId,
+      quantity,
+      ...(size ? { size_id: size.id } : {}),
+    },
+  };
 }
 
 export function selectedOptionPrice(option: ProductOptionView | undefined, size: string | null) {

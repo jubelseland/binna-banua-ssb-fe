@@ -452,6 +452,7 @@ export const marketplaceService = {
         quantity: item.quantity,
         ...(item.variant_id ? { variant_id: item.variant_id } : {}),
         ...(item.variant_size_id ? { variant_size_id: item.variant_size_id } : {}),
+        ...(item.size_id ? { size_id: item.size_id, marketplace_product_size_id: item.size_id } : {}),
       })),
     };
 
@@ -543,6 +544,7 @@ export const marketplaceService = {
       quantity: payload.quantity,
       ...(payload.variant_id ? { variant_id: payload.variant_id } : {}),
       ...(payload.variant_size_id ? { variant_size_id: payload.variant_size_id } : {}),
+      ...(payload.size_id ? { size_id: payload.size_id, marketplace_product_size_id: payload.size_id } : {}),
     };
     return mutateFirst(CART_ITEM_PATHS, "POST", (raw) => {
       const parsed = marketplaceCartResponseSchema.safeParse(raw);
