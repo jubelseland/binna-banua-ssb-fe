@@ -43,11 +43,14 @@ export function DashboardHeader({
 
   const resolvedAvatar = localPhotoUrl || resolveAvatarUrl(avatarUrl);
   const canShowAvatar = Boolean(resolvedAvatar && brokenSrc !== resolvedAvatar);
-  const openProfile = onOpenProfile || (() => router.push("/pelatih/dashboard/akun"));
+  const openProfile =
+    onOpenProfile || (() => router.push("/pelatih/dashboard/akun"));
   const cleanName =
     (displayName || "")
       .replace(/^(Coach|Staff|Pelatih|Admin)\s+/i, "")
-      .trim() || displayName || "";
+      .trim() ||
+    displayName ||
+    "";
   const initial = cleanName.charAt(0).toUpperCase() || (isStaff ? "S" : "C");
   const roleLabel = isStaff ? "Official" : "Pelatih";
 
@@ -99,13 +102,21 @@ export function DashboardHeader({
       await queryClient.invalidateQueries({ queryKey: ["employee", "me"] });
       await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
 
-      toast.success("Foto profil berhasil diperbarui!", { id: toastId, duration: 3500 });
+      toast.success("Foto profil berhasil diperbarui!", {
+        id: toastId,
+        duration: 3500,
+      });
     } catch (err: unknown) {
       setLocalPhotoUrl(null);
-      toast.error(err instanceof Error ? err.message : "Gagal mengunggah foto profil ke server.", {
-        id: toastId,
-        duration: 4000,
-      });
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Gagal mengunggah foto profil ke server.",
+        {
+          id: toastId,
+          duration: 4000,
+        },
+      );
     } finally {
       setIsUploadingPhoto(false);
     }
@@ -203,9 +214,7 @@ export function DashboardHeader({
       </div>
 
       {children ? (
-        <div className="relative z-10 mt-2 w-full">
-          {children}
-        </div>
+        <div className="relative z-10 mt-2 w-full">{children}</div>
       ) : null}
     </div>
   );
