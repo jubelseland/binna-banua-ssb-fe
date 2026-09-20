@@ -101,7 +101,6 @@ export default function StudentDashboardPage() {
         ssbImage={ssbImage}
         userName={user?.name ?? "Pemain"}
         avatarSrc={resolveAvatarUrl(user?.avatar_url)}
-        onOpenPremium={() => navigate("/siswa/premium")}
         onOpenProfile={() => navigate("/siswa/dashboard/akun")}
       >
         <HomeBannerCarousel />

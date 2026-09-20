@@ -4,6 +4,7 @@ import React from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, RefreshCw, Plus, Briefcase } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import type { ViewScope } from "../_utils";
 
 interface CoachIzinHeaderProps {
@@ -79,40 +80,38 @@ export function CoachIzinHeader({
       </div>
 
       {/* TOGGLE SCOPE PILL (IZIN SISWA VS CUTI PEGAWAI) */}
-      <div className="relative z-10 mt-5 flex p-1 bg-black/25 backdrop-blur-md rounded-2xl border border-white/15">
-        <button
-          type="button"
-          onClick={() => onViewScopeChange("siswa")}
-          className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center space-x-1.5 cursor-pointer ${
-            viewScope === "siswa"
-              ? "bg-white text-blue-900 shadow-md"
-              : "text-white/80 hover:text-white"
-          }`}
-        >
-          <span>Izin Siswa</span>
-          {unreadStudentCount > 0 && (
-            <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
-              {unreadStudentCount}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={() => onViewScopeChange("pegawai")}
-          className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center space-x-1.5 cursor-pointer ${
-            viewScope === "pegawai"
-              ? "bg-white text-blue-900 shadow-md"
-              : "text-white/80 hover:text-white"
-          }`}
-        >
-          <Briefcase className="w-3.5 h-3.5" />
-          <span>Cuti Pegawai</span>
-          {unreadEmployeeCount > 0 && (
-            <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
-              {unreadEmployeeCount}
-            </span>
-          )}
-        </button>
+      <div className="relative z-10 mt-5">
+        <SegmentedTabs<ViewScope>
+          value={viewScope}
+          onValueChange={onViewScopeChange}
+          aria-label="Pilih Mode Izin"
+          trackClassName="border border-white/20 bg-sky-950/25 shadow-inner backdrop-blur-md rounded-2xl p-1"
+          indicatorClassName="bg-white rounded-xl shadow-md"
+          itemClassName="rounded-xl py-2 text-xs font-bold transition-all"
+          activeItemClassName="text-[#0D47A1]"
+          inactiveItemClassName="text-white/80 hover:text-white"
+          items={[
+            {
+              value: "siswa",
+              label: "Izin Siswa",
+              badge: unreadStudentCount > 0 ? (
+                <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+                  {unreadStudentCount}
+                </span>
+              ) : undefined,
+            },
+            {
+              value: "pegawai",
+              label: "Cuti Pegawai",
+              icon: Briefcase,
+              badge: unreadEmployeeCount > 0 ? (
+                <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+                  {unreadEmployeeCount}
+                </span>
+              ) : undefined,
+            },
+          ]}
+        />
       </div>
     </div>
   );

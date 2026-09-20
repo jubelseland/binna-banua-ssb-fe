@@ -78,6 +78,7 @@ export const marketplaceProductSchema = z
     description: localizedTextSchema.optional(),
     is_favorite: z.boolean().optional().default(false),
     category: marketplaceCategorySchema.nullable().optional(),
+    sizes: z.array(marketplaceVariantSizeSchema).optional().default([]),
     variants: z.array(marketplaceVariantSchema).optional().default([]),
   })
   .passthrough();

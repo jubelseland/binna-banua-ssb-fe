@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { fetchApi } from "@/lib/api/core/api";
 import { usePwaUserStore } from "@/store/pwa-user-store";
+import { preparePhotoFile } from "@/lib/utils/image-compression";
 
 async function fetchCoachApi<T>(path: string, options: any = {}): Promise<T> {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
@@ -77,33 +78,101 @@ export const coachService = {
    * Mengunggah foto profil pelatih (/api/v1/pwa/coach/me/photo).
    */
   uploadPhoto: async (file: File | FormData) => {
-    let body: FormData;
-    if (file instanceof FormData) {
-      body = file;
-    } else {
-      body = new FormData();
-      body.append("photo", file);
-      body.append("avatar", file);
-      body.append("image", file);
+    let processedFile: File | FormData = file;
+    if (file instanceof File) {
+      try {
+        processedFile = await preparePhotoFile(file);
+      } catch (prepErr) {
+        console.warn("[uploadPhoto] Kompresi gagal, menggunakan file asli:", prepErr);
+        processedFile = file;
+      }
     }
 
-    try {
+    if (processedFile instanceof FormData) {
       return await fetchCoachApi<any>("/pwa/coach/me/photo", {
         method: "POST",
-        body,
+        body: processedFile,
+      });
+    }
+
+    const fileName = (processedFile as File).name || "photo.jpg";
+    const candidateFields = ["photo", "image", "avatar", "file"];
+
+    // 1. Coba kirim field 'photo' terlebih dahulu (standar utama API PWA)
+    try {
+      const fd = new FormData();
+      fd.append("photo", processedFile, fileName);
+      return await fetchCoachApi<any>("/pwa/coach/me/photo", {
+        method: "POST",
+        body: fd,
       });
     } catch (err: any) {
-      if (err?.status && err.status !== 404 && err.status !== 405) {
-        throw err;
+      console.warn("[uploadPhoto 'photo' error]:", err?.status, err?.message, err?.errors);
+
+      // Jika error 422: cek apakah validator backend meminta nama field spesifik lain
+      if (err?.status === 422) {
+        const rawErrors = err?.errors || err?.data?.errors || {};
+        const errorKeys = Object.keys(rawErrors);
+
+        // Jika backend secara gamblang menyebut field yang required (misal: 'image', 'avatar', 'file')
+        const detectedField = candidateFields.find((f) => f !== "photo" && errorKeys.includes(f));
+        if (detectedField) {
+          try {
+            const fd = new FormData();
+            fd.append(detectedField, processedFile, fileName);
+            return await fetchCoachApi<any>("/pwa/coach/me/photo", {
+              method: "POST",
+              body: fd,
+            });
+          } catch (altErr) {
+            console.warn(`[uploadPhoto retry with detected '${detectedField}' error]:`, altErr);
+          }
+        }
+
+        // Coba kirim multi-field form data (mengisi photo, image, avatar, file sekaligus)
+        try {
+          const multiFd = new FormData();
+          for (const key of candidateFields) {
+            multiFd.append(key, processedFile, fileName);
+          }
+          return await fetchCoachApi<any>("/pwa/coach/me/photo", {
+            method: "POST",
+            body: multiFd,
+          });
+        } catch (multiErr: any) {
+          console.warn("[uploadPhoto multi-field retry error]:", multiErr?.status, multiErr?.message);
+        }
+
+        // Coba satu-satu field lainnya secara berurutan
+        for (const candidate of ["image", "avatar", "file"]) {
+          try {
+            const fd = new FormData();
+            fd.append(candidate, processedFile, fileName);
+            return await fetchCoachApi<any>("/pwa/coach/me/photo", {
+              method: "POST",
+              body: fd,
+            });
+          } catch {
+            // lanjut ke candidate berikutnya
+          }
+        }
       }
-      try {
-        return await fetchCoachApi<any>("/coach/me/photo", {
-          method: "POST",
-          body,
-        });
-      } catch {
-        throw err;
+
+      // Jika 404 atau 405 pada /pwa/coach/me/photo, coba fallback ke endpoint /coach/me/photo
+      if (err?.status === 404 || err?.status === 405) {
+        try {
+          const fd = new FormData();
+          fd.append("photo", processedFile, fileName);
+          return await fetchCoachApi<any>("/coach/me/photo", {
+            method: "POST",
+            body: fd,
+          });
+        } catch {
+          throw err;
+        }
       }
+
+      throw err;
     }
   },
 

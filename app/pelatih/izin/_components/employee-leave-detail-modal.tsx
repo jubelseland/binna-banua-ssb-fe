@@ -13,6 +13,7 @@ import { useEmployeeLeaveDetail, useCancelEmployeeLeave } from "@/lib/api/employ
 import { parseEmployeeLeaveItem } from "../_utils";
 import type { IzinRequest } from "../_utils";
 import { LeaveDocumentPreviewSection } from "./leave-document-preview";
+import { calculateLeaveDuration } from "@/lib/utils/leave-calculator";
 
 interface EmployeeLeaveDetailModalProps {
   leaveId: string;
@@ -47,6 +48,11 @@ export function EmployeeLeaveDetailModal({
     if (!rawDetail) return null;
     return parseEmployeeLeaveItem(rawDetail);
   }, [initialData, rawDetail]);
+
+  const leaveCalc = useMemo(() => {
+    if (!rawDetail?.start_date || !rawDetail?.end_date) return null;
+    return calculateLeaveDuration(rawDetail.start_date, rawDetail.end_date);
+  }, [rawDetail]);
 
   const isLoading = !initialData && isQueryLoading;
 
@@ -152,6 +158,23 @@ export function EmployeeLeaveDetailModal({
                     <span className="text-xs font-bold text-slate-800">{detail.date}</span>
                   </div>
                 </div>
+
+                {/* INFO HARI MINGGU & LIBUR NASIONAL DILEWATI */}
+                {leaveCalc && (leaveCalc.sundaysCount > 0 || leaveCalc.holidaysCount > 0) && (
+                  <div className="text-[11px] bg-slate-50 border border-slate-200/70 rounded-2xl p-3 text-slate-600 space-y-1">
+                    <p className="font-bold text-slate-700 text-[10.5px]">
+                      {leaveCalc.excludedDaysCount} hari dilewati (tidak memotong hari cuti):
+                    </p>
+                    <div className="space-y-0.5 text-[10px] text-slate-500 pl-3">
+                      {leaveCalc.sundaysCount > 0 && (
+                        <p>• {leaveCalc.sundaysCount} hari Minggu (libur mingguan)</p>
+                      )}
+                      {leaveCalc.holidays.map((h) => (
+                        <p key={h.date}>• {h.name} ({h.date})</p>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* ALASAN / KETERANGAN */}
                 <div className="space-y-1.5">

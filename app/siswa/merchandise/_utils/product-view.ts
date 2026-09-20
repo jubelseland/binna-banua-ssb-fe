@@ -80,6 +80,31 @@ function toVariantOption(
   };
 }
 
+function activeSizes(sizes: MarketplaceVariantSize[] | undefined) {
+  return (sizes ?? []).filter((size) => size.is_active !== false);
+}
+
+function toDefaultOption(
+  product: MarketplaceProduct,
+  name: string,
+  image: string,
+): ProductOptionView {
+  const sizes = activeSizes(product.sizes);
+  const hasSizes = sizes.length > 0;
+  return {
+    id: `default:${product.id}`,
+    kind: "default",
+    name,
+    image,
+    imagePath: resolveMarketplaceMediaUrl(product.image_path) || null,
+    price: hasSizes ? (sizes[0]?.price ?? product.price) : product.price,
+    stock: hasSizes
+      ? sizes.reduce((sum, size) => sum + (size.stock_quantity || 0), 0)
+      : (product.stock_quantity ?? 0),
+    sizes,
+  };
+}
+
 export function toProductView(
   product: MarketplaceProduct,
   lang: LanguageCode = "id",
@@ -96,20 +121,8 @@ export function toProductView(
         stock: product.stock_quantity ?? 0,
       }),
     );
-  const options: ProductOptionView[] = variants.length
-    ? variants
-    : [
-        {
-          id: `default:${product.id}`,
-          kind: "default",
-          name,
-          image,
-          imagePath: resolveMarketplaceMediaUrl(product.image_path) || null,
-          price: product.price,
-          stock: product.stock_quantity ?? 0,
-          sizes: [],
-        },
-      ];
+  const original = toDefaultOption(product, name, image);
+  const options: ProductOptionView[] = variants.length ? [original, ...variants] : [original];
   const sizes = [...new Set(variants.flatMap((option) => option.sizes.map((size) => size.size)))];
 
   return {
@@ -185,6 +198,10 @@ export type PriceSpan = { min: number; max: number };
 
 export function productPriceSpan(product: MarketplaceProduct): PriceSpan {
   const prices = [product.price];
+  for (const size of product.sizes ?? []) {
+    if (size.is_active === false) continue;
+    prices.push(size.price);
+  }
   for (const variant of product.variants) {
     if (variant.is_active === false) continue;
     for (const size of variant.sizes) {

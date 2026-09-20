@@ -34,6 +34,7 @@ export const MOCK_MARKETPLACE_PRODUCTS: MarketplaceProduct[] = [
     description: { id: "test", en: "test" },
     is_favorite: false,
     category: MOCK_CATEGORY,
+    sizes: [],
     variants: [
       {
         id: "01a0780d-aab0-73ac-8419-c0d5da683e71",
