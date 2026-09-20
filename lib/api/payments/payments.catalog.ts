@@ -414,8 +414,35 @@ export function isAttemptPaid(attempt: StudentPaymentAttempt | null | undefined)
 export function isAttemptPending(attempt: StudentPaymentAttempt | null | undefined) {
   if (!attempt) return false;
   if (isAttemptPaid(attempt)) return false;
+  if (attempt.expires_at) {
+    const expires = new Date(attempt.expires_at);
+    if (!Number.isNaN(expires.getTime()) && expires.getTime() < Date.now()) return false;
+  }
   const code = String(attempt.status_code || attempt.status || "").trim().toLowerCase();
-  return ["pending", "issued", "waiting", "unpaid", "processing", "created"].includes(code);
+  return [
+    "pending",
+    "issued",
+    "waiting",
+    "unpaid",
+    "processing",
+    "created",
+    "menunggu",
+  ].includes(code);
+}
+
+export function getLatestPendingAttempt(
+  attempts: StudentPaymentAttempt[] | null | undefined,
+) {
+  if (!Array.isArray(attempts) || attempts.length === 0) return null;
+  return [...attempts].reverse().find((attempt) => isAttemptPending(attempt)) ?? null;
+}
+
+export function getAttemptMethodCode(attempt: StudentPaymentAttempt | null | undefined) {
+  if (!attempt) return "";
+  return normalizePaymentMethodCode(
+    attempt.payment_method?.code || attempt.channel,
+    attempt.payment_method?.name,
+  );
 }
 
 export function getAttemptInstructionValue(
@@ -425,6 +452,32 @@ export function getAttemptInstructionValue(
   const record = readRecord(attempt);
   if (!record) return "";
   return firstText(...keys.map((key) => record[key]));
+}
+
+export function getAttemptPaymentCode(
+  attempt: StudentPaymentAttempt | null | undefined,
+  bill?: StudentBill | null,
+) {
+  const live = getAttemptInstructionValue(
+    attempt,
+    "payment_code",
+    "pay_code",
+    "reference_code",
+    "va_number",
+    "virtual_account",
+    "external_reference",
+    "account_number",
+    "account_no",
+  );
+  if (live) return live.replace(/\s+/g, "").toUpperCase();
+
+  const seed = firstText(attempt?.id, bill?.invoice_number, bill?.id) || "BINAMULIA";
+  const compact = seed.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(-10).padEnd(10, "8");
+  return `BM${compact}`;
+}
+
+export function formatPaymentCode(code: string) {
+  return code.replace(/\s+/g, "").toUpperCase().replace(/(.{4})/g, "$1 ").trim();
 }
 
 export function getAttemptVaNumber(attempt: StudentPaymentAttempt | null | undefined) {

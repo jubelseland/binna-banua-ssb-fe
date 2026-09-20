@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Banknote, Check, Copy, CreditCard, Landmark, Loader2, QrCode, ShieldCheck, Zap } from "lucide-react";
+import { Check, Copy, Loader2, QrCode, ShieldCheck } from "lucide-react";
+import { Great_Vibes } from "next/font/google";
 import { toast } from "sonner";
 import { STATIC_QRIS_SRC } from "@/lib/api/marketplace/marketplace.catalog";
 import {
   formatIdr,
-  formatVaNumber,
+  formatPaymentCode,
+  getAttemptMethodCode,
+  getAttemptPaymentCode,
   getAttemptQrisSrc,
-  getAttemptVaNumber,
   getBillPayAmount,
   getBillTitle,
   getPaymentChannelLabel,
@@ -16,6 +18,13 @@ import {
 import type { StudentBill, StudentPaymentAttempt } from "@/lib/api/payments/payments.schemas";
 import { useTranslation } from "@/store/i18n-store";
 import { useCountUp } from "../_utils/use-count-up";
+import styles from "./instruction-panel.module.css";
+
+const signature = Great_Vibes({
+  weight: "400",
+  subsets: ["latin"],
+  display: "swap",
+});
 
 interface InstructionViewProps {
   bill: StudentBill;
@@ -58,129 +67,125 @@ export function InstructionView({
   const { t, lang } = useTranslation();
   const [copied, setCopied] = useState(false);
   const title = getBillTitle(bill, lang);
+  const billName = bill.bill_type?.name?.trim() || title;
   const amount = getBillPayAmount(bill);
   const animatedAmount = useCountUp(amount, undefined, bill.id);
-  const vaNumber = getAttemptVaNumber(attempt);
   const qrisSrc = getAttemptQrisSrc(attempt);
-  const uiMethod = resolveUiMethod(selectedChannel, attempt?.channel, Boolean(qrisSrc));
+  const uiMethod = resolveUiMethod(
+    selectedChannel || getAttemptMethodCode(attempt),
+    getAttemptMethodCode(attempt) || attempt?.channel,
+    Boolean(qrisSrc),
+  );
   const channelLabel = getPaymentChannelLabel(uiMethod, lang);
-  const isCash = uiMethod === "cash";
   const isQris = uiMethod === "qris";
+  const isCash = uiMethod === "cash";
   const isCreditCard = uiMethod === "credit_card";
   const qrImage = qrisSrc || (isQris ? STATIC_QRIS_SRC : "");
+  const paymentCode = getAttemptPaymentCode(attempt, bill);
+  const displayCode = formatPaymentCode(paymentCode);
 
-  const pendingLabel = isCash
+  const kicker = isCash
     ? t("student_spp_pending_cash")
     : isQris
       ? t("student_spp_pending_qris")
-      : t("student_spp_pending_transfer");
+      : isCreditCard
+        ? t("student_spp_pending_card")
+        : t("student_spp_pending_transfer");
 
-  const handleCopyVA = () => {
-    if (!vaNumber) return;
-    void navigator.clipboard.writeText(vaNumber);
+  const hint = isCash
+    ? t("student_spp_cash_instruction")
+    : isCreditCard
+      ? t("student_spp_card_instruction")
+      : t("student_spp_validation_notice");
+
+  const handleCopy = () => {
+    if (!paymentCode) return;
+    void navigator.clipboard.writeText(paymentCode);
     setCopied(true);
-    toast.success(t("student_spp_toast_copied"));
+    toast.success(t("student_spp_toast_copied_code"));
     setTimeout(() => setCopied(false), 3000);
   };
 
   return (
-    <div className="animate-in fade-in scale-in-95 space-y-5 duration-200">
-      <div className="relative space-y-5 overflow-hidden rounded-[24px] border border-slate-100 bg-white p-6 text-center shadow-sm">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/60 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" />
-          {pendingLabel}
-        </div>
-
-        <div className="flex flex-col items-center justify-center">
-          <div className="mb-2 flex h-12 w-16 items-center justify-center rounded-2xl border border-slate-200/60 bg-slate-50 p-2 shadow-2xs">
-            {isQris ? (
-              <QrCode className="h-8 w-8 text-slate-800" />
-            ) : isCash ? (
-              <Banknote className="h-7 w-7 text-slate-800" />
-            ) : isCreditCard ? (
-              <CreditCard className="h-7 w-7 text-slate-800" />
-            ) : (
-              <Landmark className="h-7 w-7 text-slate-800" />
-            )}
-          </div>
-          <h2 className="text-base font-bold text-slate-800">{channelLabel}</h2>
-          <p className="text-xs font-normal text-slate-400">
-            {t("student_spp_bill_label")} {title}
-          </p>
+    <div className={`animate-in fade-in slide-in-from-bottom-3 ${styles.shell}`}>
+      <section className={styles.panel} aria-label={t("student_spp_waiting_payment")}>
+        <span className={styles.kicker}>{kicker}</span>
+        <h2 className={styles.title}>{channelLabel}</h2>
+        <div className={styles.meta}>
+          <p className={styles.billName}>{billName}</p>
           {bill.invoice_number ? (
-            <p className="mt-1 text-[11px] font-medium text-slate-500">
-              {t("student_spp_invoice")}: {bill.invoice_number}
+            <p className={styles.invoice}>
+              <span className={styles.invoiceLabel}>{t("student_spp_invoice")}</span>
+              <span className={styles.invoiceNo}>{bill.invoice_number}</span>
             </p>
           ) : null}
         </div>
 
-        <div className="my-3 border-t border-b border-slate-100 py-4">
-          <span className="text-xs font-medium tracking-wider text-slate-400 uppercase">
-            {t("student_spp_total_to_pay")}
-          </span>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-sky-600 sm:text-3xl">
-            {formatIdr(animatedAmount)}
-          </div>
-        </div>
+        <span className={styles.label}>{t("student_spp_total_to_pay")}</span>
+        <p className={styles.amount}>{formatIdr(animatedAmount)}</p>
 
-        {isQris ? (
-          <div className="mx-auto max-w-[220px] rounded-2xl border border-slate-200 bg-slate-50 p-5 text-center shadow-xs">
-            <div className="mb-3 inline-block rounded-xl border border-slate-100 bg-white p-3 shadow-xs">
-              {qrImage.startsWith("http") || qrImage.startsWith("data:") || qrImage.startsWith("/") ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={qrImage} alt="QRIS" className="h-40 w-40 object-contain" />
-              ) : (
-                <QrCode className="h-40 w-40 text-slate-900" />
-              )}
-            </div>
-            <p className="text-[11px] leading-normal font-medium text-slate-600">
-              {t("student_spp_qris_instruction")}
-            </p>
-          </div>
-        ) : vaNumber ? (
-          <div className="mx-auto flex max-w-sm items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50 p-4">
-            <div className="text-left">
-              <span className="block text-[11px] font-semibold text-slate-400 uppercase">
-                {t("student_spp_va_number")}
-              </span>
-              <span className="mt-0.5 block font-mono text-base font-bold tracking-wider text-slate-900 sm:text-lg">
-                {formatVaNumber(vaNumber)}
-              </span>
-            </div>
+        <div className={styles.glass}>
+          <div className={styles.glassTop}>
+            <span className={styles.marks} aria-hidden>
+              <span className={styles.chip} />
+              <svg className={styles.nfc} viewBox="0 0 24 24" fill="none">
+                <path d="M7 8.2c2.2 1.9 2.2 5.7 0 7.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                <path d="M10.4 5.6c3.4 3 3.4 9.8 0 12.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                <path d="M13.8 3.2c4.6 4 4.6 13.6 0 17.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+            </span>
             <button
               type="button"
-              onClick={handleCopyVA}
-              className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-all hover:bg-slate-100 active:scale-95"
+              className={styles.copy}
+              onClick={handleCopy}
+              aria-label={t("student_spp_copy")}
             >
-              {copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
-              <span>{copied ? t("student_spp_copied") : t("student_spp_copy")}</span>
+              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             </button>
           </div>
-        ) : null}
 
-        <div className="flex items-start justify-center gap-1.5 pt-1 text-xs font-normal text-slate-400">
-          <Zap className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-amber-500" aria-hidden />
-          <span>
-            {isCash ? t("student_spp_cash_instruction") : t("student_spp_validation_notice")}
-          </span>
+          <div className={styles.glassBody}>
+            <span className={styles.codeLabel}>{t("student_spp_payment_code")}</span>
+            <span className={styles.code}>{displayCode}</span>
+          </div>
+
+          <div className={styles.signBand}>
+            <span className={`${styles.sign} ${signature.className}`}>Bina Mulia</span>
+          </div>
         </div>
 
-        <div className="pt-2">
-          <button
-            type="button"
-            onClick={onCheckStatus}
-            disabled={isCheckingStatus}
-            className="flex w-full cursor-pointer items-center justify-center space-x-2 rounded-full bg-emerald-600 py-3.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-98 disabled:opacity-70"
-          >
-            {isCheckingStatus ? (
-              <Loader2 className="h-5 w-5 animate-spin" />
-            ) : (
-              <ShieldCheck className="h-5 w-5" />
-            )}
-            <span>{t("student_spp_check_status")}</span>
-          </button>
+        {!isQris ? <p className={styles.hint}>{hint}</p> : null}
+      </section>
+
+      {isQris ? (
+        <div className={styles.sheet}>
+          <div className={styles.qr}>
+            <div className={styles.qrFrame}>
+              {qrImage.startsWith("http") || qrImage.startsWith("data:") || qrImage.startsWith("/") ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={qrImage} alt="QRIS" />
+              ) : (
+                <QrCode className="text-slate-900" />
+              )}
+            </div>
+            <p className={styles.qrHint}>{t("student_spp_qris_instruction")}</p>
+          </div>
         </div>
-      </div>
+      ) : null}
+
+      <button
+        type="button"
+        className={styles.cta}
+        onClick={onCheckStatus}
+        disabled={isCheckingStatus}
+      >
+        {isCheckingStatus ? (
+          <Loader2 className="h-5 w-5 animate-spin" />
+        ) : (
+          <ShieldCheck className="h-5 w-5" />
+        )}
+        <span>{t("student_spp_check_status")}</span>
+      </button>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 export const commonDict = {
   id: {
+    dock_nav: "Menu utama",
     dock_home: "Beranda",
     dock_schedule: "Jadwal",
     dock_notification: "Notifikasi",
@@ -41,6 +42,7 @@ export const commonDict = {
     leave_card_status_pending: "Menunggu persetujuan",
   },
   en: {
+    dock_nav: "Main menu",
     dock_home: "Home",
     dock_schedule: "Schedule",
     dock_notification: "Alerts",
