@@ -110,14 +110,32 @@ export default function MerchandiseDetailPage() {
 
   const handleAdd = async () => {
     if (activeOption?.kind !== "variant") {
-      try {
-        await addCartItem.mutateAsync({
-          product_id: product.id,
-          quantity: qty,
-        });
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : t("student_merch_cart_add_error"));
-        return false;
+      if (optionSizeKeys(activeOption).length === 0) {
+        try {
+          await addCartItem.mutateAsync({
+            product_id: product.id,
+            quantity: qty,
+          });
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : t("student_merch_cart_add_error"));
+          return false;
+        }
+      } else {
+        const size = resolveOptionSize(activeOption, selectedSize);
+        if (!size) {
+          toast.error(t("student_merch_pick_size"));
+          return false;
+        }
+        try {
+          await addCartItem.mutateAsync({
+            product_id: product.id,
+            variant_size_id: size.id,
+            quantity: qty,
+          });
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : t("student_merch_cart_add_error"));
+          return false;
+        }
       }
     } else if (optionSizeKeys(activeOption).length === 0) {
       try {

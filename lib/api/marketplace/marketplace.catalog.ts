@@ -74,12 +74,16 @@ export function resolveProductImage(path?: string | null) {
 }
 
 export function getProductStock(product: MarketplaceProduct) {
+  const ownSizeStock = (product.sizes ?? []).reduce(
+    (sum, size) => sum + (size.stock_quantity || 0),
+    0,
+  );
   const variantStock = product.variants.reduce(
     (sum, variant) =>
       sum + variant.sizes.reduce((inner, size) => inner + (size.stock_quantity || 0), 0),
     0,
   );
-  return Math.max(product.stock_quantity || 0, variantStock);
+  return Math.max(product.stock_quantity || 0, ownSizeStock, variantStock);
 }
 
 export const STATIC_QRIS_SRC = "/images/merchandise/qris-static.svg";
