@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { useTranslation } from "@/store/i18n-store";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -82,7 +83,7 @@ function CoachInjuryCard({ report }: { report: InjuryReport }) {
         <div className="w-12 h-12 rounded-full bg-blue-50 overflow-hidden border-2 border-white shadow-sm shrink-0 flex items-center justify-center text-blue-600 font-black text-sm select-none">
           {report.student_avatar && !report.student_avatar.includes("agim.png") ? (
             <img
-              src={report.student_avatar}
+              src={toPwaMediaUrl(report.student_avatar)}
               alt={report.student_name}
               className="w-full h-full object-cover"
               onError={(event) => {

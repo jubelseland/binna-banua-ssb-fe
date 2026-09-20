@@ -7,6 +7,7 @@ import { getLocalizedText } from "@/lib/api/home/home.catalog";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useHomeBannerDetail, useSsbProfile } from "@/lib/api/home/use-home";
 import { useSectionBack } from "@/lib/nav/use-section-back";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 
 interface HomeBannerDetailViewProps {
   bannerId?: string;
@@ -82,7 +83,7 @@ export function HomeBannerDetailView({ bannerId }: HomeBannerDetailViewProps) {
             <Image
               fill
               unoptimized
-              src={ssbLogo}
+              src={toPwaMediaUrl(ssbLogo) || "/bb.png"}
               alt={ssbName}
               sizes="32px"
               className="object-cover"
@@ -112,7 +113,7 @@ export function HomeBannerDetailView({ bannerId }: HomeBannerDetailViewProps) {
               <Image
                 fill
                 unoptimized
-                src={banner.image_path}
+                src={toPwaMediaUrl(banner.image_path)}
                 alt={`${ssbName} — banner beranda`}
                 sizes="(max-width: 640px) 100vw, 512px"
                 className="h-full w-full object-contain"

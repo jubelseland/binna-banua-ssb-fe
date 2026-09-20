@@ -3,6 +3,7 @@ import { User } from "lucide-react";
 import type { TeamPlayer } from "@/lib/api/teams/teams.schemas";
 import { useTranslation } from "@/store/i18n-store";
 import { cn } from "@/lib/utils";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 
 interface TeamPlayerCardProps {
   player: TeamPlayer;
@@ -46,7 +47,7 @@ export function TeamPlayerCard({
       >
         {player.photo_url ? (
           <img
-            src={player.photo_url}
+            src={toPwaMediaUrl(player.photo_url)}
             alt={player.name}
             className="w-full h-full object-cover"
           />

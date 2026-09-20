@@ -1,8 +1,9 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element -- avatar URL from R2 must paint in iOS PWA */
+
 import { useRef, useState, type ReactNode } from "react";
 import { Bell, Camera, Loader2 } from "lucide-react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -26,7 +27,6 @@ type DashboardHeaderProps = {
 export function DashboardHeader({
   isStaff,
   ssbName,
-  ssbImage,
   displayName,
   avatarUrl,
   unreadCount = 0,
@@ -118,43 +118,11 @@ export function DashboardHeader({
         <span className={`${styles.ambientOrb} ${styles.ambientOrbTwo}`} />
         <span className={styles.ambientSheen} />
       </div>
+      <div className={styles.statusFrost} aria-hidden="true" />
 
       <div className="relative z-10 mb-6 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center space-x-2 sm:space-x-3">
-          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-400 to-yellow-400 p-0.5 shadow-md sm:h-12 sm:w-12">
-            <Image
-              fill
-              unoptimized
-              src={ssbImage}
-              alt={`Logo ${ssbName}`}
-              sizes="48px"
-              className="h-full w-full rounded-full bg-white object-cover"
-              onError={(event) => {
-                if (event.currentTarget.src !== "/bb.png") event.currentTarget.src = "/bb.png";
-              }}
-            />
-          </div>
-          <div className="flex min-w-0 flex-col">
-            <span className="truncate text-xs font-bold leading-tight tracking-wide drop-shadow sm:text-sm">
-              {ssbName}
-            </span>
-            <span className="truncate text-[9px] font-medium text-sky-100 opacity-90 sm:text-[10px]">
-              {isStaff ? "Portal official" : "Portal pelatih"}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center space-x-2 sm:space-x-2.5">
-          <div className="flex flex-col items-end">
-            <span className="max-w-28 truncate text-xs font-bold leading-tight text-white drop-shadow sm:max-w-36 sm:text-sm">
-              {cleanName}
-            </span>
-            <span className="mt-0.5 inline-flex items-center rounded-full bg-orange-500 px-2 py-0.5 text-[9px] font-bold text-white shadow-sm sm:text-[10px]">
-              {roleLabel}
-            </span>
-          </div>
-
-          <div className="relative">
+          <div className="relative shrink-0">
             <input
               ref={fileInputRef}
               type="file"
@@ -165,17 +133,15 @@ export function DashboardHeader({
             <button
               type="button"
               onClick={openProfile}
-              className="relative flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-white bg-sky-200 shadow-md touch-manipulation transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D47A1] active:scale-95 sm:h-11 sm:w-11"
+              className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-white bg-sky-200 shadow-md touch-manipulation transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D47A1] active:scale-95 sm:h-12 sm:w-12"
               title="Buka Akun Profil"
               aria-label="Buka Akun Profil"
             >
               {canShowAvatar ? (
-                <Image
-                  fill
-                  unoptimized
+                <img
                   src={resolvedAvatar}
                   alt={isStaff ? "Avatar Official" : "Avatar Pelatih"}
-                  sizes="44px"
+                  referrerPolicy="no-referrer"
                   className="h-full w-full object-cover"
                   onError={() => setBrokenSrc(resolvedAvatar)}
                 />
@@ -199,6 +165,25 @@ export function DashboardHeader({
                 <Camera className="h-2.5 w-2.5" />
               )}
             </button>
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-xs font-bold leading-tight tracking-wide drop-shadow sm:text-sm">
+              {ssbName}
+            </span>
+            <span className="truncate text-[9px] font-medium text-sky-100 opacity-90 sm:text-[10px]">
+              {isStaff ? "Portal official" : "Portal pelatih"}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center space-x-2 sm:space-x-2.5">
+          <div className="flex flex-col items-end">
+            <span className="max-w-28 truncate text-xs font-bold leading-tight text-white drop-shadow sm:max-w-36 sm:text-sm">
+              {cleanName}
+            </span>
+            <span className="mt-0.5 inline-flex items-center rounded-full bg-orange-500 px-2 py-0.5 text-[9px] font-bold text-white shadow-sm sm:text-[10px]">
+              {roleLabel}
+            </span>
           </div>
 
           <button

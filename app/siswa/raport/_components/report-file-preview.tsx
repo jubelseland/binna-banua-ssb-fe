@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import { AlertCircle, FileText, Loader2, RefreshCw } from "lucide-react";
 import type { StudentReport } from "@/lib/api/reports/reports.schemas";
+import { PdfPagesPreview } from "@/components/media/pdf-pages-preview";
+import { useRemoteBlobUrl } from "@/lib/media/use-remote-blob-url";
 import { getReportPreviewKind } from "../_utils/report-preview";
-
-type PreviewStatus = "loading" | "ready" | "error";
 
 export function ReportFilePreview({
   previewUrl,
@@ -28,8 +27,13 @@ export function ReportFilePreview({
   onRetry: () => void;
   isRetrying: boolean;
 }) {
-  const [status, setStatus] = useState<PreviewStatus>("loading");
   const kind = getReportPreviewKind(report);
+  const file = useRemoteBlobUrl(kind === "unsupported" ? null : previewUrl);
+  const status = file.loading || isRetrying
+    ? "loading"
+    : file.error || !file.url
+      ? "error"
+      : "ready";
 
   const feedback =
     status === "loading" ? (
@@ -64,44 +68,33 @@ export function ReportFilePreview({
     return (
       <div className="relative min-h-72 overflow-hidden bg-white">
         {feedback}
-        {/* Signed report URLs expire, so they cannot use Next image optimization. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={previewUrl}
-          alt={alt}
-          onLoad={() => setStatus("ready")}
-          onError={() => setStatus("error")}
-          className={`max-h-[70dvh] min-h-72 w-full bg-white object-contain transition-opacity duration-200 ${
-            status === "ready" ? "opacity-100" : "opacity-0"
-          }`}
-        />
+        {file.url ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={file.url}
+            alt={alt}
+            className={`max-h-[70dvh] min-h-72 w-full bg-white object-contain transition-opacity duration-200 ${
+              status === "ready" ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        ) : null}
       </div>
     );
   }
 
   if (kind === "pdf") {
     return (
-      <div className="relative isolate aspect-210/297 w-full overflow-hidden bg-white">
+      <div className="relative min-h-72 w-full bg-white">
         {feedback}
-        <iframe
-          src={`${previewUrl}#toolbar=0&navpanes=0&scrollbar=0&statusbar=0&messages=0&view=FitH`}
-          title={alt}
-          scrolling="no"
-          onLoad={() => setStatus("ready")}
-          className={`absolute border-0 bg-white outline-none transition-opacity duration-200 ${
-            status === "ready" ? "opacity-100" : "opacity-0"
-          }`}
-          style={{
-            top: 0,
-            left: -18,
-            width: "calc(100% + 36px)",
-            height: "100%",
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-1 shadow-[inset_0_0_0_2px_white]"
-        />
+        {file.blob ? (
+          <PdfPagesPreview
+            data={file.blob}
+            title={alt}
+            className={`w-full bg-white transition-opacity duration-200 ${
+              status === "ready" ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        ) : null}
       </div>
     );
   }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import {
   AlertCircle,
   Download,
@@ -13,7 +12,9 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { PdfPagesPreview } from "@/components/media/pdf-pages-preview";
 import type { StudentDocumentDetailView } from "@/lib/api/students/student-documents.adapter";
+import { useRemoteBlobUrl } from "@/lib/media/use-remote-blob-url";
 import { useTranslation } from "@/store/i18n-store";
 
 interface DocumentDetailSheetProps {
@@ -166,30 +167,45 @@ function DocumentPreview({
   previewHint: string;
   onToggleFullscreen: () => void;
 }) {
+  const file = useRemoteBlobUrl(detail.filePath);
+  const status = file.loading
+    ? "loading"
+    : file.error || !file.url
+      ? "error"
+      : "ready";
+
   return (
     <div className="space-y-2">
       <div
         className={`relative overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-slate-100 p-2 shadow-inner [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${isFullscreen ? "h-[calc(100dvh-205px)]" : "h-[min(44dvh,360px)]"}`}
         aria-label={previewLabel}
       >
-        {isImage ? (
-          <Image
-            src={detail.filePath || ""}
+        {status === "loading" ? (
+          <div className="flex min-h-64 flex-col items-center justify-center" role="status">
+            <Loader2 className="mb-2 size-7 animate-spin text-emerald-500" aria-hidden="true" />
+          </div>
+        ) : null}
+        {status === "error" ? (
+          <div className="flex min-h-64 flex-col items-center justify-center px-6 text-center">
+            <AlertCircle className="mb-2 size-8 text-rose-300" aria-hidden="true" />
+            <p className="text-xs font-semibold text-slate-600">Pratinjau tidak dapat dimuat</p>
+          </div>
+        ) : null}
+        {isImage && file.url ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={file.url}
             alt={detail.originalName || detail.label}
-            width={1200}
-            height={900}
-            unoptimized
             className="h-auto min-h-full w-full rounded-xl object-contain"
           />
-        ) : (
-          <div className="h-[900px] min-h-full w-full rounded-xl overflow-hidden bg-white border-0 relative">
-            <iframe
-              src={`${detail.filePath || ""}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
-              title={detail.originalName || detail.label}
-              className="h-[calc(100%+24px)] w-[calc(100%+24px)] -mr-[24px] -mb-[24px] rounded-xl border-0 bg-white"
-            />
-          </div>
-        )}
+        ) : null}
+        {!isImage && file.blob ? (
+          <PdfPagesPreview
+            data={file.blob}
+            title={detail.originalName || detail.label}
+            className="w-full rounded-xl bg-white"
+          />
+        ) : null}
 
         <button
           type="button"

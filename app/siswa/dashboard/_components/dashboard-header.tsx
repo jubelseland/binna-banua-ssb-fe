@@ -2,6 +2,7 @@
 
 import { useState, useEffect, type ReactNode } from "react";
 import Image from "next/image";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 import styles from "./dashboard-header.module.css";
 
 interface DashboardHeaderProps {
@@ -37,6 +38,7 @@ export function DashboardHeader({
         <span className={`${styles.ambientOrb} ${styles.ambientOrbTwo}`} />
         <span className={styles.ambientSheen} />
       </div>
+      <div className={styles.statusFrost} aria-hidden="true" />
 
       {/* Top Header Row */}
       <div className="flex items-center justify-between z-10 relative mb-6 gap-2">
@@ -46,7 +48,7 @@ export function DashboardHeader({
             <Image
               fill
               unoptimized
-              src={ssbImage}
+              src={toPwaMediaUrl(ssbImage) || "/bb.png"}
               alt={`Logo ${ssbName}`}
               sizes="48px"
               className="w-full h-full object-cover rounded-full bg-white"
@@ -87,7 +89,7 @@ export function DashboardHeader({
               <Image
                 fill
                 unoptimized
-                src={avatarSrc}
+                src={toPwaMediaUrl(avatarSrc)}
                 alt="Avatar Profil"
                 sizes="44px"
                 className="w-full h-full object-cover"

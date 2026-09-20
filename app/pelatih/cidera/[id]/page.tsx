@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -107,7 +108,7 @@ export default function CoachInjuryDetailPage() {
                 <div className="size-14 rounded-full border-2 border-white shadow-sm bg-blue-50 shrink-0 flex items-center justify-center text-blue-600 font-black text-lg select-none overflow-hidden">
                   {report.student_avatar && !report.student_avatar.includes("agim.png") ? (
                     <img
-                      src={report.student_avatar}
+                      src={toPwaMediaUrl(report.student_avatar)}
                       alt={report.student_name}
                       className="size-full object-cover"
                       onError={(event) => {

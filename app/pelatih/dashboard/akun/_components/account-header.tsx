@@ -2,6 +2,7 @@
 
 import React, { useRef, useState, useEffect } from "react";
 import { ArrowLeft, BadgeCheck, Camera, Loader2, ShieldCheck } from "lucide-react";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 
 interface AccountHeaderProps {
   isStaff: boolean;
@@ -64,7 +65,7 @@ export function AccountHeader({
             <div className="w-full h-full aspect-square rounded-full bg-slate-100 flex items-center justify-center overflow-hidden">
               {avatarSrc && !avatarError ? (
                 <img
-                  src={avatarSrc}
+                  src={toPwaMediaUrl(avatarSrc)}
                   alt="Foto Profil Pelatih"
                   className="block w-full h-full aspect-square rounded-full object-cover select-none"
                   onError={() => setAvatarError(true)}

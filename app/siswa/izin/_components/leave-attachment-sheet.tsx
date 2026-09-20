@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -11,17 +10,18 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { PdfPagesPreview } from "@/components/media/pdf-pages-preview";
 import {
   formatLeaveRange,
   getLeaveAttachmentName,
   getLeaveAttachmentPreviewUrl,
-  getLeaveAttachmentUrl,
   getLeaveKind,
   getLeaveStatus,
   isLeaveAttachmentPdf,
 } from "@/lib/api/leaves/leaves.catalog";
 import type { StudentLeave } from "@/lib/api/leaves/leaves.schemas";
 import { useStudentLeave } from "@/lib/api/leaves/use-leaves";
+import { useRemoteBlobUrl } from "@/lib/media/use-remote-blob-url";
 import { useTranslation } from "@/store/i18n-store";
 
 interface LeaveAttachmentSheetProps {
@@ -50,45 +50,59 @@ function mergeLeave(summary?: StudentLeave, detail?: StudentLeave | null) {
 
 function AttachmentPreview({ leave, url }: { leave: StudentLeave; url: string }) {
   const { t } = useTranslation();
-  const [imageStatus, setImageStatus] = useState<"loading" | "ready" | "error">("loading");
+  const file = useRemoteBlobUrl(url);
+  const imageReady = !file.loading && !file.error && Boolean(file.url);
 
   if (isLeaveAttachmentPdf(leave)) {
     return (
-      <div className="h-[48dvh] min-h-80 overflow-hidden bg-white relative rounded-xl">
-        <iframe
-          src={`${url}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
-          title={getLeaveAttachmentName(leave)}
-          className="h-[calc(100%+24px)] w-[calc(100%+24px)] -mr-[24px] -mb-[24px] bg-white border-0"
-        />
+      <div className="relative max-h-[48dvh] min-h-80 overflow-auto bg-white rounded-xl">
+        {file.loading ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center" role="status">
+            <Loader2 className="mb-2 size-7 animate-spin text-sky-500" aria-hidden="true" />
+            <span className="text-xs font-semibold text-slate-500">{t("student_leave_attachment_loading")}</span>
+          </div>
+        ) : null}
+        {file.error || (!file.loading && !file.blob) ? (
+          <div className="flex min-h-80 flex-col items-center justify-center px-8 text-center">
+            <AlertCircle className="mb-2 size-9 text-rose-300" aria-hidden="true" />
+            <span className="text-xs font-semibold text-slate-600">{t("student_leave_attachment_preview_error")}</span>
+          </div>
+        ) : null}
+        {file.blob ? (
+          <PdfPagesPreview
+            data={file.blob}
+            title={getLeaveAttachmentName(leave)}
+            className="w-full bg-white"
+          />
+        ) : null}
       </div>
     );
   }
 
   return (
     <div className="relative flex min-h-72 items-center justify-center bg-slate-100">
-      {imageStatus === "loading" ? (
+      {file.loading ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center" role="status">
           <Loader2 className="mb-2 size-7 animate-spin text-sky-500" aria-hidden="true" />
           <span className="text-xs font-semibold text-slate-500">{t("student_leave_attachment_loading")}</span>
         </div>
       ) : null}
-      {imageStatus === "error" ? (
+      {file.error || (!file.loading && !file.url) ? (
         <div className="flex flex-col items-center px-8 text-center">
           <AlertCircle className="mb-2 size-9 text-rose-300" aria-hidden="true" />
           <span className="text-xs font-semibold text-slate-600">{t("student_leave_attachment_preview_error")}</span>
         </div>
       ) : null}
-      {/* Lampiran memakai URL dinamis dari API dan tidak selalu masuk remotePatterns Next Image. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={url}
-        alt={getLeaveAttachmentName(leave)}
-        onLoad={() => setImageStatus("ready")}
-        onError={() => setImageStatus("error")}
-        className={`max-h-[50dvh] min-h-72 w-full object-contain transition-opacity ${
-          imageStatus === "ready" ? "opacity-100" : "absolute opacity-0"
-        }`}
-      />
+      {file.url ? (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={file.url}
+          alt={getLeaveAttachmentName(leave)}
+          className={`max-h-[50dvh] min-h-72 w-full object-contain transition-opacity ${
+            imageReady ? "opacity-100" : "absolute opacity-0"
+          }`}
+        />
+      ) : null}
     </div>
   );
 }
@@ -98,7 +112,6 @@ export function LeaveAttachmentSheet({ open, leaveId, summary, onClose }: LeaveA
   const { data: detail, isLoading, isFetching, isError, isPlaceholderData, refetch } =
     useStudentLeave(leaveId);
   const leave = mergeLeave(summary, detail);
-  const attachmentUrl = !isPlaceholderData && leave ? getLeaveAttachmentUrl(leave) : null;
   const attachmentPreviewUrl = !isPlaceholderData && leave ? getLeaveAttachmentPreviewUrl(leave) : null;
 
   return (
@@ -168,9 +181,9 @@ export function LeaveAttachmentSheet({ open, leaveId, summary, onClose }: LeaveA
               </span>
             </div>
 
-            {attachmentUrl ? (
+            {attachmentPreviewUrl ? (
               <a
-                href={attachmentUrl}
+                href={attachmentPreviewUrl}
                 target="_blank"
                 rel="noreferrer"
                 download={getLeaveAttachmentName(leave)}

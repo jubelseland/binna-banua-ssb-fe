@@ -1,4 +1,5 @@
 import { resolveAvatarUrl } from "@/lib/auth/config";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 import type { LanguageCode } from "@/lib/i18n/dictionaries";
 import type {
   LocalizedText,
@@ -46,16 +47,21 @@ export function resolveMarketplaceMediaUrl(path?: string | null) {
   const trimmed = path?.trim();
   if (!trimmed) return "";
   if (
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("https://") ||
     trimmed.startsWith("data:") ||
-    trimmed.startsWith("blob:")
+    trimmed.startsWith("blob:") ||
+    trimmed.startsWith("/api/pwa-media")
+  ) {
+    return toPwaMediaUrl(trimmed);
+  }
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://")
   ) {
     rememberMarketplaceMediaUrl(trimmed);
-    return trimmed;
+    return toPwaMediaUrl(trimmed);
   }
   const relative = trimmed.replace(/^\/+/, "").replace(/^storage\//, "");
-  return `${getMarketplaceMediaBaseUrl()}/${relative}`;
+  return toPwaMediaUrl(`${getMarketplaceMediaBaseUrl()}/${relative}`);
 }
 
 export function pickLocalized(value?: LocalizedText | null, lang: LanguageCode = "id") {

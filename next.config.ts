@@ -2,6 +2,7 @@
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  transpilePackages: ["pdfjs-dist"],
   images: {
     remotePatterns: [
       {

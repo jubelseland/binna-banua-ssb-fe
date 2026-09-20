@@ -1,4 +1,5 @@
 import type { StudentReport } from "@/lib/api/reports/reports.schemas";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 
 export type ReportPreviewKind = "image" | "pdf" | "unsupported";
 
@@ -27,9 +28,10 @@ export function getReportPreviewUrl(report: StudentReport | null | undefined) {
 
   try {
     const url = new URL(rawUrl);
-    return url.protocol === "https:" || url.protocol === "http:" ? rawUrl : null;
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    return toPwaMediaUrl(rawUrl);
   } catch {
-    return null;
+    return toPwaMediaUrl(rawUrl) || null;
   }
 }
 

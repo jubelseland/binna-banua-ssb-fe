@@ -195,7 +195,7 @@ export function ReportDetailView({ reportId }: { reportId: string }) {
                 </div>
               ) : null}
 
-              <div className="overflow-hidden bg-white">
+              <div className="bg-white">
                 {(isLoading || isPlaceholderData) && !previewUrl ? (
                   <div
                     className="flex h-[46dvh] min-h-72 flex-col items-center justify-center text-center"
