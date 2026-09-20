@@ -68,13 +68,73 @@ function looksLikeWebp(bytes: Uint8Array) {
     && bytes[11] === 0x50;
 }
 
-function sniffContentType(buffer: ArrayBuffer, fallback: string) {
-  const head = new Uint8Array(buffer.slice(0, 16));
-  if (looksLikePdf(head)) return "application/pdf";
-  if (looksLikePng(head)) return "image/png";
-  if (looksLikeJpeg(head)) return "image/jpeg";
-  if (looksLikeWebp(head)) return "image/webp";
+function sniffContentType(bytes: Uint8Array, fallback: string) {
+  if (looksLikePdf(bytes)) return "application/pdf";
+  if (looksLikePng(bytes)) return "image/png";
+  if (looksLikeJpeg(bytes)) return "image/jpeg";
+  if (looksLikeWebp(bytes)) return "image/webp";
   return fallback || "application/octet-stream";
+}
+
+function isTrustedMediaType(value: string) {
+  const type = value.split(";")[0].trim().toLowerCase();
+  return type.startsWith("image/") || type === "application/pdf";
+}
+
+function mediaHeaders(contentType: string) {
+  const isPdf = contentType.includes("pdf");
+  return {
+    "Content-Type": contentType,
+    "Content-Disposition": "inline",
+    "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+    ...(isPdf ? {} : { "X-Content-Type-Options": "nosniff" }),
+  };
+}
+
+async function readPrefix(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  minBytes = 16,
+) {
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+
+  while (received < minBytes) {
+    const { done, value } = await reader.read();
+    if (done || !value) break;
+    chunks.push(value);
+    received += value.length;
+  }
+
+  const prefix = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    prefix.set(chunk, offset);
+    offset += chunk.length;
+  }
+
+  return { prefix, chunks };
+}
+
+function streamFromPrefix(
+  chunks: Uint8Array[],
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+) {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk);
+    },
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done || !value) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(value);
+    },
+    cancel() {
+      return reader.cancel();
+    },
+  });
 }
 
 export async function GET(request: Request) {
@@ -124,10 +184,25 @@ export async function GET(request: Request) {
     return new Response(null, { status: response.status });
   }
 
-  const buffer = await response.arrayBuffer();
   const upstreamContentType = response.headers.get("content-type") || "";
   const inferred = inferContentType(target);
-  const sniffed = sniffContentType(buffer, inferred);
+  const trustedUpstream = isTrustedMediaType(upstreamContentType)
+    && !/html|json/i.test(upstreamContentType);
+
+  if (trustedUpstream && response.body) {
+    return new Response(response.body, {
+      status: 200,
+      headers: mediaHeaders(upstreamContentType.split(";")[0].trim()),
+    });
+  }
+
+  if (!response.body) {
+    return new Response(null, { status: 502 });
+  }
+
+  const reader = response.body.getReader();
+  const { prefix, chunks } = await readPrefix(reader, 16);
+  const sniffed = sniffContentType(prefix, inferred);
   const contentType = !upstreamContentType
     || /application\/octet-stream/i.test(upstreamContentType)
     || /text\/html/i.test(upstreamContentType)
@@ -136,25 +211,18 @@ export async function GET(request: Request) {
     : upstreamContentType.split(";")[0].trim();
 
   if (
-    /text\/html|application\/json/i.test(upstreamContentType)
-    && !contentType.startsWith("image/")
-    && !contentType.includes("pdf")
+    (/text\/html|application\/json/i.test(upstreamContentType)
+      && !contentType.startsWith("image/")
+      && !contentType.includes("pdf"))
+    || contentType.includes("application/json")
+    || contentType.includes("text/html")
   ) {
+    await reader.cancel();
     return new Response(null, { status: 404 });
   }
 
-  if (contentType.includes("application/json") || contentType.includes("text/html")) {
-    return new Response(null, { status: 404 });
-  }
-
-  const isPdf = contentType.includes("pdf");
-  return new Response(buffer, {
+  return new Response(streamFromPrefix(chunks, reader), {
     status: 200,
-    headers: {
-      "Content-Type": contentType,
-      "Content-Disposition": "inline",
-      "Cache-Control": "public, max-age=86400, immutable",
-      ...(isPdf ? {} : { "X-Content-Type-Options": "nosniff" }),
-    },
+    headers: mediaHeaders(contentType),
   });
 }
