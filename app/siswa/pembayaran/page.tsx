@@ -53,6 +53,8 @@ export default function StudentPaymentPage() {
     refreshSelectedBill,
     openHistoryReceipt,
     backFromFlow,
+    resetFlow,
+    skipCheckout,
     selectedAttempt,
   } = useStudentPaymentPage();
   const receiptBillId = usePaymentUiStore((state) => state.receiptBillId);
@@ -130,6 +132,11 @@ export default function StudentPaymentPage() {
   }, [view, visibleBills.length, visibleHistory.length, isListLoading, isHistoryLoading]);
 
   const handleBackClick = () => {
+    if (view === "instruction" && skipCheckout && pendingBills.length <= 1) {
+      resetFlow();
+      router.push("/siswa/dashboard");
+      return;
+    }
     if (view !== "list") {
       backFromFlow();
       return;

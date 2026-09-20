@@ -10,9 +10,15 @@ interface PaymentUiState {
   selectedChannel: string;
   receiptBillId: string | null;
   lastAttemptId: string | null;
+  skipCheckout: boolean;
   setTab: (tab: PaymentTab) => void;
   openCheckout: (billId: string) => void;
   openInstruction: (attemptId?: string | null) => void;
+  resumePendingAttempt: (payload: {
+    billId: string;
+    attemptId?: string | null;
+    channel?: string | null;
+  }) => void;
   openReceipt: (billId: string) => void;
   closeReceipt: () => void;
   setChannel: (channel: string) => void;
@@ -26,6 +32,7 @@ const INITIAL_FLOW = {
   selectedBillId: null,
   selectedChannel: "qris",
   lastAttemptId: null,
+  skipCheckout: false,
 };
 
 export const usePaymentUiStore = create<PaymentUiState>((set, get) => ({
@@ -39,18 +46,32 @@ export const usePaymentUiStore = create<PaymentUiState>((set, get) => ({
       view: "checkout",
       selectedChannel: "qris",
       lastAttemptId: null,
+      skipCheckout: false,
     }),
   openInstruction: (attemptId) =>
     set({
       view: "instruction",
       lastAttemptId: attemptId ?? get().lastAttemptId,
+      skipCheckout: false,
+    }),
+  resumePendingAttempt: ({ billId, attemptId, channel }) =>
+    set({
+      selectedBillId: billId,
+      view: "instruction",
+      lastAttemptId: attemptId ?? null,
+      selectedChannel: channel?.trim() || get().selectedChannel || "qris",
+      skipCheckout: true,
     }),
   openReceipt: (receiptBillId) => set({ receiptBillId }),
   closeReceipt: () => set({ receiptBillId: null }),
   setChannel: (selectedChannel) => set({ selectedChannel }),
   backFromFlow: () => {
-    const { view } = get();
+    const { view, skipCheckout } = get();
     if (view === "instruction") {
+      if (skipCheckout) {
+        set(INITIAL_FLOW);
+        return "list";
+      }
       set({ view: "checkout" });
       return "checkout";
     }

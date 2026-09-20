@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
 import { usePullToRefresh } from "@/lib/hooks/use-pull-to-refresh";
@@ -89,24 +89,21 @@ function RefreshMark({
 
 export function PullToRefresh() {
   const pathname = usePathname();
-  const router = useRouter();
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
   const disabled = shouldSkip(pathname);
 
-  const { pull, progress, status, refreshing } = usePullToRefresh({
+  const { pull, progress, status, refreshing, following } = usePullToRefresh({
     disabled,
-    onRefresh: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries(),
-        Promise.resolve(router.refresh()),
-      ]);
-      await new Promise((resolve) => window.setTimeout(resolve, reduceMotion ? 80 : 380));
+    onRefresh: () => {
+      queryClient.clear();
+      window.location.reload();
+      return new Promise<void>(() => {});
     },
   });
 
   const visible = !disabled && (pull > 4 || refreshing);
-  const y = Math.max(0, pull);
+  const y = visible ? Math.max(0, pull) : -28;
 
   return (
     <div
@@ -119,15 +116,15 @@ export function PullToRefresh() {
         initial={false}
         animate={{
           opacity: visible ? 1 : 0,
-          y: visible ? y : -28,
+          y,
           scale: visible ? (status === "armed" && !refreshing ? 1.06 : 1) : 0.72,
         }}
         transition={
           reduceMotion
             ? { duration: 0.01 }
-            : refreshing
-              ? { type: "spring", stiffness: 280, damping: 22 }
-              : { type: "spring", stiffness: 420, damping: 32 }
+            : following
+              ? { duration: 0 }
+              : { type: "spring", stiffness: 380, damping: 28 }
         }
         role="status"
         aria-live="polite"

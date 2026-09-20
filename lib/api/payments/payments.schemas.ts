@@ -87,6 +87,7 @@ export const studentPaymentAttemptSchema = z
     provider: nullableStringSchema,
     channel: nullableStringSchema,
     payment_method_id: nullableStringSchema,
+    payment_method: studentPaymentMethodSchema.nullable().optional(),
     external_reference: nullableStringSchema,
     idempotency_key: nullableStringSchema,
     amount: optionalMoneySchema,
