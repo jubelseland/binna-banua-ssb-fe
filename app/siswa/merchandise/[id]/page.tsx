@@ -110,12 +110,6 @@ export default function MerchandiseDetailPage() {
 
   const handleAdd = async () => {
     if (activeOption?.kind !== "variant") {
-      if (product.hasVariants) {
-        toast.info(t("student_merch_pick_variant"), {
-          description: t("student_merch_pick_variant_desc"),
-        });
-        return false;
-      }
       try {
         await addCartItem.mutateAsync({
           product_id: product.id,

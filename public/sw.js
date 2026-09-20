@@ -1,11 +1,12 @@
-const CACHE_NAME = "binna-banua-pwa-v1";
+const CACHE_NAME = "bbfc-pwa-v2";
 const PRECACHE_URLS = [
   "/offline",
   "/manifest.webmanifest",
+  "/favicon.png",
+  "/favicon-32x32.png",
   "/icon-192x192.png",
   "/icon-512x512.png",
   "/apple-touch-icon.png",
-  "/bb.png",
 ];
 
 self.addEventListener("install", (event) => {

@@ -80,6 +80,23 @@ function toVariantOption(
   };
 }
 
+function toDefaultOption(
+  product: MarketplaceProduct,
+  name: string,
+  image: string,
+): ProductOptionView {
+  return {
+    id: `default:${product.id}`,
+    kind: "default",
+    name,
+    image,
+    imagePath: resolveMarketplaceMediaUrl(product.image_path) || null,
+    price: product.price,
+    stock: product.stock_quantity ?? 0,
+    sizes: [],
+  };
+}
+
 export function toProductView(
   product: MarketplaceProduct,
   lang: LanguageCode = "id",
@@ -96,20 +113,8 @@ export function toProductView(
         stock: product.stock_quantity ?? 0,
       }),
     );
-  const options: ProductOptionView[] = variants.length
-    ? variants
-    : [
-        {
-          id: `default:${product.id}`,
-          kind: "default",
-          name,
-          image,
-          imagePath: resolveMarketplaceMediaUrl(product.image_path) || null,
-          price: product.price,
-          stock: product.stock_quantity ?? 0,
-          sizes: [],
-        },
-      ];
+  const original = toDefaultOption(product, name, image);
+  const options: ProductOptionView[] = variants.length ? [original, ...variants] : [original];
   const sizes = [...new Set(variants.flatMap((option) => option.sizes.map((size) => size.size)))];
 
   return {

@@ -58,18 +58,11 @@ export function AddToCartSheet({
       : (view?.card.shortName ?? "");
   const canAdd =
     Boolean(product && activeOption && stock > 0) &&
-    !(view?.card.hasVariants && activeOption?.kind !== "variant") &&
     (activeOption?.kind !== "variant" || optionSizeKeys(activeOption).length === 0 || Boolean(selectedSize));
 
   const handleAdd = async () => {
     if (!product || !view || !activeOption) return;
     if (activeOption.kind !== "variant") {
-      if (view.card.hasVariants) {
-        toast.info(t("student_merch_pick_variant"), {
-          description: t("student_merch_pick_variant_desc"),
-        });
-        return;
-      }
       try {
         await addCartItem.mutateAsync({
           product_id: product.id,
