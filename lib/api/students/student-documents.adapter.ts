@@ -1,4 +1,5 @@
 import type { LanguageCode } from "@/lib/i18n/dictionaries";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 import type { StudentDocument, StudentDocumentType } from "./student-documents.schemas";
 
 export interface StudentDocumentTypeView {
@@ -97,7 +98,7 @@ export function toStudentDocumentDetailView(
     id: String(document.id),
     label,
     typeCode: document.document_type_code ?? inferDocumentTypeCode(document.document_type),
-    filePath: document.file_path ?? null,
+    filePath: toPwaMediaUrl(document.file_path) || null,
     originalName: document.original_name ?? null,
     mimeType: document.mime_type ?? null,
     fileSize: document.file_size ?? null,

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ArrowLeft, BadgeCheck, Loader2, Pencil, ShieldCheck, UserRound, UsersRound } from "lucide-react";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { useTranslation } from "@/store/i18n-store";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 import type { StudentAccountView } from "../_utils/student-account-view";
 
 interface AccountHeaderProps {
@@ -76,7 +77,7 @@ export function AccountHeader({
                 <Image
                   fill
                   unoptimized
-                  src={account.avatarSrc}
+                  src={toPwaMediaUrl(account.avatarSrc)}
                   alt={`Foto profil ${account.fullName}`}
                   sizes="112px"
                   className="size-full select-none object-cover"

@@ -15,6 +15,7 @@ import {
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { ReportFilterSheet } from "./_components/report-filter-sheet";
 import { resolveAvatarUrl } from "@/lib/auth/config";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 import { useStudentProfile } from "@/lib/api/students/use-students";
 import {
   getReportPeriodId,
@@ -234,7 +235,7 @@ export default function StudentReportCardPage() {
                 /* Dynamic media URLs come from the authenticated student API. */
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
-                  src={avatarUrl}
+                  src={toPwaMediaUrl(avatarUrl)}
                   alt={`Foto ${studentName}`}
                   className="absolute inset-0 size-full rounded-full object-cover"
                   onError={(event) => {

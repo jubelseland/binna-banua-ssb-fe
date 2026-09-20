@@ -1,4 +1,4 @@
-const CACHE_NAME = "bbfc-pwa-v6";
+const CACHE_NAME = "bbfc-pwa-v10";
 const PRECACHE_URLS = [
   "/offline",
   "/manifest.webmanifest",
@@ -10,7 +10,7 @@ const PRECACHE_URLS = [
 ];
 
 function isStaticAsset(url) {
-  return /\.(png|jpe?g|webp|gif|svg|ico|avif|woff2?)$/i.test(url.pathname);
+  return /\.(png|jpe?g|webp|gif|svg|ico|avif|pdf|docx?|mjs|woff2?)$/i.test(url.pathname);
 }
 
 self.addEventListener("install", (event) => {
@@ -48,6 +48,7 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/_next/")) return;
   if (url.pathname.includes("__nextjs")) return;
   if (url.pathname.startsWith("/api/")) return;
+  if (request.destination === "image" || isStaticAsset(url)) return;
 
   if (request.mode === "navigate") {
     event.respondWith(
@@ -69,18 +70,10 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     (async () => {
       try {
-        const response = await fetch(request);
-        if (response.ok && (isStaticAsset(url) || request.destination === "image")) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
+        return await fetch(request);
       } catch {
         const cached = await caches.match(request);
         if (cached) return cached;
-        if (request.destination === "image" || isStaticAsset(url)) {
-          return Response.error();
-        }
         return new Response("Offline", {
           status: 503,
           statusText: "Service Unavailable",

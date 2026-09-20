@@ -1,4 +1,5 @@
 import { getApiBaseUrl } from "@/lib/auth/config";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 import type { LeaveKind, StudentLeave } from "./leaves.schemas";
 
 export type LeaveStatus = "pending" | "approved" | "rejected";
@@ -146,7 +147,7 @@ export function getLeaveAttachmentUrl(leave: StudentLeave) {
 export function getLeaveAttachmentPreviewUrl(leave: StudentLeave) {
   const attachmentUrl = getLeaveAttachmentUrl(leave);
   if (!attachmentUrl || /^(blob:|data:)/i.test(attachmentUrl)) return attachmentUrl;
-  return `/api/pwa-media?url=${encodeURIComponent(attachmentUrl)}`;
+  return toPwaMediaUrl(attachmentUrl);
 }
 
 export function isLeaveAttachmentPdf(leave: StudentLeave) {

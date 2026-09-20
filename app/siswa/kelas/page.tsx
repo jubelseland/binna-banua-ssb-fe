@@ -13,6 +13,7 @@ import { getTeamStaff, getTeamStaffById } from "@/lib/api/teams/teams.catalog";
 import { useStudentTeam } from "@/lib/api/teams/use-teams";
 import { useClassUiStore } from "@/store/class-ui-store";
 import { useTranslation } from "@/store/i18n-store";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { ClassHeroCard } from "./_components/class-hero-card";
 import { ClassStatusCard } from "./_components/class-status-card";
@@ -195,7 +196,7 @@ export default function StudentClassPage() {
                             {photo ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
-                                src={photo}
+                                src={toPwaMediaUrl(photo)}
                                 alt=""
                                 className="size-full object-cover"
                               />

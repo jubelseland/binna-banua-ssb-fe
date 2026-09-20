@@ -13,6 +13,7 @@ import { AnnouncementRichText } from "@/components/features/announcements/announ
 import { AnnouncementShareSheet } from "@/components/features/announcements/announcement-share-sheet";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useAnnouncementDetail, useSsbProfile } from "@/lib/api/home/use-home";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 import {
   formatAnnouncementDate,
   getAnnouncementAudienceLabel,
@@ -126,7 +127,7 @@ export function AnnouncementDetailView({ announcementId }: AnnouncementDetailVie
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
         <div className="flex min-w-0 items-center gap-2.5">
-          <img src={ssbLogo} alt={ssbName} className="h-8 w-8 rounded-full bg-white object-cover ring-1 ring-slate-200" />
+          <img src={toPwaMediaUrl(ssbLogo) || "/bb.png"} alt={ssbName} className="h-8 w-8 rounded-full bg-white object-cover ring-1 ring-slate-200" />
           <p className="truncate text-xs font-extrabold text-[#092c4d]">{ssbName}</p>
         </div>
         <button

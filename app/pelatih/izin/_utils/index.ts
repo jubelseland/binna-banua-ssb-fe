@@ -1,4 +1,5 @@
 import { getApiBaseUrl } from "@/lib/auth/config";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 import { calculateEffectiveLeaveDays } from "@/lib/utils/leave-calculator";
 import type { IzinRequest, IzinStatus } from "./types";
 
@@ -11,10 +12,7 @@ export function isUuidString(str?: string | null): boolean {
 
 export function getInlinePreviewUrl(rawUrl?: string | null): string {
   if (!rawUrl?.trim()) return "#";
-  const trimmed = rawUrl.trim();
-  if (trimmed.startsWith("blob:") || trimmed.startsWith("data:")) return trimmed;
-  if (trimmed.startsWith("/api/pwa-media")) return trimmed;
-  return `/api/pwa-media?url=${encodeURIComponent(trimmed)}`;
+  return toPwaMediaUrl(rawUrl) || "#";
 }
 
 export function calculateAgeFromBirthDate(birthDateStr?: string | null): number | null {
