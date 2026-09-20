@@ -603,6 +603,29 @@ export function useCoachAttendanceHistory(options?: { enabled?: boolean }) {
 }
 
 /**
+ * Hook untuk mengambil ringkasan presensi pelatih
+ * GET {{baseUrl}}{{apiBasePath}}/pwa/coach/attendance/summary
+ */
+export function useCoachAttendanceSummary(
+  params?: { from?: string; until?: string; period?: string } | Record<string, any>,
+  options?: { enabled?: boolean }
+) {
+  return useQuery({
+    queryKey: ["coach", "attendance", "summary", params],
+    queryFn: async () => {
+      try {
+        const response: any = await coachService.getAttendanceSummary(params);
+        return response?.data ?? response;
+      } catch {
+        return null;
+      }
+    },
+    enabled: options?.enabled ?? true,
+    staleTime: 60 * 1000,
+  });
+}
+
+/**
  * Hook mutasi untuk check-in pelatih pada sesi latihan
  * POST {{baseUrl}}{{apiBasePath}}/pwa/coach/sessions/{{sessionId}}/check-in
  */

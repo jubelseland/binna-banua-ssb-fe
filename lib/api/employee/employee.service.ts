@@ -777,6 +777,43 @@ export const employeeService = {
   },
 
   /**
+   * Mengambil ringkasan absensi pegawai
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/attendance/summary
+   */
+  getAttendanceSummary: async (params?: { from?: string; until?: string; period?: string } | Record<string, any>) => {
+    let query = "";
+    if (params) {
+      const q = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") q.append(k, String(v));
+      });
+      const qs = q.toString();
+      if (qs) query = `?${qs}`;
+    }
+
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/attendance/summary${query}`, {
+        method: "GET",
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchApi<any>(`/pwa/employee/attendance/summary${query}`, {
+          method: "GET",
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        return null;
+      }
+    }
+  },
+
+  /**
    * Mengambil data absensi sesi latihan employee/staf
    * GET /api/v1/employee/sessions/{{sessionId}}/attendance
    */

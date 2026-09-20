@@ -529,7 +529,10 @@ export function useDashboardData() {
       setKuFilter(squad.ku);
     }
     setIsSquadModalOpen(false);
-    toast.success(`Menampilkan data ${squad.ku} (${squad.teamName})`);
+    toast.success("Filter Skuad Diterapkan", {
+      description: `Menampilkan jadwal dan data siswa untuk ${squad.ku} (${squad.teamName}).`,
+      duration: 3000,
+    });
   };
 
   const handleSelectAllSquads = () => {
@@ -537,7 +540,10 @@ export function useDashboardData() {
     setSelectedAgeClassId(undefined);
     setKuFilter("ALL");
     setIsSquadModalOpen(false);
-    toast.success("Menampilkan semua data skuad SSB");
+    toast.success("Semua Skuad Ditampilkan", {
+      description: "Menampilkan jadwal dan data siswa untuk seluruh kelompok usia SSB.",
+      duration: 3000,
+    });
   };
 
   const handleKuFilterChange = (ku: string, ageClassId?: string | number) => {
