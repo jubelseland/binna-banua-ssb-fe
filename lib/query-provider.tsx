@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { useState } from "react";
+import { PullToRefresh } from "@/components/pwa/pull-to-refresh";
 
 // Menangani & menepis uncaught error dari ekstensi browser pihak ketiga (misal Web Vitals extension)
 if (typeof window !== "undefined") {
@@ -44,6 +45,7 @@ export const QueryProvider = ({ children }: { children: React.ReactNode }) => {
   return (
     <QueryClientProvider client={queryClient}>
       {children}
+      <PullToRefresh />
     </QueryClientProvider>
   );
 };
