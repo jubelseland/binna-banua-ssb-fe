@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   findCheckoutPaymentMethod,
@@ -57,6 +57,7 @@ export function useStudentPaymentPage() {
   const showHistory = usePaymentUiStore((state) => state.showHistory);
   const skipCheckout = usePaymentUiStore((state) => state.skipCheckout);
   const queryClient = useQueryClient();
+  const [isManualChecking, setIsManualChecking] = useState(false);
 
   const billsQuery = useStudentBills();
   const summaryQuery = useStudentBillsSummary();
@@ -245,16 +246,21 @@ export function useStudentPaymentPage() {
   };
 
   const refreshSelectedBill = async () => {
-    const result = await selectedBillQuery.refetch();
-    const bill = result.data;
-    if (bill && !isBillOutstanding(bill)) {
-      toast.success(t("student_spp_toast_success_title"), {
-        description: t("student_spp_toast_success_desc").replace(
-          "{title}",
-          getBillTitle(bill, lang),
-        ),
-      });
-      showHistory();
+    setIsManualChecking(true);
+    try {
+      const result = await selectedBillQuery.refetch();
+      const bill = result.data;
+      if (bill && !isBillOutstanding(bill)) {
+        toast.success(t("student_spp_toast_success_title"), {
+          description: t("student_spp_toast_success_desc").replace(
+            "{title}",
+            getBillTitle(bill, lang),
+          ),
+        });
+        showHistory();
+      }
+    } finally {
+      setIsManualChecking(false);
     }
   };
 
@@ -291,7 +297,7 @@ export function useStudentPaymentPage() {
     },
     isHistoryLoading: historyQuery.isPending && historyFromApi.length === 0 && paidBills.length === 0,
     isSubmitting: createAttempt.isPending,
-    isCheckingStatus: selectedBillQuery.isFetching && view === "instruction",
+    isCheckingStatus: isManualChecking,
     startPay,
     submitPayment,
     refreshSelectedBill,

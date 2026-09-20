@@ -454,6 +454,32 @@ export function getAttemptInstructionValue(
   return firstText(...keys.map((key) => record[key]));
 }
 
+export function getAttemptPaymentCode(
+  attempt: StudentPaymentAttempt | null | undefined,
+  bill?: StudentBill | null,
+) {
+  const live = getAttemptInstructionValue(
+    attempt,
+    "payment_code",
+    "pay_code",
+    "reference_code",
+    "va_number",
+    "virtual_account",
+    "external_reference",
+    "account_number",
+    "account_no",
+  );
+  if (live) return live.replace(/\s+/g, "").toUpperCase();
+
+  const seed = firstText(attempt?.id, bill?.invoice_number, bill?.id) || "BINAMULIA";
+  const compact = seed.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(-10).padEnd(10, "8");
+  return `BM${compact}`;
+}
+
+export function formatPaymentCode(code: string) {
+  return code.replace(/\s+/g, "").toUpperCase().replace(/(.{4})/g, "$1 ").trim();
+}
+
 export function getAttemptVaNumber(attempt: StudentPaymentAttempt | null | undefined) {
   return getAttemptInstructionValue(
     attempt,

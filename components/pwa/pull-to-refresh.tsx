@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
 import { usePullToRefresh } from "@/lib/hooks/use-pull-to-refresh";
@@ -89,19 +89,16 @@ function RefreshMark({
 
 export function PullToRefresh() {
   const pathname = usePathname();
-  const router = useRouter();
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
   const disabled = shouldSkip(pathname);
 
   const { pull, progress, status, refreshing, following } = usePullToRefresh({
     disabled,
-    onRefresh: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries(),
-        Promise.resolve(router.refresh()),
-      ]);
-      await new Promise((resolve) => window.setTimeout(resolve, reduceMotion ? 80 : 380));
+    onRefresh: () => {
+      queryClient.clear();
+      window.location.reload();
+      return new Promise<void>(() => {});
     },
   });
 
