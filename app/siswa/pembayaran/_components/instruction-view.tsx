@@ -7,6 +7,7 @@ import { STATIC_QRIS_SRC } from "@/lib/api/marketplace/marketplace.catalog";
 import {
   formatIdr,
   formatVaNumber,
+  getAttemptMethodCode,
   getAttemptQrisSrc,
   getAttemptVaNumber,
   getBillPayAmount,
@@ -62,7 +63,11 @@ export function InstructionView({
   const animatedAmount = useCountUp(amount, undefined, bill.id);
   const vaNumber = getAttemptVaNumber(attempt);
   const qrisSrc = getAttemptQrisSrc(attempt);
-  const uiMethod = resolveUiMethod(selectedChannel, attempt?.channel, Boolean(qrisSrc));
+  const uiMethod = resolveUiMethod(
+    selectedChannel || getAttemptMethodCode(attempt),
+    getAttemptMethodCode(attempt) || attempt?.channel,
+    Boolean(qrisSrc),
+  );
   const channelLabel = getPaymentChannelLabel(uiMethod, lang);
   const isCash = uiMethod === "cash";
   const isQris = uiMethod === "qris";
@@ -73,7 +78,9 @@ export function InstructionView({
     ? t("student_spp_pending_cash")
     : isQris
       ? t("student_spp_pending_qris")
-      : t("student_spp_pending_transfer");
+      : isCreditCard
+        ? t("student_spp_pending_card")
+        : t("student_spp_pending_transfer");
 
   const handleCopyVA = () => {
     if (!vaNumber) return;

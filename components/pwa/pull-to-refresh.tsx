@@ -94,7 +94,7 @@ export function PullToRefresh() {
   const reduceMotion = useReducedMotion();
   const disabled = shouldSkip(pathname);
 
-  const { pull, progress, status, refreshing } = usePullToRefresh({
+  const { pull, progress, status, refreshing, following } = usePullToRefresh({
     disabled,
     onRefresh: async () => {
       await Promise.all([
@@ -106,7 +106,7 @@ export function PullToRefresh() {
   });
 
   const visible = !disabled && (pull > 4 || refreshing);
-  const y = Math.max(0, pull);
+  const y = visible ? Math.max(0, pull) : -28;
 
   return (
     <div
@@ -119,15 +119,15 @@ export function PullToRefresh() {
         initial={false}
         animate={{
           opacity: visible ? 1 : 0,
-          y: visible ? y : -28,
+          y,
           scale: visible ? (status === "armed" && !refreshing ? 1.06 : 1) : 0.72,
         }}
         transition={
           reduceMotion
             ? { duration: 0.01 }
-            : refreshing
-              ? { type: "spring", stiffness: 280, damping: 22 }
-              : { type: "spring", stiffness: 420, damping: 32 }
+            : following
+              ? { duration: 0 }
+              : { type: "spring", stiffness: 380, damping: 28 }
         }
         role="status"
         aria-live="polite"

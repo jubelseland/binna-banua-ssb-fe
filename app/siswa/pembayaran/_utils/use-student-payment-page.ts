@@ -4,8 +4,10 @@ import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import {
   findCheckoutPaymentMethod,
+  getAttemptMethodCode,
   getBillPayAmount,
   getBillTitle,
+  getLatestPendingAttempt,
   getPaymentBillId,
   getSummaryActiveCount,
   getSummaryOutstanding,
@@ -17,8 +19,15 @@ import {
   sumOutstandingAmount,
   toCheckoutPaymentMethods,
 } from "@/lib/api/payments/payments.catalog";
-import type { StudentBill, StudentPayment, StudentPaymentAttempt } from "@/lib/api/payments/payments.schemas";
+import { paymentsService } from "@/lib/api/payments/payments.service";
+import type {
+  StudentBill,
+  StudentBillDetail,
+  StudentPayment,
+  StudentPaymentAttempt,
+} from "@/lib/api/payments/payments.schemas";
 import {
+  paymentQueryKeys,
   useCreateBillPaymentAttempt,
   useStudentBill,
   useStudentBills,
@@ -26,6 +35,7 @@ import {
   useStudentPaymentHistory,
   useStudentPaymentMethods,
 } from "@/lib/api/payments/use-payments";
+import { useQueryClient } from "@tanstack/react-query";
 import { usePaymentUiStore } from "@/store/payment-ui-store";
 import { useTranslation } from "@/store/i18n-store";
 
@@ -39,23 +49,30 @@ export function useStudentPaymentPage() {
   const setTab = usePaymentUiStore((state) => state.setTab);
   const openCheckout = usePaymentUiStore((state) => state.openCheckout);
   const openInstruction = usePaymentUiStore((state) => state.openInstruction);
+  const resumePendingAttempt = usePaymentUiStore((state) => state.resumePendingAttempt);
   const openReceipt = usePaymentUiStore((state) => state.openReceipt);
   const setChannel = usePaymentUiStore((state) => state.setChannel);
   const backFromFlow = usePaymentUiStore((state) => state.backFromFlow);
+  const resetFlow = usePaymentUiStore((state) => state.resetFlow);
   const showHistory = usePaymentUiStore((state) => state.showHistory);
+  const skipCheckout = usePaymentUiStore((state) => state.skipCheckout);
+  const queryClient = useQueryClient();
 
   const billsQuery = useStudentBills();
   const summaryQuery = useStudentBillsSummary();
   const historyQuery = useStudentPaymentHistory();
   const methodsQuery = useStudentPaymentMethods();
   const createAttempt = useCreateBillPaymentAttempt();
-  const selectedBillQuery = useStudentBill(selectedBillId, {
-    refetchInterval: view === "instruction" ? 5_000 : false,
-  });
 
   const bills = Array.isArray(billsQuery.data) ? billsQuery.data : [];
   const pendingBills = useMemo(() => bills.filter(isBillOutstanding), [bills]);
   const paidBills = useMemo(() => bills.filter(isBillPaid), [bills]);
+  const resumeProbeId =
+    selectedBillId ||
+    (view === "list" && pendingBills.length === 1 ? pendingBills[0]?.id : null);
+  const selectedBillQuery = useStudentBill(resumeProbeId, {
+    refetchInterval: view === "instruction" ? 5_000 : false,
+  });
 
   const historyFromApi = Array.isArray(historyQuery.data) ? historyQuery.data : [];
   const historyItems = useMemo<StudentPayment[]>(() => {
@@ -80,9 +97,10 @@ export function useStudentPaymentPage() {
   const selectedMethod = findCheckoutPaymentMethod(paymentMethods, selectedChannel);
 
   useEffect(() => {
+    if (skipCheckout) return;
     if (!selectedMethod || selectedMethod.id === selectedChannel) return;
     setChannel(selectedMethod.id);
-  }, [selectedChannel, selectedMethod, setChannel]);
+  }, [selectedChannel, selectedMethod, setChannel, skipCheckout]);
 
   const selectedBill = selectedBillQuery.data ?? pendingBills.find((bill) => bill.id === selectedBillId) ?? null;
 
@@ -90,7 +108,12 @@ export function useStudentPaymentPage() {
     const attempts = Array.isArray(selectedBillQuery.data?.payment_attempts)
       ? selectedBillQuery.data.payment_attempts
       : [];
-    return attempts.find((attempt) => attempt.id === lastAttemptId) ?? attempts.at(-1) ?? null;
+    return (
+      attempts.find((attempt) => attempt.id === lastAttemptId) ??
+      getLatestPendingAttempt(attempts) ??
+      attempts.at(-1) ??
+      null
+    );
   }, [lastAttemptId, selectedBillQuery.data]);
 
   const totalDue = hasSummaryAmount(summaryQuery.data)
@@ -100,16 +123,74 @@ export function useStudentPaymentPage() {
     ? getSummaryActiveCount(summaryQuery.data)
     : pendingBills.length;
 
-  const isListLoading = billsQuery.isPending || summaryQuery.isPending;
+  const waitingResumeProbe =
+    view === "list" &&
+    pendingBills.length === 1 &&
+    (selectedBillQuery.isPending ||
+      selectedBillQuery.isPlaceholderData ||
+      Boolean(getLatestPendingAttempt(selectedBillQuery.data?.payment_attempts)));
+  const isListLoading = billsQuery.isPending || summaryQuery.isPending || waitingResumeProbe;
   const isListError = billsQuery.isError && !billsQuery.data;
 
-  const startPay = (bill: StudentBill) => {
+  const resumeAttempt = (billId: string, attempt: StudentPaymentAttempt) => {
+    resumePendingAttempt({
+      billId,
+      attemptId: attempt.id,
+      channel: getAttemptMethodCode(attempt) || "qris",
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    if (view !== "list" || activeTab !== "tagihan") return;
+    if (pendingBills.length !== 1) return;
+    if (selectedBillQuery.isPlaceholderData || !selectedBillQuery.isSuccess) return;
+
+    const bill = pendingBills[0];
+    const attempt = getLatestPendingAttempt(selectedBillQuery.data?.payment_attempts);
+    if (!bill || !attempt) return;
+    resumeAttempt(bill.id, attempt);
+  }, [
+    activeTab,
+    pendingBills,
+    selectedBillQuery.data,
+    selectedBillQuery.isPlaceholderData,
+    selectedBillQuery.isSuccess,
+    view,
+  ]);
+
+  const startPay = async (bill: StudentBill) => {
+    let detail =
+      queryClient.getQueryData<StudentBillDetail>(paymentQueryKeys.detail(bill.id)) ?? null;
+
+    if (!getLatestPendingAttempt(detail?.payment_attempts)) {
+      try {
+        const response = await paymentsService.getBill(bill.id);
+        detail = response.data ?? null;
+        if (detail) queryClient.setQueryData(paymentQueryKeys.detail(bill.id), detail);
+      } catch {
+        detail = null;
+      }
+    }
+
+    const pendingAttempt = getLatestPendingAttempt(detail?.payment_attempts);
+    if (pendingAttempt) {
+      resumeAttempt(bill.id, pendingAttempt);
+      return;
+    }
+
     openCheckout(bill.id);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const submitPayment = async () => {
     if (!selectedBill) return;
+
+    const existingAttempt = getLatestPendingAttempt(selectedBillQuery.data?.payment_attempts);
+    if (existingAttempt) {
+      resumeAttempt(selectedBill.id, existingAttempt);
+      return;
+    }
 
     const amount = getBillPayAmount(selectedBill);
     if (amount <= 0) {
@@ -153,6 +234,12 @@ export function useStudentPaymentPage() {
       openInstruction(attempt?.id);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
+      const refreshed = await selectedBillQuery.refetch();
+      const pendingAttempt = getLatestPendingAttempt(refreshed.data?.payment_attempts);
+      if (pendingAttempt) {
+        resumeAttempt(selectedBill.id, pendingAttempt);
+        return;
+      }
       toast.error(t("student_spp_toast_confirm_error"));
     }
   };
@@ -210,6 +297,8 @@ export function useStudentPaymentPage() {
     refreshSelectedBill,
     openHistoryReceipt,
     backFromFlow,
+    resetFlow,
+    skipCheckout,
     selectedAttempt,
   };
 }

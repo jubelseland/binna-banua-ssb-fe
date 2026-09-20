@@ -414,8 +414,35 @@ export function isAttemptPaid(attempt: StudentPaymentAttempt | null | undefined)
 export function isAttemptPending(attempt: StudentPaymentAttempt | null | undefined) {
   if (!attempt) return false;
   if (isAttemptPaid(attempt)) return false;
+  if (attempt.expires_at) {
+    const expires = new Date(attempt.expires_at);
+    if (!Number.isNaN(expires.getTime()) && expires.getTime() < Date.now()) return false;
+  }
   const code = String(attempt.status_code || attempt.status || "").trim().toLowerCase();
-  return ["pending", "issued", "waiting", "unpaid", "processing", "created"].includes(code);
+  return [
+    "pending",
+    "issued",
+    "waiting",
+    "unpaid",
+    "processing",
+    "created",
+    "menunggu",
+  ].includes(code);
+}
+
+export function getLatestPendingAttempt(
+  attempts: StudentPaymentAttempt[] | null | undefined,
+) {
+  if (!Array.isArray(attempts) || attempts.length === 0) return null;
+  return [...attempts].reverse().find((attempt) => isAttemptPending(attempt)) ?? null;
+}
+
+export function getAttemptMethodCode(attempt: StudentPaymentAttempt | null | undefined) {
+  if (!attempt) return "";
+  return normalizePaymentMethodCode(
+    attempt.payment_method?.code || attempt.channel,
+    attempt.payment_method?.name,
+  );
 }
 
 export function getAttemptInstructionValue(
