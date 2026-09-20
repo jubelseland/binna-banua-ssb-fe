@@ -131,6 +131,7 @@ export const createMarketplaceOrderItemSchema = z.object({
   variant_id: z.string().min(1).optional(),
   variant_size_id: z.string().min(1).optional(),
   size_id: z.string().min(1).optional(),
+  size: z.string().min(1).optional(),
   quantity: z.number().int().positive(),
 });
 
@@ -147,6 +148,9 @@ export const marketplaceOrderItemSchema = z
     marketplace_product_variant_id: optionalIdSchema,
     variant_size_id: optionalIdSchema,
     marketplace_product_variant_size_id: optionalIdSchema,
+    marketplace_product_size_id: optionalIdSchema,
+    product_size_id: optionalIdSchema,
+    size_id: optionalIdSchema,
     name: z.string().nullable().optional(),
     product_name: z.string().nullable().optional(),
     product_name_snapshot: localizedTextSchema.nullish(),
@@ -185,6 +189,14 @@ export const marketplaceOrderItemSchema = z
         size: z.string().nullable().optional(),
         price: moneySchema.optional(),
         image_path: z.string().nullable().optional(),
+      })
+      .passthrough()
+      .nullish(),
+    product_size: z
+      .object({
+        id: optionalIdSchema,
+        size: z.string().nullable().optional(),
+        price: moneySchema.optional(),
       })
       .passthrough()
       .nullish(),
@@ -245,15 +257,20 @@ export const marketplaceCartItemSchema = z
     variant_id: optionalIdSchema,
     marketplace_product_variant_size_id: optionalIdSchema,
     variant_size_id: optionalIdSchema,
+    marketplace_product_size_id: optionalIdSchema,
+    product_size_id: optionalIdSchema,
+    size_id: optionalIdSchema,
     quantity: z.number().optional().default(1),
     price: moneySchema.nullish(),
     unit_price: moneySchema.nullish(),
+    size: z.unknown().optional(),
     product: z
       .object({
         id: optionalIdSchema,
         image_path: z.string().nullable().optional(),
         name: localizedTextSchema.optional(),
         price: moneySchema.optional(),
+        sizes: z.array(marketplaceVariantSizeSchema).optional().default([]),
       })
       .passthrough()
       .nullish(),
@@ -266,6 +283,14 @@ export const marketplaceCartItemSchema = z
       .passthrough()
       .nullish(),
     variant_size: z
+      .object({
+        id: optionalIdSchema,
+        size: z.string().nullable().optional(),
+        price: moneySchema.optional(),
+      })
+      .passthrough()
+      .nullish(),
+    product_size: z
       .object({
         id: optionalIdSchema,
         size: z.string().nullable().optional(),
@@ -300,6 +325,7 @@ export const addMarketplaceCartItemPayloadSchema = z.object({
   variant_id: z.string().min(1).optional(),
   variant_size_id: z.string().min(1).optional(),
   size_id: z.string().min(1).optional(),
+  size: z.string().min(1).optional(),
   quantity: z.number().int().positive(),
 });
 

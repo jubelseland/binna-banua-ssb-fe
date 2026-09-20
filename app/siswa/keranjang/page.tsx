@@ -24,12 +24,10 @@ import {
   getCartItemImagePath,
   getCartItemName,
   getCartItemPrice,
-  getCartItemProductId,
-  getCartItemSizeId,
-  getCartItemSizeLabel,
   getCartItems,
-  getCartItemVariantId,
+  getCartItemSizeLabel,
   getCartTotal,
+  toCartCheckoutItem,
 } from "@/lib/api/marketplace/marketplace.catalog";
 import { ProductImage } from "@/components/features/merchandise/product-image";
 import { useSectionBack } from "@/lib/nav/use-section-back";
@@ -66,16 +64,7 @@ export default function CartPage() {
     if (items.length === 0 || createOrder.isPending) return;
     try {
       const response = await createOrder.mutateAsync({
-        items: items.map((item) => ({
-          product_id: getCartItemProductId(item),
-          quantity: item.quantity || 1,
-          ...(getCartItemVariantId(item)
-            ? { variant_id: getCartItemVariantId(item) }
-            : {}),
-          ...(getCartItemSizeId(item)
-            ? { variant_size_id: getCartItemSizeId(item) }
-            : {}),
-        })),
+        items: items.map(toCartCheckoutItem),
       });
       const orderId = response.data?.id;
       if (!orderId) throw new Error("missing-order");

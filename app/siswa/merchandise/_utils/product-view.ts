@@ -206,7 +206,7 @@ export function buildAddCartPayload(
     payload: {
       product_id: productId,
       quantity,
-      ...(size ? { size_id: size.id } : {}),
+      ...(size ? { size_id: size.id, size: size.size } : {}),
     },
   };
 }
