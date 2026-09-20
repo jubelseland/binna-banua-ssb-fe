@@ -3,6 +3,7 @@
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { HomeBannerCarousel } from "@/components/features/student/home-banner-carousel";
 import { SquadSelectionModal } from "@/app/pelatih/jadwal/_components/squad-selection-modal";
+import { useSsbProfile } from "@/lib/api/home/use-home";
 import { DashboardHeader } from "./_components/dashboard-header";
 import { QuickActions } from "./_components/quick-actions";
 import { StaffSquadBanner } from "./_components/staff-squad-banner";
@@ -21,8 +22,6 @@ export default function TeacherDashboardPage() {
     profile,
     user,
     unreadCount,
-    coachAgeGroups,
-    coachTeamBadges,
     selectedMaterialSession,
     setSelectedMaterialSession,
     materialDetail,
@@ -59,6 +58,9 @@ export default function TeacherDashboardPage() {
     handleSelectAllSquads,
     handleKuFilterChange,
   } = useDashboardData();
+  const { data: ssbProfile } = useSsbProfile();
+  const ssbName = ssbProfile?.name?.trim() || "SSB Binna Banua";
+  const ssbImage = ssbProfile?.image?.trim() || "/bb.png";
 
   if (selectedMaterialSession) {
     return (
@@ -72,22 +74,23 @@ export default function TeacherDashboardPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
+    <div className="flex flex-col min-h-dvh bg-white text-slate-800 pb-28 select-none font-sans">
       <DashboardHeader
         isStaff={isStaff}
+        ssbName={ssbName}
+        ssbImage={ssbImage}
         displayName={displayName}
-        profile={profile}
         avatarUrl={
           profile?.photo_url || profile?.avatar_url || user?.avatar_url
         }
-        coachAgeGroups={coachAgeGroups}
-        coachTeamBadges={coachTeamBadges}
         unreadCount={unreadCount}
         onOpenNotifications={() => router.push("/pelatih/notifikasi")}
         onOpenProfile={() => router.push("/pelatih/dashboard/akun")}
-      />
+      >
+        <HomeBannerCarousel detailBasePath="/pelatih/banner" />
+      </DashboardHeader>
 
-      <main className="px-5 -mt-5 relative z-20 space-y-6">
+      <main className="relative z-20 -mt-10 space-y-6 px-5">
         <QuickActions
           pendingLeavesCount={pendingLeavesCount}
           pendingInjuriesCount={pendingInjuriesCount}
@@ -96,10 +99,6 @@ export default function TeacherDashboardPage() {
           onOpenMaterials={() => router.push("/pelatih/materi")}
           onOpenInjuries={() => router.push("/pelatih/cidera")}
         />
-
-        <section className="overflow-hidden rounded-[24px] shadow-sm">
-          <HomeBannerCarousel detailBasePath="/pelatih/banner" />
-        </section>
 
         {/* PILIHAN TIM / SKUAD UNTUK OFFICIAL (STAFF) */}
         {isStaff && (

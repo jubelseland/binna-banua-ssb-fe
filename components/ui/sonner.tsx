@@ -143,6 +143,8 @@ function Toaster({ ...props }: ToasterProps) {
         loading: <Loader2 className="h-[18px] w-[18px] animate-spin text-sky-600" />,
       }}
       position="top-center"
+      offset="calc(var(--safe-top) + 20px)"
+      mobileOffset="calc(var(--safe-top) + 20px)"
       style={
         {
           "--normal-bg": "#ffffff",

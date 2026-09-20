@@ -1,4 +1,5 @@
-const CACHE_NAME = "bbfc-pwa-v2";
+const CACHE_NAME = "bbfc-pwa-v11";
+const MEDIA_CACHE = "bbfc-media-v11";
 const PRECACHE_URLS = [
   "/offline",
   "/manifest.webmanifest",
@@ -7,13 +8,44 @@ const PRECACHE_URLS = [
   "/icon-192x192.png",
   "/icon-512x512.png",
   "/apple-touch-icon.png",
+  "/pdf.worker.min.mjs",
 ];
+
+function isStaticAsset(url) {
+  return /\.(png|jpe?g|webp|gif|svg|ico|avif|pdf|docx?|mjs|woff2?)$/i.test(url.pathname);
+}
+
+function stableMediaKey(requestUrl) {
+  const url = new URL(requestUrl);
+  const remote = url.searchParams.get("url") || "";
+  const path = url.searchParams.get("path") || "";
+
+  try {
+    if (remote) {
+      const inner = new URL(remote);
+      const objectPath = `${inner.origin}${inner.pathname}`;
+      return `${url.origin}/api/pwa-media?key=${encodeURIComponent(objectPath)}`;
+    }
+  } catch {
+    // fall through
+  }
+
+  if (path) {
+    return `${url.origin}/api/pwa-media?path=${encodeURIComponent(path.replace(/^\/+/, ""))}`;
+  }
+
+  return requestUrl;
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then(async (cache) => {
+        const core = PRECACHE_URLS.filter((item) => item !== "/pdf.worker.min.mjs");
+        await cache.addAll(core);
+        await cache.add("/pdf.worker.min.mjs").catch(() => undefined);
+      })
       .then(() => self.skipWaiting())
       .catch(() => self.skipWaiting())
   );
@@ -26,7 +58,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => key !== CACHE_NAME && key !== MEDIA_CACHE)
             .map((key) => caches.delete(key))
         )
       )
@@ -41,10 +73,53 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Jangan intercept request internal Next.js, chunks, fonts, atau API
   if (url.pathname.startsWith("/_next/")) return;
   if (url.pathname.includes("__nextjs")) return;
+
+  if (url.pathname === "/pdf.worker.min.mjs") {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        });
+      })
+    );
+    return;
+  }
+
+  if (url.pathname === "/api/pwa-media") {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(MEDIA_CACHE);
+        const key = stableMediaKey(request.url);
+        const cached = await cache.match(key);
+        const refresh = fetch(request)
+          .then(async (response) => {
+            if (response.ok) await cache.put(key, response.clone());
+            return response;
+          })
+          .catch(() => null);
+
+        if (cached) {
+          event.waitUntil(refresh);
+          return cached;
+        }
+
+        const fresh = await refresh;
+        if (fresh) return fresh;
+        return new Response(null, { status: 503 });
+      })()
+    );
+    return;
+  }
+
   if (url.pathname.startsWith("/api/")) return;
+  if (request.destination === "image" || isStaticAsset(url)) return;
 
   if (request.mode === "navigate") {
     event.respondWith(
@@ -64,18 +139,17 @@ self.addEventListener("fetch", (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then(async (cached) => {
-      if (cached) return cached;
+    (async () => {
       try {
-        const response = await fetch(request);
-        if (response.ok && url.pathname.match(/\.(png|jpg|jpeg|webp|svg|woff2)$/i)) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
+        return await fetch(request);
       } catch {
-        return new Response("", { status: 408, statusText: "Request Timeout" });
+        const cached = await caches.match(request);
+        if (cached) return cached;
+        return new Response("Offline", {
+          status: 503,
+          statusText: "Service Unavailable",
+        });
       }
-    })
+    })()
   );
 });

@@ -36,6 +36,7 @@ export function DashboardAnnouncement({ onOpen }: DashboardAnnouncementProps) {
     setActiveIndex,
     swipeOffsetX,
     isSwiping,
+    containerWidth,
     swipeHandlers,
   } = useAnnouncementCarousel({ actor });
 
@@ -75,6 +76,7 @@ export function DashboardAnnouncement({ onOpen }: DashboardAnnouncementProps) {
               announcements.length,
               swipeOffsetX,
               isSwiping,
+              containerWidth,
             )}
           >
             {announcements.map((announcement) => {

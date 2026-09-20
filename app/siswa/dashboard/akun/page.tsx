@@ -29,7 +29,7 @@ import {
 } from "@/lib/api/students/use-student-documents";
 import type { StudentDocumentUploadInput } from "@/lib/api/students/student-documents.service";
 import { usePwaUserStore } from "@/store/pwa-user-store";
-import { useSwipeTabs } from "@/lib/hooks/use-swipe-tabs";
+import { getSwipeX, useSwipeTabs } from "@/lib/hooks/use-swipe-tabs";
 import { useSectionBack } from "@/lib/nav/use-section-back";
 import { useTranslation } from "@/store/i18n-store";
 import { AccountHeader } from "./_components/account-header";
@@ -91,6 +91,7 @@ export default function StudentAccountPage() {
   const {
     swipeOffsetX,
     isSwiping,
+    containerWidth,
     ...swipeTabHandlers
   } = useSwipeTabs({
     value: activeTab,
@@ -397,7 +398,9 @@ export default function StudentAccountPage() {
             className="flex items-start"
             style={{
               width: `${STUDENT_ACCOUNT_TAB_COUNT * 100}%`,
-              transform: `translate3d(calc(-${activeTabIndex * STUDENT_ACCOUNT_PANEL_WIDTH}% + ${swipeOffsetX}px), 0, 0)`,
+              transform: containerWidth > 0
+                ? `translate3d(${getSwipeX(activeTabIndex, swipeOffsetX, containerWidth)}px, 0, 0)`
+                : `translate3d(-${activeTabIndex * STUDENT_ACCOUNT_PANEL_WIDTH}%, 0, 0)`,
               transition: reduceMotion || isSwiping
                 ? "none"
                 : "transform 260ms cubic-bezier(0.2, 0, 0, 1)",

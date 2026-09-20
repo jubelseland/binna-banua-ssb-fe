@@ -1,8 +1,9 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element -- iOS PWA blanks next/image in the dashboard carousel */
+
 import { useEffect, useMemo, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { ImageOff, RefreshCw } from "lucide-react";
 import { useHomeBanners } from "@/lib/api/home/use-home";
 import { stripHtml, getLocalizedText } from "@/lib/api/home/home.catalog";
@@ -12,6 +13,7 @@ import {
   useSwipeTabs,
 } from "@/lib/hooks/use-swipe-tabs";
 import { useHomeUiStore } from "@/store/home-ui-store";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 import type { HomeBanner } from "@/lib/api/home/home.schemas";
 
 function BannerSkeleton() {
@@ -49,7 +51,12 @@ export function HomeBannerCarousel({ detailBasePath = "/siswa/banner" }: HomeBan
     : 0;
   const activeBanner = banners[safeIndex];
   const activeBannerId = activeBanner?.id ?? bannerIds[0] ?? "__empty__";
-  const { swipeOffsetX, isSwiping, ...swipeHandlers } = useSwipeTabs({
+  const {
+    swipeOffsetX,
+    isSwiping,
+    containerWidth,
+    ...swipeHandlers
+  } = useSwipeTabs({
     value: activeBannerId,
     values: bannerIds.length > 0 ? bannerIds : ["__empty__"],
     onValueChange: (id) => {
@@ -113,7 +120,7 @@ export function HomeBannerCarousel({ detailBasePath = "/siswa/banner" }: HomeBan
       className="relative touch-pan-y overflow-hidden rounded-2xl"
       {...swipeHandlers}
     >
-      <div style={getSwipeTrackStyle(safeIndex, banners.length, swipeOffsetX, isSwiping)}>
+      <div style={getSwipeTrackStyle(safeIndex, banners.length, swipeOffsetX, isSwiping, containerWidth)}>
         {banners.map((banner) => {
           const description = stripHtml(getLocalizedText(banner.description) || "");
 
@@ -130,14 +137,15 @@ export function HomeBannerCarousel({ detailBasePath = "/siswa/banner" }: HomeBan
               aria-hidden={banner.id === activeBanner.id ? undefined : true}
             >
               {banner.image_path ? (
-                <Image
-                  fill
-                  unoptimized
-                  src={banner.image_path}
+                // Native img: Next/Image + SW often blank the dashboard carousel in iOS PWA.
+                // Detail page can still use next/image; beranda must paint immediately.
+                <img
+                  src={toPwaMediaUrl(banner.image_path)}
                   alt={description || "Banner SSB Binna Banua"}
-                  sizes="(max-width: 640px) 100vw, 420px"
-                  className="h-full w-full object-cover"
                   draggable={false}
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 h-full w-full object-cover"
                 />
               ) : (
                 <div className="flex h-full items-center justify-center bg-linear-to-br from-sky-700 to-emerald-700 px-6 text-center text-sm font-semibold text-white">

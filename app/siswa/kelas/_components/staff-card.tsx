@@ -4,6 +4,7 @@ import { memo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import type { TeamStaff } from "@/lib/api/teams/teams.schemas";
 import { useTranslation } from "@/store/i18n-store";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 
 function initialsFromName(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -47,7 +48,7 @@ export function CoachPhoto({
       {/* Coach photos come from the authenticated employee API. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={photoUrl}
+        src={toPwaMediaUrl(photoUrl)}
         alt=""
         className="size-full object-cover"
         onError={() => setFailed(true)}

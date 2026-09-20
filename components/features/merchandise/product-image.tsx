@@ -1,9 +1,11 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element -- PWA iOS: native img + same-origin proxy */
+
 import { useState } from "react";
-import Image from "next/image";
 import { Shirt } from "lucide-react";
 import { useMarketplaceProductImage } from "@/lib/api/marketplace/use-marketplace";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 import { ImageSkeleton } from "@/components/ui/image-skeleton";
 import { cn } from "@/lib/utils";
 
@@ -40,15 +42,6 @@ function ProductImageFallback({
   );
 }
 
-function isRemoteSrc(src: string) {
-  return (
-    src.startsWith("http://") ||
-    src.startsWith("https://") ||
-    src.startsWith("data:") ||
-    src.startsWith("blob:")
-  );
-}
-
 function ProductImageFrame({
   candidates,
   alt,
@@ -67,6 +60,7 @@ function ProductImageFrame({
   const { data: src, isPending } = useMarketplaceProductImage(current);
   const ready = Boolean(src) && loadedSrc === src;
   const last = index >= candidates.length - 1;
+  const displaySrc = src ? toPwaMediaUrl(src) : null;
 
   if (!current || dead || (!src && !isPending && last)) {
     return <ProductImageFallback className={className} labeled={labeled} />;
@@ -77,16 +71,21 @@ function ProductImageFrame({
   return (
     <div className="relative h-full w-full overflow-hidden">
       {waiting ? <ImageSkeleton className="pointer-events-none absolute inset-0 z-1" /> : null}
-      {src ? (
-        <Image
-          key={src}
-          src={src}
+      {displaySrc ? (
+        <img
+          key={displaySrc}
+          src={displaySrc}
           alt={alt}
-          fill
-          unoptimized={isRemoteSrc(src)}
-          sizes="(max-width: 428px) 100vw, 420px"
-          className={cn("object-cover", className, ready ? "opacity-100" : "opacity-0")}
-          onLoad={() => setLoadedSrc(src)}
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className={cn(
+            "absolute inset-0 h-full w-full object-cover",
+            className,
+            ready ? "opacity-100" : "opacity-0",
+          )}
+          onLoad={() => {
+            if (src) setLoadedSrc(src);
+          }}
           onError={() => {
             if (!last) {
               setIndex((value) => value + 1);

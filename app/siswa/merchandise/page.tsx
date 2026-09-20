@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { useTranslation } from "@/store/i18n-store";
 import { useDebounce } from "@/lib/hooks/use-debounce";
-import { useSwipeTabs } from "@/lib/hooks/use-swipe-tabs";
+import { getSwipeX, useSwipeTabs } from "@/lib/hooks/use-swipe-tabs";
 import { useSectionBack } from "@/lib/nav/use-section-back";
 import type { MerchProduct } from "@/lib/data/merchandise";
 import type { MarketplaceProduct } from "@/lib/api/marketplace/marketplace.schemas";
@@ -79,6 +79,7 @@ export default function MerchandisePage() {
   const {
     swipeOffsetX,
     isSwiping,
+    containerWidth,
     ...swipeCategoryHandlers
   } = useSwipeTabs({
     value: activeCategory,
@@ -375,7 +376,9 @@ export default function MerchandisePage() {
           className="flex items-start"
           style={{
             width: `${panelCount * 100}%`,
-            transform: `translate3d(calc(-${activeCategoryIndex * panelWidth}% + ${swipeOffsetX}px), 0, 0)`,
+            transform: containerWidth > 0
+              ? `translate3d(${getSwipeX(activeCategoryIndex, swipeOffsetX, containerWidth)}px, 0, 0)`
+              : `translate3d(-${activeCategoryIndex * panelWidth}%, 0, 0)`,
             transition: reduceMotion || isSwiping
               ? "none"
               : "transform 260ms cubic-bezier(0.2, 0, 0, 1)",

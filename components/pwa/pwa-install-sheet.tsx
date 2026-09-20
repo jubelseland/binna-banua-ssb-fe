@@ -12,8 +12,10 @@ interface PwaInstallSheetProps {
 }
 
 export function PwaInstallSheet({ autoOpen = true, delayMs = 700 }: PwaInstallSheetProps) {
-  const { open, isIos, hasNativePrompt, promptInstall, closeForSession, dismissForLater } =
+  const { open, isInstalled, isIos, hasNativePrompt, promptInstall, closeForSession, dismissForLater } =
     usePwaInstall({ autoOpen, delayMs });
+
+  if (isInstalled) return null;
 
   const handleInstall = async () => {
     const result = await promptInstall();

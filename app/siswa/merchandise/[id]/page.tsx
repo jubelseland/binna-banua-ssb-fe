@@ -15,8 +15,8 @@ import {
 } from "@/lib/api/marketplace/use-marketplace";
 import { formatPrice } from "../_utils/format-price";
 import {
+  buildAddCartPayload,
   optionSizeKeys,
-  resolveOptionSize,
   selectedOptionPrice,
   selectedOptionStock,
   toCardProduct,
@@ -109,62 +109,17 @@ export default function MerchandiseDetailPage() {
   const longDescription = (product.description?.trim().length ?? 0) > 140;
 
   const handleAdd = async () => {
-    if (activeOption?.kind !== "variant") {
-      if (optionSizeKeys(activeOption).length === 0) {
-        try {
-          await addCartItem.mutateAsync({
-            product_id: product.id,
-            quantity: qty,
-          });
-        } catch (error) {
-          toast.error(error instanceof Error ? error.message : t("student_merch_cart_add_error"));
-          return false;
-        }
-      } else {
-        const size = resolveOptionSize(activeOption, selectedSize);
-        if (!size) {
-          toast.error(t("student_merch_pick_size"));
-          return false;
-        }
-        try {
-          await addCartItem.mutateAsync({
-            product_id: product.id,
-            variant_size_id: size.id,
-            quantity: qty,
-          });
-        } catch (error) {
-          toast.error(error instanceof Error ? error.message : t("student_merch_cart_add_error"));
-          return false;
-        }
-      }
-    } else if (optionSizeKeys(activeOption).length === 0) {
-      try {
-        await addCartItem.mutateAsync({
-          product_id: product.id,
-          variant_id: activeOption.id,
-          quantity: qty,
-        });
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : t("student_merch_cart_add_error"));
-        return false;
-      }
-    } else {
-      const size = resolveOptionSize(activeOption, selectedSize);
-      if (!size) {
-        toast.error(t("student_merch_pick_size"));
-        return false;
-      }
-      try {
-        await addCartItem.mutateAsync({
-          product_id: product.id,
-          variant_id: activeOption.id,
-          variant_size_id: size.id,
-          quantity: qty,
-        });
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : t("student_merch_cart_add_error"));
-        return false;
-      }
+    if (!activeOption) return false;
+    const next = buildAddCartPayload(product.id, activeOption, selectedSize, qty);
+    if (!next.ok) {
+      toast.error(t("student_merch_pick_size"));
+      return false;
+    }
+    try {
+      await addCartItem.mutateAsync(next.payload);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("student_merch_cart_add_error"));
+      return false;
     }
     toast.success(t("student_merch_added_cart"), {
       description: [displayName, selectedSize, `x${qty}`].filter(Boolean).join(" • "),

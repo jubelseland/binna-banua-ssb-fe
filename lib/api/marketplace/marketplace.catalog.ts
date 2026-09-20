@@ -1,12 +1,15 @@
 import { resolveAvatarUrl } from "@/lib/auth/config";
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 import type { LanguageCode } from "@/lib/i18n/dictionaries";
 import type {
+  CreateMarketplaceOrderItem,
   LocalizedText,
   MarketplaceCart,
   MarketplaceCartItem,
   MarketplaceOrder,
   MarketplaceOrderItem,
   MarketplaceProduct,
+  MarketplaceVariantSize,
 } from "./marketplace.schemas";
 
 const DEFAULT_MARKETPLACE_MEDIA_BASE = "https://pub-d8ff5d84e47e43f3b6e2f21d4a6ea747.r2.dev";
@@ -46,16 +49,21 @@ export function resolveMarketplaceMediaUrl(path?: string | null) {
   const trimmed = path?.trim();
   if (!trimmed) return "";
   if (
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("https://") ||
     trimmed.startsWith("data:") ||
-    trimmed.startsWith("blob:")
+    trimmed.startsWith("blob:") ||
+    trimmed.startsWith("/api/pwa-media")
+  ) {
+    return toPwaMediaUrl(trimmed);
+  }
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://")
   ) {
     rememberMarketplaceMediaUrl(trimmed);
-    return trimmed;
+    return toPwaMediaUrl(trimmed);
   }
   const relative = trimmed.replace(/^\/+/, "").replace(/^storage\//, "");
-  return `${getMarketplaceMediaBaseUrl()}/${relative}`;
+  return toPwaMediaUrl(`${getMarketplaceMediaBaseUrl()}/${relative}`);
 }
 
 export function pickLocalized(value?: LocalizedText | null, lang: LanguageCode = "id") {
@@ -216,6 +224,81 @@ export function getCartItemSizeId(item: MarketplaceCartItem) {
   return item.marketplace_product_variant_size_id || item.variant_size_id || item.variant_size?.id || "";
 }
 
+function isAllSizeName(size?: string | null) {
+  const compact = (size || "").trim().toUpperCase().replace(/[\s-]+/g, "_");
+  return (
+    compact === "ALL_SIZE" ||
+    compact === "ALLSIZE" ||
+    compact === "FREE_SIZE" ||
+    compact === "ONE_SIZE" ||
+    compact === "ONESIZE"
+  );
+}
+
+function formatCartSize(size?: string | null) {
+  const value = size?.trim() || "";
+  if (!value) return "";
+  return isAllSizeName(value) ? "All Size" : value;
+}
+
+export function pickProductSize(sizes: MarketplaceVariantSize[] | undefined) {
+  const active = (sizes ?? []).filter((size) => size.is_active !== false && size.id);
+  if (active.length === 0) return undefined;
+  if (active.length === 1) return active[0];
+  return active.find((size) => isAllSizeName(size.size)) ?? active[0];
+}
+
+function sizeValue(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (value && typeof value === "object" && "size" in value) {
+    const size = (value as { size?: unknown }).size;
+    return typeof size === "string" ? size.trim() : "";
+  }
+  return "";
+}
+
+function sizeIdValue(value: unknown): string {
+  if (value && typeof value === "object" && "id" in value && (value as { id?: unknown }).id != null) {
+    return String((value as { id: unknown }).id);
+  }
+  return "";
+}
+
+export function getCartItemProductSizeId(item: MarketplaceCartItem) {
+  const nested = item.product_size;
+  const direct =
+    item.marketplace_product_size_id ||
+    item.product_size_id ||
+    item.size_id ||
+    nested?.id ||
+    sizeIdValue(item.size) ||
+    "";
+  if (direct) return String(direct);
+  return pickProductSize(item.product?.sizes)?.id || "";
+}
+
+export function getCartItemProductSizeToken(item: MarketplaceCartItem) {
+  const nested = item.product_size?.size?.trim() || sizeValue(item.size);
+  if (nested) return nested;
+  return pickProductSize(item.product?.sizes)?.size || "";
+}
+
+export function toCartCheckoutItem(item: MarketplaceCartItem): CreateMarketplaceOrderItem {
+  const variantId = getCartItemVariantId(item);
+  const variantSizeId = getCartItemSizeId(item);
+  const productSizeId = getCartItemProductSizeId(item);
+  const productSizeToken = getCartItemProductSizeToken(item);
+  return {
+    product_id: getCartItemProductId(item),
+    quantity: item.quantity || 1,
+    ...(variantId ? { variant_id: variantId } : {}),
+    ...(variantSizeId ? { variant_size_id: variantSizeId } : {}),
+    ...(!variantId && productSizeId
+      ? { size_id: productSizeId, ...(productSizeToken ? { size: productSizeToken } : {}) }
+      : {}),
+  };
+}
+
 export function getCartItemName(item: MarketplaceCartItem, lang: LanguageCode = "id") {
   return (
     pickLocalized(item.product?.name, lang) ||
@@ -233,23 +316,23 @@ export function getCartItemImagePath(item: MarketplaceCartItem) {
 }
 
 export function getCartItemPrice(item: MarketplaceCartItem) {
-  return item.variant_size?.price || item.unit_price || item.price || item.product?.price || 0;
+  return (
+    item.variant_size?.price ||
+    item.product_size?.price ||
+    item.unit_price ||
+    item.price ||
+    item.product?.price ||
+    0
+  );
 }
 
 export function getCartItemSizeLabel(item: MarketplaceCartItem) {
-  const size = item.variant_size?.size?.trim() || "";
-  if (!size) return "";
-  const compact = size.toUpperCase().replace(/[\s-]+/g, "_");
-  if (
-    compact === "ALL_SIZE" ||
-    compact === "ALLSIZE" ||
-    compact === "FREE_SIZE" ||
-    compact === "ONE_SIZE" ||
-    compact === "ONESIZE"
-  ) {
-    return "All Size";
-  }
-  return size;
+  return (
+    formatCartSize(item.variant_size?.size) ||
+    formatCartSize(item.product_size?.size) ||
+    formatCartSize(sizeValue(item.size)) ||
+    formatCartSize(pickProductSize(item.product?.sizes)?.size)
+  );
 }
 
 export function getCartTotal(cart?: MarketplaceCart | null) {

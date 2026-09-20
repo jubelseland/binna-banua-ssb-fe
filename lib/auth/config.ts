@@ -1,3 +1,5 @@
+import { toPwaMediaUrl } from "@/lib/media/pwa-media";
+
 export function isLiveApi(): boolean {
   return (
     !getApiBaseUrl().includes("localhost") &&
@@ -25,10 +27,25 @@ export function resolveAvatarUrl(rawUrl?: string | null): string {
     return "";
   }
   if (
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("https://") ||
     trimmed.startsWith("data:") ||
-    trimmed.startsWith("blob:")
+    trimmed.startsWith("blob:") ||
+    trimmed.startsWith("/api/pwa-media")
+  ) {
+    return toPwaMediaUrl(trimmed);
+  }
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://")
+  ) {
+    return toPwaMediaUrl(trimmed);
+  }
+  if (
+    trimmed.startsWith("/images/") ||
+    trimmed.startsWith("/img/") ||
+    trimmed.startsWith("/icon") ||
+    trimmed.startsWith("/favicon") ||
+    trimmed.startsWith("/apple") ||
+    trimmed === "/bb.png"
   ) {
     return trimmed;
   }
@@ -36,13 +53,13 @@ export function resolveAvatarUrl(rawUrl?: string | null): string {
   const baseUrl = getApiBaseUrl();
 
   if (trimmed.startsWith("/storage/")) {
-    return `${baseUrl}${trimmed}`;
+    return toPwaMediaUrl(`${baseUrl}${trimmed}`);
   }
   if (trimmed.startsWith("storage/")) {
-    return `${baseUrl}/${trimmed}`;
+    return toPwaMediaUrl(`${baseUrl}/${trimmed}`);
   }
   if (trimmed.startsWith("/")) {
-    return `${baseUrl}/storage${trimmed}`;
+    return toPwaMediaUrl(`${baseUrl}/storage${trimmed}`);
   }
-  return `${baseUrl}/storage/${trimmed}`;
+  return toPwaMediaUrl(`${baseUrl}/storage/${trimmed}`);
 }

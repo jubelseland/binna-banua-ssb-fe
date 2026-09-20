@@ -5,6 +5,7 @@ import {
   rememberMarketplaceMediaFromProduct,
   rememberMarketplaceMediaUrl,
   resolveMarketplaceMediaUrl,
+  pickProductSize,
 } from "./marketplace.catalog";
 import {
   cancelMockMarketplaceOrder,
@@ -240,6 +241,22 @@ function imageCandidates(path: string) {
   return [...new Set(urls)];
 }
 
+function productSizeBody(payload: { size_id?: string; size?: string }) {
+  const sizeId = payload.size_id?.trim();
+  const sizeName = payload.size?.trim();
+  if (!sizeId && !sizeName) return {};
+  return {
+    ...(sizeId
+      ? {
+          size_id: sizeId,
+          product_size_id: sizeId,
+          marketplace_product_size_id: sizeId,
+        }
+      : {}),
+    ...(sizeName ? { size: sizeName } : {}),
+  };
+}
+
 function rememberCartMedia(items: { product?: { image_path?: string | null } | null; variant?: { image_path?: string | null } | null }[] = []) {
   for (const item of items) {
     rememberMarketplaceMediaUrl(item.product?.image_path);
@@ -446,12 +463,32 @@ export const marketplaceService = {
   },
 
   createOrder: async (payload: CreateMarketplaceOrderPayload) => {
+    const items: CreateMarketplaceOrderPayload["items"] = [];
+    for (const item of payload.items) {
+      if (item.variant_id || item.variant_size_id || item.size_id) {
+        items.push(item);
+        continue;
+      }
+      try {
+        const detail = await marketplaceService.getProduct(item.product_id);
+        const size = pickProductSize(detail.data?.sizes);
+        items.push(
+          size
+            ? { ...item, size_id: size.id, size: size.size }
+            : item,
+        );
+      } catch {
+        items.push(item);
+      }
+    }
+
     const body = {
-      items: payload.items.map((item) => ({
+      items: items.map((item) => ({
         product_id: item.product_id,
         quantity: item.quantity,
         ...(item.variant_id ? { variant_id: item.variant_id } : {}),
         ...(item.variant_size_id ? { variant_size_id: item.variant_size_id } : {}),
+        ...productSizeBody(item),
       })),
     };
 
@@ -543,6 +580,7 @@ export const marketplaceService = {
       quantity: payload.quantity,
       ...(payload.variant_id ? { variant_id: payload.variant_id } : {}),
       ...(payload.variant_size_id ? { variant_size_id: payload.variant_size_id } : {}),
+      ...productSizeBody(payload),
     };
     return mutateFirst(CART_ITEM_PATHS, "POST", (raw) => {
       const parsed = marketplaceCartResponseSchema.safeParse(raw);

@@ -120,8 +120,8 @@ export default function StudentInjuryPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 pb-28 font-sans text-slate-800 select-none">
-      <div className="sticky top-0 z-30 bg-slate-50">
-        <div className="flex items-center justify-between border-b border-slate-100 bg-white px-5 pt-7 pb-4 shadow-2xs">
+      <div className="sticky top-0 z-30 bg-white shadow-2xs">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 pb-4">
           <div className="flex min-w-0 items-center space-x-3">
             <button
               type="button"

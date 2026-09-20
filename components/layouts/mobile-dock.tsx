@@ -40,7 +40,7 @@ export function MobileDock() {
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 flex justify-center pointer-events-none">
-      <div className="w-full max-w-md pointer-events-auto bg-white/95 backdrop-blur-md border-t border-slate-100 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-4 py-2 flex justify-around items-center rounded-t-2xl">
+      <div className="flex w-full max-w-md pointer-events-auto items-center justify-around rounded-t-2xl border-t border-slate-100 bg-white px-4 py-2 pb-[calc(0.5rem+var(--safe-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
         {tabs.map((tab, index) => {
           const Icon = tab.icon;
           const isActive = isDockTabActive(tab, pathname);
