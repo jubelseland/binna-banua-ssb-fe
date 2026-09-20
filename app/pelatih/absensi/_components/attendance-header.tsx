@@ -76,7 +76,7 @@ export function AttendanceHeader({
     (resolvedActiveDates.length + resolvedEndedDates.length) || (scheduledDates?.length ?? 0);
 
   return (
-    <div className="relative bg-[#0D47A1] px-5 pt-8 pb-16 overflow-hidden shadow-lg border-b border-[#0D47A1]/50 rounded-b-[32px]">
+    <div className="relative bg-[#0D47A1] px-5 pt-[calc(var(--safe-top)+2rem)] pb-16 overflow-hidden shadow-lg border-b border-[#0D47A1]/50 rounded-b-[32px]">
       <div className="absolute top-0 right-0 w-48 h-48 bg-white/5 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-blue-400/20 rounded-full blur-2xl pointer-events-none" />
 

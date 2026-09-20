@@ -44,6 +44,7 @@ export function AnnouncementPreview({ onOpen }: AnnouncementPreviewProps) {
     setActiveIndex,
     swipeOffsetX,
     isSwiping,
+    containerWidth,
     swipeHandlers,
   } = useAnnouncementCarousel({ actor });
   const latest = activeAnnouncement;
@@ -94,6 +95,7 @@ export function AnnouncementPreview({ onOpen }: AnnouncementPreviewProps) {
                 announcements.length,
                 swipeOffsetX,
                 isSwiping,
+                containerWidth,
               )}
             >
               {announcements.map((announcement) => {

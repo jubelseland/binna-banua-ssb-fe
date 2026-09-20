@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { MobileDock } from "@/components/layouts/mobile-dock";
-import { useSwipeTabs } from "@/lib/hooks/use-swipe-tabs";
+import { getSwipeX, useSwipeTabs } from "@/lib/hooks/use-swipe-tabs";
 import { usePaymentUiStore } from "@/store/payment-ui-store";
 import { BillsFilterSheet } from "./_components/bills-filter-sheet";
 import { CheckoutView } from "./_components/checkout-view";
@@ -87,7 +87,7 @@ export default function StudentPaymentPage() {
     [historyItems, pendingBills],
   );
   const filterActive = isPaymentFilterActive(listFilter);
-  const { swipeOffsetX, isSwiping, ...swipeTabHandlers } = useSwipeTabs({
+  const { swipeOffsetX, isSwiping, containerWidth, ...swipeTabHandlers } = useSwipeTabs({
     value: activeTab,
     values: PAYMENT_TAB_VALUES,
     onValueChange: handleTabChange,
@@ -177,7 +177,9 @@ export default function StudentPaymentPage() {
               className="flex items-start"
               style={{
                 width: `${PAYMENT_TAB_COUNT * 100}%`,
-                transform: `translate3d(calc(-${activeTabIndex * PAYMENT_PANEL_WIDTH}% + ${swipeOffsetX}px), 0, 0)`,
+                transform: containerWidth > 0
+                  ? `translate3d(${getSwipeX(activeTabIndex, swipeOffsetX, containerWidth)}px, 0, 0)`
+                  : `translate3d(-${activeTabIndex * PAYMENT_PANEL_WIDTH}%, 0, 0)`,
                 transition:
                   reduceMotion || isSwiping ? "none" : "transform 260ms cubic-bezier(0.2, 0, 0, 1)",
                 willChange: isSwiping ? "transform" : "auto",

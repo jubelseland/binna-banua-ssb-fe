@@ -30,7 +30,7 @@ export function CoachIzinHeader({
   const { t } = useTranslation();
 
   return (
-    <div className="relative bg-[#0D47A1] px-5 pt-8 pb-16 overflow-hidden shadow-md">
+    <div className="relative bg-[#0D47A1] px-5 pt-[calc(var(--safe-top)+2rem)] pb-16 overflow-hidden shadow-md">
       <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none" />
 
       <div className="flex items-start justify-between relative z-10">

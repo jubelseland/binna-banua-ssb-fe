@@ -144,7 +144,7 @@ export function DashboardHeader({
       ].filter(Boolean) as string[];
 
   return (
-    <div className="relative bg-[#1546a0] rounded-b-[36px] px-6 pt-9 pb-11 overflow-hidden shadow-lg border-b border-blue-900/40">
+    <div className="relative bg-[#1546a0] rounded-b-[36px] px-6 pt-[calc(var(--safe-top)+2.25rem)] pb-11 overflow-hidden shadow-lg border-b border-blue-900/40">
       <div className="absolute -top-10 -right-10 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
       <div className="absolute top-16 -left-12 w-44 h-44 bg-blue-400/15 rounded-full blur-xl pointer-events-none" />
 

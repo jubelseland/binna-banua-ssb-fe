@@ -45,7 +45,7 @@ export function useAnnouncementCarousel({
   );
   const activeAnnouncementId =
     activeAnnouncement?.id ?? announcementIds[0] ?? "__empty__";
-  const { swipeOffsetX, isSwiping, ...swipeHandlers } = useSwipeTabs({
+  const { swipeOffsetX, isSwiping, containerWidth, ...swipeHandlers } = useSwipeTabs({
     value: activeAnnouncementId,
     values: announcementIds.length > 0 ? announcementIds : ["__empty__"],
     onValueChange: (id) => {
@@ -99,6 +99,7 @@ export function useAnnouncementCarousel({
     previous: () => previousAnnouncement(announcements.length),
     swipeOffsetX,
     isSwiping,
+    containerWidth,
     swipeHandlers,
   };
 }

@@ -175,7 +175,7 @@ export default function RootLayout({
       >
         {/* Container pembungkus maksimal seukuran layar mobile APK agar tetap rapi saat dibuka di desktop maupun hp */}
         <div
-          className="w-full max-w-md min-h-screen bg-white shadow-xl flex flex-col relative overflow-x-hidden"
+          className="w-full max-w-md min-h-dvh bg-white shadow-xl flex flex-col relative overflow-x-hidden"
           suppressHydrationWarning
         >
           <QueryProvider>{children}</QueryProvider>

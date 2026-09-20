@@ -49,7 +49,12 @@ export function HomeBannerCarousel({ detailBasePath = "/siswa/banner" }: HomeBan
     : 0;
   const activeBanner = banners[safeIndex];
   const activeBannerId = activeBanner?.id ?? bannerIds[0] ?? "__empty__";
-  const { swipeOffsetX, isSwiping, ...swipeHandlers } = useSwipeTabs({
+  const {
+    swipeOffsetX,
+    isSwiping,
+    containerWidth,
+    ...swipeHandlers
+  } = useSwipeTabs({
     value: activeBannerId,
     values: bannerIds.length > 0 ? bannerIds : ["__empty__"],
     onValueChange: (id) => {
@@ -113,7 +118,7 @@ export function HomeBannerCarousel({ detailBasePath = "/siswa/banner" }: HomeBan
       className="relative touch-pan-y overflow-hidden rounded-2xl"
       {...swipeHandlers}
     >
-      <div style={getSwipeTrackStyle(safeIndex, banners.length, swipeOffsetX, isSwiping)}>
+      <div style={getSwipeTrackStyle(safeIndex, banners.length, swipeOffsetX, isSwiping, containerWidth)}>
         {banners.map((banner) => {
           const description = stripHtml(getLocalizedText(banner.description) || "");
 
@@ -133,6 +138,7 @@ export function HomeBannerCarousel({ detailBasePath = "/siswa/banner" }: HomeBan
                 <Image
                   fill
                   unoptimized
+                  priority={banner.id === activeBanner.id}
                   src={banner.image_path}
                   alt={description || "Banner SSB Binna Banua"}
                   sizes="(max-width: 640px) 100vw, 420px"

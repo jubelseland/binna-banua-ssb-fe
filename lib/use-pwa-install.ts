@@ -14,11 +14,22 @@ interface BeforeInstallPromptEvent extends Event {
 function isStandaloneDisplay() {
   if (typeof window === "undefined") return false;
 
-  const standalone = window.matchMedia("(display-mode: standalone)").matches;
   const iosStandalone =
     (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+  if (iosStandalone) return true;
 
-  return standalone || iosStandalone;
+  const installedModes = [
+    "standalone",
+    "fullscreen",
+    "minimal-ui",
+    "window-controls-overlay",
+  ];
+  if (installedModes.some((mode) => window.matchMedia(`(display-mode: ${mode})`).matches)) {
+    return true;
+  }
+
+  const browserMode = window.matchMedia("(display-mode: browser)");
+  return browserMode.media === "(display-mode: browser)" && !browserMode.matches;
 }
 
 function isIosDevice() {
@@ -99,9 +110,18 @@ export function usePwaInstall({ autoOpen = true, delayMs = 700 }: UsePwaInstallO
 
     const onForceOpen = () => setOpen(true);
 
+    const displayModeQuery = window.matchMedia("(display-mode: standalone)");
+    const onDisplayMode = () => {
+      if (isStandaloneDisplay()) {
+        setIsInstalled(true);
+        setOpen(false);
+      }
+    };
+
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     window.addEventListener("bb:open-pwa-install", onForceOpen);
+    displayModeQuery.addEventListener("change", onDisplayMode);
 
     return () => {
       cancelled = true;
@@ -109,6 +129,7 @@ export function usePwaInstall({ autoOpen = true, delayMs = 700 }: UsePwaInstallO
       window.removeEventListener("beforeinstallprompt", onPrompt);
       window.removeEventListener("appinstalled", onInstalled);
       window.removeEventListener("bb:open-pwa-install", onForceOpen);
+      displayModeQuery.removeEventListener("change", onDisplayMode);
     };
   }, [autoOpen, delayMs]);
 

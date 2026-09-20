@@ -38,7 +38,7 @@ export function AccountHeader({
   const canShowAvatar = Boolean(account.avatarSrc && !avatarError);
 
   return (
-    <header className="relative overflow-hidden rounded-b-[32px] bg-gradient-to-b from-sky-500 via-sky-400 to-sky-300 px-5 pb-8 pt-7 text-white shadow-[0_8px_24px_rgba(2,132,199,0.18)]">
+    <header className="relative overflow-hidden rounded-b-[32px] bg-gradient-to-b from-sky-500 via-sky-400 to-sky-300 px-5 pb-8 pt-[calc(var(--safe-top)+1.75rem)] text-white shadow-[0_8px_24px_rgba(2,132,199,0.18)]">
       <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-2xl" />
       <div className="pointer-events-none absolute -bottom-12 -left-12 h-40 w-40 rounded-full bg-blue-600/15 blur-xl" />
 

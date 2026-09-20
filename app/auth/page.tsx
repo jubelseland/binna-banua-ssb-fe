@@ -3,7 +3,7 @@
 
 import React, { useState } from "react";
 import { toast } from "sonner";
-import { User, Lock, ArrowRight, X, Sparkles } from "lucide-react";
+import { User, Lock, ArrowRight, ArrowLeft, Sparkles } from "lucide-react";
 import { EyeIcon } from "@/components/ui/eye";
 import { EyeOffIcon } from "@/components/ui/eye-off";
 import { useLogin } from "@/lib/auth/use-login";
@@ -126,7 +126,7 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="relative min-h-screen w-full flex flex-col justify-between overflow-hidden bg-slate-950 font-sans select-none">
+    <div className="relative min-h-dvh w-full flex flex-col justify-between overflow-hidden bg-slate-950 font-sans select-none">
       {/* BACKGROUND IMAGE FROM PUBLIC FOLDER */}
       <div
         className={`absolute inset-0 bg-[url('/img1.jpeg')] bg-cover bg-center transition-all duration-700 pointer-events-none ${
@@ -142,7 +142,7 @@ export default function AuthPage() {
       {view === "welcome" && (
         <div className="relative z-10 flex-1 flex flex-col justify-between p-7 text-white animate-in fade-in duration-300">
           {/* Top Title / Branding */}
-          <div className="pt-12 text-center flex flex-col items-center">
+          <div className="pt-[calc(var(--safe-top)+2.5rem)] text-center flex flex-col items-center">
             <span className="text-3xl sm:text-4xl font-black tracking-wider uppercase italic drop-shadow-md">
               BINNA BANUA
             </span>
@@ -183,7 +183,7 @@ export default function AuthPage() {
 
       {/* VIEW 2: SLIDE-UP LOGIN FORM (MODAL SHEET) */}
       {view === "form" && (
-        <div className="relative z-10 flex-1 flex flex-col justify-between pt-8 animate-in fade-in duration-300">
+        <div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(var(--safe-top)+1.25rem)] animate-in fade-in duration-300">
           {/* Top Bar with Close Button & Title */}
           <div className="px-6 flex items-center justify-between text-white">
             <button
@@ -191,7 +191,7 @@ export default function AuthPage() {
               className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
               aria-label="Kembali"
             >
-              <X className="w-5 h-5" />
+              <ArrowLeft className="w-5 h-5" />
             </button>
             <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200"></span>
             <div className="w-9" /> {/* Spacer untuk keseimbangan tengah */}
@@ -338,14 +338,14 @@ export default function AuthPage() {
 
       {/* VIEW 3: FORGOT PASSWORD */}
       {view === "forgot-password" && (
-        <div className="relative z-10 flex-1 flex flex-col justify-between pt-8 animate-in fade-in duration-300">
+        <div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(var(--safe-top)+1.25rem)] animate-in fade-in duration-300">
           <div className="px-6 flex items-center justify-between text-white">
             <button
               onClick={() => setView("form")}
               className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
               aria-label="Kembali"
             >
-              <X className="w-5 h-5" />
+              <ArrowLeft className="w-5 h-5" />
             </button>
             <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200">
               Forgot Password
@@ -406,14 +406,14 @@ export default function AuthPage() {
 
       {/* VIEW 4: RESET PASSWORD (Setelah dapat token) */}
       {view === "reset-password" && (
-        <div className="relative z-10 flex-1 flex flex-col justify-between pt-8 animate-in fade-in duration-300">
+        <div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(var(--safe-top)+1.25rem)] animate-in fade-in duration-300">
           <div className="px-6 flex items-center justify-between text-white">
             <button
               onClick={() => setView("forgot-password")}
               className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
               aria-label="Kembali"
             >
-              <X className="w-5 h-5" />
+              <ArrowLeft className="w-5 h-5" />
             </button>
             <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200">
               Create New Password

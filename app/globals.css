@@ -4,6 +4,8 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   --radius: 0.75rem;
   --background: #ffffff;
   --foreground: #0f172a;
@@ -83,6 +85,11 @@
     padding: 0;
     -webkit-font-smoothing: antialiased;
   }
+}
+
+/* Standalone PWA draws under the iOS status bar / Dynamic Island. */
+.sticky.top-0 {
+  padding-top: calc(var(--safe-top) + 1.25rem) !important;
 }
 
 .no-scrollbar {
