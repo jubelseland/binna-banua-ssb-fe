@@ -1,4 +1,5 @@
 import { getApiBaseUrl } from "@/lib/auth/config";
+import { calculateEffectiveLeaveDays } from "@/lib/utils/leave-calculator";
 import type { IzinRequest, IzinStatus } from "./types";
 
 export * from "./types";
@@ -185,8 +186,7 @@ export function parseLeaveItem(item: any): IzinRequest {
     try {
       const start = new Date(item.start_date);
       const end = new Date(item.end_date);
-      const diffTime = Math.abs(end.getTime() - start.getTime());
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+      const diffDays = calculateEffectiveLeaveDays(item.start_date, item.end_date);
       durationStr = `${diffDays} Hari`;
       dateStr = `${start.toLocaleDateString("id-ID", { day: "numeric", month: "short" })} - ${end.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`;
     } catch {
@@ -265,7 +265,7 @@ export function parseLeaveItem(item: any): IzinRequest {
     name: studentName,
     ku: squadName,
     type,
-    duration: item.duration || durationStr,
+    duration: item.start_date && item.end_date ? durationStr : (item.duration ? `${item.duration} Hari` : durationStr),
     reason: item.reason || item.notes || item.keterangan || item.description || "Tidak ada keterangan tertulis.",
     date: dateStr,
     status,
@@ -285,8 +285,7 @@ export function parseEmployeeLeaveItem(item: any): IzinRequest {
     try {
       const start = new Date(item.start_date);
       const end = new Date(item.end_date);
-      const diffTime = Math.abs(end.getTime() - start.getTime());
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+      const diffDays = calculateEffectiveLeaveDays(item.start_date, item.end_date);
       durationStr = `${diffDays} Hari`;
       dateStr = `${start.toLocaleDateString("id-ID", { day: "numeric", month: "short" })} - ${end.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`;
     } catch {
@@ -386,7 +385,7 @@ export function parseEmployeeLeaveItem(item: any): IzinRequest {
     name: empName,
     ku: `${type} Pegawai`,
     type,
-    duration: item.duration || durationStr,
+    duration: item.start_date && item.end_date ? durationStr : (item.duration ? `${item.duration} Hari` : durationStr),
     reason: item.reason || item.notes || item.keterangan || item.description || "Tidak ada keterangan tertulis.",
     date: dateStr,
     status,

@@ -167,8 +167,9 @@ export function useEmployeeAttendanceHistory(params?: Record<string, any>, optio
  * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/leaves
  */
 export function useEmployeeLeaves(params?: Record<string, any>, options?: { enabled?: boolean }) {
+  const user = usePwaUserStore((s) => s.user);
   return useQuery({
-    queryKey: ["employee", "leaves", params],
+    queryKey: ["employee", "leaves", user?.id, user?.role, user?.active_actor, params],
     queryFn: () => employeeService.getEmployeeLeaves(params),
     enabled: options?.enabled ?? true,
     staleTime: 1000 * 60 * 2,

@@ -13,9 +13,17 @@ export function getApiBaseUrl(): string {
 
 export function resolveAvatarUrl(rawUrl?: string | null): string {
   if (!rawUrl || typeof rawUrl !== "string" || !rawUrl.trim()) {
-    return "/agim.png";
+    return "";
   }
   const trimmed = rawUrl.trim();
+  if (
+    trimmed === "/agim.png" ||
+    trimmed === "agim.png" ||
+    trimmed.endsWith("/agim.png") ||
+    trimmed.toLowerCase().includes("agim")
+  ) {
+    return "";
+  }
   if (
     trimmed.startsWith("http://") ||
     trimmed.startsWith("https://") ||

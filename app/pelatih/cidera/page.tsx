@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Loader2,
   XCircle,
+  Clock3,
   Eye,
 } from "lucide-react";
 import {
@@ -21,6 +22,7 @@ import {
   getInjuryCategory,
   INJURY_SEVERITY_STYLES,
   INJURY_STATUS_STYLES,
+  sortStudentInjuriesDesc,
 } from "@/lib/api/injuries/injuries.catalog";
 import type { InjuryReport } from "@/lib/api/injuries/injuries.schemas";
 import {
@@ -77,15 +79,19 @@ function CoachInjuryCard({ report }: { report: InjuryReport }) {
       )}
 
       <div className="flex items-start space-x-3 mb-4 mt-1">
-        <div className="w-12 h-12 rounded-full bg-slate-100 overflow-hidden border-2 border-white shadow-sm shrink-0">
-          <img
-            src={report.student_avatar || "/agim.png"}
-            alt={report.student_name}
-            className="w-full h-full object-cover"
-            onError={(event) => {
-              event.currentTarget.src = "/agim.png";
-            }}
-          />
+        <div className="w-12 h-12 rounded-full bg-blue-50 overflow-hidden border-2 border-white shadow-sm shrink-0 flex items-center justify-center text-blue-600 font-black text-sm select-none">
+          {report.student_avatar && !report.student_avatar.includes("agim.png") ? (
+            <img
+              src={report.student_avatar}
+              alt={report.student_name}
+              className="w-full h-full object-cover"
+              onError={(event) => {
+                event.currentTarget.style.display = "none";
+              }}
+            />
+          ) : (
+            <span>{(report.student_name || "S").charAt(0).toUpperCase()}</span>
+          )}
         </div>
         <div className="min-w-0 flex-1 pr-10">
           <h3 className="font-bold text-sm text-slate-800">{report.student_name}</h3>
@@ -114,8 +120,15 @@ function CoachInjuryCard({ report }: { report: InjuryReport }) {
         <p className="text-[11px] text-slate-600 leading-relaxed bg-white p-2 rounded-lg border border-slate-100">
           {report.description}
         </p>
-        <div className={`mt-2 w-full px-3 py-1.5 rounded-lg text-[11px] font-medium border ${INJURY_STATUS_STYLES[report.status]}`}>
-          {t(`student_injury_status_${report.status}`)}
+        <div className={`mt-2 flex items-center gap-1.5 w-full px-3 py-1.5 rounded-lg text-[11px] font-medium border ${INJURY_STATUS_STYLES[report.status]}`}>
+          {report.status === "reviewed" || report.status === "recovered" ? (
+            <CheckCircle2 className="size-3.5" />
+          ) : report.status === "rejected" ? (
+            <XCircle className="size-3.5" />
+          ) : (
+            <Clock3 className="size-3.5" />
+          )}
+          <span>{t(`student_injury_status_${report.status}`)}</span>
         </div>
       </div>
 
@@ -191,12 +204,7 @@ export default function CoachInjuryPage() {
     else if (activeTab === "reviewed") list = list.filter((item) => item.status === "reviewed");
     else if (activeTab === "rejected") list = list.filter((item) => item.status === "rejected");
 
-    return list.sort((a, b) => {
-      const timeA = new Date(a.created_at || a.occurred_on || 0).getTime();
-      const timeB = new Date(b.created_at || b.occurred_on || 0).getTime();
-      if (timeB !== timeA) return timeB - timeA;
-      return Number(b.id) - Number(a.id);
-    });
+    return sortStudentInjuriesDesc(list);
   }, [activeTab, reports]);
 
   return (

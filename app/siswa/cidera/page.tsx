@@ -1,6 +1,6 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { useMemo, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AlertCircle, ArrowLeft, History, Info, Plus, Send } from "lucide-react";
@@ -24,6 +24,7 @@ import { usePwaUserStore } from "@/store/pwa-user-store";
 import {
   INJURY_CATEGORIES,
   isStudentInjuryActive,
+  sortStudentInjuriesDesc,
 } from "@/lib/api/injuries/injuries.catalog";
 import {
   injuryCategoryValueSchema,
@@ -61,8 +62,10 @@ export default function StudentInjuryPage() {
   } = useStudentInjuries(user?.id);
   const createInjury = useCreateInjury();
 
-  const activeReports = reports.filter((item) =>
-    isStudentInjuryActive(item.status_code ?? item.status),
+  const sortedReports = useMemo(() => sortStudentInjuriesDesc(reports), [reports]);
+  const activeReports = useMemo(
+    () => sortedReports.filter((item) => isStudentInjuryActive(item.status_code ?? item.status)),
+    [sortedReports],
   );
 
   const handleBack = () => {

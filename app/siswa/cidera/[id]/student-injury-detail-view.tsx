@@ -8,6 +8,7 @@ import {
   Clock3,
   MessageSquareText,
   UserRound,
+  XCircle,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { MobileDock } from "@/components/layouts/mobile-dock";
@@ -15,17 +16,14 @@ import { Button } from "@/components/ui/button";
 import {
   formatIdDate,
   getInjuryCategoryByValue,
-  isStudentInjuryActive,
+  INJURY_STATUS_STYLES,
+  isMachineInjuryStatus,
+  resolveInjuryStatus,
 } from "@/lib/api/injuries/injuries.catalog";
 import type { StudentInjury } from "@/lib/api/injuries/injuries.schemas";
 import { useStudentInjury } from "@/lib/api/injuries/use-injuries";
 import { useTranslation } from "@/store/i18n-store";
 
-const KNOWN_STATUSES = ["pending", "reviewed", "recovering", "recovered"] as const;
-
-function isKnownStatus(value: string): value is (typeof KNOWN_STATUSES)[number] {
-  return KNOWN_STATUSES.includes(value as (typeof KNOWN_STATUSES)[number]);
-}
 
 function getReviewerName(value: StudentInjury["reviewed_by"]) {
   if (typeof value === "string" || typeof value === "number") return String(value);
@@ -91,11 +89,13 @@ export function StudentInjuryDetailView({ injuryId }: { injuryId: string }) {
   }
 
   const category = getInjuryCategoryByValue(injury.category);
-  const statusCode = (injury.status_code ?? injury.status ?? "").toLocaleLowerCase("id-ID");
+  const resolvedStatus = resolveInjuryStatus(injury.status_code, injury.status);
   const statusLabel =
-    injury.status?.trim() ||
-    (isKnownStatus(statusCode) ? t(`student_injury_status_${statusCode}`) : statusCode);
-  const isActive = isStudentInjuryActive(statusCode);
+    injury.status && !isMachineInjuryStatus(injury.status)
+      ? injury.status.trim()
+      : t(`student_injury_status_${resolvedStatus}`);
+  const isApproved = resolvedStatus === "reviewed" || resolvedStatus === "recovered";
+  const isRejected = resolvedStatus === "rejected";
   const submittedAt = displayDate(injury.created_at);
   const reviewedAt = displayDate(injury.reviewed_at);
   const reviewerName = getReviewerName(injury.reviewed_by);
@@ -123,13 +123,15 @@ export function StudentInjuryDetailView({ injuryId }: { injuryId: string }) {
 
           {statusLabel ? (
             <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[9px] font-black uppercase tracking-wider ${
-                isActive
-                  ? "border-amber-200/60 bg-amber-50 text-amber-800"
-                  : "border-emerald-200/60 bg-emerald-50 text-emerald-800"
-              }`}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[9px] font-black uppercase tracking-wider ${INJURY_STATUS_STYLES[resolvedStatus]}`}
             >
-              {isActive ? <Clock3 className="size-3" /> : <CheckCircle2 className="size-3" />}
+              {isApproved ? (
+                <CheckCircle2 className="size-3" />
+              ) : isRejected ? (
+                <XCircle className="size-3" />
+              ) : (
+                <Clock3 className="size-3" />
+              )}
               {statusLabel}
             </span>
           ) : null}
@@ -149,7 +151,15 @@ export function StudentInjuryDetailView({ injuryId }: { injuryId: string }) {
       <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xs">
         {statusLabel ? (
           <DetailRow
-            icon={<Clock3 className="size-4" />}
+            icon={
+              isApproved ? (
+                <CheckCircle2 className="size-4 text-emerald-600" />
+              ) : isRejected ? (
+                <XCircle className="size-4 text-rose-600" />
+              ) : (
+                <Clock3 className="size-4 text-orange-600" />
+              )
+            }
             label={t("student_injury_detail_status")}
             value={statusLabel}
           />

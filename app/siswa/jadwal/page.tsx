@@ -205,38 +205,160 @@ function resolveSessionCoach(
   return "-";
 }
 
-function resolveSessionMateri(sch: any): string {
-  const raw =
-    sch.training_focus ||
-    sch.materi ||
-    sch.materi_latihan ||
-    sch.topic ||
-    sch.topic_title ||
-    sch.title ||
-    sch.notes ||
-    sch.catatan ||
-    sch.theme ||
-    sch.deskripsi ||
-    sch.description;
+function parseMateriText(val: unknown): string | null {
+  if (val == null) return null;
 
-  if (typeof raw === "string" && raw.trim() && !isUuid(raw)) {
-    const trimmed = raw.trim();
-    if (/<\/?[a-z][\s\S]*>/i.test(trimmed)) {
-      const plain = trimmed.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-      if (plain && !isUuid(plain)) return plain;
-    } else {
-      return trimmed;
+  // 1. String handling
+  if (typeof val === "string") {
+    let trimmed = val.trim();
+    if (!trimmed || trimmed === "-" || isUuid(trimmed)) return null;
+
+    // Check if it's stringified JSON array or object
+    if (
+      (trimmed.startsWith("[") && trimmed.endsWith("]")) ||
+      (trimmed.startsWith("{") && trimmed.endsWith("}"))
+    ) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        const parsedResult = parseMateriText(parsed);
+        if (parsedResult) return parsedResult;
+      } catch {
+        // Continue with normal string processing
+      }
+    }
+
+    // Strip HTML tags if present (e.g. from CKEditor or WYSIWYG)
+    if (looksLikeHtml(trimmed) || /<\/?[a-z][\s\S]*>/i.test(trimmed)) {
+      trimmed = stripHtml(trimmed);
+      if (!trimmed || trimmed === "-" || isUuid(trimmed)) return null;
+    }
+
+    return trimmed;
+  }
+
+  // 2. Array handling (e.g. ['Passing', 'Dribbling'] or [{ focus: 'Passing' }])
+  if (Array.isArray(val)) {
+    const validItems: string[] = [];
+    for (const item of val) {
+      const itemText = parseMateriText(item);
+      if (itemText && !validItems.includes(itemText)) {
+        validItems.push(itemText);
+      }
+    }
+    if (validItems.length > 0) {
+      return validItems.join(", ");
+    }
+    return null;
+  }
+
+  // 3. Object handling
+  if (typeof val === "object") {
+    const obj = val as Record<string, any>;
+
+    // Priority 1: training focus fields
+    const directFocus =
+      parseMateriText(obj.training_focus) ||
+      parseMateriText(obj.trainingFocus) ||
+      parseMateriText(obj.training_focus_name) ||
+      parseMateriText(obj.training_focus_title) ||
+      parseMateriText(obj.training_focus_label) ||
+      parseMateriText(obj.focus) ||
+      parseMateriText(obj.theme);
+    if (directFocus) return directFocus;
+
+    // Priority 2: title / name / topic / description
+    const candidates = [
+      obj.title,
+      obj.name,
+      obj.nama,
+      obj.topic,
+      obj.topic_title,
+      obj.label,
+      obj.materi,
+      obj.materi_latihan,
+      obj.material_title,
+      obj.text,
+      obj.value,
+      obj.training_focus_description,
+      obj.trainingFocusDescription,
+      obj.description,
+      obj.deskripsi,
+      obj.notes,
+      obj.catatan,
+    ];
+    for (const cand of candidates) {
+      const parsed = parseMateriText(cand);
+      if (parsed) return parsed;
+    }
+
+    // Check localized text (e.g. { id: 'Passing', en: 'Passing' })
+    if (typeof obj.id === "string" && !isUuid(obj.id) && obj.id.trim()) {
+      return obj.id.trim();
+    }
+    if (typeof obj.en === "string" && !isUuid(obj.en) && obj.en.trim()) {
+      return obj.en.trim();
     }
   }
-  if (Array.isArray(raw) && raw.length > 0) {
-    const first = raw[0];
-    const val = typeof first === "string" ? first : first?.title || first?.name || first?.topic;
-    if (typeof val === "string" && val.trim() && !isUuid(val)) return val.trim();
+
+  return null;
+}
+
+function resolveSessionMateri(sch: any): string {
+  if (!sch || typeof sch !== "object") return "-";
+
+  // Sources to inspect in order of priority (direct object, nested session, material, etc.)
+  const sources = [
+    sch,
+    sch.session,
+    sch.training_session,
+    sch.training_material,
+    sch.material,
+    sch.materi,
+    sch.materi_detail,
+    sch.schedule,
+    sch.detail,
+    sch.batch,
+    sch.squad,
+  ];
+
+  // 1. PRIORITAS UTAMA: training_focus (sesuai spesifikasi backend & permintaan user)
+  for (const src of sources) {
+    if (!src || typeof src !== "object") continue;
+    const focus =
+      parseMateriText(src.training_focus) ||
+      parseMateriText(src.trainingFocus) ||
+      parseMateriText(src.training_focus_name) ||
+      parseMateriText(src.training_focus_title) ||
+      parseMateriText(src.training_focus_label) ||
+      parseMateriText(src.focus) ||
+      parseMateriText(src.training_focus_description) ||
+      parseMateriText(src.trainingFocusDescription);
+    if (focus) return focus;
   }
-  if (raw && typeof raw === "object") {
-    const val = raw.title || raw.name || raw.topic;
-    if (typeof val === "string" && val.trim() && !isUuid(val)) return val.trim();
+
+  // 2. Field materi / topic / title lainnya
+  for (const src of sources) {
+    if (!src || typeof src !== "object") continue;
+    const otherCandidates = [
+      src.material_title,
+      src.materi,
+      src.materi_latihan,
+      src.topic,
+      src.topic_title,
+      src.title,
+      src.name,
+      src.theme,
+      src.notes,
+      src.catatan,
+      src.description,
+      src.deskripsi,
+    ];
+    for (const cand of otherCandidates) {
+      const val = parseMateriText(cand);
+      if (val) return val;
+    }
   }
+
   return "-";
 }
 
