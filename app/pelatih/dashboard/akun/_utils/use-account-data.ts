@@ -19,6 +19,7 @@ import {
   buildCoachData,
   calculateAgeDisplay,
   formatBirthDateDisplay,
+  formatProfileErrorMessage,
   mergeAccountProfile,
   normalizeReligion,
   resolveAccountApiProfile,
@@ -86,15 +87,28 @@ export function useAccountData() {
     if (!file) return;
     e.target.value = "";
 
+    // 1. Validasi tipe file
+    if (!file.type.startsWith("image/")) {
+      toast.error("Format File Tidak Didukung", {
+        description: "Harap pilih file gambar dengan format JPG, JPEG, PNG, atau WEBP.",
+        duration: 3500,
+      });
+      return;
+    }
+
+    // 2. Validasi ukuran file (maksimal 5 MB)
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("Ukuran foto maksimal 5 MB");
+      toast.error("Ukuran Foto Terlalu Besar", {
+        description: "Ukuran file foto melebihi batas 5 MB. Silakan pilih foto dengan ukuran lebih kecil.",
+        duration: 4000,
+      });
       return;
     }
 
     const previewUrl = URL.createObjectURL(file);
     setPhotoPreview(previewUrl);
     setIsUploadingPhoto(true);
-    const toastId = toast.loading("Mengunggah foto profil...");
+    const toastId = toast.loading("Mengunggah foto profil baru...");
 
     try {
       const res = await coachService.uploadPhoto(file);
@@ -129,8 +143,9 @@ export function useAccountData() {
       await queryClient.invalidateQueries({ queryKey: ["employee", "me"] });
       await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
 
-      toast.success("Foto profil berhasil diperbarui!", {
+      toast.success("Foto Profil Berhasil Diperbarui!", {
         id: toastId,
+        description: "Foto profil baru Anda telah aktif di akun dan dashboard.",
         duration: 3500,
       });
     } catch (err: any) {
@@ -165,8 +180,9 @@ export function useAccountData() {
           await queryClient.invalidateQueries({ queryKey: ["employee", "me"] });
           await queryClient.invalidateQueries({ queryKey: ["coach", "me"] });
           await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
-          toast.success("Foto profil berhasil diperbarui!", {
+          toast.success("Foto Profil Berhasil Diperbarui!", {
             id: toastId,
+            description: "Foto profil baru Anda telah aktif di akun.",
             duration: 3500,
           });
           return;
@@ -176,8 +192,15 @@ export function useAccountData() {
       }
 
       setPhotoPreview(null);
-      const errMsg = err?.message || "Gagal mengunggah foto profil ke server.";
-      toast.error(errMsg, { id: toastId, duration: 4000 });
+      const friendlyError = formatProfileErrorMessage(
+        err,
+        "Foto belum berhasil diperbarui. Silakan pilih foto lain atau coba sesaat lagi."
+      );
+      toast.error("Gagal Memperbarui Foto", {
+        id: toastId,
+        description: friendlyError,
+        duration: 4500,
+      });
     } finally {
       setIsUploadingPhoto(false);
     }
@@ -212,6 +235,24 @@ export function useAccountData() {
   }, [mergedProfile, localSavedProfile, user, editedProfile]);
 
   const handleSaveProfile = async (data: CoachProfileFormData) => {
+    // 1. Validasi input penting sebelum menyimpan
+    if (!data.fullName || data.fullName.trim().length === 0) {
+      toast.error("Nama Lengkap Wajib Diisi", {
+        description: "Harap masukkan nama lengkap Anda sebelum menyimpan profil.",
+        duration: 3500,
+      });
+      return;
+    }
+
+    if (!data.phone || data.phone.trim().length === 0) {
+      toast.error("Nomor Telepon Wajib Diisi", {
+        description: "Harap masukkan nomor kontak atau WhatsApp aktif Anda.",
+        duration: 3500,
+      });
+      return;
+    }
+
+    const toastId = toast.loading("Menyimpan data profil...");
     setEditedProfile(data);
 
     if (typeof window !== "undefined") {
@@ -301,20 +342,28 @@ export function useAccountData() {
         await coachService.updateProfile(coachPayload);
       }
 
-      queryClient.invalidateQueries({ queryKey: ["coach", "me"] });
-      queryClient.invalidateQueries({ queryKey: ["employee", "me"] });
-      queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      await queryClient.invalidateQueries({ queryKey: ["coach", "me"] });
+      await queryClient.invalidateQueries({ queryKey: ["employee", "me"] });
+      await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
 
-      toast.success(
-        isStaff ? "Profil pegawai berhasil disimpan!" : "Profil pelatih berhasil disimpan!"
-      );
+      toast.success("Profil Berhasil Diperbarui!", {
+        id: toastId,
+        description: isStaff
+          ? "Data profil pegawai Anda berhasil disimpan ke sistem."
+          : "Data profil pelatih Anda berhasil disimpan ke sistem.",
+        duration: 3500,
+      });
     } catch (err: any) {
-      const errorMsg =
-        typeof err?.message === "string"
-          ? err.message
-          : "Gagal memperbarui profil di server.";
-      console.warn("Update profile API warning:", errorMsg);
-      toast.success("Profil berhasil diperbarui secara lokal!");
+      console.warn("Update profile API warning:", err);
+      const friendlyError = formatProfileErrorMessage(
+        err,
+        "Perubahan belum berhasil tersimpan. Silakan periksa kembali isian atau coba sesaat lagi."
+      );
+      toast.error("Gagal Menyimpan Perubahan", {
+        id: toastId,
+        description: friendlyError,
+        duration: 4500,
+      });
     }
   };
 
@@ -360,8 +409,8 @@ export function useAccountData() {
 
   const handleLogout = async () => {
     toast.success("Berhasil Keluar", {
-      description: "Sesi dihapus. Dialihkan ke halaman login...",
-      duration: 1200,
+      description: "Terima kasih atas dedikasi Anda. Mengalihkan ke halaman login...",
+      duration: 1500,
     });
     await logout();
   };

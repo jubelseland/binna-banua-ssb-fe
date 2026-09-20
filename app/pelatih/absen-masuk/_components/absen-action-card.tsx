@@ -23,7 +23,6 @@ interface AbsenActionCardProps {
   isLoadingSessions: boolean;
   isCheckedIn: boolean;
   isCheckedOut: boolean;
-  isCheckingOut: boolean;
   activeSession: CoachSessionItem | null;
   todaySessions: CoachSessionItem[];
   onSelectSessionId: (id: string) => void;
@@ -38,7 +37,6 @@ interface AbsenActionCardProps {
   restrictionReason: string | null;
   onResetToToday: () => void;
   onStartAttendance: () => void;
-  onCheckOut: () => void;
   onSelfieCheckOut: () => void;
 }
 
@@ -47,7 +45,6 @@ export function AbsenActionCard({
   isLoadingSessions,
   isCheckedIn,
   isCheckedOut,
-  isCheckingOut,
   activeSession,
   todaySessions,
   onSelectSessionId,
@@ -62,7 +59,6 @@ export function AbsenActionCard({
   restrictionReason,
   onResetToToday,
   onStartAttendance,
-  onCheckOut,
   onSelfieCheckOut,
 }: AbsenActionCardProps) {
   const { t } = useTranslation();
@@ -243,8 +239,8 @@ export function AbsenActionCard({
             </h2>
             <p className="text-xs text-slate-500 px-4 leading-relaxed">
               {isEmployee
-                ? "Absensi masuk Anda telah tercatat. Silakan tekan Tutup Absensi setelah jam kerja/tugas selesai."
-                : "Absensi masuk Anda telah tercatat. Silakan tekan Tutup Absensi setelah sesi latihan selesai."}
+                ? "Absensi masuk Anda telah tercatat. Silakan ambil foto selfie untuk menutup presensi setelah jam kerja selesai."
+                : "Absensi masuk Anda telah tercatat. Silakan ambil foto selfie untuk menutup presensi setelah sesi latihan selesai."}
             </p>
           </>
         ) : (
@@ -268,37 +264,6 @@ export function AbsenActionCard({
           <CheckCircle2 className="w-5 h-5 text-blue-600" />
           <span>{isEmployee ? "Presensi Telah Selesai Ditutup" : "Sesi Latihan Telah Selesai Ditutup"}</span>
         </div>
-      ) : isCheckedIn ? (
-        <div className="relative z-10 w-full space-y-2.5">
-          <button
-            type="button"
-            onClick={onCheckOut}
-            disabled={isCheckingOut || !canDoAttendance}
-            className="w-full py-4 rounded-2xl bg-gradient-to-r from-rose-600 via-red-600 to-amber-600 hover:from-rose-700 hover:to-red-700 text-white font-bold shadow-[0_4px_15px_rgba(225,29,72,0.3)] hover:shadow-[0_6px_20px_rgba(225,29,72,0.4)] active:scale-[0.98] transition-all flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {isCheckingOut ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                <span>Memproses Tutup Absensi...</span>
-              </>
-            ) : (
-              <>
-                <LogOut className="w-5 h-5" />
-                <span>{t("coach_attendance_close") || "Tutup Absensi"}</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            disabled={!canDoAttendance}
-            onClick={onSelfieCheckOut}
-            className="w-full py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-800 border border-slate-200 text-xs font-semibold transition-all flex items-center justify-center space-x-1.5 cursor-pointer shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Camera className="w-3.5 h-3.5 text-slate-400" />
-            <span>Selfie Tutup Absensi dengan Kamera</span>
-          </button>
-        </div>
       ) : !canDoAttendance ? (
         <div className="relative z-10 w-full p-4 rounded-2xl bg-slate-100/90 border border-slate-200/80 text-center">
           <div className="flex items-center justify-center space-x-1.5 text-amber-700 font-bold text-xs mb-1">
@@ -318,6 +283,17 @@ export function AbsenActionCard({
               <span>Kembali ke Jadwal Hari Ini</span>
             </button>
           )}
+        </div>
+      ) : isCheckedIn ? (
+        <div className="relative z-10 w-full space-y-2.5">
+          <button
+            type="button"
+            onClick={onSelfieCheckOut}
+            className="w-full py-4 rounded-2xl bg-gradient-to-r from-rose-600 via-red-600 to-amber-600 hover:from-rose-700 hover:to-red-700 text-white font-bold shadow-[0_4px_15px_rgba(225,29,72,0.3)] hover:shadow-[0_6px_20px_rgba(225,29,72,0.4)] active:scale-[0.98] transition-all flex items-center justify-center space-x-2 cursor-pointer"
+          >
+            <Camera className="w-5 h-5" />
+            <span>Ambil Foto Selfie & Tutup Absensi</span>
+          </button>
         </div>
       ) : (
         <button

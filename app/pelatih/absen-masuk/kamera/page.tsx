@@ -58,6 +58,7 @@ function CameraScannerContent() {
   const [gpsVerified, setGpsVerified] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [isFaceDetected, setIsFaceDetected] = useState(false);
   const [coordinates, setCoordinates] = useState<{
     latitude: number;
     longitude: number;
@@ -185,6 +186,107 @@ function CameraScannerContent() {
 
     return () => {
       isMounted = false;
+    };
+  }, []);
+
+  // Deteksi Wajah Real-Time (Shape Detection API + Canvas Skin Tone Fallback)
+  useEffect(() => {
+    let isMounted = true;
+    let timerId: any = null;
+    let detector: any = null;
+
+    if (typeof window !== "undefined" && "FaceDetector" in window) {
+      try {
+        detector = new (window as any).FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
+      } catch {
+        detector = null;
+      }
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 80;
+    canvas.height = 60;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+    let streakDetected = 0;
+    let streakMissed = 0;
+
+    const checkFace = async () => {
+      if (!isMounted) return;
+      const video = videoRef.current;
+      if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+        return;
+      }
+
+      let detected = false;
+
+      // 1. Coba Native FaceDetector terlebih dahulu
+      if (detector) {
+        try {
+          const faces = await detector.detect(video);
+          if (faces && faces.length > 0) {
+            detected = true;
+          }
+        } catch {
+          // Fallback ke analisis canvas jika native detector error
+        }
+      }
+
+      // 2. Fallback analisis Canvas: deteksi area kepala & warna kulit di area tengah panduan
+      if (!detected && ctx) {
+        try {
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const cx = Math.floor(canvas.width * 0.25);
+          const cy = Math.floor(canvas.height * 0.15);
+          const cw = Math.floor(canvas.width * 0.50);
+          const ch = Math.floor(canvas.height * 0.70);
+
+          const imgData = ctx.getImageData(cx, cy, cw, ch);
+          const data = imgData.data;
+          let skinCount = 0;
+          const totalPixels = cw * ch;
+
+          for (let i = 0; i < data.length; i += 4) {
+            const r = data[i];
+            const g = data[i + 1];
+            const b = data[i + 2];
+
+            const max = Math.max(r, g, b);
+            const min = Math.min(r, g, b);
+
+            // Algoritma heuristik deteksi warna kulit & wajah
+            if (r > 60 && g > 35 && b > 20 && (max - min) > 10 && r >= g && r >= b && (r - g) >= 6) {
+              skinCount++;
+            }
+          }
+
+          if (skinCount / totalPixels >= 0.18) {
+            detected = true;
+          }
+        } catch {}
+      }
+
+      // Smoothing & debounce agar transisi outline halus dan tidak berkedip
+      if (detected) {
+        streakDetected++;
+        streakMissed = 0;
+        if (streakDetected >= 1) {
+          setIsFaceDetected(true);
+        }
+      } else {
+        streakMissed++;
+        streakDetected = 0;
+        if (streakMissed >= 4) {
+          setIsFaceDetected(false);
+        }
+      }
+    };
+
+    timerId = setInterval(checkFace, 200);
+
+    return () => {
+      isMounted = false;
+      if (timerId) clearInterval(timerId);
     };
   }, []);
 
@@ -629,8 +731,14 @@ function CameraScannerContent() {
               className="w-full h-full object-cover scale-x-[-1]"
             />
 
-            {/* Frame Panduan Wajah (Face Overlay) */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none p-6">
+            {/* Frame Panduan Wajah (Face Overlay) - Otomatis hilang saat wajah terdeteksi */}
+            <div
+              className={`absolute inset-0 flex flex-col items-center justify-center pointer-events-none p-6 transition-all duration-300 ${
+                isFaceDetected
+                  ? "opacity-0 scale-95 pointer-events-none"
+                  : "opacity-100 scale-100"
+              }`}
+            >
               <div className="w-48 h-64 border-2 border-dashed border-sky-400/80 rounded-[48px] flex flex-col items-center justify-center relative animate-pulse">
                 <ScanFace className="w-16 h-16 text-sky-400/60" />
                 <span className="text-[10px] font-bold text-sky-200 mt-2 bg-slate-900/80 px-2.5 py-1 rounded-full border border-sky-500/30">
@@ -638,6 +746,16 @@ function CameraScannerContent() {
                 </span>
               </div>
             </div>
+
+            {/* Indikator Wajah Berhasil Terdeteksi (Muncul di bagian atas saat wajah berada dalam kamera) */}
+            {isFaceDetected && (
+              <div className="absolute top-4 inset-x-4 flex justify-center pointer-events-none animate-in fade-in zoom-in-95 duration-200 z-10">
+                <div className="px-3.5 py-1.5 rounded-full text-[11px] font-bold flex items-center space-x-1.5 backdrop-blur-md bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 shadow-sm">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Wajah Terdeteksi</span>
+                </div>
+              </div>
+            )}
 
             {/* GPS Verification Badge */}
             <div className="absolute bottom-4 inset-x-4 flex justify-center">
