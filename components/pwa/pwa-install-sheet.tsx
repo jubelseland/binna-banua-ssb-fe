@@ -19,7 +19,7 @@ export function PwaInstallSheet({ autoOpen = true, delayMs = 700 }: PwaInstallSh
     const result = await promptInstall();
     if (result === "accepted") {
       toast.success("Aplikasi siap di layar utama", {
-        description: "Buka Binna Banua langsung dari ikon di HP kamu.",
+        description: "Buka BBFC langsung dari ikon di HP kamu.",
         duration: 2200,
       });
     }
@@ -29,7 +29,7 @@ export function PwaInstallSheet({ autoOpen = true, delayMs = 700 }: PwaInstallSh
     <GlassBottomSheet open={open} onClose={closeForSession} labelledBy="pwa-install-title">
       <div className="flex items-center gap-3 pr-8 mb-4">
         <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 overflow-hidden flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]">
-          <Image src="/bb.png" alt="" width={40} height={40} className="object-contain" />
+          <Image src="/icon-192x192.png" alt="" width={40} height={40} className="object-contain" />
         </div>
         <div>
           <p className="inline-flex items-center gap-1 text-[10px] uppercase tracking-widest font-semibold text-amber-300">
@@ -40,7 +40,7 @@ export function PwaInstallSheet({ autoOpen = true, delayMs = 700 }: PwaInstallSh
             id="pwa-install-title"
             className="text-lg font-black italic tracking-wide uppercase text-white"
           >
-            Pasang Binna Banua
+            Pasang BBFC
           </h3>
         </div>
       </div>

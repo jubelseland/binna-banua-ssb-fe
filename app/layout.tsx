@@ -25,18 +25,22 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "SSB Binna Banua - Portal Pemain",
-  description: "Aplikasi PWA Resmi Sekolah Sepak Bola Binna Banua",
-  applicationName: "Binna Banua",
+  title: "Binna Banua FC",
+  description: "BBFC Apps — aplikasi PWA resmi Binna Banua FC",
+  applicationName: "BBFC",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Binna Banua",
+    title: "BBFC",
   },
   formatDetection: {
     telephone: false,
   },
   icons: {
+    icon: [
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon.png", type: "image/png" },
+    ],
     apple: "/apple-touch-icon.png",
   },
 };

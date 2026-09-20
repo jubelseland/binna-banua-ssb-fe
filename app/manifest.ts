@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "SSB Binna Banua",
-    short_name: "Binna Banua",
+    name: "Binna Banua FC",
+    short_name: "BBFC",
     description:
-      "Portal pemain Sekolah Sepak Bola Binna Banua. Pantau jadwal, rapor, dan latihan dalam satu genggaman.",
+      "BBFC Apps — portal pemain Binna Banua FC. Jadwal, rapor, dan latihan dalam satu genggaman.",
     start_url: "/",
     scope: "/",
     display: "standalone",
