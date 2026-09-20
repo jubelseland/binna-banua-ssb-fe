@@ -83,7 +83,9 @@ function ProductImageFrame({
             className,
             ready ? "opacity-100" : "opacity-0",
           )}
-          onLoad={() => setLoadedSrc(src)}
+          onLoad={() => {
+            if (src) setLoadedSrc(src);
+          }}
           onError={() => {
             if (!last) {
               setIndex((value) => value + 1);
