@@ -209,7 +209,7 @@ export default function CoachInjuryPage() {
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
-      <div className="relative bg-[#0D47A1] px-5 pt-8 pb-16 overflow-hidden shadow-md">
+      <div className="relative bg-[#0D47A1] px-5 pt-[calc(var(--safe-top)+1rem)] pb-16 overflow-hidden shadow-md">
         <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none" />
         <div className="flex items-center justify-between relative z-10">
           <div className="flex items-center space-x-3.5">

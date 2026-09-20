@@ -116,7 +116,7 @@ export function AnnouncementDetailView({ announcementId }: AnnouncementDetailVie
 
   return (
     <div className="min-h-screen bg-[#f4f7fb] pb-28 text-[#092c4d]">
-      <header className="mx-auto flex max-w-lg items-center justify-between border-b border-slate-200/80 bg-white px-5 py-4">
+      <header className="sticky top-0 z-30 mx-auto flex max-w-lg items-center justify-between border-b border-slate-200/80 bg-white px-5 py-4">
         <button
           type="button"
           onClick={goBack}

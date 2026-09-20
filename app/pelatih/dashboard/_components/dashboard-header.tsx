@@ -1,55 +1,55 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-import { Bell, BookOpen, Camera, Loader2, User } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { Bell, Camera, Loader2 } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useTranslation } from "@/store/i18n-store";
 import { resolveAvatarUrl } from "@/lib/auth/config";
 import { coachService } from "@/lib/api/coach/coach.service";
 import { usePwaUserStore } from "@/store/pwa-user-store";
-import type { DashboardProfile } from "../_utils/types";
+import styles from "@/app/siswa/dashboard/_components/dashboard-header.module.css";
 
 type DashboardHeaderProps = {
   isStaff: boolean;
+  ssbName: string;
+  ssbImage: string;
   displayName: string;
-  profile?: DashboardProfile;
   avatarUrl?: string;
-  coachAgeGroups: string;
-  coachTeamBadges: string[];
   unreadCount?: number;
   onOpenNotifications: () => void;
   onOpenProfile?: () => void;
+  children?: ReactNode;
 };
 
 export function DashboardHeader({
   isStaff,
+  ssbName,
+  ssbImage,
   displayName,
-  profile,
   avatarUrl,
-  coachAgeGroups,
-  coachTeamBadges,
   unreadCount = 0,
   onOpenNotifications,
   onOpenProfile,
+  children,
 }: DashboardHeaderProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { t } = useTranslation();
-
-  const [hasImgError, setHasImgError] = useState(false);
   const [localPhotoUrl, setLocalPhotoUrl] = useState<string | null>(null);
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
   const resolvedAvatar = localPhotoUrl || resolveAvatarUrl(avatarUrl);
-  const canShowAvatar = Boolean(resolvedAvatar && !hasImgError);
-
-  useEffect(() => {
-    setHasImgError(false);
-  }, [avatarUrl, localPhotoUrl]);
+  const canShowAvatar = Boolean(resolvedAvatar && brokenSrc !== resolvedAvatar);
+  const openProfile = onOpenProfile || (() => router.push("/pelatih/dashboard/akun"));
+  const cleanName =
+    (displayName || "")
+      .replace(/^(Coach|Staff|Pelatih|Admin)\s+/i, "")
+      .trim() || displayName || "";
+  const initial = cleanName.charAt(0).toUpperCase() || (isStaff ? "S" : "C");
+  const roleLabel = isStaff ? "Official" : "Pelatih";
 
   const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -67,7 +67,6 @@ export function DashboardHeader({
     const toastId = toast.loading("Mengunggah foto profil...");
 
     try {
-      // POST langsung ke api/v1/pwa/coach/me/photo
       const res = await coachService.uploadPhoto(file);
       const uploadedUrl =
         res?.data?.photo_url ||
@@ -101,56 +100,61 @@ export function DashboardHeader({
       await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
 
       toast.success("Foto profil berhasil diperbarui!", { id: toastId, duration: 3500 });
-    } catch (err: any) {
-      console.error("Gagal mengunggah foto profil coach:", err);
+    } catch (err: unknown) {
       setLocalPhotoUrl(null);
-      toast.error(err?.message || "Gagal mengunggah foto profil ke server.", { id: toastId, duration: 4000 });
+      toast.error(err instanceof Error ? err.message : "Gagal mengunggah foto profil ke server.", {
+        id: toastId,
+        duration: 4000,
+      });
     } finally {
       setIsUploadingPhoto(false);
     }
   };
 
-  // Clean initial from name
-  const cleanName =
-    (displayName || "")
-      .replace(/^(Coach|Staff|Pelatih|Admin)\s+/i, "")
-      .trim() || displayName || "";
-  const initial = cleanName.charAt(0).toUpperCase() || (isStaff ? "S" : "C");
-
-  const heading = isStaff
-    ? displayName.toLowerCase().startsWith("staff")
-      ? displayName
-      : `Staff ${displayName}`
-    : displayName.toLowerCase().startsWith("coach")
-    ? displayName
-    : `Coach ${displayName}`;
-
-  const roleTitle = isStaff
-    ? "Bidang Operasional"
-    : coachTeamBadges.length > 0
-    ? "Tim & Kelas Binaan"
-    : coachAgeGroups && coachAgeGroups !== "-"
-    ? "Kelompok Usia"
-    : t("coach_dash_spec");
-
-  const badges = isStaff
-    ? [profile?.position || profile?.role || "Staf Operasional"].filter(Boolean)
-    : coachTeamBadges.length > 0
-    ? coachTeamBadges
-    : [
-        profile?.license || profile?.lisensi,
-        profile?.specialization || profile?.spesialisasi,
-        coachAgeGroups !== "-" ? coachAgeGroups : null,
-      ].filter(Boolean) as string[];
-
   return (
-    <div className="relative bg-[#1546a0] rounded-b-[36px] px-6 pt-9 pb-11 overflow-hidden shadow-lg border-b border-blue-900/40">
-      <div className="absolute -top-10 -right-10 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-      <div className="absolute top-16 -left-12 w-44 h-44 bg-blue-400/15 rounded-full blur-xl pointer-events-none" />
+    <div className="relative bg-[#0D47A1] px-5 pb-20 pt-[calc(var(--safe-top)+0.75rem)] text-white overflow-hidden rounded-b-[28px] shadow-sm">
+      <div className={styles.backgroundMotion} aria-hidden="true">
+        <span className={`${styles.ambientOrb} ${styles.ambientOrbOne}`} />
+        <span className={`${styles.ambientOrb} ${styles.ambientOrbTwo}`} />
+        <span className={styles.ambientSheen} />
+      </div>
 
-      <div className="relative z-10 flex items-center justify-between">
-        <div className="flex items-center space-x-3.5 min-w-0">
-          <div className="relative w-14 h-14 rounded-full border-2 border-white/80 p-0.5 shadow-md flex-shrink-0 bg-white/10">
+      <div className="relative z-10 mb-6 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center space-x-2 sm:space-x-3">
+          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-400 to-yellow-400 p-0.5 shadow-md sm:h-12 sm:w-12">
+            <Image
+              fill
+              unoptimized
+              src={ssbImage}
+              alt={`Logo ${ssbName}`}
+              sizes="48px"
+              className="h-full w-full rounded-full bg-white object-cover"
+              onError={(event) => {
+                if (event.currentTarget.src !== "/bb.png") event.currentTarget.src = "/bb.png";
+              }}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-xs font-bold leading-tight tracking-wide drop-shadow sm:text-sm">
+              {ssbName}
+            </span>
+            <span className="truncate text-[9px] font-medium text-sky-100 opacity-90 sm:text-[10px]">
+              {isStaff ? "Portal official" : "Portal pelatih"}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center space-x-2 sm:space-x-2.5">
+          <div className="flex flex-col items-end">
+            <span className="max-w-28 truncate text-xs font-bold leading-tight text-white drop-shadow sm:max-w-36 sm:text-sm">
+              {cleanName}
+            </span>
+            <span className="mt-0.5 inline-flex items-center rounded-full bg-orange-500 px-2 py-0.5 text-[9px] font-bold text-white shadow-sm sm:text-[10px]">
+              {roleLabel}
+            </span>
+          </div>
+
+          <div className="relative">
             <input
               ref={fileInputRef}
               type="file"
@@ -160,8 +164,8 @@ export function DashboardHeader({
             />
             <button
               type="button"
-              onClick={onOpenProfile || (() => router.push("/pelatih/dashboard/akun"))}
-              className="relative w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-blue-700/60 text-white font-black text-lg select-none shadow-inner cursor-pointer"
+              onClick={openProfile}
+              className="relative flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-white bg-sky-200 shadow-md touch-manipulation transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D47A1] active:scale-95 sm:h-11 sm:w-11"
               title="Buka Akun Profil"
               aria-label="Buka Akun Profil"
             >
@@ -170,84 +174,54 @@ export function DashboardHeader({
                   fill
                   unoptimized
                   src={resolvedAvatar}
-                  alt={isStaff ? "Avatar Admin" : "Avatar Pelatih"}
-                  sizes="56px"
-                  className="object-cover rounded-full"
-                  onError={() => setHasImgError(true)}
+                  alt={isStaff ? "Avatar Official" : "Avatar Pelatih"}
+                  sizes="44px"
+                  className="h-full w-full object-cover"
+                  onError={() => setBrokenSrc(resolvedAvatar)}
                 />
               ) : (
-                <span className="drop-shadow-xs">{initial}</span>
+                <span className="select-none text-xs font-black text-[#0D47A1] sm:text-sm">
+                  {initial}
+                </span>
               )}
             </button>
-
-            {/* Tombol Kamera Cepat untuk Ganti Foto Langsung di Dashboard */}
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isUploadingPhoto}
-              className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-sky-500 hover:bg-sky-400 active:scale-90 border-2 border-white flex items-center justify-center text-white shadow-md cursor-pointer transition-transform disabled:opacity-60"
+              className="absolute -bottom-1 -right-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-sky-500 text-white shadow-md transition-transform hover:bg-sky-400 active:scale-90 disabled:opacity-60"
               title="Ubah Foto Profil"
               aria-label="Ubah Foto Profil"
             >
               {isUploadingPhoto ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
+                <Loader2 className="h-2.5 w-2.5 animate-spin" />
               ) : (
-                <Camera className="w-3 h-3" />
+                <Camera className="h-2.5 w-2.5" />
               )}
             </button>
           </div>
-          <div
-            className="min-w-0 flex-1 cursor-pointer"
-            onClick={onOpenProfile || (() => router.push("/pelatih/dashboard/akun"))}
-          >
-            <p className="text-blue-100 text-xs font-medium mb-0.5">{t("coach_dash_morning")}</p>
-            <h1 className="text-white text-lg sm:text-xl font-extrabold tracking-tight truncate drop-shadow-xs">
-              {heading}
-            </h1>
-          </div>
-        </div>
 
-        <div className="relative flex-shrink-0 ml-2">
           <button
             type="button"
             onClick={onOpenNotifications}
-            className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center border border-white/20 text-white transition-all cursor-pointer shadow-xs"
+            className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-white/10 text-white shadow-xs transition-all hover:bg-white/20 active:scale-95 sm:h-11 sm:w-11"
             aria-label="Notifikasi"
           >
-            <Bell className="w-5 h-5" />
+            <Bell className="h-4 w-4 sm:h-5 sm:w-5" />
+            {unreadCount > 0 ? (
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-[#0D47A1] bg-red-500 px-1 text-[8px] font-black text-white shadow-xs">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            ) : null}
           </button>
-          {unreadCount > 0 ? (
-            <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-red-500 rounded-full border-2 border-[#1546a0] flex items-center justify-center text-[8px] font-black text-white shadow-xs">
-              {unreadCount > 9 ? "9+" : unreadCount}
-            </span>
-          ) : null}
         </div>
       </div>
 
-      <div className="mt-5 relative z-10">
-        <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/20 flex flex-col shadow-inner">
-          <div className="flex items-center text-blue-100 text-xs font-medium space-x-2 mb-2">
-            <BookOpen className="w-4 h-4 text-blue-200" />
-            <span>{roleTitle}</span>
-          </div>
-          <div className="flex flex-wrap gap-2 mb-3">
-            {badges.map((badge, index) => (
-              <span
-                key={`${badge}-${index}`}
-                className="bg-blue-600/70 px-3.5 py-1 rounded-full text-xs font-bold text-white border border-blue-400/40 shadow-xs"
-              >
-                {badge}
-              </span>
-            ))}
-          </div>
-          <div className="flex justify-between items-center pt-2.5 border-t border-white/15">
-            <span className="text-[10px] text-blue-200 uppercase font-bold tracking-wider">
-              {isStaff ? "AKSES STAFF" : t("coach_dash_headcoach") || "PELATIH TIM"}
-            </span>
-            <span className="text-white font-black text-sm tracking-tight">{coachAgeGroups}</span>
-          </div>
+      {children ? (
+        <div className="relative z-10 mt-2 w-full">
+          {children}
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }

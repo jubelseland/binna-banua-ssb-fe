@@ -20,7 +20,7 @@ export function AbsenHeader({
   const { t } = useTranslation();
 
   return (
-    <div className="relative bg-gradient-to-b from-blue-700 via-blue-600 to-sky-500 pt-7 px-5 pb-10 text-white rounded-b-[40px] shadow-lg overflow-hidden">
+    <div className="relative bg-[#0D47A1] pt-[calc(var(--safe-top)+1rem)] px-5 pb-10 text-white rounded-b-[40px] shadow-lg overflow-hidden">
       {/* Dekorasi Background */}
       <div className="absolute top-0 right-0 w-48 h-48 bg-white/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -left-10 -bottom-10 w-40 h-40 bg-blue-400/20 rounded-full blur-2xl pointer-events-none" />

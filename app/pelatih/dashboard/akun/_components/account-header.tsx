@@ -32,7 +32,7 @@ export function AccountHeader({
   }, [avatarSrc]);
 
   return (
-    <div className="relative bg-gradient-to-b from-sky-500 via-sky-400 to-sky-300 pt-8 px-5 pb-8 text-white overflow-hidden rounded-b-[32px] shadow-[0_8px_24px_rgba(2,132,199,0.18)]">
+    <div className="relative bg-[#0D47A1] pt-[calc(var(--safe-top)+1rem)] px-5 pb-8 text-white overflow-hidden rounded-b-[32px] shadow-[0_8px_24px_rgba(13,71,161,0.18)]">
       {/* Decorative Background Glowing Orbs */}
       <div className="absolute -top-10 -right-10 w-44 h-44 bg-white/15 rounded-full blur-2xl pointer-events-none" />
       <div className="absolute -left-12 -bottom-12 w-40 h-40 bg-blue-600/15 rounded-full blur-xl pointer-events-none" />

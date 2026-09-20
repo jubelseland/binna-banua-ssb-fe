@@ -4,6 +4,16 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  /* iPhone 15 Dynamic Island is 59pt. Chrome device-mode often reports env() as 0
+     (or a tiny status-bar value) while still painting the island on top. */
+  --safe-top: 62px;
+  --safe-top: max(62px, env(safe-area-inset-top, 0px));
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --vv-bottom: 0px;
+  --browser-chrome: 0px;
+  --app-height: 100svh;
+  --app-header: #0d47a1;
+  --app-surface: #ffffff;
   --radius: 0.75rem;
   --background: #ffffff;
   --foreground: #0f172a;
@@ -23,6 +33,22 @@
   --border: #e2e8f0;
   --input: #e2e8f0;
   --ring: #0ea5e9;
+}
+
+/* Safari/Chrome URL bar overlays the page on mobile — lift bottom CTAs above it.
+   Installed PWA has no browser chrome, only the home indicator (--safe-bottom). */
+@media (display-mode: browser) and (max-width: 768px) {
+  :root {
+    --browser-chrome: 5.5rem;
+  }
+}
+
+@media (display-mode: standalone),
+  (display-mode: fullscreen),
+  (display-mode: minimal-ui) {
+  :root {
+    --browser-chrome: 0px;
+  }
 }
 
 @theme {
@@ -75,6 +101,10 @@
     height: 0px;
   }
 
+  html {
+    background-color: var(--app-surface);
+  }
+
   body {
     font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background-color: #f8fafc;
@@ -83,6 +113,15 @@
     padding: 0;
     -webkit-font-smoothing: antialiased;
   }
+}
+
+/* Every sticky header sits below the Dynamic Island, not in it. */
+.sticky.top-0 {
+  padding-top: calc(max(62px, env(safe-area-inset-top, 0px)) + 0.75rem) !important;
+}
+
+.app-topbar {
+  padding-top: calc(max(62px, env(safe-area-inset-top, 0px)) + 0.75rem);
 }
 
 .no-scrollbar {

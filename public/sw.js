@@ -1,4 +1,4 @@
-const CACHE_NAME = "bbfc-pwa-v2";
+const CACHE_NAME = "bbfc-pwa-v6";
 const PRECACHE_URLS = [
   "/offline",
   "/manifest.webmanifest",
@@ -8,6 +8,10 @@ const PRECACHE_URLS = [
   "/icon-512x512.png",
   "/apple-touch-icon.png",
 ];
+
+function isStaticAsset(url) {
+  return /\.(png|jpe?g|webp|gif|svg|ico|avif|woff2?)$/i.test(url.pathname);
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -41,7 +45,6 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Jangan intercept request internal Next.js, chunks, fonts, atau API
   if (url.pathname.startsWith("/_next/")) return;
   if (url.pathname.includes("__nextjs")) return;
   if (url.pathname.startsWith("/api/")) return;
@@ -64,18 +67,25 @@ self.addEventListener("fetch", (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then(async (cached) => {
-      if (cached) return cached;
+    (async () => {
       try {
         const response = await fetch(request);
-        if (response.ok && url.pathname.match(/\.(png|jpg|jpeg|webp|svg|woff2)$/i)) {
+        if (response.ok && (isStaticAsset(url) || request.destination === "image")) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
         }
         return response;
       } catch {
-        return new Response("", { status: 408, statusText: "Request Timeout" });
+        const cached = await caches.match(request);
+        if (cached) return cached;
+        if (request.destination === "image" || isStaticAsset(url)) {
+          return Response.error();
+        }
+        return new Response("Offline", {
+          status: 503,
+          statusText: "Service Unavailable",
+        });
       }
-    })
+    })()
   );
 });

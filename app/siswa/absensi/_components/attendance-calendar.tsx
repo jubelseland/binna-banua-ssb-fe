@@ -74,7 +74,7 @@ export function AttendanceCalendar({
   const { t, lang } = useTranslation();
   const weekdays = weekdayInitials(lang);
   const safeIndex = Math.max(0, periodIndex);
-  const { swipeOffsetX, isSwiping, ...swipeHandlers } = useSwipeTabs({
+  const { swipeOffsetX, isSwiping, containerWidth, ...swipeHandlers } = useSwipeTabs({
     value: periodKey,
     values: periodKeys,
     onValueChange: onPeriodChange,
@@ -127,9 +127,17 @@ export function AttendanceCalendar({
     ? ATTENDANCE_STATUS_STYLES[selectedRecord.status]
     : null;
 
-  const trackStyle = {
+  const titleTrackStyle = {
     width: `${WINDOW_TRACK_WIDTH}%`,
-    transform: `translate3d(calc(-${WINDOW_PANEL_WIDTH}% + ${swipeOffsetX}px), 0, 0)`,
+    transform: `translate3d(-${WINDOW_PANEL_WIDTH}%, 0, 0)`,
+    transition: isSwiping ? "none" : "transform 260ms cubic-bezier(0.2, 0, 0, 1)",
+  } as const;
+  const gridTrackStyle = {
+    width: `${WINDOW_TRACK_WIDTH}%`,
+    transform: containerWidth > 0
+      ? `translate3d(${-containerWidth + swipeOffsetX}px, 0, 0)`
+      : `translate3d(-${WINDOW_PANEL_WIDTH}%, 0, 0)`,
+    transition: isSwiping ? "none" : "transform 260ms cubic-bezier(0.2, 0, 0, 1)",
     willChange: isSwiping ? "transform" : "auto",
   } as const;
 
@@ -148,7 +156,7 @@ export function AttendanceCalendar({
         </button>
 
         <div className="min-w-0 flex-1 overflow-hidden">
-          <div className="flex items-center" style={trackStyle}>
+          <div className="flex items-center" style={titleTrackStyle}>
             {windowSlides.map((slide, slot) => (
               <div
                 key={slide?.periodKey ?? `month-empty-${slot}`}
@@ -189,7 +197,7 @@ export function AttendanceCalendar({
         data-allow-tab-swipe
         className="touch-pan-y overflow-hidden"
       >
-        <div className="flex items-start" style={trackStyle}>
+        <div className="flex items-start" style={gridTrackStyle}>
           {windowSlides.map((slide, slot) => (
             <div
               key={slide?.periodKey ?? `grid-empty-${slot}`}
