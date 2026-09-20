@@ -7,6 +7,22 @@ import { getDockTabs, isDockTabActive, shouldShowMobileDock } from "@/lib/nav/ro
 import { ScanFace, QrCode } from "lucide-react";
 import { useNotificationUnreadCount } from "@/lib/api/notifications/use-notifications";
 import { useTranslation } from "@/store/i18n-store";
+import styles from "./mobile-dock.module.css";
+
+function DockNotchPlate() {
+  return (
+    <div className={styles.plateWrap} aria-hidden="true">
+      <div className={styles.plateSide} data-edge="start" />
+      <svg className={styles.plateNotch} width="120" height="100%" focusable="false">
+        <path
+          fill="#fff"
+          d="M0 0 C12 0 18 0 18 12 A42 42 0 0 0 102 12 C102 0 108 0 120 0 V400 H0 Z"
+        />
+      </svg>
+      <div className={styles.plateSide} data-edge="end" />
+    </div>
+  );
+}
 
 export function MobileDock() {
   const router = useRouter();
@@ -29,6 +45,10 @@ export function MobileDock() {
     user?.active_actor === "coach" ||
     user?.active_actor === "employee";
 
+  const hasCenterAction = role === "student" || isStaffOrCoachRole;
+  const leftTabs = hasCenterAction ? tabs.slice(0, 2) : tabs;
+  const rightTabs = hasCenterAction ? tabs.slice(2) : [];
+
   const getLabel = (id: string, defaultLabel: string) => {
     if (id === "beranda") return t("dock_home");
     if (id === "jadwal") return t("dock_schedule");
@@ -38,68 +58,69 @@ export function MobileDock() {
     return defaultLabel;
   };
 
-  return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 flex justify-center pointer-events-none">
-      <div className="flex w-full max-w-md pointer-events-auto items-center justify-around rounded-t-2xl border-t border-slate-100 bg-white px-4 py-2 pb-[calc(0.5rem+var(--safe-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
-        {tabs.map((tab, index) => {
-          const Icon = tab.icon;
-          const isActive = isDockTabActive(tab, pathname);
-          const isTeacherCenter = isStaffOrCoachRole && index === 2;
-          const isStudentCenter = role === "student" && index === 2;
+  const renderTab = (tab: (typeof tabs)[number]) => {
+    const Icon = tab.icon;
+    const isActive = isDockTabActive(tab, pathname);
+    const label = getLabel(tab.id, tab.label);
 
-          return (
-            <React.Fragment key={tab.id}>
-              {isTeacherCenter && (
-                <div className="relative -top-6 px-1">
-                  <button
-                    onClick={() => router.push("/pelatih/absen-masuk")}
-                    className="w-14 h-14 bg-gradient-to-tr from-sky-600 to-blue-500 rounded-full flex items-center justify-center text-white shadow-[0_8px_20px_rgba(2,132,199,0.4)] border-4 border-white active:scale-95 transition-transform cursor-pointer"
-                  >
-                    <ScanFace className="w-6 h-6" />
-                  </button>
-                </div>
-              )}
-              {isStudentCenter && (
-                <div className="relative -top-6 px-1">
-                  <button
-                    onClick={() => router.push("/siswa/scan-qr")}
-                    className="w-14 h-14 bg-gradient-to-tr from-sky-600 to-blue-500 rounded-full flex items-center justify-center text-white shadow-[0_8px_20px_rgba(2,132,199,0.4)] border-4 border-white active:scale-95 transition-transform cursor-pointer"
-                    title="Scan QR Code"
-                  >
-                    <QrCode className="w-6 h-6" />
-                  </button>
-                </div>
-              )}
-            <button
-              onClick={() => router.push(tab.path)}
-              className="flex flex-col items-center justify-center py-1 px-3 relative w-16 group outline-none cursor-pointer"
-            >
-              <div className="relative">
-                <Icon
-                  className={`w-6 h-6 transition-transform duration-200 ${
-                    isActive
-                      ? "text-sky-500 scale-110"
-                      : "text-slate-400 group-hover:text-slate-600"
-                  }`}
-                />
-                {tab.hasBadge && unreadCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2 min-w-4 h-4 px-1 bg-sky-500 rounded-full ring-2 ring-white text-[9px] font-bold text-white flex items-center justify-center">
-                    {unreadCount > 9 ? "9+" : unreadCount}
-                  </span>
-                )}
-              </div>
-              <span
-                className={`text-[11px] mt-1 font-medium tracking-tight ${
-                  isActive ? "text-sky-500 font-semibold" : "text-slate-400"
-                }`}
-              >
-                {getLabel(tab.id, tab.label)}
-              </span>
-            </button>
-            </React.Fragment>
-          );
-        })}
+    return (
+      <button
+        key={tab.id}
+        type="button"
+        className={styles.tab}
+        data-active={isActive}
+        aria-current={isActive ? "page" : undefined}
+        onClick={() => router.push(tab.path)}
+      >
+        <span className={styles.iconWrap}>
+          <Icon className={styles.icon} aria-hidden="true" />
+          {tab.hasBadge && unreadCount > 0 && (
+            <span className={styles.badge}>{unreadCount > 9 ? "9+" : unreadCount}</span>
+          )}
+        </span>
+        <span className={styles.label}>{label}</span>
+      </button>
+    );
+  };
+
+  return (
+    <nav className={styles.shell} aria-label={t("dock_nav")}>
+      <div className={styles.bar}>
+        {hasCenterAction ? (
+          <DockNotchPlate />
+        ) : (
+          <div className={styles.plateWrap} aria-hidden="true">
+            <div className={styles.plateFlat} />
+          </div>
+        )}
+
+        <div className={styles.items}>
+          {leftTabs.map(renderTab)}
+          {hasCenterAction && <div className={styles.fabSlot} />}
+          {rightTabs.map(renderTab)}
+        </div>
+
+        {hasCenterAction && (
+          <button
+            type="button"
+            className={styles.fab}
+            onClick={() =>
+              router.push(role === "student" ? "/siswa/scan-qr" : "/pelatih/absen-masuk")
+            }
+            aria-label={
+              role === "student"
+                ? t("student_attendance_scan_title")
+                : t("coach_attendance_title")
+            }
+          >
+            {role === "student" ? (
+              <QrCode className={styles.fabIcon} aria-hidden="true" />
+            ) : (
+              <ScanFace className={styles.fabIcon} aria-hidden="true" />
+            )}
+          </button>
+        )}
       </div>
-    </div>
+    </nav>
   );
 }
