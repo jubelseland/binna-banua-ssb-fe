@@ -1,4 +1,4 @@
-const CACHE_NAME = "bbfc-pwa-v3";
+const CACHE_NAME = "bbfc-pwa-v6";
 const PRECACHE_URLS = [
   "/offline",
   "/manifest.webmanifest",

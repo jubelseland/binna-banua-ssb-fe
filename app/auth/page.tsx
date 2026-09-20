@@ -125,8 +125,11 @@ export default function AuthPage() {
     }
   };
 
+  const ctaPad =
+    "pb-[calc(var(--safe-bottom)+var(--vv-bottom)+var(--browser-chrome)+1rem)]";
+
   return (
-    <div className="relative min-h-dvh w-full flex flex-col justify-between overflow-hidden bg-slate-950 font-sans select-none">
+    <div className="relative flex h-[var(--app-height,100svh)] max-h-[var(--app-height,100svh)] min-h-0 w-full flex-col overflow-hidden bg-slate-950 font-sans select-none">
       {/* BACKGROUND IMAGE FROM PUBLIC FOLDER */}
       <div
         className={`absolute inset-0 bg-[url('/img1.jpeg')] bg-cover bg-center transition-all duration-700 pointer-events-none ${
@@ -140,9 +143,9 @@ export default function AuthPage() {
 
       {/* VIEW 1: WELCOME / LANDING SCREEN */}
       {view === "welcome" && (
-        <div className="relative z-10 flex-1 flex flex-col justify-between p-7 text-white animate-in fade-in duration-300">
+        <div className="relative z-10 flex min-h-0 flex-1 flex-col px-7 pt-[calc(var(--safe-top)+0.75rem)] text-white animate-in fade-in duration-300">
           {/* Top Title / Branding */}
-          <div className="pt-[calc(var(--safe-top)+2.5rem)] text-center flex flex-col items-center">
+          <div className="text-center flex flex-col items-center">
             <span className="text-3xl sm:text-4xl font-black tracking-wider uppercase italic drop-shadow-md">
               BINNA BANUA
             </span>
@@ -154,28 +157,33 @@ export default function AuthPage() {
             </div>
           </div>
 
-          {/* Bottom Call to Action */}
-          <div className="pb-6 text-center flex flex-col items-center space-y-6">
-            <div className="space-y-1.5 max-w-sm px-4">
-              <h2 className="text-xl font-bold tracking-tight text-white drop-shadow">
-                Make Your Dreams Come True.
-              </h2>
-              <p className="text-xs text-slate-200/90 font-light leading-relaxed drop-shadow">
-                Never give up in every training. Let&apos;s join Binna Banua to
-                make your dreams come true.
-              </p>
-            </div>
+          <div className="min-h-0 flex-1" />
 
-            <div className="w-full space-y-3 pt-2">
-              {/* Tombol Log In Putih Utama */}
-              <button
-                onClick={() => setView("form")}
-                className="w-full bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-900 font-bold py-3.5 rounded-2xl shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 cursor-pointer"
-              >
-                <span className="text-sm tracking-wide font-extrabold uppercase">
-                  Log In
-                </span>
-              </button>
+          {/* In-flow CTA — sits above Safari/Chrome toolbar, not under it */}
+          <div
+            className={`-mx-7 px-7 pt-10 bg-gradient-to-t from-slate-950/80 via-slate-950/35 to-transparent ${ctaPad}`}
+          >
+            <div className="text-center flex flex-col items-center space-y-5">
+              <div className="space-y-1.5 max-w-sm px-4">
+                <h2 className="text-xl font-bold tracking-tight text-white drop-shadow">
+                  Make Your Dreams Come True.
+                </h2>
+                <p className="text-xs text-slate-200/90 font-light leading-relaxed drop-shadow">
+                  Never give up in every training. Let&apos;s join Binna Banua
+                  to make your dreams come true.
+                </p>
+              </div>
+
+              <div className="w-full space-y-3 pt-2">
+                <button
+                  onClick={() => setView("form")}
+                  className="w-full bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-900 font-bold py-3.5 rounded-2xl shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 cursor-pointer"
+                >
+                  <span className="text-sm tracking-wide font-extrabold uppercase">
+                    Log In
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -183,7 +191,7 @@ export default function AuthPage() {
 
       {/* VIEW 2: SLIDE-UP LOGIN FORM (MODAL SHEET) */}
       {view === "form" && (
-        <div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(var(--safe-top)+1.25rem)] animate-in fade-in duration-300">
+        <div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(var(--safe-top)+0.75rem)] animate-in fade-in duration-300">
           {/* Top Bar with Close Button & Title */}
           <div className="px-6 flex items-center justify-between text-white">
             <button
@@ -208,7 +216,7 @@ export default function AuthPage() {
           </div>
 
           {/* BOTTOM SHEET CARD - FORM CLEAN, ELEGAN, DAN TIDAK COPY-PASTE PEACH */}
-          <div className="bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4">
+          <div className="bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 pb-[max(1.75rem,calc(var(--safe-bottom)+var(--vv-bottom)+var(--browser-chrome)+1.25rem))] shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4">
             <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />{" "}
             {/* Handle strip ala iOS */}
             <form onSubmit={handleLogin} className="space-y-4">
@@ -338,7 +346,7 @@ export default function AuthPage() {
 
       {/* VIEW 3: FORGOT PASSWORD */}
       {view === "forgot-password" && (
-        <div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(var(--safe-top)+1.25rem)] animate-in fade-in duration-300">
+        <div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(var(--safe-top)+0.75rem)] animate-in fade-in duration-300">
           <div className="px-6 flex items-center justify-between text-white">
             <button
               onClick={() => setView("form")}
@@ -362,7 +370,7 @@ export default function AuthPage() {
             </p>
           </div>
 
-          <div className="bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4">
+          <div className="bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 pb-[max(1.75rem,calc(var(--safe-bottom)+var(--vv-bottom)+var(--browser-chrome)+1.25rem))] shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4">
             <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />
 
             <form onSubmit={handleForgotPassword} className="space-y-4">
@@ -406,7 +414,7 @@ export default function AuthPage() {
 
       {/* VIEW 4: RESET PASSWORD (Setelah dapat token) */}
       {view === "reset-password" && (
-        <div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(var(--safe-top)+1.25rem)] animate-in fade-in duration-300">
+        <div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(var(--safe-top)+0.75rem)] animate-in fade-in duration-300">
           <div className="px-6 flex items-center justify-between text-white">
             <button
               onClick={() => setView("forgot-password")}
@@ -430,7 +438,7 @@ export default function AuthPage() {
             </p>
           </div>
 
-          <div className="bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4">
+          <div className="bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 pb-[max(1.75rem,calc(var(--safe-bottom)+var(--vv-bottom)+var(--browser-chrome)+1.25rem))] shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4">
             <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />
 
             <form onSubmit={handleResetPassword} className="space-y-4">

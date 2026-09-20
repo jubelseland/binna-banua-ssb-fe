@@ -31,7 +31,7 @@ export function DashboardHeader({
   const initial = (userName || "").trim().charAt(0).toUpperCase() || "S";
   const canShowAvatar = Boolean(avatarSrc && !hasImgError);
   return (
-    <div className="relative bg-[#0D47A1] px-5 pb-20 pt-[calc(var(--safe-top)+2.5rem)] text-white overflow-hidden rounded-b-[28px] shadow-sm">
+    <div className="relative bg-[#0D47A1] px-5 pb-20 pt-[calc(var(--safe-top)+0.75rem)] text-white overflow-hidden rounded-b-[28px] shadow-sm">
       <div className={styles.backgroundMotion} aria-hidden="true">
         <span className={`${styles.ambientOrb} ${styles.ambientOrbOne}`} />
         <span className={`${styles.ambientOrb} ${styles.ambientOrbTwo}`} />

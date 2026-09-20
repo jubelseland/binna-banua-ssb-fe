@@ -586,7 +586,7 @@ export default function StudentQrScannerPage() {
   return (
     <div className="flex flex-col w-full h-dvh bg-slate-950 text-white overflow-hidden relative font-sans select-none">
       {/* SCANNER OVERLAY / HEADER */}
-      <div className="absolute top-0 inset-x-0 z-20 flex items-center justify-between bg-gradient-to-b from-black/80 via-black/40 to-transparent px-5 pb-5 pt-[calc(var(--safe-top)+1.25rem)]">
+      <div className="absolute top-0 inset-x-0 z-20 flex items-center justify-between bg-gradient-to-b from-black/80 via-black/40 to-transparent px-5 pb-5 pt-[calc(var(--safe-top)+0.75rem)]">
         <button
           onClick={goBack}
           className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md hover:bg-black/60 active:scale-95 flex items-center justify-center text-white transition-all cursor-pointer border border-white/10"

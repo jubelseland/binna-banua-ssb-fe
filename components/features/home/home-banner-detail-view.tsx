@@ -20,7 +20,7 @@ export function HomeBannerDetailView({ bannerId }: HomeBannerDetailViewProps) {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-[#edf1f5]">
-        <div className="mx-auto max-w-lg px-4 pt-5">
+        <div className="mx-auto max-w-lg px-4 pt-[calc(var(--safe-top)+0.75rem)]">
           <div className="h-10 w-10 animate-pulse rounded-2xl bg-slate-200" />
           <div className="mt-7 h-64 animate-pulse rounded-[28px] bg-slate-200" />
           <div className="mt-4 h-40 animate-pulse rounded-[28px] bg-white" />
@@ -68,7 +68,7 @@ export function HomeBannerDetailView({ bannerId }: HomeBannerDetailViewProps) {
 
   return (
     <div className="min-h-screen bg-white pb-28 text-[#092c4d]">
-      <header className="mx-auto flex max-w-lg items-center justify-between border-b border-slate-200/80 bg-white px-5 py-4">
+      <header className="sticky top-0 z-30 mx-auto flex max-w-lg items-center justify-between border-b border-slate-200/80 bg-white px-5 py-4">
         <button
           type="button"
           onClick={goBack}

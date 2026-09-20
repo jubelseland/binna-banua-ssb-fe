@@ -1,12 +1,29 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import React, { useState, useEffect, useRef, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, Camera, CheckCircle2, ScanFace, MapPin, Loader2, AlertCircle } from "lucide-react";
+import {
+  ArrowLeft,
+  Camera,
+  CheckCircle2,
+  ScanFace,
+  MapPin,
+  Loader2,
+  AlertCircle,
+} from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
-import { useCoachSessions, useCoachCheckIn, useCoachCheckOut } from "@/lib/api/coach/use-coach";
-import { useEmployeeSessions, useEmployeeCheckIn, useEmployeeCheckOut } from "@/lib/api/employee/use-employee";
+import {
+  useCoachSessions,
+  useCoachCheckIn,
+  useCoachCheckOut,
+} from "@/lib/api/coach/use-coach";
+import {
+  useEmployeeSessions,
+  useEmployeeCheckIn,
+  useEmployeeCheckOut,
+} from "@/lib/api/employee/use-employee";
 import {
   formatAttendanceErrorMessage,
   getUserScopedKey,
@@ -28,16 +45,23 @@ function CameraScannerContent() {
 
   const { t } = useTranslation();
   const storedUser = usePwaUserStore((state) => state.user);
-  const userId = storedUser?.id || storedUser?.profiles?.coach?.id || storedUser?.profiles?.employee?.id;
+  const userId =
+    storedUser?.id ||
+    storedUser?.profiles?.coach?.id ||
+    storedUser?.profiles?.employee?.id;
   const isEmployee =
     storedUser?.active_actor === "employee" ||
-    (storedUser?.active_actor !== "coach" && (storedUser?.role === "employee" || storedUser?.role === "admin"));
+    (storedUser?.active_actor !== "coach" &&
+      (storedUser?.role === "employee" || storedUser?.role === "admin"));
 
   const [isVerifyingGPS, setIsVerifyingGPS] = useState(true);
   const [gpsVerified, setGpsVerified] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [coordinates, setCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [coordinates, setCoordinates] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const coachCheckInMutation = useCoachCheckIn();
@@ -47,7 +71,9 @@ function CameraScannerContent() {
 
   // Ambil sesi pelatih / pegawai hanya jika query aktif sesuai aktor
   const { data: rawCoachSessions } = useCoachSessions({ enabled: !isEmployee });
-  const { data: rawEmployeeSessions } = useEmployeeSessions(undefined, { enabled: isEmployee });
+  const { data: rawEmployeeSessions } = useEmployeeSessions(undefined, {
+    enabled: isEmployee,
+  });
 
   const sessions = useMemo(() => {
     const raw = isEmployee ? rawEmployeeSessions : rawCoachSessions;
@@ -55,15 +81,19 @@ function CameraScannerContent() {
     if (Array.isArray(raw)) return raw;
     if (Array.isArray((raw as any).data)) return (raw as any).data;
     if (Array.isArray((raw as any).items)) return (raw as any).items;
-    if (Array.isArray((raw as any)?.data?.items)) return (raw as any).data.items;
-    if (Array.isArray((raw as any)?.data?.sessions)) return (raw as any).data.sessions;
+    if (Array.isArray((raw as any)?.data?.items))
+      return (raw as any).data.items;
+    if (Array.isArray((raw as any)?.data?.sessions))
+      return (raw as any).data.sessions;
     return [];
   }, [isEmployee, rawCoachSessions, rawEmployeeSessions]);
 
   // Cari target sessionId
   const targetSession = useMemo(() => {
     if (urlSessionId) {
-      const found = sessions.find((s: any) => String(s.id) === String(urlSessionId));
+      const found = sessions.find(
+        (s: any) => String(s.id) === String(urlSessionId),
+      );
       if (found) return found;
       return { id: urlSessionId };
     }
@@ -101,7 +131,10 @@ function CameraScannerContent() {
         }
       } catch (err) {
         console.error("Gagal mengakses kamera:", err);
-        setCameraError(t("coach_attendance_cam_error") || "Akses kamera ditolak atau tidak tersedia.");
+        setCameraError(
+          t("coach_attendance_cam_error") ||
+            "Akses kamera ditolak atau tidak tersedia.",
+        );
       }
     };
 
@@ -139,7 +172,7 @@ function CameraScannerContent() {
           setIsVerifyingGPS(false);
           setGpsVerified(true);
         },
-        { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
+        { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 },
       );
     } else {
       setCoordinates({
@@ -157,11 +190,16 @@ function CameraScannerContent() {
 
   const handleCapture = async () => {
     if (!gpsVerified) {
-      toast.error(t("coach_attendance_loc_wait") || "Tunggu lokasi terverifikasi terlebih dahulu!");
+      toast.error(
+        t("coach_attendance_loc_wait") ||
+          "Tunggu lokasi terverifikasi terlebih dahulu!",
+      );
       return;
     }
 
-    const sessionId = targetSession?.id ? String(targetSession.id) : (urlSessionId || null);
+    const sessionId = targetSession?.id
+      ? String(targetSession.id)
+      : urlSessionId || null;
     const todayIso = new Date().toISOString().split("T")[0];
     const effectiveDate = urlDate || todayIso;
 
@@ -223,8 +261,10 @@ function CameraScannerContent() {
         }
       }
 
-      const defaultLat = targetSession?.latitude || targetSession?.lat || -3.31669;
-      const defaultLng = targetSession?.longitude || targetSession?.lng || 114.59011;
+      const defaultLat =
+        targetSession?.latitude || targetSession?.lat || -3.31669;
+      const defaultLng =
+        targetSession?.longitude || targetSession?.lng || 114.59011;
       const lat = coordinates?.latitude ?? defaultLat;
       const lng = coordinates?.longitude ?? defaultLng;
 
@@ -250,8 +290,8 @@ function CameraScannerContent() {
             ? `Check-out Pegawai PWA (${effectiveDate})`
             : `Absensi Mandiri Pegawai PWA (${effectiveDate})`
           : isCheckOut
-          ? `Check-out Pelatih PWA (${effectiveDate})`
-          : `Absensi Pelatih PWA (${effectiveDate})`
+            ? `Check-out Pelatih PWA (${effectiveDate})`
+            : `Absensi Pelatih PWA (${effectiveDate})`,
       );
 
       let response: any = null;
@@ -261,7 +301,11 @@ function CameraScannerContent() {
           try {
             response = await employeeCheckOutMutation.mutateAsync(formData);
           } catch (formDataError: any) {
-            if (formDataError?.status && formDataError.status !== 415 && formDataError.status !== 404) {
+            if (
+              formDataError?.status &&
+              formDataError.status !== 415 &&
+              formDataError.status !== 404
+            ) {
               throw formDataError;
             }
             const jsonPayload: Record<string, any> = {
@@ -287,7 +331,11 @@ function CameraScannerContent() {
               payload: formData,
             });
           } catch (formDataError: any) {
-            if (formDataError?.status && formDataError.status !== 415 && formDataError.status !== 404) {
+            if (
+              formDataError?.status &&
+              formDataError.status !== 415 &&
+              formDataError.status !== 404
+            ) {
               throw formDataError;
             }
             const jsonPayload: Record<string, any> = {
@@ -314,7 +362,10 @@ function CameraScannerContent() {
 
         try {
           const empKey = getUserScopedKey(userId, "employee_checked_out");
-          const coachKey = getUserScopedKey(userId, "coach_checked_out_sessions");
+          const coachKey = getUserScopedKey(
+            userId,
+            "coach_checked_out_sessions",
+          );
           const empSet = loadStorageSet(empKey);
           empSet.add(effectiveDate);
           saveStorageSet(empKey, empSet);
@@ -327,15 +378,14 @@ function CameraScannerContent() {
 
         toast.success("Tutup Absensi Berhasil!", {
           description:
-            response?.message ||
-            "Presensi hari ini telah selesai ditutup.",
+            response?.message || "Presensi hari ini telah selesai ditutup.",
           duration: 3000,
         });
 
         router.push(
           isEmployee || !sessionId
             ? `/pelatih/absen-masuk?date=${effectiveDate}&checkedOut=${effectiveDate}`
-            : `/pelatih/absen-masuk?date=${effectiveDate}&sessionId=${sessionId}&checkedOut=${sessionId}`
+            : `/pelatih/absen-masuk?date=${effectiveDate}&sessionId=${sessionId}&checkedOut=${sessionId}`,
         );
       } else {
         // CHECK-IN
@@ -343,7 +393,11 @@ function CameraScannerContent() {
           try {
             response = await employeeCheckInMutation.mutateAsync(formData);
           } catch (formDataError: any) {
-            if (formDataError?.status && formDataError.status !== 415 && formDataError.status !== 404) {
+            if (
+              formDataError?.status &&
+              formDataError.status !== 415 &&
+              formDataError.status !== 404
+            ) {
               throw formDataError;
             }
             const jsonPayload: Record<string, any> = {
@@ -369,7 +423,11 @@ function CameraScannerContent() {
               payload: formData,
             });
           } catch (formDataError: any) {
-            if (formDataError?.status && formDataError.status !== 415 && formDataError.status !== 404) {
+            if (
+              formDataError?.status &&
+              formDataError.status !== 415 &&
+              formDataError.status !== 404
+            ) {
               throw formDataError;
             }
             const jsonPayload: Record<string, any> = {
@@ -396,7 +454,10 @@ function CameraScannerContent() {
 
         try {
           const empKey = getUserScopedKey(userId, "employee_checked_in");
-          const coachKey = getUserScopedKey(userId, "coach_checked_in_sessions");
+          const coachKey = getUserScopedKey(
+            userId,
+            "coach_checked_in_sessions",
+          );
           const empSet = loadStorageSet(empKey);
           empSet.add(effectiveDate);
           saveStorageSet(empKey, empSet);
@@ -407,18 +468,21 @@ function CameraScannerContent() {
           saveStorageSet(coachKey, coachSet);
         } catch {}
 
-        toast.success(t("coach_attendance_success_title") || "Absensi Berhasil!", {
-          description:
-            response?.message ||
-            t("coach_attendance_success_desc") ||
-            "Data kehadiran telah tersimpan di sistem.",
-          duration: 3000,
-        });
+        toast.success(
+          t("coach_attendance_success_title") || "Absensi Berhasil!",
+          {
+            description:
+              response?.message ||
+              t("coach_attendance_success_desc") ||
+              "Data kehadiran telah tersimpan di sistem.",
+            duration: 3000,
+          },
+        );
 
         router.push(
           isEmployee || !sessionId
             ? `/pelatih/absen-masuk?date=${effectiveDate}&checkedIn=${effectiveDate}`
-            : `/pelatih/absen-masuk?date=${effectiveDate}&sessionId=${sessionId}&checkedIn=${sessionId}`
+            : `/pelatih/absen-masuk?date=${effectiveDate}&sessionId=${sessionId}&checkedIn=${sessionId}`,
         );
       }
     } catch (error: any) {
@@ -436,7 +500,10 @@ function CameraScannerContent() {
         try {
           if (isCheckOut) {
             const empKey = getUserScopedKey(userId, "employee_checked_out");
-            const coachKey = getUserScopedKey(userId, "coach_checked_out_sessions");
+            const coachKey = getUserScopedKey(
+              userId,
+              "coach_checked_out_sessions",
+            );
             const empSet = loadStorageSet(empKey);
             empSet.add(effectiveDate);
             saveStorageSet(empKey, empSet);
@@ -447,7 +514,10 @@ function CameraScannerContent() {
             saveStorageSet(coachKey, coachSet);
           } else {
             const empKey = getUserScopedKey(userId, "employee_checked_in");
-            const coachKey = getUserScopedKey(userId, "coach_checked_in_sessions");
+            const coachKey = getUserScopedKey(
+              userId,
+              "coach_checked_in_sessions",
+            );
             const empSet = loadStorageSet(empKey);
             empSet.add(effectiveDate);
             saveStorageSet(empKey, empSet);
@@ -459,34 +529,45 @@ function CameraScannerContent() {
           }
         } catch {}
 
-        toast.success(isCheckOut ? "Tutup Absensi Selesai" : "Absensi Masuk Tercatat", {
-          description: isCheckOut
-            ? "Presensi penutupan sesi telah tercatat di sistem."
-            : "Kehadiran Anda sudah tercatat di sistem.",
-          duration: 3000,
-        });
+        toast.success(
+          isCheckOut ? "Tutup Absensi Selesai" : "Absensi Masuk Tercatat",
+          {
+            description: isCheckOut
+              ? "Presensi penutupan sesi telah tercatat di sistem."
+              : "Kehadiran Anda sudah tercatat di sistem.",
+            duration: 3000,
+          },
+        );
 
         router.push(
           isCheckOut
-            ? (isEmployee || !sessionId
-                ? `/pelatih/absen-masuk?date=${effectiveDate}&checkedOut=${effectiveDate}`
-                : `/pelatih/absen-masuk?date=${effectiveDate}&sessionId=${sessionId}&checkedOut=${sessionId}`)
-            : (isEmployee || !sessionId
-                ? `/pelatih/absen-masuk?date=${effectiveDate}&checkedIn=${effectiveDate}`
-                : `/pelatih/absen-masuk?date=${effectiveDate}&sessionId=${sessionId}&checkedIn=${sessionId}`)
+            ? isEmployee || !sessionId
+              ? `/pelatih/absen-masuk?date=${effectiveDate}&checkedOut=${effectiveDate}`
+              : `/pelatih/absen-masuk?date=${effectiveDate}&sessionId=${sessionId}&checkedOut=${sessionId}`
+            : isEmployee || !sessionId
+              ? `/pelatih/absen-masuk?date=${effectiveDate}&checkedIn=${effectiveDate}`
+              : `/pelatih/absen-masuk?date=${effectiveDate}&sessionId=${sessionId}&checkedIn=${sessionId}`,
         );
         return;
       }
 
       const msg = formatAttendanceErrorMessage(
         error,
-        isCheckOut ? "Gagal melakukan penutupan absensi." : "Gagal memproses absensi."
+        isCheckOut
+          ? "Gagal melakukan penutupan absensi."
+          : "Gagal memproses absensi.",
       );
-      console.error(isCheckOut ? "[Check-out Error]:" : "[Check-in Error]:", error);
-      toast.error(isCheckOut ? "Gagal Melakukan Check-Out" : "Gagal Melakukan Absensi", {
-        description: msg,
-        duration: 5000,
-      });
+      console.error(
+        isCheckOut ? "[Check-out Error]:" : "[Check-in Error]:",
+        error,
+      );
+      toast.error(
+        isCheckOut ? "Gagal Melakukan Check-Out" : "Gagal Melakukan Absensi",
+        {
+          description: msg,
+          duration: 5000,
+        },
+      );
     } finally {
       setIsCapturing(false);
     }
@@ -495,7 +576,7 @@ function CameraScannerContent() {
   return (
     <div className="flex flex-col w-full min-h-screen bg-slate-900 text-white font-sans relative overflow-hidden select-none">
       {/* 1. Header Bar */}
-      <div className="relative z-20 flex items-center justify-between p-4 bg-slate-900/80 backdrop-blur-md border-b border-slate-800">
+      <div className="relative z-20 flex items-center justify-between bg-slate-900/80 backdrop-blur-md border-b border-slate-800 px-4 pb-4 pt-[calc(var(--safe-top)+0.75rem)]">
         <button
           type="button"
           onClick={goBack}
@@ -507,10 +588,14 @@ function CameraScannerContent() {
 
         <div className="flex flex-col items-center">
           <h1 className="text-sm font-bold text-white tracking-tight">
-            {isCheckOut ? "Verifikasi Tutup Absensi" : "Verifikasi Wajah (Selfie)"}
+            {isCheckOut
+              ? "Verifikasi Tutup Absensi"
+              : "Verifikasi Wajah (Selfie)"}
           </h1>
           <span className="text-[10px] text-slate-400 font-medium">
-            {isEmployee ? "Presensi Pegawai / Staf" : targetSession?.title || "Presensi Pelatih"}
+            {isEmployee
+              ? "Presensi Pegawai / Staf"
+              : targetSession?.title || "Presensi Pelatih"}
           </span>
         </div>
 
@@ -522,7 +607,9 @@ function CameraScannerContent() {
         {cameraError ? (
           <div className="p-6 bg-rose-500/10 border border-rose-500/30 rounded-3xl max-w-sm text-center">
             <AlertCircle className="w-12 h-12 text-rose-400 mx-auto mb-3" />
-            <h3 className="text-sm font-bold text-white mb-1">Akses Kamera Diperlukan</h3>
+            <h3 className="text-sm font-bold text-white mb-1">
+              Akses Kamera Diperlukan
+            </h3>
             <p className="text-xs text-rose-200 mb-4">{cameraError}</p>
             <button
               type="button"
@@ -559,8 +646,8 @@ function CameraScannerContent() {
                   isVerifyingGPS
                     ? "bg-amber-500/20 text-amber-300 border-amber-500/40 animate-pulse"
                     : gpsVerified
-                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                    : "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                      : "bg-rose-500/20 text-rose-300 border-rose-500/40"
                 }`}
               >
                 {isVerifyingGPS ? (
@@ -588,7 +675,8 @@ function CameraScannerContent() {
       {/* 3. Bottom Action Bar */}
       <div className="relative z-20 p-6 bg-slate-900/90 backdrop-blur-md border-t border-slate-800 flex flex-col items-center space-y-3">
         <p className="text-[11px] text-slate-400 text-center max-w-xs">
-          Pastikan wajah terlihat jelas dan berada di dalam lingkaran panduan sebelum menekan tombol.
+          Pastikan wajah terlihat jelas dan berada di dalam lingkaran panduan
+          sebelum menekan tombol.
         </p>
 
         <button
@@ -599,8 +687,8 @@ function CameraScannerContent() {
             isCapturing || !gpsVerified || Boolean(cameraError)
               ? "bg-slate-800 text-slate-500 cursor-not-allowed"
               : isCheckOut
-              ? "bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/30"
-              : "bg-sky-500 hover:bg-sky-400 text-white shadow-sky-900/30"
+                ? "bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/30"
+                : "bg-sky-500 hover:bg-sky-400 text-white shadow-sky-900/30"
           }`}
         >
           {isCapturing ? (
@@ -611,7 +699,11 @@ function CameraScannerContent() {
           ) : (
             <>
               <Camera className="w-4 h-4" />
-              <span>{isCheckOut ? "Ambil Foto & Tutup Absensi" : "Ambil Foto & Presensi Sekarang"}</span>
+              <span>
+                {isCheckOut
+                  ? "Ambil Foto & Tutup Absensi"
+                  : "Ambil Foto & Presensi Sekarang"}
+              </span>
             </>
           )}
         </button>

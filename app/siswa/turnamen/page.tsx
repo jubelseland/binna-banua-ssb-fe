@@ -36,7 +36,7 @@ export default function StudentTournamentPage() {
 
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden bg-transparent font-sans text-slate-800 select-none">
-      <div className="relative h-52.5 shrink-0 overflow-hidden">
+      <div className="relative h-[calc(13.125rem+var(--safe-top))] shrink-0 overflow-hidden">
         <Image
           src="/images/maskot/champ.webp"
           alt=""
@@ -49,13 +49,13 @@ export default function StudentTournamentPage() {
 
         <button
           onClick={() => router.push("/siswa/dashboard")}
-          className="absolute left-4 top-7 z-10 w-10 h-10 rounded-full bg-black/25 hover:bg-black/35 backdrop-blur-sm flex items-center justify-center text-white transition-all cursor-pointer"
+          className="absolute left-4 top-[calc(var(--safe-top)+0.75rem)] z-10 w-10 h-10 rounded-full bg-black/25 hover:bg-black/35 backdrop-blur-sm flex items-center justify-center text-white transition-all cursor-pointer"
           aria-label="Kembali"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
 
-        <div className="absolute left-5 top-15.5 right-[36%]">
+        <div className="absolute left-5 top-[calc(var(--safe-top)+3.25rem)] right-[36%]">
           <h1 className="text-[22px] font-bold leading-[1.2] tracking-tight text-white">
             {t("student_tourney_title_list")}
           </h1>

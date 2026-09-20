@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import { PwaInstallSheet } from "@/components/pwa/pwa-install-sheet";
+import { VisualViewportInsets } from "@/components/pwa/visual-viewport-insets";
 import { QueryProvider } from "@/lib/query-provider";
 import "@fortawesome/fontawesome-free/css/fontawesome.css";
 import "@fortawesome/fontawesome-free/css/solid.css";
@@ -17,11 +18,16 @@ const jakartaSans = Plus_Jakarta_Sans({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#0284c7",
+  themeColor: [
+    { media: "(display-mode: fullscreen)", color: "#00000000" },
+    { media: "(display-mode: standalone)", color: "#00000000" },
+    { color: "#00000000" },
+  ],
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 export const metadata: Metadata = {
@@ -32,6 +38,9 @@ export const metadata: Metadata = {
     capable: true,
     statusBarStyle: "black-translucent",
     title: "BBFC",
+  },
+  other: {
+    "mobile-web-app-capable": "yes",
   },
   formatDetection: {
     telephone: false,
@@ -175,12 +184,13 @@ export default function RootLayout({
       >
         {/* Container pembungkus maksimal seukuran layar mobile APK agar tetap rapi saat dibuka di desktop maupun hp */}
         <div
-          className="w-full max-w-md min-h-dvh bg-white shadow-xl flex flex-col relative overflow-x-hidden"
+          className="w-full max-w-md min-h-dvh bg-transparent shadow-xl flex flex-col relative overflow-x-hidden"
           suppressHydrationWarning
         >
           <QueryProvider>{children}</QueryProvider>
         </div>
         <PwaInstallSheet />
+        <VisualViewportInsets />
         <ServiceWorkerRegister />
         <Toaster />
       </body>
