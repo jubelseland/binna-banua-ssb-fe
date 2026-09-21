@@ -44,6 +44,30 @@ export async function createPlatformPasskey(
   return credential as unknown as Record<string, unknown>;
 }
 
+export function toAssertionCredential(
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  const response =
+    raw.response && typeof raw.response === "object"
+      ? (raw.response as Record<string, unknown>)
+      : {};
+  const payload: Record<string, unknown> = {
+    id: String(raw.id ?? ""),
+    rawId: String(raw.rawId ?? raw.id ?? ""),
+    type: raw.type ?? "public-key",
+    response: {
+      clientDataJSON: response.clientDataJSON,
+      authenticatorData: response.authenticatorData,
+      signature: response.signature,
+    },
+  };
+  if (response.userHandle) {
+    (payload.response as Record<string, unknown>).userHandle =
+      response.userHandle;
+  }
+  return payload;
+}
+
 export async function getPlatformPasskey(
   options: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {

@@ -8,10 +8,8 @@ import { useTranslation } from "@/store/i18n-store";
 
 export function PasskeyLoginButton({
   className,
-  onFallback,
 }: {
   className?: string;
-  onFallback?: () => void;
 }) {
   const { t } = useTranslation();
   const login = usePasskeyLogin();
@@ -21,12 +19,10 @@ export function PasskeyLoginButton({
       await login.mutateAsync();
       toast.success(t("passkey_login_success"));
     } catch (error) {
-      if (isWebAuthnCancel(error)) {
-        onFallback?.();
-        return;
-      }
-      toast.error(t("passkey_login_error"));
-      onFallback?.();
+      if (isWebAuthnCancel(error)) return;
+      toast.error(
+        error instanceof Error ? error.message : t("passkey_login_error"),
+      );
     }
   };
 

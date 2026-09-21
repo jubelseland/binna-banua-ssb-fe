@@ -18,6 +18,8 @@ export function useIdleSession(onExpire: () => void) {
   const onExpireRef = useRef(onExpire);
   const idleTimerRef = useRef<number>(0);
   const warnTimerRef = useRef<number>(0);
+  const lastActivityRef = useRef(Date.now());
+  const hiddenAtRef = useRef<number | null>(null);
 
   useEffect(() => {
     onExpireRef.current = onExpire;
@@ -33,17 +35,46 @@ export function useIdleSession(onExpire: () => void) {
     }
 
     store.watch();
+    lastActivityRef.current = Date.now();
 
-    const scheduleIdle = () => {
+    const scheduleIdle = (delay = IDLE_MS) => {
       window.clearTimeout(idleTimerRef.current);
       idleTimerRef.current = window.setTimeout(() => {
         useIdleSessionStore.getState().warn();
-      }, IDLE_MS);
+      }, Math.max(0, delay));
     };
 
     const onActivity = () => {
       if (useIdleSessionStore.getState().phase === "warning") return;
+      lastActivityRef.current = Date.now();
       scheduleIdle();
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        hiddenAtRef.current = Date.now();
+        window.clearTimeout(idleTimerRef.current);
+        return;
+      }
+
+      const hiddenAt = hiddenAtRef.current;
+      hiddenAtRef.current = null;
+      const awayMs = hiddenAt ? Date.now() - hiddenAt : 0;
+      const idleFor = Date.now() - lastActivityRef.current;
+      const current = useIdleSessionStore.getState();
+
+      if (current.phase === "warning") {
+        if (awayMs >= current.remaining * 1000) {
+          onExpireRef.current();
+        }
+        return;
+      }
+
+      if (idleFor >= IDLE_MS) {
+        current.warn();
+        return;
+      }
+      scheduleIdle(IDLE_MS - idleFor);
     };
 
     scheduleIdle();
@@ -51,6 +82,7 @@ export function useIdleSession(onExpire: () => void) {
     window.addEventListener("keydown", onActivity);
     window.addEventListener("scroll", onActivity, { capture: true, passive: true });
     window.addEventListener("touchstart", onActivity, { passive: true });
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       window.clearTimeout(idleTimerRef.current);
@@ -59,6 +91,7 @@ export function useIdleSession(onExpire: () => void) {
       window.removeEventListener("keydown", onActivity);
       window.removeEventListener("scroll", onActivity, true);
       window.removeEventListener("touchstart", onActivity);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [enabled]);
 
@@ -69,6 +102,7 @@ export function useIdleSession(onExpire: () => void) {
     }
 
     warnTimerRef.current = window.setInterval(() => {
+      if (document.hidden) return;
       useIdleSessionStore.getState().tick();
     }, 1000);
 
@@ -86,6 +120,7 @@ export function useIdleSession(onExpire: () => void) {
     warning: enabled && phase === "warning",
     remaining: phase === "warning" ? remaining : WARN_SEC,
     stay: () => {
+      lastActivityRef.current = Date.now();
       useIdleSessionStore.getState().stay();
       window.clearTimeout(idleTimerRef.current);
       idleTimerRef.current = window.setTimeout(() => {

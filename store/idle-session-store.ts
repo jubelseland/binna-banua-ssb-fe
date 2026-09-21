@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export const IDLE_MS = 5 * 60 * 1000;
+export const IDLE_MS = 60 * 1000;
 export const WARN_SEC = 20;
 
 type IdlePhase = "off" | "watching" | "warning";
