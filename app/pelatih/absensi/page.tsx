@@ -41,6 +41,9 @@ function AttendanceContent() {
     currentAttendance,
     isSessionClosed,
     isCoachAttended,
+    isSessionOpened,
+    isOpeningSession,
+    handleOpenSession,
     isDataLoading,
     kuFilter,
     setKuFilter,
@@ -100,6 +103,9 @@ function AttendanceContent() {
         currentAttendance={currentAttendance}
         isSessionClosed={isSessionClosed}
         isCoachAttended={isCoachAttended}
+        isSessionOpened={isSessionOpened}
+        isOpeningSession={isOpeningSession}
+        onOpenSession={handleOpenSession}
         onOpenClassModal={() => setIsClassModalOpen(true)}
         onCheckInCoach={handleCheckInCoach}
         onSetStatus={handleSetStatus}
@@ -112,6 +118,7 @@ function AttendanceContent() {
           attendedCount={Object.keys(currentAttendance).length}
           isSaving={isSaving}
           squadShortName={currentSquad.shortName}
+          isSessionOpened={isSessionOpened}
           onSave={handleSave}
         />
       )}

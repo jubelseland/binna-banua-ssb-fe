@@ -76,7 +76,7 @@ export function AttendanceHeader({
     (resolvedActiveDates.length + resolvedEndedDates.length) || (scheduledDates?.length ?? 0);
 
   return (
-    <div className="relative bg-[#0D47A1] px-5 pt-[calc(var(--safe-top)+1rem)] pb-16 overflow-hidden shadow-lg border-b border-[#0D47A1]/50 rounded-b-[32px]">
+    <div className="relative bg-[#0D47A1] px-4 sm:px-5 pt-[calc(var(--safe-top)+1rem)] pb-16 overflow-hidden shadow-lg border-b border-[#0D47A1]/50 rounded-b-[32px]">
       <div className="absolute top-0 right-0 w-48 h-48 bg-white/5 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-blue-400/20 rounded-full blur-2xl pointer-events-none" />
 
@@ -106,26 +106,26 @@ export function AttendanceHeader({
       </div>
 
       {/* Date & Squad Picker Row */}
-      <div className="space-y-3 relative z-10">
-        <div className="flex space-x-3">
+      <div className="space-y-2.5 sm:space-y-3 relative z-10">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full min-w-0">
           {/* Interactive Calendar Popover */}
           <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
             <PopoverTrigger asChild>
               <button
                 type="button"
-                className="flex-1 bg-white/10 border border-white/20 hover:bg-white/20 active:scale-[0.98] rounded-2xl p-2.5 flex items-center space-x-3 transition-all cursor-pointer text-left group focus:outline-none"
+                className="w-full min-w-0 bg-white/10 border border-white/20 hover:bg-white/20 active:scale-[0.98] rounded-2xl p-2 sm:p-2.5 flex items-center gap-1.5 sm:gap-2.5 transition-all cursor-pointer text-left group focus:outline-none overflow-hidden"
                 aria-label="Pilih Tanggal Absensi"
               >
-                <div className="w-8 h-8 rounded-xl bg-white/10 group-hover:bg-white/20 flex items-center justify-center transition-colors flex-shrink-0">
-                  <CalendarDays className="w-4 h-4 text-blue-100 group-hover:scale-105 transition-transform" />
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-white/10 group-hover:bg-white/20 flex items-center justify-center transition-colors shrink-0">
+                  <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-100 group-hover:scale-105 transition-transform" />
                 </div>
-                <div className="flex flex-col min-w-0 flex-1 pr-1">
+                <div className="flex flex-col min-w-0 flex-1 overflow-hidden">
                   <span className="text-[9px] text-blue-200 font-semibold uppercase tracking-wide truncate">
                     {t("coach_std_attendance_date_label")}
                   </span>
-                  <span className="text-sm font-bold text-white leading-tight truncate">{todayFormatted}</span>
+                  <span className="text-xs sm:text-sm font-bold text-white leading-tight truncate">{todayFormatted}</span>
                 </div>
-                <ChevronDown className="w-4 h-4 text-blue-200 group-hover:text-white transition-transform flex-shrink-0" />
+                <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-200 group-hover:text-white transition-transform shrink-0 ml-auto" />
               </button>
             </PopoverTrigger>
 
@@ -187,28 +187,28 @@ export function AttendanceHeader({
           <button
             type="button"
             onClick={onOpenSquadModal}
-            className="flex-1 bg-white/10 border border-white/20 hover:bg-white/20 active:scale-[0.98] rounded-2xl p-2.5 flex items-center space-x-3 transition-all cursor-pointer text-left group focus:outline-none"
+            className="w-full min-w-0 bg-white/10 border border-white/20 hover:bg-white/20 active:scale-[0.98] rounded-2xl p-2 sm:p-2.5 flex items-center gap-1.5 sm:gap-2.5 transition-all cursor-pointer text-left group focus:outline-none overflow-hidden"
             aria-label="Pilih Kelas / Tim"
           >
-            <div className="w-8 h-8 rounded-xl bg-white/10 group-hover:bg-white/20 flex items-center justify-center transition-colors flex-shrink-0">
-              <Users className="w-4 h-4 text-blue-100 group-hover:scale-105 transition-transform" />
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-white/10 group-hover:bg-white/20 flex items-center justify-center transition-colors shrink-0">
+              <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-100 group-hover:scale-105 transition-transform" />
             </div>
-            <div className="flex flex-col flex-1 min-w-0 pr-1">
+            <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
               <span className="text-[9px] text-blue-200 font-semibold uppercase tracking-wide truncate">
                 {t("coach_std_attendance_class_label")}
               </span>
-              <span className="text-sm font-bold text-white leading-tight truncate">
+              <span className="text-xs sm:text-sm font-bold text-white leading-tight truncate">
                 {currentSquad.name && currentSquad.name !== "-" ? currentSquad.name : (currentSquad.shortName || "-")}
               </span>
             </div>
-            <ChevronDown className="w-4 h-4 text-blue-200 group-hover:text-white transition-transform flex-shrink-0" />
+            <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-200 group-hover:text-white transition-transform shrink-0 ml-auto" />
           </button>
         </div>
 
         {/* Sub-info banner */}
-        <div className="bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 flex items-center justify-between text-[11px] text-blue-100 font-medium">
-          <div className="flex items-center space-x-1.5 truncate">
-            <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+        <div className="bg-white/5 border border-white/10 rounded-xl px-2.5 sm:px-3 py-1.5 flex items-center justify-between text-[10px] sm:text-[11px] text-blue-100 font-medium min-w-0 gap-2">
+          <div className="flex items-center space-x-1.5 min-w-0 flex-1 overflow-hidden">
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
             <span className="truncate">
               {currentSquad.id ? (
                 currentSquad.ku && currentSquad.ku !== "-"
@@ -221,7 +221,7 @@ export function AttendanceHeader({
               )}
             </span>
           </div>
-          <span className="text-[10px] text-blue-200/80 font-normal flex-shrink-0 ml-2">
+          <span className="text-[9px] sm:text-[10px] text-blue-200/80 font-normal shrink-0 ml-1">
             {currentSquad.id ? `${currentSquad.students.length} Pemain` : "Belum Dipilih"}
           </span>
         </div>
