@@ -68,14 +68,43 @@ export function toAssertionCredential(
   return payload;
 }
 
+function withLocalCredential(
+  options: Record<string, unknown>,
+  credentialId?: string | null,
+): PublicKeyCredentialRequestOptionsJSON {
+  const existing = Array.isArray(options.allowCredentials)
+    ? [...options.allowCredentials]
+    : [];
+  if (
+    credentialId &&
+    !existing.some(
+      (item) =>
+        item &&
+        typeof item === "object" &&
+        String((item as { id?: unknown }).id) === credentialId,
+    )
+  ) {
+    existing.unshift({ id: credentialId, type: "public-key" });
+  }
+
+  const next: Record<string, unknown> = {
+    timeout: 60_000,
+    ...options,
+  };
+  if (existing.length > 0) {
+    next.allowCredentials = existing;
+  } else {
+    delete next.allowCredentials;
+  }
+  return next as unknown as PublicKeyCredentialRequestOptionsJSON;
+}
+
 export async function getPlatformPasskey(
   options: Record<string, unknown>,
+  credentialId?: string | null,
 ): Promise<Record<string, unknown>> {
   const credential = await startAuthentication({
-    optionsJSON: {
-      timeout: 60_000,
-      ...options,
-    } as PublicKeyCredentialRequestOptionsJSON,
+    optionsJSON: withLocalCredential(options, credentialId),
   });
   return credential as unknown as Record<string, unknown>;
 }

@@ -45,13 +45,11 @@ export function useRegisterPasskey() {
       return { credential, saved };
     },
     onSuccess: ({ credential }) => {
-      if (user?.id) {
-        markEnrolled({
-          userId: user.id,
-          credentialId: String(credential.id),
-          loginHint: user.email || user.name,
-        });
-      }
+      markEnrolled({
+        userId: user?.id || "local",
+        credentialId: String(credential.id),
+        loginHint: user?.email || user?.name,
+      });
       void queryClient.invalidateQueries({ queryKey: PASSKEYS_QUERY });
     },
   });
@@ -75,12 +73,13 @@ export function usePasskeyLogin() {
   const queryClient = useQueryClient();
   const setSession = usePwaUserStore((state) => state.setSession);
   const loginHint = usePasskeyDeviceStore((state) => state.loginHint);
+  const credentialId = usePasskeyDeviceStore((state) => state.credentialId);
   const markEnrolled = usePasskeyDeviceStore((state) => state.markEnrolled);
 
   return useMutation({
     mutationFn: async () => {
       const options = await passkeyLoginOptionsRequest(loginHint || undefined);
-      const credential = await getPlatformPasskey(options);
+      const credential = await getPlatformPasskey(options, credentialId);
       const session = await passkeyLoginRequest(
         toAssertionCredential(credential),
       );
@@ -93,7 +92,10 @@ export function usePasskeyLogin() {
       markEnrolled({
         userId: session.user.id,
         credentialId: String(credential.id),
-        loginHint: session.user.email || session.user.name,
+        loginHint:
+          usePasskeyDeviceStore.getState().loginHint ||
+          session.user.email ||
+          session.user.name,
       });
       router.push(homePathForUser(session.user));
     },
