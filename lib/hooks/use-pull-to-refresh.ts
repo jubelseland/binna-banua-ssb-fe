@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const AXIS_SLOP = 12;
-const VERTICAL_RATIO = 1.5;
-const RESISTANCE = 0.55;
-const MAX_PULL = 136;
+const AXIS_SLOP = 8;
+const HORIZONTAL_RATIO = 1.15;
+const RESISTANCE = 0.82;
 const SKIP_SELECTOR = [
   "input",
   "textarea",
@@ -48,7 +47,13 @@ function isScrollable(node: HTMLElement) {
 }
 
 function pageScrollTop() {
-  return Math.max(window.scrollY, document.documentElement.scrollTop, document.body.scrollTop);
+  const scrolling = document.scrollingElement;
+  return Math.max(
+    window.scrollY,
+    document.documentElement.scrollTop,
+    document.body.scrollTop,
+    scrolling instanceof HTMLElement ? scrolling.scrollTop : 0,
+  );
 }
 
 function canStartFrom(target: EventTarget | null) {
@@ -63,13 +68,12 @@ function canStartFrom(target: EventTarget | null) {
   return pageScrollTop() <= 1;
 }
 
-function armDistance() {
-  const toMiddle = window.innerHeight * 0.5;
-  return Math.round(Math.min(176, Math.max(108, toMiddle * 0.36)));
+function maxVisualPull() {
+  return Math.round(Math.min(window.innerHeight * 0.48, 328));
 }
 
-function isVerticalPull(dx: number, dy: number) {
-  return dy > 0 && dy >= Math.abs(dx) * VERTICAL_RATIO;
+function armDistance() {
+  return Math.round(maxVisualPull() / RESISTANCE);
 }
 
 export function usePullToRefresh({
@@ -87,6 +91,8 @@ export function usePullToRefresh({
   const disabledRef = useRef(disabled);
   const reducedMotionRef = useRef(false);
   const pullingRef = useRef(false);
+  const rafRef = useRef(0);
+  const pendingRef = useRef<{ pull: number; progress: number; status: PullToRefreshStatus } | null>(null);
   const listenersRef = useRef<{
     move: (event: PointerEvent) => void;
     up: (event: PointerEvent) => void;
@@ -97,7 +103,27 @@ export function usePullToRefresh({
   disabledRef.current = disabled;
   statusRef.current = status;
 
+  const flush = useCallback(() => {
+    rafRef.current = 0;
+    const pending = pendingRef.current;
+    if (!pending) return;
+    pendingRef.current = null;
+    pullRef.current = pending.pull;
+    setPull(pending.pull);
+    setProgress(pending.progress);
+    setStatus(pending.status);
+  }, []);
+
+  const schedule = useCallback((next: { pull: number; progress: number; status: PullToRefreshStatus }) => {
+    pendingRef.current = next;
+    statusRef.current = next.status;
+    if (!rafRef.current) rafRef.current = window.requestAnimationFrame(flush);
+  }, [flush]);
+
   const resetPull = useCallback(() => {
+    if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+    rafRef.current = 0;
+    pendingRef.current = null;
     pullRef.current = 0;
     rawRef.current = 0;
     setPull(0);
@@ -143,41 +169,45 @@ export function usePullToRefresh({
 
       const dx = event.clientX - gesture.x;
       const dy = event.clientY - gesture.y;
+      const absX = Math.abs(dx);
+      const absY = Math.abs(dy);
 
       if (!gesture.axis) {
-        const absX = Math.abs(dx);
-        const absY = Math.abs(dy);
+        if (dy > 3 && dy >= absX) event.preventDefault();
         if (Math.max(absX, absY) < AXIS_SLOP) return;
-        if (absX > absY) {
+        if (absX > absY * HORIZONTAL_RATIO) {
           gesture.axis = "horizontal";
           pullingRef.current = false;
           resetPull();
           setStatus("idle");
           return;
         }
-        if (!isVerticalPull(dx, dy)) return;
+        if (dy <= 0 || dy < absX) return;
         gesture.axis = "vertical";
       }
 
       if (dy <= 0) {
         pullingRef.current = false;
-        resetPull();
-        setStatus("idle");
+        rawRef.current = 0;
+        schedule({ pull: 0, progress: 0, status: "pulling" });
         return;
       }
 
       event.preventDefault();
       pullingRef.current = true;
       const threshold = armDistance();
-      rawRef.current = dy;
-      pullRef.current = Math.min(MAX_PULL, dy * RESISTANCE);
-      setPull(pullRef.current);
-      setProgress(Math.min(1, dy / threshold));
-      setStatus(dy >= threshold ? "armed" : "pulling");
+      const maxVisual = maxVisualPull();
+      const cappedDy = Math.min(dy, threshold);
+      rawRef.current = cappedDy;
+      schedule({
+        pull: Math.min(maxVisual, cappedDy * RESISTANCE),
+        progress: cappedDy / threshold,
+        status: cappedDy >= threshold ? "armed" : "pulling",
+      });
     };
 
     const onTouchMove = (event: TouchEvent) => {
-      if (!pullingRef.current) return;
+      if (!pullingRef.current && gestureRef.current?.axis !== "vertical") return;
       if (event.cancelable) event.preventDefault();
     };
 
@@ -238,8 +268,9 @@ export function usePullToRefresh({
     return () => {
       window.removeEventListener("pointerdown", onDown);
       unbind();
+      if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
     };
-  }, [disabled, resetPull, unbind]);
+  }, [disabled, resetPull, schedule, unbind]);
 
   return {
     pull,
