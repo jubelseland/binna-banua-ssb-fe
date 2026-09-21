@@ -35,11 +35,11 @@ export function VisualViewportInsets() {
       const keyboardOpen =
         editableFocused && (overlap > 80 || stableHeight - vvHeight > 80);
 
-      // Layout viewport height only (interactive-widget: resizes-content).
-      // Do not bind to visualViewport.height — that fights page scroll in PWA.
-      root.style.setProperty("--app-height", `${layoutHeight}px`);
+      // Only the fixed auth screen consumes these values. No document scroll is
+      // changed, so regular dashboard/page scrolling remains untouched.
+      root.style.setProperty("--app-height", `${vvHeight}px`);
       root.style.setProperty("--vv-bottom", `${Math.round(overlap)}px`);
-      root.style.setProperty("--vv-offset-top", "0px");
+      root.style.setProperty("--vv-offset-top", `${offsetTop}px`);
       root.dataset.keyboard = keyboardOpen ? "open" : "closed";
     };
 
@@ -57,6 +57,7 @@ export function VisualViewportInsets() {
 
     apply();
     window.visualViewport?.addEventListener("resize", schedule);
+    window.visualViewport?.addEventListener("scroll", schedule);
     window.addEventListener("resize", schedule);
     window.addEventListener("orientationchange", onOrientationChange);
     document.addEventListener("focusin", schedule);
@@ -65,6 +66,7 @@ export function VisualViewportInsets() {
     return () => {
       cancelAnimationFrame(raf);
       window.visualViewport?.removeEventListener("resize", schedule);
+      window.visualViewport?.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("orientationchange", onOrientationChange);
       document.removeEventListener("focusin", schedule);

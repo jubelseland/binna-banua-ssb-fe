@@ -141,7 +141,7 @@ export default function AuthPage() {
   }, [view]);
 
   return (
-    <div className="auth-screen relative flex min-h-0 w-full flex-col overflow-hidden font-sans select-none overscroll-none">
+    <div className="auth-screen flex min-h-0 w-full flex-col overflow-hidden font-sans select-none overscroll-none">
       {/* Full-bleed photo — slight blur on form views, never solid black */}
       <div
         className={`absolute inset-0 bg-[url('/img1.jpeg')] bg-cover bg-center pointer-events-none ${
