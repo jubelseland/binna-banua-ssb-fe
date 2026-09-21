@@ -48,7 +48,17 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background-color: #020617;
+  background-color: #ffffff;
+}
+
+/* Auth route: root/shell always white so PWA safe-area never shows slate/gray. */
+html[data-route="auth"],
+html[data-route="auth"] body {
+  background-color: #ffffff !important;
+}
+
+html[data-route="auth"] body > div {
+  background-color: #ffffff;
 }
 
 /* Only lock scroll on the auth route when the keyboard is open. */
@@ -56,11 +66,6 @@ html[data-keyboard="open"][data-route="auth"],
 html[data-keyboard="open"][data-route="auth"] body {
   overflow: hidden;
   overscroll-behavior: none;
-  background-color: #ffffff;
-}
-
-html[data-keyboard="open"][data-route="auth"] .auth-screen {
-  background-color: #ffffff;
 }
 
 html[data-keyboard="open"][data-route="auth"] .auth-hero,

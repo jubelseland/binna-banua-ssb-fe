@@ -147,7 +147,7 @@ export default function AuthPage() {
   const ctaPad =
     "pb-[calc(var(--safe-bottom)+var(--browser-chrome)+1rem)]";
   const sheetClass =
-    "auth-sheet relative z-10 mt-auto shrink-0 bg-white text-slate-800 rounded-t-[32px] px-6 pt-4 pb-3 shadow-2xl border-t border-slate-100";
+    "auth-sheet relative z-10 mt-auto shrink-0 bg-white text-slate-800 rounded-t-[32px] px-6 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] shadow-2xl border-t border-slate-100";
 
   useEffect(() => {
     if (view === "welcome") return;
@@ -160,7 +160,7 @@ export default function AuthPage() {
   }, [view]);
 
   return (
-    <div className="auth-screen relative flex min-h-0 w-full flex-col overflow-hidden bg-slate-950 font-sans select-none overscroll-none">
+    <div className="auth-screen relative flex min-h-0 w-full flex-col overflow-hidden bg-white font-sans select-none overscroll-none">
       {/* BACKGROUND IMAGE FROM PUBLIC FOLDER */}
       <div
         className={`absolute inset-0 bg-[url('/img1.jpeg')] bg-cover bg-center transition-all duration-700 pointer-events-none ${
@@ -170,7 +170,14 @@ export default function AuthPage() {
         }`}
       />
       {/* Gradient overlays agar teks selalu terbaca kontras tajam */}
-      <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/30 to-slate-900/50 pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-slate-900/30 to-slate-900/50 pointer-events-none" />
+      {/* Solid white floor under form sheets — hides PWA root/safe-area gray seam */}
+      {view !== "welcome" ? (
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[45%] bg-white"
+          aria-hidden
+        />
+      ) : null}
 
       {/* VIEW 1: WELCOME / LANDING SCREEN */}
       {view === "welcome" && (
@@ -274,7 +281,7 @@ export default function AuthPage() {
           </div>
 
           <div
-            className={sheetClass}
+            className={`${sheetClass} z-[2]`}
             onPointerDown={(event) => event.stopPropagation()}
           >
             <div className="auth-sheet-handle w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4" />
@@ -441,7 +448,7 @@ export default function AuthPage() {
           </div>
 
           <div
-            className={sheetClass}
+            className={`${sheetClass} z-[2]`}
             onPointerDown={(event) => event.stopPropagation()}
           >
             <div className="auth-sheet-handle w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4" />
@@ -513,7 +520,7 @@ export default function AuthPage() {
           </div>
 
           <div
-            className={sheetClass}
+            className={`${sheetClass} z-[2]`}
             onPointerDown={(event) => event.stopPropagation()}
           >
             <div className="auth-sheet-handle w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4" />
