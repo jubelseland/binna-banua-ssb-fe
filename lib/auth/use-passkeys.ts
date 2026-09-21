@@ -15,6 +15,7 @@ import {
   createPlatformPasskey,
   deviceLabel,
   getPlatformPasskey,
+  toAssertionCredential,
 } from "@/lib/auth/webauthn";
 import { usePasskeyDeviceStore } from "@/store/passkey-device-store";
 import { usePwaUserStore } from "@/store/pwa-user-store";
@@ -80,7 +81,9 @@ export function usePasskeyLogin() {
     mutationFn: async () => {
       const options = await passkeyLoginOptionsRequest(loginHint || undefined);
       const credential = await getPlatformPasskey(options);
-      const session = await passkeyLoginRequest(credential);
+      const session = await passkeyLoginRequest(
+        toAssertionCredential(credential),
+      );
       return { session, credential };
     },
     onSuccess: ({ session, credential }) => {

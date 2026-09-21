@@ -185,7 +185,6 @@ export default function AuthPage() {
                 {passkeyHint ? (
                   <>
                     <PasskeyLoginButton
-                      onFallback={() => setView("form")}
                       className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 font-extrabold uppercase tracking-wide text-slate-900 shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 hover:bg-slate-100 active:scale-[0.98] disabled:opacity-70"
                     />
                     <button
