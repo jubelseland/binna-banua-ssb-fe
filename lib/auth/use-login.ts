@@ -22,7 +22,10 @@ export function useLogin() {
       queryClient.clear();
       setSession(user, token);
       queryClient.setQueryData(["auth", "me"], user);
-      usePasskeyDeviceStore.getState().setLoginHint(loginId);
+      usePasskeyDeviceStore.getState().rememberLogin({
+        userId: user.id,
+        loginHint: loginId,
+      });
       router.push(homePathForUser(user));
     },
   });

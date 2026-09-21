@@ -18,7 +18,15 @@ import { authService } from "@/lib/api/auth/auth.service";
 export default function AuthPage() {
   const login = useLogin();
   const { t } = useTranslation();
-  const passkeyHint = usePasskeyDeviceStore((state) => state.credentialId);
+  const accounts = usePasskeyDeviceStore((state) => state.accounts);
+  const lastUserId = usePasskeyDeviceStore((state) => state.lastUserId);
+  const enrolledAccounts = accounts.filter((item) => item.credentialId);
+  const lastAccount =
+    enrolledAccounts.find((item) => item.userId === lastUserId) ??
+    enrolledAccounts[0];
+  const otherAccounts = enrolledAccounts.filter(
+    (item) => item.userId !== lastAccount?.userId,
+  );
   const [platformPasskey, setPlatformPasskey] = useState(false);
   const [view, setView] = useState<
     "welcome" | "form" | "forgot-password" | "reset-password"
@@ -188,18 +196,25 @@ export default function AuthPage() {
               </div>
 
               <div className="w-full space-y-3 pt-2">
-                {passkeyHint ? (
+                {lastAccount ? (
                   <>
                     <PasskeyLoginButton
-                      autoStart
-                      className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 font-extrabold uppercase tracking-wide text-slate-900 shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 hover:bg-slate-100 active:scale-[0.98] disabled:opacity-70"
+                      account={lastAccount}
+                      className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 font-extrabold tracking-wide text-slate-900 shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 hover:bg-slate-100 active:scale-[0.98] disabled:opacity-70"
                     />
+                    {otherAccounts.map((item) => (
+                      <PasskeyLoginButton
+                        key={item.userId}
+                        account={item}
+                        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 py-3 text-sm font-extrabold text-white transition-all active:scale-[0.98] disabled:opacity-70"
+                      />
+                    ))}
                     <button
                       type="button"
                       onClick={() => setView("form")}
                       className="w-full text-center text-xs font-semibold text-white/80 underline-offset-4 hover:underline"
                     >
-                      {t("passkey_use_password")}
+                      {t("passkey_use_other_account")}
                     </button>
                   </>
                 ) : (
@@ -275,11 +290,11 @@ export default function AuthPage() {
                         }));
                     }}
                     autoComplete="username"
-                    autoCapitalize="none"
+                    autoCapitalize="off"
                     autoCorrect="off"
                     spellCheck={false}
                     placeholder="Email, NIK, atau username..."
-                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-4 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
+                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-4 py-3.5 text-sm normal-case text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
                       fieldErrors.username
                         ? "border-rose-400"
                         : "border-slate-200"
@@ -323,11 +338,11 @@ export default function AuthPage() {
                         }));
                     }}
                     autoComplete="current-password"
-                    autoCapitalize="none"
+                    autoCapitalize="off"
                     autoCorrect="off"
                     spellCheck={false}
                     placeholder="••••••••"
-                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-12 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
+                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-12 py-3.5 text-sm normal-case text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
                       fieldErrors.password
                         ? "border-rose-400"
                         : "border-slate-200"
@@ -371,11 +386,6 @@ export default function AuthPage() {
                     <ArrowRight className="w-4 h-4 text-sky-100" />
                   )}
                 </button>
-                {passkeyHint ? (
-                  <PasskeyLoginButton
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-3 text-sm font-extrabold text-slate-800 transition-all active:scale-[0.98] disabled:opacity-70"
-                  />
-                ) : null}
               </div>
             </form>
             {/* <div className="mt-5 text-center">

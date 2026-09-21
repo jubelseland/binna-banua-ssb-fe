@@ -70,21 +70,22 @@ export function toAssertionCredential(
 
 function withLocalCredential(
   options: Record<string, unknown>,
-  credentialId?: string | null,
+  credentialId?: string | string[] | null,
 ): PublicKeyCredentialRequestOptionsJSON {
+  const ids = (Array.isArray(credentialId) ? credentialId : [credentialId]).filter(
+    (id): id is string => Boolean(id),
+  );
   const existing = Array.isArray(options.allowCredentials)
     ? [...options.allowCredentials]
     : [];
-  if (
-    credentialId &&
-    !existing.some(
+  for (const id of ids.reverse()) {
+    const already = existing.some(
       (item) =>
         item &&
         typeof item === "object" &&
-        String((item as { id?: unknown }).id) === credentialId,
-    )
-  ) {
-    existing.unshift({ id: credentialId, type: "public-key" });
+        String((item as { id?: unknown }).id) === id,
+    );
+    if (!already) existing.unshift({ id, type: "public-key" });
   }
 
   const next: Record<string, unknown> = {
@@ -101,7 +102,7 @@ function withLocalCredential(
 
 export async function getPlatformPasskey(
   options: Record<string, unknown>,
-  credentialId?: string | null,
+  credentialId?: string | string[] | null,
 ): Promise<Record<string, unknown>> {
   const credential = await startAuthentication({
     optionsJSON: withLocalCredential(options, credentialId),

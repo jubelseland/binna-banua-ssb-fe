@@ -13,7 +13,7 @@ export function PasskeyCard() {
   const { t } = useTranslation();
   const [supported, setSupported] = useState<boolean | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const localId = usePasskeyDeviceStore((state) => state.credentialId);
+  const accounts = usePasskeyDeviceStore((state) => state.accounts);
   const list = usePasskeys(hasAuthSession());
   const register = useRegisterPasskey();
   const remove = useDeletePasskey();
@@ -70,7 +70,11 @@ export function PasskeyCard() {
       ) : (
         <div className="space-y-3">
           {(list.data ?? []).map((item) => {
-            const isLocal = item.credential_id === localId || item.id === localId;
+            const isLocal = accounts.some(
+              (account) =>
+                account.credentialId === item.credential_id ||
+                account.credentialId === item.id,
+            );
             return (
               <div
                 key={item.id}
