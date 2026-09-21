@@ -354,14 +354,13 @@ export function CoachSessionCard({
                     type="button"
                     onClick={() => {
                       toast.warning("Wajib Absen Masuk", {
-                        description:
-                          "Silakan absen masuk sebelum membuka sesi latihan.",
+                        description: "Silakan absen masuk terlebih dahulu.",
                         action: {
                           label: "Absen Masuk",
                           onClick: () =>
                             router.push(`/pelatih/absen-masuk?sessionId=${item.id}`),
                         },
-                        duration: 4000,
+                        duration: 3500,
                       });
                     }}
                     className="w-full inline-flex items-center justify-center space-x-1.5 text-xs font-bold text-slate-400 bg-slate-100 hover:bg-slate-200/70 py-2.5 px-3 rounded-xl border border-slate-200 transition-colors cursor-pointer active:scale-95 shadow-2xs"

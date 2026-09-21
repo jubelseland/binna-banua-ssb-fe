@@ -16,6 +16,7 @@ import {
   CreditCard,
   Mail,
   ChevronDown,
+  Lock,
 } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 
@@ -42,6 +43,7 @@ interface EditCoachProfileModalProps {
   initialData: Partial<CoachProfileFormData>;
   onSave: (data: CoachProfileFormData) => Promise<void> | void;
   defaultSection?: string;
+  isStaff?: boolean;
 }
 
 const RELIGIONS = [
@@ -59,6 +61,7 @@ export function EditCoachProfileModal({
   onClose,
   initialData,
   onSave,
+  isStaff = false,
 }: EditCoachProfileModalProps) {
   const { t } = useTranslation();
 
@@ -201,10 +204,12 @@ export function EditCoachProfileModal({
               </div>
               <div>
                 <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
-                  Edit Profil Pelatih
+                  {isStaff ? "Edit Profil Pegawai" : "Edit Profil Pelatih"}
                 </h2>
                 <p className="text-xs text-slate-400 font-medium">
-                  Perbarui biodata pribadi dan informasi kontak Anda
+                  {isStaff
+                    ? "Perbarui biodata dan kontak akun pegawai Anda"
+                    : "Perbarui biodata pribadi dan informasi kontak Anda"}
                 </p>
               </div>
             </div>
@@ -222,6 +227,14 @@ export function EditCoachProfileModal({
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
             <div className="overflow-y-auto px-5 py-4 space-y-3.5 flex-1">
               
+              {/* Info Banner untuk Pegawai */}
+              {isStaff && (
+                <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-500 flex items-center gap-2">
+                  <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>Field yang diabukan tidak dapat diubah.</span>
+                </div>
+              )}
+
               {/* Nama Lengkap */}
               <div>
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
@@ -241,33 +254,57 @@ export function EditCoachProfileModal({
 
               {/* Nama Panggilan */}
               <div>
-                <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  <span>Nama Panggilan</span>
+                <label className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
+                  <span className="flex items-center space-x-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Nama Panggilan</span>
+                  </span>
+                  {isStaff && (
+                    <span className="text-[10px] font-medium text-slate-400 flex items-center gap-1 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded-md">
+                      <Lock className="w-2.5 h-2.5" /> Tidak dapat diubah
+                    </span>
+                  )}
                 </label>
                 <input
                   type="text"
+                  disabled={isStaff}
                   value={formData.nickname}
                   onChange={(e) => setFormData((prev) => ({ ...prev, nickname: e.target.value }))}
-                  placeholder="Contoh: Coach Agim"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden"
+                  placeholder={isStaff ? "-" : "Contoh: Coach Agim"}
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all outline-hidden ${
+                    isStaff
+                      ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none placeholder:text-slate-400"
+                      : "bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15"
+                  }`}
                 />
               </div>
 
               {/* Jenis Kelamin */}
               <div>
-                <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
-                  <Users className="w-3.5 h-3.5 text-indigo-500" />
-                  <span>Jenis Kelamin</span>
+                <label className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
+                  <span className="flex items-center space-x-1.5">
+                    <Users className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>Jenis Kelamin</span>
+                  </span>
+                  {isStaff && (
+                    <span className="text-[10px] font-medium text-slate-400 flex items-center gap-1 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded-md">
+                      <Lock className="w-2.5 h-2.5" /> Tidak dapat diubah
+                    </span>
+                  )}
                 </label>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setFormData((prev) => ({ ...prev, gender: "Laki-laki" }))}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 border transition-all cursor-pointer ${
-                      formData.gender === "Laki-laki" || formData.gender === "male"
-                        ? "bg-sky-500 text-white border-sky-500 shadow-sm shadow-sky-500/25"
-                        : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                    disabled={isStaff}
+                    onClick={() => !isStaff && setFormData((prev) => ({ ...prev, gender: "Laki-laki" }))}
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 border transition-all ${
+                      isStaff
+                        ? (formData.gender === "Laki-laki" || formData.gender === "male")
+                          ? "bg-slate-200 text-slate-600 border-slate-300 cursor-not-allowed select-none"
+                          : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none opacity-60"
+                        : (formData.gender === "Laki-laki" || formData.gender === "male")
+                          ? "bg-sky-500 text-white border-sky-500 shadow-sm shadow-sky-500/25 cursor-pointer"
+                          : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
                     }`}
                   >
                     <span>Laki-laki</span>
@@ -277,11 +314,16 @@ export function EditCoachProfileModal({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setFormData((prev) => ({ ...prev, gender: "Perempuan" }))}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 border transition-all cursor-pointer ${
-                      formData.gender === "Perempuan" || formData.gender === "female"
-                        ? "bg-sky-500 text-white border-sky-500 shadow-sm shadow-sky-500/25"
-                        : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                    disabled={isStaff}
+                    onClick={() => !isStaff && setFormData((prev) => ({ ...prev, gender: "Perempuan" }))}
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 border transition-all ${
+                      isStaff
+                        ? (formData.gender === "Perempuan" || formData.gender === "female")
+                          ? "bg-slate-200 text-slate-600 border-slate-300 cursor-not-allowed select-none"
+                          : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none opacity-60"
+                        : (formData.gender === "Perempuan" || formData.gender === "female")
+                          ? "bg-sky-500 text-white border-sky-500 shadow-sm shadow-sky-500/25 cursor-pointer"
+                          : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
                     }`}
                   >
                     <span>Perempuan</span>
@@ -308,15 +350,27 @@ export function EditCoachProfileModal({
                   />
                 </div>
                 <div>
-                  <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>Tanggal Lahir</span>
+                  <label className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
+                    <span className="flex items-center space-x-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>Tanggal Lahir</span>
+                    </span>
+                    {isStaff && (
+                      <span className="text-[10px] font-medium text-slate-400 flex items-center gap-1 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded-md">
+                        <Lock className="w-2.5 h-2.5" /> Tidak dapat diubah
+                      </span>
+                    )}
                   </label>
                   <input
                     type="date"
+                    disabled={isStaff}
                     value={formData.birthDate}
                     onChange={(e) => setFormData((prev) => ({ ...prev, birthDate: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden cursor-pointer"
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all outline-hidden ${
+                      isStaff
+                        ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none"
+                        : "bg-slate-50 border-slate-200 text-slate-800 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 cursor-pointer"
+                    }`}
                   />
                 </div>
               </div>
@@ -333,15 +387,27 @@ export function EditCoachProfileModal({
 
               {/* Tanggal Masuk (Bergabung) */}
               <div>
-                <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-sky-500" />
-                  <span>Tanggal Masuk (Bergabung)</span>
+                <label className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
+                  <span className="flex items-center space-x-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-sky-500" />
+                    <span>Tanggal Masuk (Bergabung)</span>
+                  </span>
+                  {isStaff && (
+                    <span className="text-[10px] font-medium text-slate-400 flex items-center gap-1 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded-md">
+                      <Lock className="w-2.5 h-2.5" /> Tidak dapat diubah
+                    </span>
+                  )}
                 </label>
                 <input
                   type="date"
+                  disabled={isStaff}
                   value={formData.joinDate}
                   onChange={(e) => setFormData((prev) => ({ ...prev, joinDate: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden cursor-pointer"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all outline-hidden ${
+                    isStaff
+                      ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none"
+                      : "bg-slate-50 border-slate-200 text-slate-800 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 cursor-pointer"
+                  }`}
                 />
               </div>
 
@@ -369,7 +435,6 @@ export function EditCoachProfileModal({
                 </div>
               </div>
 
-
               {/* Nomor Telepon / WhatsApp */}
               <div>
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
@@ -389,16 +454,28 @@ export function EditCoachProfileModal({
 
               {/* Email Resmi */}
               <div>
-                <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
-                  <Mail className="w-3.5 h-3.5 text-sky-500" />
-                  <span>Email Resmi</span>
+                <label className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
+                  <span className="flex items-center space-x-1.5">
+                    <Mail className="w-3.5 h-3.5 text-sky-500" />
+                    <span>Email Resmi</span>
+                  </span>
+                  {isStaff && (
+                    <span className="text-[10px] font-medium text-slate-400 flex items-center gap-1 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded-md">
+                      <Lock className="w-2.5 h-2.5" /> Tidak dapat diubah
+                    </span>
+                  )}
                 </label>
                 <input
                   type="email"
+                  disabled={isStaff}
                   value={formData.email}
                   onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
-                  placeholder="pelatih@ssb-binnabanua.com"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden"
+                  placeholder={isStaff ? "pegawai@ssb-binnabanua.com" : "pelatih@ssb-binnabanua.com"}
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all outline-hidden ${
+                    isStaff
+                      ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none placeholder:text-slate-400"
+                      : "bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15"
+                  }`}
                 />
               </div>
 
@@ -412,7 +489,7 @@ export function EditCoachProfileModal({
                   rows={2}
                   value={formData.address}
                   onChange={(e) => setFormData((prev) => ({ ...prev, address: e.target.value }))}
-                  placeholder="Alamat lengkap tempat tinggal pelatih..."
+                  placeholder={isStaff ? "Alamat lengkap tempat tinggal pegawai..." : "Alamat lengkap tempat tinggal pelatih..."}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-medium placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden resize-none"
                 />
               </div>

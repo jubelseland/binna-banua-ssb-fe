@@ -64,8 +64,8 @@ export function DashboardHeader({
     // 1. Validasi tipe file
     if (!file.type.startsWith("image/")) {
       toast.error("Format File Tidak Didukung", {
-        description: "Harap pilih file gambar dengan format JPG, JPEG, PNG, atau WEBP.",
-        duration: 3500,
+        description: "Pilih file gambar JPG, PNG, atau WEBP.",
+        duration: 3000,
       });
       return;
     }
@@ -73,8 +73,8 @@ export function DashboardHeader({
     // 2. Validasi ukuran file (maksimal 5 MB)
     if (file.size > 5 * 1024 * 1024) {
       toast.error("Ukuran Foto Terlalu Besar", {
-        description: "Ukuran file foto melebihi batas 5 MB. Silakan pilih foto dengan ukuran lebih kecil.",
-        duration: 4000,
+        description: "Maksimal ukuran file foto 5 MB.",
+        duration: 3000,
       });
       return;
     }
@@ -82,7 +82,7 @@ export function DashboardHeader({
     const previewUrl = URL.createObjectURL(file);
     setLocalPhotoUrl(previewUrl);
     setIsUploadingPhoto(true);
-    const toastId = toast.loading("Mengunggah foto profil baru...");
+    const toastId = toast.loading("Mengunggah foto profil...");
 
     try {
       const res = await coachService.uploadPhoto(file);
@@ -117,21 +117,20 @@ export function DashboardHeader({
       await queryClient.invalidateQueries({ queryKey: ["employee", "me"] });
       await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
 
-      toast.success("Foto Profil Berhasil Diperbarui!", {
+      toast.success("Foto Profil Berhasil Diperbarui", {
         id: toastId,
-        description: "Foto profil baru Anda telah aktif di dashboard.",
-        duration: 3500,
+        duration: 2500,
       });
     } catch (err: unknown) {
       setLocalPhotoUrl(null);
       const friendlyError = formatProfileErrorMessage(
         err,
-        "Foto belum berhasil diperbarui. Silakan pilih foto lain atau coba sesaat lagi."
+        "Foto belum berhasil diperbarui. Silakan coba lagi."
       );
       toast.error("Gagal Memperbarui Foto", {
         id: toastId,
         description: friendlyError,
-        duration: 4500,
+        duration: 3500,
       });
     } finally {
       setIsUploadingPhoto(false);

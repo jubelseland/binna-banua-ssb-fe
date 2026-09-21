@@ -618,9 +618,8 @@ export function useDashboardData() {
     }
     setSelectedDay(today);
     setIsSquadModalOpen(false);
-    toast.success("Filter Skuad Diterapkan", {
-      description: `Menampilkan jadwal dan data siswa untuk ${squad.ku} (${squad.teamName}).`,
-      duration: 3000,
+    toast.success(`Filter: ${squad.ku} (${squad.teamName})`, {
+      duration: 2000,
     });
   };
 
@@ -630,9 +629,8 @@ export function useDashboardData() {
     setKuFilter("ALL");
     setSelectedDay(today);
     setIsSquadModalOpen(false);
-    toast.success("Semua Skuad Ditampilkan", {
-      description: "Menampilkan jadwal dan data siswa untuk seluruh kelompok usia SSB.",
-      duration: 3000,
+    toast.success("Menampilkan Semua Skuad", {
+      duration: 2000,
     });
   };
 
