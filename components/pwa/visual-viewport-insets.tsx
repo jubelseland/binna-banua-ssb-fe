@@ -34,12 +34,18 @@ export function VisualViewportInsets() {
         : 0;
       const keyboardOpen =
         editableFocused && (overlap > 80 || stableHeight - vvHeight > 80);
+      const fullHeight = Math.max(stableHeight, layoutHeight, vvHeight);
 
       // Only the fixed auth screen consumes these values. No document scroll is
       // changed, so regular dashboard/page scrolling remains untouched.
-      root.style.setProperty("--app-height", `${vvHeight}px`);
+      root.style.setProperty(
+        "--app-height",
+        `${keyboardOpen ? vvHeight : fullHeight}px`,
+      );
       root.style.setProperty("--vv-bottom", `${Math.round(overlap)}px`);
-      root.style.setProperty("--vv-offset-top", `${offsetTop}px`);
+      // iOS can retain/increment offsetTop after repeated keyboard cycles.
+      // Fixed auth content must stay anchored to the top, never follow it.
+      root.style.setProperty("--vv-offset-top", "0px");
       root.dataset.keyboard = keyboardOpen ? "open" : "closed";
     };
 
@@ -57,7 +63,6 @@ export function VisualViewportInsets() {
 
     apply();
     window.visualViewport?.addEventListener("resize", schedule);
-    window.visualViewport?.addEventListener("scroll", schedule);
     window.addEventListener("resize", schedule);
     window.addEventListener("orientationchange", onOrientationChange);
     document.addEventListener("focusin", schedule);
@@ -66,7 +71,6 @@ export function VisualViewportInsets() {
     return () => {
       cancelAnimationFrame(raf);
       window.visualViewport?.removeEventListener("resize", schedule);
-      window.visualViewport?.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("orientationchange", onOrientationChange);
       document.removeEventListener("focusin", schedule);

@@ -46,10 +46,10 @@
 
 .auth-screen {
   position: fixed;
-  top: var(--vv-offset-top, 0px);
+  top: 0;
   left: 50%;
   width: min(100%, 28rem);
-  height: var(--app-height, 100dvh);
+  height: calc(var(--app-height, 100dvh) + var(--safe-bottom));
   transform: translateX(-50%);
   overflow: hidden;
   background-color: transparent;
@@ -83,6 +83,10 @@ html[data-keyboard="open"][data-route="auth"] body {
 
 html[data-keyboard="open"][data-route="auth"] .auth-form-view {
   justify-content: flex-end;
+}
+
+html[data-keyboard="open"][data-route="auth"] .auth-screen {
+  height: var(--app-height, 100dvh);
 }
 
 html[data-keyboard="open"][data-route="auth"] .auth-back-row {
