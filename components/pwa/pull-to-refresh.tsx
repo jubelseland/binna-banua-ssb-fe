@@ -1,11 +1,22 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { motion, useReducedMotion } from "motion/react";
+import {
+  motion,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+} from "motion/react";
 import { usePullToRefresh } from "@/lib/hooks/use-pull-to-refresh";
+import { PullRefreshHint } from "@/components/pwa/pull-refresh-hint";
+import { useTranslation } from "@/store/i18n-store";
 
 const SKIP_PREFIXES = ["/auth", "/scan-qr", "/kamera"];
+const HEAVY_SPRING = { stiffness: 78, damping: 13, mass: 1.45 };
+const SNAP_SPRING = { stiffness: 240, damping: 26, mass: 0.9 };
+const OUT_MS = 520;
 
 function shouldSkip(pathname: string | null) {
   if (!pathname) return false;
@@ -91,47 +102,99 @@ export function PullToRefresh() {
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
+  const { t } = useTranslation();
   const disabled = shouldSkip(pathname);
+  const [leaving, setLeaving] = useState(false);
 
-  const { pull, progress, status, refreshing, following } = usePullToRefresh({
+  const { pull, progress, status, refreshing } = usePullToRefresh({
     disabled,
-    onRefresh: () => {
+    onRefresh: async () => {
+      setLeaving(true);
+      await new Promise((resolve) => {
+        window.setTimeout(resolve, reduceMotion ? 60 : OUT_MS);
+      });
       queryClient.clear();
       window.location.reload();
       return new Promise<void>(() => {});
     },
   });
 
-  const visible = !disabled && (pull > 4 || refreshing);
-  const y = visible ? Math.max(0, pull) : -28;
+  const visible = !disabled && (pull > 4 || refreshing || leaving);
+  const targetY = leaving || !visible ? 0 : Math.max(0, pull);
+  const ySpring = useSpring(0, leaving ? SNAP_SPRING : HEAVY_SPRING);
+  const stemHeight = useTransform(ySpring, (value) => Math.max(0, value + 24));
+  const stemWidth = useTransform(ySpring, (value) => (value > 90 ? 2 : 3.5));
+
+  useEffect(() => {
+    if (reduceMotion) {
+      ySpring.jump(targetY);
+      return;
+    }
+    ySpring.set(targetY);
+  }, [reduceMotion, targetY, ySpring]);
+
+  const hint =
+    leaving || refreshing
+      ? t("ptr_hint_refreshing")
+      : status === "armed"
+        ? t("ptr_hint_armed")
+        : t("ptr_hint");
 
   return (
     <div
       aria-hidden={!visible}
-      className="pointer-events-none fixed top-0 left-1/2 z-70 w-full max-w-md -translate-x-1/2 flex justify-center"
-      style={{ paddingTop: "calc(var(--safe-top) + 6px)" }}
+      className="pointer-events-none fixed top-0 left-1/2 z-70 h-full w-full max-w-md -translate-x-1/2"
     >
-      <motion.div
-        className="flex size-12 items-center justify-center rounded-full bg-[#0D47A1] shadow-[0_10px_28px_rgba(13,71,161,0.38)] ring-2 ring-white/80"
-        initial={false}
-        animate={{
-          opacity: visible ? 1 : 0,
-          y,
-          scale: visible ? (status === "armed" && !refreshing ? 1.06 : 1) : 0.72,
-        }}
-        transition={
-          reduceMotion
-            ? { duration: 0.01 }
-            : following
-              ? { duration: 0 }
-              : { type: "spring", stiffness: 380, damping: 28 }
-        }
-        role="status"
-        aria-live="polite"
-        aria-label={refreshing ? "Memuat ulang" : "Tarik untuk memuat ulang"}
-      >
-        <RefreshMark progress={refreshing ? 1 : progress} spinning={refreshing} />
-      </motion.div>
+      <div className="relative mx-auto h-full w-12">
+        <motion.span
+          aria-hidden="true"
+          className="absolute top-0 left-1/2 origin-top -translate-x-1/2 rounded-full bg-[#0D47A1]"
+          style={{ height: stemHeight, width: stemWidth }}
+          animate={{ opacity: visible && !leaving ? 0.9 : 0 }}
+        />
+
+        <motion.div
+          className="absolute top-0 left-1/2"
+          style={{ y: ySpring, x: "-50%" }}
+          animate={{
+            opacity: visible ? 1 : 0,
+            scale: leaving ? 0 : 1,
+          }}
+          transition={
+            reduceMotion
+              ? { duration: 0.01 }
+              : leaving
+                ? { duration: 0.48, ease: [0.4, 0, 1, 1] }
+                : { duration: 0 }
+          }
+          role="status"
+          aria-live="polite"
+          aria-label={hint}
+        >
+          <div className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2">
+            <PullRefreshHint
+              text={hint}
+              active={visible && !leaving}
+              armed={status === "armed" || refreshing}
+            />
+          </div>
+          <motion.div
+            className="flex size-12 items-center justify-center rounded-full bg-[#0D47A1] shadow-[0_10px_28px_rgba(13,71,161,0.38)]"
+            animate={{
+              scale: leaving ? 0.2 : status === "armed" && !refreshing ? 1.05 : 1,
+            }}
+            transition={
+              reduceMotion
+                ? { duration: 0.01 }
+                : leaving
+                  ? { duration: 0.42, ease: [0.4, 0, 1, 1] }
+                  : HEAVY_SPRING
+            }
+          >
+            <RefreshMark progress={refreshing || leaving ? 1 : progress} spinning={refreshing || leaving} />
+          </motion.div>
+        </motion.div>
+      </div>
     </div>
   );
 }

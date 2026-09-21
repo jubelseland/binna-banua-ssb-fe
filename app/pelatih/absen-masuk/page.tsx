@@ -6,13 +6,13 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useSectionBack } from "@/lib/nav/use-section-back";
 import { usePwaUserStore } from "@/store/pwa-user-store";
-import { schedulesService } from "@/lib/api/schedules/schedules.service";
 import {
   useCoachSessions,
   useCoachCheckOut,
   useCoachSessionDetail,
   useCoachSessionAttendance,
   useCoachAttendanceHistory,
+  useCoachAttendanceSummary,
 } from "@/lib/api/coach/use-coach";
 import {
   useEmployeeSessions,
@@ -20,17 +20,12 @@ import {
   useEmployeeCheckOut,
   useEmployeeTodayAttendance,
   useEmployeeAttendanceHistory,
+  useEmployeeAttendanceSummary,
 } from "@/lib/api/employee/use-employee";
 import type { CoachSessionItem, EmployeeTodayAttendanceData } from "@/lib/api/coach/coach-checkin.types";
 import {
   checkItemPresent,
   checkItemCheckedOut,
-  getUserScopedKey,
-  loadStorageSet,
-  saveStorageSet,
-  purgeLegacyStorage,
-  getCurrentGpsPosition,
-  formatAttendanceErrorMessage,
 } from "@/lib/api/coach/coach-checkin.utils";
 import { AbsenHeader } from "./_components/absen-header";
 import { AbsenActionCard } from "./_components/absen-action-card";
@@ -40,26 +35,111 @@ import { calculateAttendanceSummary, type AttendancePeriodFilter } from "./_util
 
 /**
  * Utility helper to extract year, month (0-indexed), and day safely
- * without UTC/local timezone shifts
+ * respecting local timezone when timestamps are provided in UTC ISO strings.
  */
-function parseDateParts(dStr: any): { year: number; month: number; day: number } | null {
+export function parseDateParts(dStr: any): { year: number; month: number; day: number } | null {
   if (!dStr) return null;
   const str = String(dStr).trim();
+
+  // 1. Format murni YYYY-MM-DD tanpa waktu/zona (misal: "2026-09-21")
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const [y, m, d] = str.split("-").map((n) => parseInt(n, 10));
+    return {
+      year: y,
+      month: m - 1, // 0-indexed month
+      day: d,
+    };
+  }
+
+  // 2. Format murni DD-MM-YYYY atau DD/MM/YYYY tanpa waktu
+  if (/^\d{2}[-/]\d{2}[-/]\d{4}$/.test(str)) {
+    const parts = str.split(/[-/]/).map((n) => parseInt(n, 10));
+    return {
+      year: parts[2],
+      month: parts[1] - 1,
+      day: parts[0],
+    };
+  }
+
+  // 3. String ISO / timestamp waktu
+  if (str.includes("-") || str.includes("/")) {
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) {
+      return {
+        year: d.getFullYear(),
+        month: d.getMonth(),
+        day: d.getDate(),
+      };
+    }
+  }
+
+  // 4. Fallback regex
   const match = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (match) {
     return {
       year: parseInt(match[1], 10),
-      month: parseInt(match[2], 10) - 1, // 0-indexed month
+      month: parseInt(match[2], 10) - 1,
       day: parseInt(match[3], 10),
     };
   }
-  const d = new Date(str);
-  if (isNaN(d.getTime())) return null;
-  return {
-    year: d.getFullYear(),
-    month: d.getMonth(),
-    day: d.getDate(),
-  };
+
+  return null;
+}
+
+/**
+ * Helper komprehensif untuk mengekstrak string ISO tanggal (YYYY-MM-DD)
+ * dari objek record absensi resmi API backend
+ */
+export function extractAttendanceDate(att: any, sessionsList?: any[]): string | null {
+  if (!att || typeof att !== "object") return null;
+
+  const dateCandidates = [
+    att.attendance_date,
+    att.session_date,
+    att.date,
+    att.session?.session_date,
+    att.session?.attendance_date,
+    att.session?.date,
+    att.schedule?.session_date,
+    att.schedule?.date,
+    att.schedule?.day_date,
+    att.pivot?.attendance_date,
+    att.pivot?.session_date,
+    att.pivot?.date,
+  ];
+
+  for (const raw of dateCandidates) {
+    if (raw && typeof raw === "string" && (raw.includes("-") || raw.includes("/"))) {
+      const parts = parseDateParts(raw);
+      if (parts) {
+        return `${parts.year}-${String(parts.month + 1).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
+      }
+    }
+  }
+
+  const sid = att.session_id || att.schedule_id || att.session?.id || att.schedule?.id;
+  if (sid && Array.isArray(sessionsList)) {
+    const foundSession = sessionsList.find((s: any) => String(s.id) === String(sid));
+    if (foundSession) {
+      const rawDate = foundSession.session_date || foundSession.attendance_date || foundSession.date;
+      if (rawDate) {
+        const parts = parseDateParts(rawDate);
+        if (parts) {
+          return `${parts.year}-${String(parts.month + 1).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
+        }
+      }
+    }
+  }
+
+  const rawCheckIn = att.check_in_at || att.checked_in_at || att.coach_checked_in_at || att.employee_checked_in_at;
+  if (rawCheckIn && typeof rawCheckIn === "string" && (rawCheckIn.includes("-") || rawCheckIn.includes("/"))) {
+    const parts = parseDateParts(rawCheckIn);
+    if (parts) {
+      return `${parts.year}-${String(parts.month + 1).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
+    }
+  }
+
+  return null;
 }
 
 function CoachAttendanceDashboardContent() {
@@ -97,7 +177,6 @@ function CoachAttendanceDashboardContent() {
     return new Date().getDate();
   });
   const [summaryFilterType, setSummaryFilterType] = useState<AttendancePeriodFilter>("this_month");
-  const [isCheckingOut, setIsCheckingOut] = useState(false);
 
   // Sync state if initialDateParts changes from URL
   useEffect(() => {
@@ -107,12 +186,12 @@ function CoachAttendanceDashboardContent() {
     }
   }, [initialDateParts]);
 
-  // Queries & Mutations (Strictly actor-scoped to prevent 403 Forbidden errors)
+  // Queries & Mutations (Strictly actor-scoped with clean query parameters)
   const {
     data: rawCoachSessions,
     isLoading: isLoadingCoachSessions,
     refetch: refetchCoachSessions,
-  } = useCoachSessions({ enabled: !isEmployee });
+  } = useCoachSessions(undefined, { enabled: !isEmployee });
 
   const {
     data: rawEmployeeSessions,
@@ -120,10 +199,24 @@ function CoachAttendanceDashboardContent() {
     refetch: refetchEmployeeSessions,
   } = useEmployeeSessions(undefined, { enabled: isEmployee });
 
-  const checkOutMutation = useCoachCheckOut();
-  const employeeCheckOutMutation = useEmployeeCheckOut();
   const { data: rawEmployeeToday, refetch: refetchEmployeeToday } = useEmployeeTodayAttendance({ enabled: isEmployee });
   const { data: rawEmployeeHistory, refetch: refetchEmployeeHistory } = useEmployeeAttendanceHistory(undefined, { enabled: isEmployee });
+
+  const summaryParams = useMemo(() => {
+    if (summaryFilterType === "current_period") {
+      return { period: "training_period" };
+    }
+    const y = calendarDate.getFullYear();
+    const m = String(calendarDate.getMonth() + 1).padStart(2, "0");
+    const lastDay = new Date(y, calendarDate.getMonth() + 1, 0).getDate();
+    return {
+      from: `${y}-${m}-01`,
+      until: `${y}-${m}-${String(lastDay).padStart(2, "0")}`,
+    };
+  }, [summaryFilterType, calendarDate]);
+
+  const { data: rawCoachSummary, isLoading: isLoadingCoachSummary } = useCoachAttendanceSummary(summaryParams, { enabled: !isEmployee });
+  const { data: rawEmployeeSummary, isLoading: isLoadingEmployeeSummary } = useEmployeeAttendanceSummary(summaryParams, { enabled: isEmployee });
 
   const isLoadingSessions = isEmployee ? isLoadingEmployeeSessions : isLoadingCoachSessions;
 
@@ -167,15 +260,7 @@ function CoachAttendanceDashboardContent() {
     if (!parts) return new Date().getDay();
     return new Date(parts.year, parts.month, parts.day).getDay(); // 0: Sunday, 6: Saturday
   }, [selectedDateStr]);
-  const isSunday = selectedDateDayOfWeek === 0;
 
-  // Pegawai dan pelatih tetap dapat melakukan absensi secara fleksibel untuk tanggal terpilih
-  const { canDoAttendance, restrictionReason } = useMemo(() => {
-    return { canDoAttendance: true, restrictionReason: null };
-  }, []);
-
-  // User scoping for storage
-  const userId = user?.id || user?.profiles?.coach?.id || user?.profiles?.employee?.id;
   const currentUserId = user?.id;
   const currentCoachId =
     user?.profiles?.coach?.id ||
@@ -183,73 +268,6 @@ function CoachAttendanceDashboardContent() {
     (user as any)?.profile?.coach_id ||
     (user as any)?.coach?.id ||
     user?.id;
-  const coachInKey = useMemo(() => getUserScopedKey(userId, "coach_checked_in_sessions"), [userId]);
-  const coachOutKey = useMemo(() => getUserScopedKey(userId, "coach_checked_out_sessions"), [userId]);
-  const empInKey = useMemo(() => getUserScopedKey(userId, "employee_checked_in"), [userId]);
-  const empOutKey = useMemo(() => getUserScopedKey(userId, "employee_checked_out"), [userId]);
-
-  // Purge legacy un-scoped cache on mount
-  useEffect(() => {
-    purgeLegacyStorage();
-  }, []);
-
-  // Local storage tracking state (strictly scoped per user ID)
-  const [checkedInSessions, setCheckedInSessions] = useState<Set<string>>(() =>
-    loadStorageSet(coachInKey)
-  );
-  const [checkedOutSessions, setCheckedOutSessions] = useState<Set<string>>(() =>
-    loadStorageSet(coachOutKey)
-  );
-  const [employeeCheckedInDates, setEmployeeCheckedInDates] = useState<Set<string>>(() =>
-    loadStorageSet(empInKey)
-  );
-  const [employeeCheckedOutDates, setEmployeeCheckedOutDates] = useState<Set<string>>(() =>
-    loadStorageSet(empOutKey)
-  );
-
-  // Reload storage state when switching users
-  useEffect(() => {
-    setCheckedInSessions(loadStorageSet(coachInKey));
-    setCheckedOutSessions(loadStorageSet(coachOutKey));
-    setEmployeeCheckedInDates(loadStorageSet(empInKey));
-    setEmployeeCheckedOutDates(loadStorageSet(empOutKey));
-  }, [coachInKey, coachOutKey, empInKey, empOutKey]);
-
-  // Synchronize URL search params (after camera check-in / check-out)
-  useEffect(() => {
-    if (checkedInParam) {
-      const dateKey = checkedInParam === "today" ? todayIso : String(checkedInParam);
-      setEmployeeCheckedInDates((prev) => {
-        const next = new Set(prev).add(dateKey);
-        saveStorageSet(empInKey, next);
-        return next;
-      });
-      setCheckedInSessions((prev) => {
-        const next = new Set(prev).add(dateKey);
-        saveStorageSet(coachInKey, next);
-        return next;
-      });
-      if (!dateKey.includes("-")) {
-        setSelectedSessionId(dateKey);
-      }
-    }
-    if (checkedOutParam) {
-      const dateKey = checkedOutParam === "today" ? todayIso : String(checkedOutParam);
-      setEmployeeCheckedOutDates((prev) => {
-        const next = new Set(prev).add(dateKey);
-        saveStorageSet(empOutKey, next);
-        return next;
-      });
-      setCheckedOutSessions((prev) => {
-        const next = new Set(prev).add(dateKey);
-        saveStorageSet(coachOutKey, next);
-        return next;
-      });
-      if (!dateKey.includes("-")) {
-        setSelectedSessionId(dateKey);
-      }
-    }
-  }, [checkedInParam, checkedOutParam, todayIso, empInKey, empOutKey, coachInKey, coachOutKey]);
 
   // Live timer tick
   useEffect(() => {
@@ -317,6 +335,53 @@ function CoachAttendanceDashboardContent() {
   const { data: coachSessionAttendance, refetch: refetchCoachSessionAttendance } = useCoachSessionAttendance(activeSessionId, { enabled: !isEmployee && Boolean(activeSessionId) });
   const { data: coachAttendanceHistory, refetch: refetchCoachAttendanceHistory } = useCoachAttendanceHistory({ enabled: !isEmployee });
   const { refetch: refetchEmployeeSessionDetail } = useEmployeeSessionDetail(activeSessionId, { enabled: isEmployee && Boolean(activeSessionId) });
+
+  const { canDoAttendance, restrictionReason } = useMemo(() => {
+    // Rule 1: Tidak bisa lompat-lompat hari dari kalender untuk absensi (Coach & Employee)
+    if (!isDateToday) {
+      return {
+        canDoAttendance: false,
+        restrictionReason: `Presensi hanya dapat dilakukan pada hari ini. Anda sedang melihat riwayat/jadwal tanggal ${formattedSelectedDate}.`,
+      };
+    }
+
+    // Rule 2: Akun Pegawai / Staf / Admin (Employee) - Absensi Senin sampai Sabtu
+    if (isEmployee) {
+      if (selectedDateDayOfWeek === 0) {
+        return {
+          canDoAttendance: false,
+          restrictionReason:
+            "Presensi kerja pegawai hanya dapat dilakukan pada hari kerja (Senin s/d Sabtu). Hari Minggu adalah hari libur operasional.",
+        };
+      }
+      return { canDoAttendance: true, restrictionReason: null };
+    }
+
+    // Rule 2: Akun Pelatih (Coach) - Hanya bisa absensi jika ada jadwal sesi latihan hari ini
+    if (isLoadingSessions) {
+      return {
+        canDoAttendance: false,
+        restrictionReason: "Sedang memuat jadwal sesi latihan...",
+      };
+    }
+
+    if (sessionsOnSelectedDate.length === 0) {
+      return {
+        canDoAttendance: false,
+        restrictionReason:
+          "Tidak ada jadwal sesi latihan pada hari ini. Pelatih hanya dapat melakukan absensi pada hari saat ada jadwal sesi latihan.",
+      };
+    }
+
+    return { canDoAttendance: true, restrictionReason: null };
+  }, [
+    isDateToday,
+    formattedSelectedDate,
+    isEmployee,
+    selectedDateDayOfWeek,
+    isLoadingSessions,
+    sessionsOnSelectedDate.length,
+  ]);
 
   const employeeTodayData: EmployeeTodayAttendanceData | null = useMemo(() => {
     if (!rawEmployeeToday) return null;
@@ -391,32 +456,24 @@ function CoachAttendanceDashboardContent() {
     }
   }, [isEmployee, activeSessionId, refetchEmployeeSessions, refetchEmployeeToday, refetchEmployeeHistory, refetchEmployeeSessionDetail, refetchCoachSessions, refetchCoachSessionDetail, refetchCoachSessionAttendance, refetchCoachAttendanceHistory]);
 
-  // Is checked in state for the selected date (strictly scoped to current actor & user)
+  // Is checked in state for the selected date (strictly scoped to current actor & user via API)
   const isCheckedIn = useMemo(() => {
     if (isEmployee) {
-      if (isDateToday && (employeeHasCheckedIn || checkedInParam === "today")) return true;
-      if (employeeCheckedInDates.has(selectedDateStr)) return true;
+      if (isDateToday && employeeHasCheckedIn) return true;
       return employeeHistoryList.some((att: any) => {
-        const dateStr = att.date || att.attendance_date || att.session_date || att.check_in_at || att.created_at;
-        const parts = parseDateParts(dateStr);
-        if (!parts) return false;
-        const dStr = `${parts.year}-${String(parts.month + 1).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
-        return dStr === selectedDateStr && (att.status === "present" || att.status === "completed" || Boolean(att.check_in_at));
+        const dStr = extractAttendanceDate(att, sessions);
+        return dStr === selectedDateStr && checkItemPresent(att);
       });
     }
-
-    // Check user-scoped local storage for this coach
-    if (checkedInSessions.has(selectedDateStr)) return true;
-    if (activeSession?.id && checkedInSessions.has(String(activeSession.id))) return true;
 
     // Check personal attendance history from /pwa/coach/attendance (scoped to this coach's auth token)
     if (Array.isArray(coachAttendanceHistory)) {
       const foundInHistory = coachAttendanceHistory.some((att: any) => {
-        const attSid = String(att.session_id || att.schedule_id || att.id || "");
-        const attDate = att.session_date || att.date || (att.created_at ? att.created_at.slice(0, 10) : "");
+        const attSid = String(att.session_id || att.schedule_id || att.session?.id || att.schedule?.id || "");
+        const attDate = extractAttendanceDate(att, sessions);
         const sid = activeSession?.id ? String(activeSession.id) : "";
-        const match = (Boolean(attDate) && attDate === selectedDateStr) || (Boolean(sid) && attSid === sid);
-        return match && checkItemPresent(att);
+        const match = sid ? attSid === sid : Boolean(attDate) && attDate === selectedDateStr;
+        return (match || attDate === selectedDateStr) && checkItemPresent(att);
       });
       if (foundInHistory) return true;
     }
@@ -471,45 +528,35 @@ function CoachAttendanceDashboardContent() {
     isEmployee,
     isDateToday,
     employeeHasCheckedIn,
-    checkedInParam,
-    employeeCheckedInDates,
     selectedDateStr,
     employeeHistoryList,
-    checkedInSessions,
     activeSession,
     coachAttendanceHistory,
     currentCoachId,
     currentUserId,
     coachSessionDetail,
     coachSessionAttendance,
+    sessions,
   ]);
 
-  // Is checked out state for the selected date (strictly scoped to current actor & user)
+  // Is checked out state for the selected date (strictly scoped to current actor & user via API)
   const isCheckedOut = useMemo(() => {
     if (isEmployee) {
-      if (isDateToday && (employeeHasCheckedOut || checkedOutParam === "today")) return true;
-      if (employeeCheckedOutDates.has(selectedDateStr)) return true;
+      if (isDateToday && employeeHasCheckedOut) return true;
       return employeeHistoryList.some((att: any) => {
-        const dateStr = att.date || att.attendance_date || att.session_date || att.check_out_at || att.created_at;
-        const parts = parseDateParts(dateStr);
-        if (!parts) return false;
-        const dStr = `${parts.year}-${String(parts.month + 1).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
-        return dStr === selectedDateStr && (att.status === "completed" || att.status === "closed" || Boolean(att.check_out_at));
+        const dStr = extractAttendanceDate(att, sessions);
+        return dStr === selectedDateStr && checkItemCheckedOut(att, todayIso);
       });
     }
-
-    // Check user-scoped local storage for this coach
-    if (checkedOutSessions.has(selectedDateStr)) return true;
-    if (activeSession?.id && checkedOutSessions.has(String(activeSession.id))) return true;
 
     // Check personal attendance history from /pwa/coach/attendance (scoped to this coach's auth token)
     if (Array.isArray(coachAttendanceHistory)) {
       const foundInHistoryOut = coachAttendanceHistory.some((att: any) => {
-        const attSid = String(att.session_id || att.schedule_id || att.id || "");
-        const attDate = att.session_date || att.date || (att.created_at ? att.created_at.slice(0, 10) : "");
+        const attSid = String(att.session_id || att.schedule_id || att.session?.id || att.schedule?.id || "");
+        const attDate = extractAttendanceDate(att, sessions);
         const sid = activeSession?.id ? String(activeSession.id) : "";
-        const match = (Boolean(attDate) && attDate === selectedDateStr) || (Boolean(sid) && attSid === sid);
-        return match && checkItemCheckedOut(att, todayIso);
+        const match = sid ? attSid === sid : Boolean(attDate) && attDate === selectedDateStr;
+        return (match || attDate === selectedDateStr) && checkItemCheckedOut(att, todayIso);
       });
       if (foundInHistoryOut) return true;
     }
@@ -564,11 +611,8 @@ function CoachAttendanceDashboardContent() {
     isEmployee,
     isDateToday,
     employeeHasCheckedOut,
-    checkedOutParam,
-    employeeCheckedOutDates,
     selectedDateStr,
     employeeHistoryList,
-    checkedOutSessions,
     activeSession,
     coachAttendanceHistory,
     currentCoachId,
@@ -576,6 +620,7 @@ function CoachAttendanceDashboardContent() {
     coachSessionDetail,
     coachSessionAttendance,
     todayIso,
+    sessions,
   ]);
 
   // Calendar calculations
@@ -596,7 +641,7 @@ function CoachAttendanceDashboardContent() {
 
   const sessionsThisMonth = useMemo(() => {
     return sessions.filter((s: any) => {
-      const dateStr = s.session_date || s.date || s.start_time;
+      const dateStr = extractAttendanceDate(s, sessions) || s.session_date || s.date || s.start_time;
       const parts = parseDateParts(dateStr);
       if (!parts) return false;
       return parts.year === calYear && parts.month === calMonth;
@@ -614,40 +659,27 @@ function CoachAttendanceDashboardContent() {
     };
 
     if (isEmployee) {
-      employeeCheckedInDates.forEach(addDay);
+      if (isCurrentMonthNow && employeeHasCheckedIn && todayDate) {
+        addDay(todayIso);
+      }
       employeeHistoryList.forEach((att: any) => {
-        const dateStr = att.date || att.attendance_date || att.session_date || att.check_in_at || att.created_at;
-        addDay(dateStr);
+        const dateStr = extractAttendanceDate(att, sessions);
+        if (checkItemPresent(att)) addDay(dateStr);
       });
     } else {
-      checkedInSessions.forEach((key) => {
-        if (key.includes("-")) addDay(key);
-      });
-
+      // 1. Riwayat presensi resmi dari API backend (/api/v1/pwa/coach/attendance)
       if (Array.isArray(coachAttendanceHistory)) {
         coachAttendanceHistory.forEach((att: any) => {
-          const dateStr = att.session_date || att.date || (att.created_at ? att.created_at.slice(0, 10) : "");
+          const dateStr = extractAttendanceDate(att, sessions);
           if (checkItemPresent(att)) addDay(dateStr);
         });
       }
 
+      // 2. Data sesi latihan resmi dari API backend (/api/v1/pwa/coach/sessions)
       sessionsThisMonth.forEach((s: any) => {
-        const sid = String(s.id);
-        const dateStr = s.session_date || s.date || s.start_time;
-        if (checkedInSessions.has(sid)) {
+        const dateStr = extractAttendanceDate(s, sessions) || s.session_date || s.date || s.start_time;
+        if (checkItemPresent(s)) {
           addDay(dateStr);
-        } else if (s.my_attendance && checkItemPresent(s.my_attendance)) {
-          addDay(dateStr);
-        } else if (s.user_attendance && checkItemPresent(s.user_attendance)) {
-          addDay(dateStr);
-        } else if (s.coach_id && (String(s.coach_id) === String(currentCoachId) || String(s.coach_id) === String(currentUserId))) {
-          if (
-            s.coach_checked_in_at ||
-            s.checked_in_at ||
-            ["present", "hadir", "checked_in"].includes(String(s.coach_attendance_status || s.attendance_status || "").toLowerCase())
-          ) {
-            addDay(dateStr);
-          }
         }
       });
     }
@@ -655,11 +687,14 @@ function CoachAttendanceDashboardContent() {
     return days;
   }, [
     isEmployee,
-    employeeCheckedInDates,
+    isCurrentMonthNow,
+    employeeHasCheckedIn,
+    todayDate,
+    todayIso,
     employeeHistoryList,
-    checkedInSessions,
     coachAttendanceHistory,
     sessionsThisMonth,
+    sessions,
     calYear,
     calMonth,
     currentCoachId,
@@ -669,14 +704,14 @@ function CoachAttendanceDashboardContent() {
   const scheduledDays = useMemo(() => {
     const days: number[] = [];
     sessionsThisMonth.forEach((s: any) => {
-      const dateStr = s.session_date || s.date || s.start_time;
+      const dateStr = extractAttendanceDate(s, sessions) || s.session_date || s.date || s.start_time;
       const parts = parseDateParts(dateStr);
       if (parts && parts.year === calYear && parts.month === calMonth) {
         if (!days.includes(parts.day)) days.push(parts.day);
       }
     });
     return days;
-  }, [sessionsThisMonth, calYear, calMonth]);
+  }, [sessionsThisMonth, sessions, calYear, calMonth]);
 
   const handleSelectDay = (day: number) => {
     setSelectedDay(day);
@@ -728,98 +763,6 @@ function CoachAttendanceDashboardContent() {
     router.push(`/pelatih/absen-masuk/kamera?${params.toString()}`);
   };
 
-  const handleCheckOut = async () => {
-    const sid = activeSession?.id ? String(activeSession.id) : null;
-    setIsCheckingOut(true);
-    const toastId = toast.loading("Memproses tutup absensi...");
-
-    try {
-      const gps = await getCurrentGpsPosition();
-      const payload: Record<string, any> = {
-        ...gps,
-        lat: gps.latitude,
-        lng: gps.longitude,
-        date: selectedDateStr,
-        attendance_date: selectedDateStr,
-        notes: isEmployee ? `Tutup Absensi Pegawai PWA (${selectedDateStr})` : `Tutup Absensi Pelatih PWA (${selectedDateStr})`,
-      };
-      if (sid) payload.session_id = sid;
-
-      let res: any = null;
-
-      if (isEmployee || !sid) {
-        try {
-          res = await employeeCheckOutMutation.mutateAsync(payload);
-        } catch (empErr) {
-          console.warn("Check out fallback warning:", empErr);
-        }
-        setEmployeeCheckedOutDates((prev) => {
-          const next = new Set(prev).add(selectedDateStr);
-          saveStorageSet(empOutKey, next);
-          return next;
-        });
-        setCheckedOutSessions((prev) => {
-          const next = new Set(prev).add(selectedDateStr);
-          saveStorageSet(coachOutKey, next);
-          return next;
-        });
-        refetchEmployeeToday();
-        refetchEmployeeHistory();
-        refetchCoachAttendanceHistory();
-
-        toast.success(res?.message || "Tutup Absensi Berhasil!", {
-          id: toastId,
-          description: "Presensi telah selesai ditutup.",
-          duration: 4000,
-        });
-      } else if (sid) {
-        try {
-          res = await checkOutMutation.mutateAsync({ sessionId: sid, payload });
-        } catch (checkOutErr) {
-          console.warn("Check-out API warning:", checkOutErr);
-        }
-
-        try {
-          await schedulesService.closeAttendance(sid);
-        } catch (closeErr) {
-          console.warn("Close attendance fallback warning:", closeErr);
-        }
-
-        setCheckedOutSessions((prev) => {
-          const next = new Set(prev).add(sid).add(selectedDateStr);
-          saveStorageSet(coachOutKey, next);
-          return next;
-        });
-
-        toast.success(res?.message || "Tutup Absensi Berhasil!", {
-          id: toastId,
-          description: "Presensi sesi latihan telah selesai ditutup.",
-          duration: 4000,
-        });
-      }
-    } catch (error: any) {
-      const msg = formatAttendanceErrorMessage(error, "Gagal menutup absensi. Silakan coba lagi.");
-      console.error("[Check-out Error]:", error);
-
-      if (/selfie|foto|photo|image|kamera/i.test(String(error?.message || ""))) {
-        toast.info("Tutup absensi membutuhkan foto selfie", {
-          id: toastId,
-          description: "Membuka kamera untuk verifikasi selfie tutup absensi...",
-          duration: 3000,
-        });
-        handleSelfieCheckOut();
-      } else {
-        toast.error("Gagal Tutup Absensi", {
-          id: toastId,
-          description: msg,
-          duration: 5000,
-        });
-      }
-    } finally {
-      setIsCheckingOut(false);
-    }
-  };
-
   // Ringkasan Kehadiran (Donut Chart & Status Kehadiran termasuk Telat dengan Filter Periode)
   const attendanceSummaryData = useMemo(() => {
     return calculateAttendanceSummary({
@@ -828,11 +771,10 @@ function CoachAttendanceDashboardContent() {
       sessions: sessions,
       attendanceHistory: isEmployee ? employeeHistoryList : (coachAttendanceHistory || []),
       employeeTodayData,
-      checkedInSessions,
-      employeeCheckedInDates,
       isEmployee,
       currentCoachId,
       currentUserId,
+      apiSummaryData: isEmployee ? rawEmployeeSummary : rawCoachSummary,
     });
   }, [
     calendarDate,
@@ -842,10 +784,10 @@ function CoachAttendanceDashboardContent() {
     employeeHistoryList,
     coachAttendanceHistory,
     employeeTodayData,
-    checkedInSessions,
-    employeeCheckedInDates,
     currentCoachId,
     currentUserId,
+    rawEmployeeSummary,
+    rawCoachSummary,
   ]);
 
   return (
@@ -865,7 +807,6 @@ function CoachAttendanceDashboardContent() {
           isLoadingSessions={isLoadingSessions}
           isCheckedIn={isCheckedIn}
           isCheckedOut={isCheckedOut}
-          isCheckingOut={isCheckingOut}
           activeSession={activeSession}
           todaySessions={sessionsOnSelectedDate}
           onSelectSessionId={setSelectedSessionId}
@@ -880,7 +821,6 @@ function CoachAttendanceDashboardContent() {
           restrictionReason={restrictionReason}
           onResetToToday={handleResetToToday}
           onStartAttendance={handleStartAttendance}
-          onCheckOut={handleCheckOut}
           onSelfieCheckOut={handleSelfieCheckOut}
         />
 
@@ -889,7 +829,7 @@ function CoachAttendanceDashboardContent() {
           summaryData={attendanceSummaryData}
           filterType={summaryFilterType}
           onFilterChange={setSummaryFilterType}
-          isLoading={isLoadingSessions}
+          isLoading={isEmployee ? isLoadingEmployeeSummary : isLoadingCoachSummary}
           isEmployee={isEmployee}
         />
 

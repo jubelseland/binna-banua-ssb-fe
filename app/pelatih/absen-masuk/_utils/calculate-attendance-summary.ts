@@ -5,6 +5,7 @@ import {
   type CoachAttendanceSliceId,
   type CoachAttendanceSummaryData,
 } from "./attendance-summary.types";
+import { checkItemPresent } from "@/lib/api/coach/coach-checkin.utils";
 
 const MONTH_NAMES = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -53,12 +54,13 @@ interface CalculateAttendanceSummaryParams {
   filterType?: AttendancePeriodFilter;
   sessions: any[];
   attendanceHistory: any[];
-  employeeTodayData: any;
-  checkedInSessions: Set<string>;
-  employeeCheckedInDates: Set<string>;
+  employeeTodayData?: any;
+  checkedInSessions?: Set<string>;
+  employeeCheckedInDates?: Set<string>;
   isEmployee: boolean;
   currentCoachId?: string | null;
   currentUserId?: string | null;
+  apiSummaryData?: any;
 }
 
 export function calculateAttendanceSummary({
@@ -66,12 +68,10 @@ export function calculateAttendanceSummary({
   filterType = "this_month",
   sessions,
   attendanceHistory,
-  employeeTodayData,
-  checkedInSessions,
-  employeeCheckedInDates,
   isEmployee,
   currentCoachId,
   currentUserId,
+  apiSummaryData,
 }: CalculateAttendanceSummaryParams): CoachAttendanceSummaryData {
   const now = new Date();
   let startRangeDate: Date;
@@ -108,6 +108,76 @@ export function calculateAttendanceSummary({
   const periodRangeLabel = sameMonthAndYear
     ? `${startRangeDate.getDate()} – ${endRangeDate.getDate()} ${MONTH_NAMES[startRangeDate.getMonth()]} ${startRangeDate.getFullYear()}`
     : `${startRangeDate.getDate()} ${MONTH_NAMES[startRangeDate.getMonth()]} – ${endRangeDate.getDate()} ${MONTH_NAMES[endRangeDate.getMonth()]} ${endRangeDate.getFullYear()}`;
+
+  // Prioritas data ringkasan jika API backend mengembalikan data summary
+  const summaryObj = apiSummaryData?.data ?? apiSummaryData;
+  if (summaryObj && typeof summaryObj === "object" && (summaryObj.present !== undefined || summaryObj.hadir !== undefined || summaryObj.total !== undefined || summaryObj.total_sessions !== undefined)) {
+    const presentCount = Number(summaryObj.present ?? summaryObj.hadir ?? 0);
+    const lateCount = Number(summaryObj.late ?? summaryObj.terlambat ?? summaryObj.telat ?? 0);
+    const permissionCount = Number(summaryObj.permission ?? summaryObj.izin ?? summaryObj.ijin ?? 0);
+    const sickCount = Number(summaryObj.sick ?? summaryObj.sakit ?? 0);
+    const alphaCount = Number(summaryObj.alpha ?? summaryObj.alpa ?? summaryObj.absent ?? 0);
+    const unrecordedCount = Number(summaryObj.unrecorded ?? summaryObj.belum ?? summaryObj.tanpa_keterangan ?? 0);
+    const totalSessions = Number(summaryObj.total_sessions ?? summaryObj.total ?? (presentCount + lateCount + permissionCount + sickCount + alphaCount + unrecordedCount));
+    const effectiveTotal = Math.max(1, totalSessions);
+    const percentage = summaryObj.percentage !== undefined ? Math.round(Number(summaryObj.percentage)) : Math.round(((presentCount + lateCount) / effectiveTotal) * 100);
+    const percentageLabel = `${percentage}%`;
+
+    const slices: CoachAttendanceSlice[] = [
+      {
+        id: "present",
+        label: SLICE_TITLES.present,
+        value: presentCount,
+        percentage: Math.round((presentCount / effectiveTotal) * 100),
+        color: ATTENDANCE_SLICE_COLORS.present,
+      },
+      {
+        id: "late",
+        label: SLICE_TITLES.late,
+        value: lateCount,
+        percentage: Math.round((lateCount / effectiveTotal) * 100),
+        color: ATTENDANCE_SLICE_COLORS.late,
+      },
+      {
+        id: "permission",
+        label: SLICE_TITLES.permission,
+        value: permissionCount,
+        percentage: Math.round((permissionCount / effectiveTotal) * 100),
+        color: ATTENDANCE_SLICE_COLORS.permission,
+      },
+      {
+        id: "sick",
+        label: SLICE_TITLES.sick,
+        value: sickCount,
+        percentage: Math.round((sickCount / effectiveTotal) * 100),
+        color: ATTENDANCE_SLICE_COLORS.sick,
+      },
+      {
+        id: "alpha",
+        label: SLICE_TITLES.alpha,
+        value: alphaCount,
+        percentage: Math.round((alphaCount / effectiveTotal) * 100),
+        color: ATTENDANCE_SLICE_COLORS.alpha,
+      },
+      {
+        id: "unrecorded",
+        label: SLICE_TITLES.unrecorded,
+        value: unrecordedCount,
+        percentage: Math.round((unrecordedCount / effectiveTotal) * 100),
+        color: ATTENDANCE_SLICE_COLORS.unrecorded,
+      },
+    ];
+
+    return {
+      percentage,
+      percentageLabel,
+      totalSessions,
+      periodRangeLabel,
+      filterType,
+      filterLabel,
+      slices,
+    };
+  }
 
   let presentCount = 0;
   let lateCount = 0;
@@ -185,20 +255,22 @@ export function calculateAttendanceSummary({
 
       sessionsInRangeCount++;
       const dateKey = parsed.iso;
-      const sid = String(s.id);
 
       // Check if session was already counted via history
       if (recordedDates.has(dateKey)) return;
 
-      const isLocallyCheckedIn = checkedInSessions.has(sid) || checkedInSessions.has(dateKey);
       const isCoachAttended = Boolean(
         s.coach_checked_in_at ||
         s.checked_in_at ||
         s.has_coach_attendance ||
-        (s.coach_id && (String(s.coach_id) === String(currentCoachId) || String(s.coach_id) === String(currentUserId)) && s.coach_attendance_status === "present")
+        (s.my_attendance && checkItemPresent(s.my_attendance)) ||
+        (s.user_attendance && checkItemPresent(s.user_attendance)) ||
+        (s.coach_attendance && checkItemPresent(s.coach_attendance)) ||
+        (s.coach_id && (String(s.coach_id) === String(currentCoachId) || String(s.coach_id) === String(currentUserId)) && ["present", "hadir", "completed"].includes(String(s.coach_attendance_status || "").toLowerCase())) ||
+        checkItemPresent(s)
       );
 
-      if (isLocallyCheckedIn || isCoachAttended) {
+      if (isCoachAttended) {
         recordedDates.add(dateKey);
         const isLate = Boolean(s.is_late || s.late_minutes > 0);
         if (isLate) {
@@ -209,17 +281,6 @@ export function calculateAttendanceSummary({
       } else if (dateKey < `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`) {
         // Past scheduled session with no attendance
         unrecordedCount++;
-      }
-    });
-  }
-
-  // 3. Fallback check for local storage check-ins not present in API history
-  if (isEmployee) {
-    employeeCheckedInDates.forEach((dateKey) => {
-      const parsed = parseDate(dateKey);
-      if (parsed && parsed.iso >= startIso && parsed.iso <= endIso && !recordedDates.has(dateKey)) {
-        recordedDates.add(dateKey);
-        presentCount++;
       }
     });
   }

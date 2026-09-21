@@ -40,6 +40,10 @@ export const commonDict = {
     leave_tab_rejected: "Ditolak",
     leave_card_view_doc: "Lihat Bukti / Foto Surat",
     leave_card_status_pending: "Menunggu persetujuan",
+
+    ptr_hint: "Yu, tarik terus buat refresh",
+    ptr_hint_armed: "Yu, lepasin biar refresh",
+    ptr_hint_refreshing: "Bentar, lagi refresh...",
   },
   en: {
     dock_nav: "Main menu",
@@ -82,5 +86,9 @@ export const commonDict = {
     leave_tab_rejected: "Rejected",
     leave_card_view_doc: "View Proof / Photo",
     leave_card_status_pending: "Awaiting approval",
+
+    ptr_hint: "Yo, keep pullin' to refresh",
+    ptr_hint_armed: "Aight, let go to refresh",
+    ptr_hint_refreshing: "Hang tight, refreshin'...",
   }
 };

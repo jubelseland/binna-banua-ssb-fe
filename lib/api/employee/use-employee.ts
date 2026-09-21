@@ -163,6 +163,22 @@ export function useEmployeeAttendanceHistory(params?: Record<string, any>, optio
 }
 
 /**
+ * Hook query untuk mengambil ringkasan presensi pegawai
+ * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/attendance/summary
+ */
+export function useEmployeeAttendanceSummary(
+  params?: { from?: string; until?: string; period?: string } | Record<string, any>,
+  options?: { enabled?: boolean }
+) {
+  return useQuery({
+    queryKey: ["employee", "attendance", "summary", params],
+    queryFn: () => employeeService.getAttendanceSummary(params),
+    enabled: options?.enabled ?? true,
+    staleTime: 1000 * 60 * 2,
+  });
+}
+
+/**
  * Hook query untuk mengambil daftar / riwayat cuti pegawai
  * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/leaves
  */

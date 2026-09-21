@@ -292,15 +292,50 @@ export const coachService = {
   },
 
   /**
-   * Mengambil riwayat / daftar presensi pelatih (/api/v1/pwa/coach/attendance).
+   * Mengambil riwayat / daftar presensi pelatih
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/coach/attendance
    */
-  getAttendanceHistory: async () => {
+  getAttendanceHistory: async (params?: Record<string, any>) => {
+    let query = "";
+    if (params) {
+      const q = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") q.append(k, String(v));
+      });
+      const qs = q.toString();
+      if (qs) query = `?${qs}`;
+    }
+
     try {
-      return await fetchCoachApi<any>("/pwa/coach/attendance", {
+      return await fetchCoachApi<any>(`/pwa/coach/attendance${query}`, {
         method: "GET",
       });
     } catch {
       return [];
+    }
+  },
+
+  /**
+   * Mengambil ringkasan presensi pelatih
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/coach/attendance/summary
+   */
+  getAttendanceSummary: async (params?: { from?: string; until?: string; period?: string } | Record<string, any>) => {
+    let query = "";
+    if (params) {
+      const q = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") q.append(k, String(v));
+      });
+      const qs = q.toString();
+      if (qs) query = `?${qs}`;
+    }
+
+    try {
+      return await fetchCoachApi<any>(`/pwa/coach/attendance/summary${query}`, {
+        method: "GET",
+      });
+    } catch {
+      return null;
     }
   },
 

@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { resolveAvatarUrl } from "@/lib/auth/config";
 import { coachService } from "@/lib/api/coach/coach.service";
 import { usePwaUserStore } from "@/store/pwa-user-store";
+import { formatProfileErrorMessage } from "@/app/pelatih/dashboard/akun/_utils/account-helpers";
 import styles from "@/app/siswa/dashboard/_components/dashboard-header.module.css";
 
 type DashboardHeaderProps = {
@@ -46,7 +47,8 @@ export function DashboardHeader({
   const openProfile =
     onOpenProfile || (() => router.push("/pelatih/dashboard/akun"));
   const cleanName =
-    (displayName || "")
+    displayName
+      ?.split("@")[0]
       .replace(/^(Coach|Staff|Pelatih|Admin)\s+/i, "")
       .trim() ||
     displayName ||
@@ -59,15 +61,28 @@ export function DashboardHeader({
     if (!file) return;
     e.target.value = "";
 
+    // 1. Validasi tipe file
+    if (!file.type.startsWith("image/")) {
+      toast.error("Format File Tidak Didukung", {
+        description: "Harap pilih file gambar dengan format JPG, JPEG, PNG, atau WEBP.",
+        duration: 3500,
+      });
+      return;
+    }
+
+    // 2. Validasi ukuran file (maksimal 5 MB)
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("Ukuran foto maksimal 5 MB");
+      toast.error("Ukuran Foto Terlalu Besar", {
+        description: "Ukuran file foto melebihi batas 5 MB. Silakan pilih foto dengan ukuran lebih kecil.",
+        duration: 4000,
+      });
       return;
     }
 
     const previewUrl = URL.createObjectURL(file);
     setLocalPhotoUrl(previewUrl);
     setIsUploadingPhoto(true);
-    const toastId = toast.loading("Mengunggah foto profil...");
+    const toastId = toast.loading("Mengunggah foto profil baru...");
 
     try {
       const res = await coachService.uploadPhoto(file);
@@ -102,21 +117,22 @@ export function DashboardHeader({
       await queryClient.invalidateQueries({ queryKey: ["employee", "me"] });
       await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
 
-      toast.success("Foto profil berhasil diperbarui!", {
+      toast.success("Foto Profil Berhasil Diperbarui!", {
         id: toastId,
+        description: "Foto profil baru Anda telah aktif di dashboard.",
         duration: 3500,
       });
     } catch (err: unknown) {
       setLocalPhotoUrl(null);
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : "Gagal mengunggah foto profil ke server.",
-        {
-          id: toastId,
-          duration: 4000,
-        },
+      const friendlyError = formatProfileErrorMessage(
+        err,
+        "Foto belum berhasil diperbarui. Silakan pilih foto lain atau coba sesaat lagi."
       );
+      toast.error("Gagal Memperbarui Foto", {
+        id: toastId,
+        description: friendlyError,
+        duration: 4500,
+      });
     } finally {
       setIsUploadingPhoto(false);
     }

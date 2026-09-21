@@ -410,3 +410,157 @@ export const normalizeReligion = (val?: string) => {
   if (raw.includes("islam")) return "islam";
   return raw;
 };
+
+/**
+ * Format pesan error agar ramah, jelas, manusiawi, dan mudah dipahami tanpa bahasa teknis
+ */
+export function formatProfileErrorMessage(
+  error: any,
+  fallbackMessage: string = "Terjadi kendala saat memproses data Anda. Silakan periksa kembali atau coba sesaat lagi."
+): string {
+  if (!error) return fallbackMessage;
+
+  const status = error?.status || error?.statusCode || error?.response?.status;
+  const rawMsg = String(
+    error?.data?.message ||
+    error?.response?.data?.message ||
+    error?.message ||
+    error?.error ||
+    ""
+  ).trim();
+
+  const lower = rawMsg.toLowerCase();
+
+  // 1. Validasi field spesifik (Form data diri)
+  const validationErrors = error?.data?.errors || error?.response?.data?.errors;
+  if (validationErrors && typeof validationErrors === "object") {
+    const firstKey = Object.keys(validationErrors)[0] || "";
+    const firstErr = validationErrors[firstKey];
+    const fieldMsg = Array.isArray(firstErr) ? firstErr[0] : String(firstErr || "");
+    const lowerFieldMsg = fieldMsg.toLowerCase();
+
+    if (firstKey.includes("phone") || firstKey.includes("telepon") || lowerFieldMsg.includes("phone")) {
+      return "Nomor kontak tidak valid. Pastikan nomor sudah benar dan masih aktif.";
+    }
+    if (firstKey.includes("email") || lowerFieldMsg.includes("email")) {
+      return "Format alamat email tidak sesuai. Contoh: nama@gmail.com";
+    }
+    if (firstKey.includes("nik") || lowerFieldMsg.includes("nik")) {
+      return "Nomor NIK tidak valid atau sudah pernah digunakan.";
+    }
+    if (firstKey.includes("photo") || firstKey.includes("avatar") || lowerFieldMsg.includes("photo")) {
+      return "Foto tidak dapat diproses. Pastikan file berupa gambar dengan ukuran maksimal 5 MB.";
+    }
+    if (firstKey.includes("name") || firstKey.includes("nama") || lowerFieldMsg.includes("name")) {
+      return "Nama lengkap belum diisi dengan benar.";
+    }
+  }
+
+  // 2. Kendala data / validasi
+  if (
+    lower.includes("the given data was invalid") ||
+    lower.includes("validation") ||
+    status === 422
+  ) {
+    return "Data yang Anda masukkan belum sesuai. Silakan periksa kembali formulir isian Anda.";
+  }
+
+  // 3. Batas ukuran foto
+  if (
+    status === 413 ||
+    lower.includes("too large") ||
+    lower.includes("payload") ||
+    lower.includes("entity too large")
+  ) {
+    return "Ukuran foto terlalu besar. Silakan pilih foto dengan ukuran maksimal 5 MB.";
+  }
+
+  // 4. Format berkas
+  if (
+    status === 415 ||
+    lower.includes("unsupported media") ||
+    lower.includes("mime") ||
+    lower.includes("format")
+  ) {
+    return "Format foto tidak didukung. Silakan gunakan foto berformat JPG atau PNG.";
+  }
+
+  // 5. Autentikasi / Sesi
+  if (
+    status === 401 ||
+    lower.includes("unauthenticated") ||
+    lower.includes("token") ||
+    lower.includes("unauthorized")
+  ) {
+    return "Sesi masuk Anda telah berakhir. Silakan masuk kembali ke aplikasi.";
+  }
+
+  // 6. Izin Akses
+  if (
+    status === 403 ||
+    lower.includes("forbidden") ||
+    lower.includes("permission")
+  ) {
+    return "Anda tidak memiliki akses untuk mengubah informasi ini.";
+  }
+
+  // 7. Data tidak ditemukan
+  if (status === 404 || lower.includes("not found")) {
+    return "Data tidak ditemukan. Silakan muat ulang halaman.";
+  }
+
+  // 8. Duplikasi data
+  if (
+    status === 409 ||
+    lower.includes("conflict") ||
+    lower.includes("already") ||
+    lower.includes("sudah ada") ||
+    lower.includes("terdaftar")
+  ) {
+    return "Data yang Anda masukkan sudah terdaftar di aplikasi.";
+  }
+
+  // 9. Koneksi Internet
+  if (
+    lower.includes("network") ||
+    lower.includes("failed to fetch") ||
+    lower.includes("timeout") ||
+    lower.includes("offline") ||
+    lower.includes("connection") ||
+    lower.includes("internet")
+  ) {
+    return "Koneksi internet terputus. Pastikan perangkat Anda terhubung ke internet lalu coba lagi.";
+  }
+
+  // 10. Gangguan Sistem
+  if (
+    status >= 500 ||
+    lower.includes("server") ||
+    lower.includes("sql") ||
+    lower.includes("database") ||
+    lower.includes("internal") ||
+    lower.includes("exception")
+  ) {
+    return "Sistem sedang mengalami kendala sesaat. Silakan coba kembali beberapa saat lagi.";
+  }
+
+  // 11. Saring pesan mentah agar tidak menampilkan istilah pemrograman teknis
+  const hasTechJargon =
+    lower.includes("request failed") ||
+    lower.includes("axios") ||
+    lower.includes("status code") ||
+    lower.includes("error") ||
+    lower.includes("null") ||
+    lower.includes("undefined") ||
+    lower.includes("stack") ||
+    lower.includes("http") ||
+    lower.includes("route") ||
+    lower.includes("api") ||
+    lower.includes("endpoint");
+
+  if (rawMsg && !hasTechJargon && rawMsg.length < 80) {
+    return rawMsg;
+  }
+
+  return fallbackMessage;
+}
