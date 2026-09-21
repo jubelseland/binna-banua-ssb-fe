@@ -289,6 +289,8 @@ export default function AuthPage() {
                           username: undefined,
                         }));
                     }}
+                    name="login"
+                    id="login-identifier"
                     autoComplete="username"
                     autoCapitalize="off"
                     autoCorrect="off"
@@ -312,7 +314,7 @@ export default function AuthPage() {
               <div>
                 <div className="flex items-center justify-between ml-1 mb-1">
                   <label className="text-xs font-bold text-slate-600">
-                    Password
+                    Kata sandi
                   </label>
                   <button
                     type="button"
@@ -337,11 +339,13 @@ export default function AuthPage() {
                           password: undefined,
                         }));
                     }}
-                    autoComplete="current-password"
+                    name="kata_sandi"
+                    id="login-secret"
+                    autoComplete="off"
                     autoCapitalize="off"
                     autoCorrect="off"
                     spellCheck={false}
-                    placeholder="••••••••"
+                    placeholder="kata sandi akun ini"
                     className={`w-full bg-slate-50 border rounded-xl pl-11 pr-12 py-3.5 text-sm normal-case text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
                       fieldErrors.password
                         ? "border-rose-400"

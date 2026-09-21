@@ -4,19 +4,28 @@ import { useEffect, useState } from "react";
 import { Fingerprint, LoaderCircle, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useDeletePasskey, usePasskeys, useRegisterPasskey } from "@/lib/auth/use-passkeys";
-import { hasPlatformPasskey, isWebAuthnCancel } from "@/lib/auth/webauthn";
+import { hasPlatformPasskey, isWebAuthnCancel, sameCredentialId } from "@/lib/auth/webauthn";
 import { usePasskeyDeviceStore } from "@/store/passkey-device-store";
 import { useTranslation } from "@/store/i18n-store";
-import { hasAuthSession } from "@/store/pwa-user-store";
+import { hasAuthSession, usePwaUserStore } from "@/store/pwa-user-store";
 
 export function PasskeyCard() {
   const { t } = useTranslation();
   const [supported, setSupported] = useState<boolean | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const accounts = usePasskeyDeviceStore((state) => state.accounts);
+  const userId = usePwaUserStore((state) => state.user?.id);
   const list = usePasskeys(hasAuthSession());
   const register = useRegisterPasskey();
   const remove = useDeletePasskey();
+  const thisDeviceEnrolled = (list.data ?? []).some((item) =>
+    accounts.some(
+      (account) =>
+        (!userId || account.userId === userId) &&
+        (sameCredentialId(account.credentialId, item.credential_id) ||
+          sameCredentialId(account.credentialId, item.id)),
+    ),
+  );
 
   useEffect(() => {
     void hasPlatformPasskey().then(setSupported);
@@ -72,8 +81,8 @@ export function PasskeyCard() {
           {(list.data ?? []).map((item) => {
             const isLocal = accounts.some(
               (account) =>
-                account.credentialId === item.credential_id ||
-                account.credentialId === item.id,
+                sameCredentialId(account.credentialId, item.credential_id) ||
+                sameCredentialId(account.credentialId, item.id),
             );
             return (
               <div
@@ -101,6 +110,11 @@ export function PasskeyCard() {
             );
           })}
 
+          {thisDeviceEnrolled ? (
+            <p className="text-xs leading-relaxed text-slate-500">
+              {t("passkey_already_on_device")}
+            </p>
+          ) : (
           <button
             type="button"
             onClick={() => void enroll()}
@@ -114,6 +128,7 @@ export function PasskeyCard() {
             )}
             {register.isPending ? t("passkey_enrolling") : t("passkey_enable")}
           </button>
+          )}
         </div>
       )}
     </section>

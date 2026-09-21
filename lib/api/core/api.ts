@@ -143,8 +143,8 @@ export async function fetchApi<T>(
       "Terdapat permohonan yang bertabrakan dengan data cuti yang sudah ada.";
   }
 
-  // Handle Unauthorized (Token Expired)
-  if (response.status === 401) {
+  // 401 on a public endpoint is a failed login, not an expired session.
+  if (response.status === 401 && requireAuth) {
     tokenStore.clear();
     usePwaUserStore.getState().clearSession();
   }

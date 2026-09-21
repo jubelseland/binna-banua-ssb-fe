@@ -18,8 +18,9 @@ import {
   toAssertionCredential,
 } from "@/lib/auth/webauthn";
 import {
-  loginIdentifier,
   lastPasskeyAccount,
+  loginIdentifier,
+  passkeyLookup,
   usePasskeyDeviceStore,
   type PasskeyAccount,
 } from "@/store/passkey-device-store";
@@ -44,16 +45,28 @@ export function useRegisterPasskey() {
 
   return useMutation({
     mutationFn: async () => {
+      const listed =
+        queryClient.getQueryData<Array<{ credential_id?: string; id?: string }>>(
+          PASSKEYS_QUERY,
+        ) ?? [];
+      const excludeIds = listed
+        .map((item) => item.credential_id || item.id)
+        .filter((id): id is string => Boolean(id));
       const options = await passkeyRegisterOptionsRequest();
-      const credential = await createPlatformPasskey(options);
-      const saved = await passkeyRegisterRequest(credential, deviceLabel());
+      const credential = await createPlatformPasskey(options, excludeIds);
+      const saved = await passkeyRegisterRequest(
+        credential,
+        deviceLabel(),
+        options,
+      );
       return { credential, saved };
     },
-    onSuccess: ({ credential }) => {
+    onSuccess: ({ credential, saved }) => {
       markEnrolled({
         userId: user?.id || "local",
-        credentialId: String(credential.id),
+        credentialId: saved?.credential_id || String(credential.id),
         loginHint: loginIdentifier(user),
+        lookup: passkeyLookup(user),
       });
       void queryClient.invalidateQueries({ queryKey: PASSKEYS_QUERY });
     },
@@ -80,12 +93,13 @@ export function usePasskeyLogin() {
   const markEnrolled = usePasskeyDeviceStore((state) => state.markEnrolled);
 
   return useMutation({
-    mutationFn: async (account?: Pick<PasskeyAccount, "loginHint" | "credentialId">) => {
+    mutationFn: async (
+      account?: Pick<PasskeyAccount, "loginHint" | "credentialId" | "lookup">,
+    ) => {
       const last = lastPasskeyAccount();
-      const loginHint = account?.loginHint ?? last?.loginHint ?? undefined;
-      const credentialId = account?.credentialId ?? last?.credentialId ?? null;
-      const options = await passkeyLoginOptionsRequest(loginHint);
-      const credential = await getPlatformPasskey(options, credentialId);
+      const lookup = account?.lookup || last?.lookup || account?.loginHint || last?.loginHint;
+      const options = await passkeyLoginOptionsRequest(lookup || undefined);
+      const credential = await getPlatformPasskey(options);
       const session = await passkeyLoginRequest(
         toAssertionCredential(credential),
       );
@@ -99,6 +113,7 @@ export function usePasskeyLogin() {
         userId: session.user.id,
         credentialId: String(credential.id),
         loginHint: loginIdentifier(session.user),
+        lookup: passkeyLookup(session.user),
       });
       router.push(homePathForUser(session.user));
     },
