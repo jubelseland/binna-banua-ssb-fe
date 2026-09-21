@@ -45,8 +45,12 @@
 }
 
 .auth-screen {
-  position: absolute;
-  inset: 0;
+  position: fixed;
+  inset-block: 0;
+  left: 50%;
+  width: min(100%, 28rem);
+  height: 100dvh;
+  transform: translateX(-50%);
   overflow: hidden;
   background-color: transparent;
 }
