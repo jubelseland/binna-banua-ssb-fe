@@ -4,7 +4,6 @@ import React, { useState, useMemo } from "react";
 import { toast } from "sonner";
 import {
   X,
-  Calendar,
   FileText,
   UploadCloud,
   Loader2,
@@ -249,7 +248,7 @@ export function CreateEmployeeLeaveModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex justify-center pointer-events-auto">
+    <div className="fixed inset-0 z-[80] flex justify-center pointer-events-auto overflow-x-hidden">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
@@ -257,9 +256,9 @@ export function CreateEmployeeLeaveModal({
       />
 
       {/* PWA Shell Container */}
-      <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10">
+      <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10 overflow-x-hidden">
         <div
-          className="bg-white w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[92vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
+          className="bg-white w-full max-w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[92vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Drag Handle Bar */}
@@ -267,15 +266,15 @@ export function CreateEmployeeLeaveModal({
 
           {/* Header */}
           <div className="px-5 pt-3 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
-            <div className="flex items-center space-x-3">
+            <div className="flex items-center space-x-3 min-w-0">
               <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shrink-0 shadow-xs">
                 <Briefcase className="w-4 h-4" />
               </div>
-              <div>
-                <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
+              <div className="min-w-0">
+                <h2 className="text-base font-extrabold text-slate-800 tracking-tight truncate">
                   Ajukan Izin & Cuti
                 </h2>
-                <p className="text-xs text-slate-400 font-medium">
+                <p className="text-xs text-slate-400 font-medium truncate">
                   Formulir permohonan izin & cuti kerja
                 </p>
               </div>
@@ -283,7 +282,7 @@ export function CreateEmployeeLeaveModal({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-2"
               aria-label="Tutup"
             >
               <X className="w-4 h-4" />
@@ -291,10 +290,10 @@ export function CreateEmployeeLeaveModal({
           </div>
 
           {/* Form Content */}
-          <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-            <div className="overflow-y-auto px-5 py-4 space-y-4 flex-1">
+          <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden w-full max-w-full min-w-0">
+            <div className="overflow-y-auto overflow-x-hidden px-4 sm:px-5 py-4 space-y-4 flex-1 w-full max-w-full touch-pan-y overscroll-contain min-w-0">
               {/* 1. Jenis Pengajuan */}
-              <div>
+              <div className="w-full min-w-0">
                 <div className="flex items-center justify-between mb-2">
                   <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
                     <Sparkles className="w-3.5 h-3.5 text-sky-500" />
@@ -302,7 +301,7 @@ export function CreateEmployeeLeaveModal({
                     <span className="text-red-500">*</span>
                   </label>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2 w-full min-w-0">
                   {resolvedOptions.map((opt) => {
                     const isSelected = leaveType === opt.value;
                     const Icon = opt.icon;
@@ -311,7 +310,7 @@ export function CreateEmployeeLeaveModal({
                         key={opt.value}
                         type="button"
                         onClick={() => setLeaveType(opt.value)}
-                        className={`relative p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[72px] ${
+                        className={`relative p-2.5 sm:p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[72px] min-w-0 overflow-hidden ${
                           isSelected
                             ? `${opt.accentBg} ${opt.accentBorder} shadow-xs`
                             : "border-slate-200 bg-slate-50/50 hover:bg-slate-100/70 hover:border-slate-300"
@@ -319,21 +318,21 @@ export function CreateEmployeeLeaveModal({
                       >
                         <div className="flex items-center justify-between w-full">
                           <div
-                            className={`w-7 h-7 rounded-xl flex items-center justify-center ${
+                            className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
                               isSelected ? `${opt.accentText} bg-white shadow-2xs` : "text-slate-400 bg-white/80"
                             }`}
                           >
                             <Icon className="w-3.5 h-3.5" />
                           </div>
                           {isSelected && (
-                            <div className="w-4 h-4 rounded-full bg-sky-500 text-white flex items-center justify-center shadow-2xs">
+                            <div className="w-4 h-4 rounded-full bg-sky-500 text-white flex items-center justify-center shadow-2xs shrink-0">
                               <Check className="w-2.5 h-2.5 stroke-[3]" />
                             </div>
                           )}
                         </div>
-                        <div className="mt-1.5">
+                        <div className="mt-1.5 min-w-0 w-full">
                           <span
-                            className={`block text-xs font-extrabold leading-tight ${
+                            className={`block text-xs font-extrabold leading-tight truncate ${
                               isSelected ? "text-slate-900" : "text-slate-700"
                             }`}
                           >
@@ -350,7 +349,7 @@ export function CreateEmployeeLeaveModal({
               </div>
 
               {/* 2. Tanggal Mulai & Hingga */}
-              <div>
+              <div className="w-full min-w-0">
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
                     <CalendarDays className="w-3.5 h-3.5 text-sky-500" />
@@ -370,22 +369,23 @@ export function CreateEmployeeLeaveModal({
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                  <div>
-                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full min-w-0">
+                  <div className="min-w-0 flex flex-col">
+                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 truncate">
                       Mulai Dari
                     </span>
                     <input
                       type="date"
                       value={startDate}
                       onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden"
+                      onClick={(e) => e.currentTarget.showPicker?.()}
+                      className="w-full min-w-0 max-w-full h-11 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition-all outline-hidden cursor-pointer"
                       required
                     />
                   </div>
 
-                  <div>
-                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                  <div className="min-w-0 flex flex-col">
+                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 truncate">
                       Hingga
                     </span>
                     <input
@@ -393,7 +393,8 @@ export function CreateEmployeeLeaveModal({
                       value={endDate}
                       min={startDate || undefined}
                       onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden"
+                      onClick={(e) => e.currentTarget.showPicker?.()}
+                      className="w-full min-w-0 max-w-full h-11 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition-all outline-hidden cursor-pointer"
                       required
                     />
                   </div>
@@ -401,7 +402,7 @@ export function CreateEmployeeLeaveModal({
               </div>
 
               {/* 3. Alasan / Keterangan */}
-              <div>
+              <div className="w-full min-w-0">
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
                   <FileText className="w-3.5 h-3.5 text-amber-500" />
                   <span>Alasan / Keterangan</span>
@@ -412,13 +413,13 @@ export function CreateEmployeeLeaveModal({
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Tuliskan keperluan izin, alasan cuti, atau kondisi medis..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-medium placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden resize-none"
+                  className="w-full min-w-0 max-w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-medium placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden resize-none"
                   required
                 />
               </div>
 
               {/* 4. Dokumen Pendukung */}
-              <div>
+              <div className="w-full min-w-0">
                 <label className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
                   <span className="flex items-center space-x-1.5">
                     <Paperclip className="w-3.5 h-3.5 text-indigo-500" />
@@ -428,7 +429,7 @@ export function CreateEmployeeLeaveModal({
                     (opsional, maks. 5MB)
                   </span>
                 </label>
-                <div className="border-2 border-dashed border-slate-200 hover:border-sky-400 rounded-2xl p-3.5 text-center transition-colors bg-slate-50/60 relative">
+                <div className="border-2 border-dashed border-slate-200 hover:border-sky-400 rounded-2xl p-3.5 text-center transition-colors bg-slate-50/60 relative w-full min-w-0 overflow-hidden">
                   <input
                     type="file"
                     accept="image/*,.pdf,.doc,.docx"
@@ -447,7 +448,7 @@ export function CreateEmployeeLeaveModal({
                 </div>
 
                 {file && (
-                  <div className="mt-2.5 flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+                  <div className="mt-2.5 flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200 w-full min-w-0">
                     <div className="flex items-center space-x-2.5 min-w-0">
                       {filePreview ? (
                         <div className="w-10 h-10 rounded-lg overflow-hidden border border-slate-200 shrink-0">
@@ -482,7 +483,7 @@ export function CreateEmployeeLeaveModal({
             </div>
 
             {/* Bottom Action Buttons */}
-            <div className="p-4 sm:p-5 pb-6 sm:pb-5 border-t border-slate-100 bg-slate-50/80 flex items-center justify-end space-x-3 shrink-0">
+            <div className="p-4 sm:p-5 pb-6 sm:pb-5 border-t border-slate-100 bg-slate-50/80 flex items-center justify-end space-x-3 shrink-0 w-full min-w-0">
               <button
                 type="button"
                 disabled={createLeaveMutation.isPending}

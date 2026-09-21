@@ -169,13 +169,19 @@ function Toaster({ ...props }: ToasterProps) {
         duration: 3500,
         classNames: {
           toast:
-            "bg-white border-slate-200 shadow-[0_8px_30px_rgb(0,0,0,0.08)]",
-          title: "font-semibold",
-          description: "!text-slate-500",
+            "group bg-white border border-slate-200/90 shadow-[0_12px_36px_rgba(0,0,0,0.1)] rounded-2xl p-3.5 sm:p-4 text-slate-800 flex items-center gap-3",
+          title: "!font-bold !text-xs sm:!text-sm !text-slate-900 leading-snug",
+          description: "!text-slate-500 !text-xs leading-tight mt-0.5",
+          actionButton:
+            "!bg-amber-600 hover:!bg-amber-700 active:!scale-95 !text-white !font-bold !text-xs !px-3 !py-1.5 !rounded-xl !shadow-xs !transition-all !shrink-0 !whitespace-nowrap !h-auto",
+          cancelButton:
+            "!bg-slate-100 hover:!bg-slate-200 !text-slate-600 !font-semibold !text-xs !px-3 !py-1.5 !rounded-xl",
+          closeButton:
+            "!left-auto !right-2 !top-2 !bg-slate-100 hover:!bg-slate-200 !border-slate-200 !text-slate-400 hover:!text-slate-600 !w-5 !h-5 !rounded-full !flex !items-center !justify-center !transition-colors !transform-none",
           success: "!text-emerald-600 [&_[data-icon]]:text-emerald-600",
           error: "!text-red-600 [&_[data-icon]]:text-red-600",
           info: "!text-sky-600 [&_[data-icon]]:text-sky-600",
-          warning: "!text-amber-600 [&_[data-icon]]:text-amber-600",
+          warning: "!text-amber-600 [&_[data-icon]]:text-amber-600 !bg-[#fffdfa] !border-amber-200",
           loading: "!text-slate-700 [&_[data-icon]]:text-sky-600",
         },
       }}

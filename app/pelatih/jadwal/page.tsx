@@ -137,14 +137,13 @@ export default function TeacherSchedulePage() {
   const handleOpenSession = async (session: TrainingSession) => {
     // Validasi Prasyarat: Pelatih/pegawai harus sudah melakukan absen masuk (check-in)
     if (!session.hasCoachAttended) {
-      toast.warning("Wajib Absen Masuk Terlebih Dahulu!", {
-        description:
-          "Pelatih atau staf yang bertugas harus melakukan Absen Masuk sebelum membuka absensi sesi latihan.",
+      toast.warning("Wajib Absen Masuk", {
+        description: "Silakan absen masuk sebelum membuka sesi latihan.",
         action: {
           label: "Absen Masuk",
           onClick: () => router.push(`/pelatih/absen-masuk?sessionId=${session.id}`),
         },
-        duration: 4500,
+        duration: 4000,
       });
       return;
     }

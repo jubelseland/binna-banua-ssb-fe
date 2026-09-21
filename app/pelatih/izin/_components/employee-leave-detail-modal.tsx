@@ -82,9 +82,9 @@ export function EmployeeLeaveDetailModal({
       />
 
       {/* PWA Shell Container: aligns perfectly with max-w-md bottom sheet drawer */}
-      <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10">
+      <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10 overflow-x-hidden">
         <div
-          className="bg-white w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[90vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
+          className="bg-white w-full max-w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[90vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Drag Handle Bar */}
@@ -92,19 +92,19 @@ export function EmployeeLeaveDetailModal({
 
           {/* Header */}
           <div className="px-5 pt-3.5 pb-3.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
-            <div className="flex items-center space-x-3">
+            <div className="flex items-center space-x-3 min-w-0">
               <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shrink-0 shadow-xs">
                 <Briefcase className="w-4 h-4" />
               </div>
-              <div>
-                <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
+              <div className="min-w-0">
+                <h2 className="text-base font-extrabold text-slate-800 tracking-tight truncate">
                   Detail Pengajuan Cuti
                 </h2>
               </div>
             </div>
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-2"
               aria-label="Tutup"
             >
               <X className="w-4 h-4" />
@@ -112,7 +112,7 @@ export function EmployeeLeaveDetailModal({
           </div>
 
           {/* CONTENT */}
-          <div className="p-5 overflow-y-auto flex-1 space-y-4 text-slate-700">
+          <div className="p-5 overflow-y-auto overflow-x-hidden flex-1 space-y-4 text-slate-700 w-full max-w-full touch-pan-y overscroll-contain min-w-0">
             {isLoading ? (
               <div className="py-12 flex flex-col items-center justify-center text-slate-400 space-y-2">
                 <Loader2 className="w-8 h-8 animate-spin text-sky-600" />

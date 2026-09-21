@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { toast } from "sonner";
 import { useTranslation } from "@/store/i18n-store";
 import type { Student, AttendanceStatus } from "@/lib/api/coach/coach-attendance.types";
 import { STATUS_CONFIG } from "@/lib/api/coach/coach-attendance.types";
@@ -9,6 +10,7 @@ interface AttendanceStudentCardProps {
   student: Student;
   currentStatus?: AttendanceStatus;
   isSessionClosed: boolean;
+  isSessionOpened: boolean;
   onSetStatus: (studentId: string, status: AttendanceStatus) => void;
 }
 
@@ -16,10 +18,22 @@ export function AttendanceStudentCard({
   student,
   currentStatus,
   isSessionClosed,
+  isSessionOpened,
   onSetStatus,
 }: AttendanceStudentCardProps) {
   const { t } = useTranslation();
   const activeStatusBadge = STATUS_CONFIG.find((c) => c.status === currentStatus);
+  const isLocked = !isSessionOpened || isSessionClosed;
+
+  const handleNotifyLocked = () => {
+    if (!isSessionOpened) {
+      toast.warning("Sesi Belum Dibuka", {
+        description: "Buka sesi latihan terlebih dahulu sebelum mengisi kehadiran siswa.",
+      });
+    } else if (isSessionClosed) {
+      toast.error("Sesi telah selesai atau ditutup. Absensi tidak dapat diubah.");
+    }
+  };
 
   return (
     <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs transition-all hover:border-slate-300">
@@ -49,17 +63,31 @@ export function AttendanceStudentCard({
       </div>
 
       {/* Status Segmented Control */}
-      <div className="flex items-center space-x-2 bg-slate-50 p-1.5 rounded-xl border border-slate-100/50">
+      <div
+        onClick={() => {
+          if (isLocked) handleNotifyLocked();
+        }}
+        className={`flex items-center space-x-2 bg-slate-50 p-1.5 rounded-xl border border-slate-100/50 transition-opacity ${
+          isLocked ? "opacity-60 cursor-not-allowed" : ""
+        }`}
+      >
         {STATUS_CONFIG.map(({ status, labelKey, defaultLabel, icon: Icon, activeBg, activeColor }) => {
           const isActive = currentStatus === status;
           return (
             <button
               key={status}
               type="button"
-              disabled={isSessionClosed}
-              onClick={() => onSetStatus(student.id, status)}
+              disabled={isLocked}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (isLocked) {
+                  handleNotifyLocked();
+                  return;
+                }
+                onSetStatus(student.id, status);
+              }}
               className={`flex-1 flex flex-col items-center justify-center py-2 rounded-lg transition-all ${
-                isSessionClosed ? "cursor-not-allowed opacity-60 pointer-events-none select-none" : "cursor-pointer"
+                isLocked ? "cursor-not-allowed" : "cursor-pointer"
               } ${isActive ? activeBg : "text-slate-500 hover:bg-slate-200/50"}`}
             >
               <Icon className={`w-4 h-4 mb-1 ${isActive ? activeColor : ""}`} />
