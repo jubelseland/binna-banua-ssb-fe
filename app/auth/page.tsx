@@ -8,26 +8,11 @@ import { EyeIcon } from "@/components/ui/eye";
 import { EyeOffIcon } from "@/components/ui/eye-off";
 import { useLogin } from "@/lib/auth/use-login";
 import { loginInputSchema } from "@/lib/api/auth/auth.schemas";
-import { PasskeyLoginButton } from "@/components/auth/passkey-login-button";
-import { hasPlatformPasskey } from "@/lib/auth/webauthn";
-import { usePasskeyDeviceStore } from "@/store/passkey-device-store";
-import { useTranslation } from "@/store/i18n-store";
 
 import { authService } from "@/lib/api/auth/auth.service";
 
 export default function AuthPage() {
   const login = useLogin();
-  const { t } = useTranslation();
-  const accounts = usePasskeyDeviceStore((state) => state.accounts);
-  const lastUserId = usePasskeyDeviceStore((state) => state.lastUserId);
-  const enrolledAccounts = accounts.filter((item) => item.credentialId);
-  const lastAccount =
-    enrolledAccounts.find((item) => item.userId === lastUserId) ??
-    enrolledAccounts[0];
-  const otherAccounts = enrolledAccounts.filter(
-    (item) => item.userId !== lastAccount?.userId,
-  );
-  const [platformPasskey, setPlatformPasskey] = useState(false);
   const [view, setView] = useState<
     "welcome" | "form" | "forgot-password" | "reset-password"
   >("welcome");
@@ -45,10 +30,6 @@ export default function AuthPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isResetting, setIsResetting] = useState(false);
-
-  useEffect(() => {
-    void hasPlatformPasskey().then(setPlatformPasskey);
-  }, []);
 
   const handleLogin = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -146,8 +127,8 @@ export default function AuthPage() {
 
   const ctaPad =
     "pb-[calc(var(--safe-bottom)+var(--browser-chrome)+1rem)]";
-  const sheetClass =
-    "auth-sheet relative z-10 mt-auto shrink-0 bg-white text-slate-800 rounded-t-[32px] px-6 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] shadow-2xl border-t border-slate-100";
+  const cardClass =
+    "auth-card w-full shrink-0 rounded-t-[28px] bg-white px-6 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-slate-800 shadow-[0_-8px_30px_rgba(0,0,0,0.2)]";
 
   useEffect(() => {
     if (view === "welcome") return;
@@ -160,24 +141,22 @@ export default function AuthPage() {
   }, [view]);
 
   return (
-    <div className="auth-screen relative flex min-h-0 w-full flex-col overflow-hidden bg-white font-sans select-none overscroll-none">
-      {/* BACKGROUND IMAGE FROM PUBLIC FOLDER */}
+    <div className="auth-screen relative flex min-h-0 w-full flex-col overflow-hidden font-sans select-none overscroll-none">
+      {/* Full-bleed photo — slight blur on form views, never solid black */}
       <div
-        className={`absolute inset-0 bg-[url('/img1.jpeg')] bg-cover bg-center transition-all duration-700 pointer-events-none ${
-          view === "form"
-            ? "scale-105 blur-[6px] brightness-50"
-            : "scale-100 brightness-90"
+        className={`absolute inset-0 bg-[url('/img1.jpeg')] bg-cover bg-center pointer-events-none ${
+          view === "welcome"
+            ? "scale-100 brightness-90"
+            : "scale-105 brightness-[0.78] blur-[2.5px]"
         }`}
       />
-      {/* Gradient overlays agar teks selalu terbaca kontras tajam */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-slate-900/30 to-slate-900/50 pointer-events-none" />
-      {/* Solid white floor under form sheets — hides PWA root/safe-area gray seam */}
-      {view !== "welcome" ? (
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[45%] bg-white"
-          aria-hidden
-        />
-      ) : null}
+      <div
+        className={`absolute inset-0 pointer-events-none ${
+          view === "welcome"
+            ? "bg-gradient-to-t from-black/50 via-slate-900/20 to-slate-900/35"
+            : "bg-black/25"
+        }`}
+      />
 
       {/* VIEW 1: WELCOME / LANDING SCREEN */}
       {view === "welcome" && (
@@ -213,80 +192,52 @@ export default function AuthPage() {
               </div>
 
               <div className="w-full space-y-3 pt-2">
-                {lastAccount ? (
-                  <>
-                    <PasskeyLoginButton
-                      account={lastAccount}
-                      className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 font-extrabold tracking-wide text-slate-900 shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 hover:bg-slate-100 active:scale-[0.98] disabled:opacity-70"
-                    />
-                    {otherAccounts.map((item) => (
-                      <PasskeyLoginButton
-                        key={item.userId}
-                        account={item}
-                        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 py-3 text-sm font-extrabold text-white transition-all active:scale-[0.98] disabled:opacity-70"
-                      />
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => setView("form")}
-                      className="w-full text-center text-xs font-semibold text-white/80 underline-offset-4 hover:underline"
-                    >
-                      {t("passkey_use_other_account")}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      onClick={() => setView("form")}
-                      className="w-full bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-900 font-bold py-3.5 rounded-2xl shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 cursor-pointer"
-                    >
-                      <span className="text-sm tracking-wide font-extrabold uppercase">
-                        Log In
-                      </span>
-                    </button>
-                    {platformPasskey ? (
-                      <PasskeyLoginButton className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 py-3 text-sm font-extrabold text-white transition-all active:scale-[0.98] disabled:opacity-70" />
-                    ) : null}
-                  </>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setView("form")}
+                  className="w-full bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-900 font-bold py-3.5 rounded-2xl shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 cursor-pointer"
+                >
+                  <span className="text-sm tracking-wide font-extrabold uppercase">
+                    Log In
+                  </span>
+                </button>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* VIEW 2: SLIDE-UP LOGIN FORM (MODAL SHEET) */}
+      {/* VIEW 2: form di bawah + float + padding; foto full di belakang */}
       {view === "form" && (
         <div className="auth-form-view relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden overscroll-none pt-[calc(var(--safe-top)+0.5rem)]">
-          <div className="auth-back-row shrink-0 px-6 flex items-center justify-between text-white">
+          <div className="auth-back-row shrink-0 px-5 flex items-center justify-between text-white">
             <button
               type="button"
               onClick={() => setView("welcome")}
-              className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
+              className="p-2 rounded-full bg-black/25 hover:bg-black/35 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
               aria-label="Kembali"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200"></span>
             <div className="w-9" />
           </div>
 
-          <div className="auth-hero pointer-events-none min-h-0 flex-1 overflow-hidden text-center px-6 flex flex-col items-center justify-center">
+          <div className="auth-hero pointer-events-none shrink-0 flex flex-col items-center justify-start px-5 pt-6 pb-4 text-center">
             <h2 className="text-2xl font-black italic tracking-wider uppercase text-white drop-shadow-md">
               BINNA BANUA
             </h2>
-            <p className="text-xs text-slate-200 mt-1 font-light">
+            <p className="text-xs text-white/90 mt-1 font-light drop-shadow">
               Enter your credentials to continue your activity
             </p>
           </div>
 
+          <div className="min-h-0 flex-1" />
+
           <div
-            className={`${sheetClass} z-[2]`}
+            className={cardClass}
             onPointerDown={(event) => event.stopPropagation()}
           >
-            <div className="auth-sheet-handle w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4" />
             <form onSubmit={handleLogin} className="space-y-3">
-              {/* Input Username / Email / NISN / NIP */}
               <div>
                 <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
                   Email / NIK / Username
@@ -327,7 +278,6 @@ export default function AuthPage() {
                 )}
               </div>
 
-              {/* Input Password */}
               <div>
                 <div className="flex items-center justify-between ml-1 mb-1">
                   <label className="text-xs font-bold text-slate-600">
@@ -393,8 +343,7 @@ export default function AuthPage() {
                 )}
               </div>
 
-              {/* Tombol Submit Utama - Langsung Berfungsi */}
-              <div className="pt-2">
+              <div className="pt-1">
                 <button
                   type="submit"
                   disabled={isLoading}
@@ -409,13 +358,6 @@ export default function AuthPage() {
                 </button>
               </div>
             </form>
-            {/* <div className="mt-5 text-center">
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                Demo: <span className="font-semibold text-slate-500">pemain</span>,{" "}
-                <span className="font-semibold text-slate-500">orangtua</span>, atau{" "}
-                <span className="font-semibold text-slate-500">pelatih</span> / password
-              </p>
-            </div> */}
           </div>
         </div>
       )}
@@ -423,36 +365,36 @@ export default function AuthPage() {
       {/* VIEW 3: FORGOT PASSWORD */}
       {view === "forgot-password" && (
         <div className="auth-form-view relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden overscroll-none pt-[calc(var(--safe-top)+0.5rem)]">
-          <div className="auth-back-row shrink-0 px-6 flex items-center justify-between text-white">
+          <div className="auth-back-row shrink-0 px-5 flex items-center justify-between text-white">
             <button
               type="button"
               onClick={() => setView("form")}
-              className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
+              className="p-2 rounded-full bg-black/25 hover:bg-black/35 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
               aria-label="Kembali"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200">
+            <span className="text-xs uppercase tracking-widest font-extrabold text-white/90">
               Forgot Password
             </span>
             <div className="w-9" />
           </div>
 
-          <div className="auth-hero pointer-events-none min-h-0 flex-1 overflow-hidden text-center px-6 flex flex-col items-center justify-center">
+          <div className="auth-hero pointer-events-none shrink-0 flex flex-col items-center justify-start px-5 pt-6 pb-4 text-center">
             <h2 className="text-2xl font-black italic tracking-wider uppercase text-white drop-shadow-md">
               ACCOUNT RECOVERY
             </h2>
-            <p className="text-xs text-slate-200 mt-1 font-light">
+            <p className="text-xs text-white/90 mt-1 font-light drop-shadow">
               Enter your email to reset your password
             </p>
           </div>
 
+          <div className="min-h-0 flex-1" />
+
           <div
-            className={`${sheetClass} z-[2]`}
+            className={cardClass}
             onPointerDown={(event) => event.stopPropagation()}
           >
-            <div className="auth-sheet-handle w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4" />
-
             <form onSubmit={handleForgotPassword} className="space-y-4">
               <div>
                 <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
@@ -473,7 +415,7 @@ export default function AuthPage() {
                 </div>
               </div>
 
-              <div className="pt-3">
+              <div className="pt-1">
                 <button
                   type="submit"
                   disabled={isResetting}
@@ -492,39 +434,39 @@ export default function AuthPage() {
         </div>
       )}
 
-      {/* VIEW 4: RESET PASSWORD (Setelah dapat token) */}
+      {/* VIEW 4: RESET PASSWORD */}
       {view === "reset-password" && (
         <div className="auth-form-view relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden overscroll-none pt-[calc(var(--safe-top)+0.5rem)]">
-          <div className="auth-back-row shrink-0 px-6 flex items-center justify-between text-white">
+          <div className="auth-back-row shrink-0 px-5 flex items-center justify-between text-white">
             <button
               type="button"
               onClick={() => setView("forgot-password")}
-              className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
+              className="p-2 rounded-full bg-black/25 hover:bg-black/35 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
               aria-label="Kembali"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200">
+            <span className="text-xs uppercase tracking-widest font-extrabold text-white/90">
               Create New Password
             </span>
             <div className="w-9" />
           </div>
 
-          <div className="auth-hero pointer-events-none min-h-0 flex-1 overflow-hidden text-center px-6 flex flex-col items-center justify-center">
+          <div className="auth-hero pointer-events-none shrink-0 flex flex-col items-center justify-start px-5 pt-6 pb-4 text-center">
             <h2 className="text-xl font-black tracking-wider text-white drop-shadow-md">
               CODE RECEIVED
             </h2>
-            <p className="text-xs text-slate-200 mt-1 font-light">
+            <p className="text-xs text-white/90 mt-1 font-light drop-shadow">
               Enter your new password below
             </p>
           </div>
 
+          <div className="min-h-0 flex-1" />
+
           <div
-            className={`${sheetClass} z-[2]`}
+            className={cardClass}
             onPointerDown={(event) => event.stopPropagation()}
           >
-            <div className="auth-sheet-handle w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4" />
-
             <form onSubmit={handleResetPassword} className="space-y-4">
               <div>
                 <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
@@ -575,7 +517,7 @@ export default function AuthPage() {
                 </div>
               </div>
 
-              <div className="pt-3">
+              <div className="pt-1">
                 <button
                   type="submit"
                   disabled={isResetting}

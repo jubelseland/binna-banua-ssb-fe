@@ -48,20 +48,21 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background-color: #ffffff;
+  background-color: transparent;
 }
 
-/* Auth route: root/shell always white so PWA safe-area never shows slate/gray. */
+/* Auth shell: netral, foto hanya di dalam .auth-screen (bukan tiling di kiri-kanan desktop). */
 html[data-route="auth"],
 html[data-route="auth"] body {
-  background-color: #ffffff !important;
+  background-color: #f1f5f9 !important;
+  background-image: none !important;
 }
 
 html[data-route="auth"] body > div {
-  background-color: #ffffff;
+  background-color: #f1f5f9;
 }
 
-/* Only lock scroll on the auth route when the keyboard is open. */
+/* Keyboard open: keep floating card, hide chrome around it. */
 html[data-keyboard="open"][data-route="auth"],
 html[data-keyboard="open"][data-route="auth"] body {
   overflow: hidden;
@@ -69,26 +70,18 @@ html[data-keyboard="open"][data-route="auth"] body {
 }
 
 html[data-keyboard="open"][data-route="auth"] .auth-hero,
-html[data-keyboard="open"][data-route="auth"] .auth-back-row,
-html[data-keyboard="open"][data-route="auth"] .auth-sheet-handle {
+html[data-keyboard="open"][data-route="auth"] .auth-back-row {
   display: none;
 }
 
 html[data-keyboard="open"][data-route="auth"] .auth-form-view {
-  padding-top: 0;
   justify-content: flex-end;
 }
 
-html[data-keyboard="open"][data-route="auth"] .auth-sheet {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding-top: 0.75rem;
-  padding-bottom: 0.5rem;
+html[data-keyboard="open"][data-route="auth"] .auth-card {
+  margin: 0;
   border-radius: 0;
-  border-top: none;
-  box-shadow: none;
+  padding-bottom: 0.75rem;
 }
 
 @theme {

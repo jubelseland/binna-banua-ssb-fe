@@ -7,7 +7,6 @@ import { CareerCard } from "./_components/career-card";
 import { BiodataCard } from "./_components/biodata-card";
 import { ContactCard } from "./_components/contact-card";
 import { AccountSettings } from "./_components/account-settings";
-import { PasskeyCard } from "@/components/auth/passkey-card";
 import { useAccountData } from "./_utils/use-account-data";
 
 export default function TeacherAccountPage() {
@@ -60,7 +59,6 @@ export default function TeacherAccountPage() {
         />
 
         {/* 3. PENGATURAN & KELUAR */}
-        <PasskeyCard />
         <AccountSettings
           onToggleLanguage={toggleLanguage}
           onLogout={handleLogout}
