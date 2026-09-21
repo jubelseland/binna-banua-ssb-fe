@@ -398,27 +398,6 @@ export function CreateEmployeeLeaveModal({
                     />
                   </div>
                 </div>
-
-                {/* Info Hari Minggu & Libur Nasional yang dilewati */}
-                {leaveCalculation && (leaveCalculation.sundaysCount > 0 || leaveCalculation.holidaysCount > 0) && (
-                  <div className="mt-2 text-[11px] font-medium text-slate-600 bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 space-y-1">
-                    <div className="flex items-center space-x-1.5 text-slate-700 font-bold text-[10.5px]">
-                      <Info className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-                      <span>{leaveCalculation.excludedDaysCount} hari dilewati (tidak dihitung cuti):</span>
-                    </div>
-                    <div className="space-y-0.5 text-[10px] text-slate-500 pl-5">
-                      {leaveCalculation.sundaysCount > 0 && (
-                        <p>• {leaveCalculation.sundaysCount} hari Minggu (libur mingguan)</p>
-                      )}
-                      {leaveCalculation.holidays.map((h) => (
-                        <p key={h.date}>• {h.name} ({h.date})</p>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                <p className="text-[10px] text-slate-400 mt-1.5">
-                  * Hari Minggu dan Hari Libur Nasional otomatis tidak dihitung sebagai hari cuti.
-                </p>
               </div>
 
               {/* 3. Alasan / Keterangan */}

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
+import { useCoachScheduleData } from "@/app/pelatih/jadwal/_utils";
 import { useSessionMaterial } from "@/lib/api/materials/use-materials";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import {
@@ -20,6 +21,9 @@ import {
   useEmployeeLeaves,
   useEmployeeSquads,
   useEmployeeSessionFilters,
+  useEmployeeSessionAttendance,
+  useEmployeeSquadAttendanceSummary,
+  useEmployeeSquadStudents,
 } from "@/lib/api/employee/use-employee";
 import { useCoachInjuries } from "@/lib/api/injuries/use-injuries";
 import { useNotificationUnreadCount } from "@/lib/api/notifications/use-notifications";
@@ -29,7 +33,7 @@ import {
   useUnreadStudentLeavesCount,
   useUnreadEmployeeLeavesCount,
 } from "@/lib/utils/coach-notification-tracker";
-import { getAttendanceRecordMap } from "@/lib/api/coach/coach-attendance.utils";
+import { getAttendanceRecordMap, isSessionMatchingSquad } from "@/lib/api/coach/coach-attendance.utils";
 import type { SquadItem } from "@/lib/api/coach/coach-attendance.types";
 import type {
   DashboardLeave,
@@ -54,6 +58,23 @@ import {
   unpackSchedules,
   unwrapRecords,
 } from "./dashboard-helpers";
+
+function isUuid(val?: string | null): boolean {
+  if (!val || typeof val !== "string") return false;
+  const trimmed = val.trim();
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) return true;
+  if (/^[0-9a-f]{32}$/i.test(trimmed)) return true;
+  return false;
+}
+
+function isApiId(val?: string | number | null): boolean {
+  if (val === undefined || val === null || val === "") return false;
+  if (typeof val === "number") return !isNaN(val) && val > 0;
+  const trimmed = String(val).trim();
+  if (isUuid(trimmed)) return true;
+  if (/^\d+$/.test(trimmed) && Number(trimmed) > 0) return true;
+  return false;
+}
 
 export function useDashboardData() {
   const router = useRouter();
@@ -86,11 +107,28 @@ export function useDashboardData() {
 
   const [selectedMaterialSession, setSelectedMaterialSession] =
     useState<DashboardSchedule | null>(null);
+
+  const selectedMateriTitle = useMemo(() => {
+    if (!selectedMaterialSession) return undefined;
+    const s = selectedMaterialSession as any;
+    return (
+      s.materi ||
+      s.training_focus ||
+      s.trainingFocus ||
+      s.focus ||
+      s.notes ||
+      s.title ||
+      s.material_title ||
+      s.topic
+    );
+  }, [selectedMaterialSession]);
+
   const { data: materialDetail, isLoading: isMaterialLoading } =
     useSessionMaterial(
       selectedMaterialSession?.id
         ? String(selectedMaterialSession.id)
-        : undefined
+        : undefined,
+      { title: selectedMateriTitle }
     );
 
   const { today, future } = useMemo(() => getDateRange(), []);
@@ -115,49 +153,58 @@ export function useDashboardData() {
   const [kuFilter, setKuFilter] = useState<string>("ALL");
   const [modalSearch, setModalSearch] = useState("");
 
+  // Gunakan modul jadwal pelatih/pegawai resmi terpusat untuk pegawai
+  const employeeScheduleData = useCoachScheduleData({
+    user: (user as any) || null,
+    isStaff: Boolean(isStaff),
+    selectedSquadId,
+    setSelectedSquadId,
+    selectedAgeClassId,
+    setSelectedAgeClassId,
+    kuFilter,
+    modalSearch,
+    filterScope: "weekly",
+    currentWeekMonday,
+    currentMonthDate: currentWeekMonday,
+    selectedDay,
+    sessionStatusOverrides: {},
+  });
+
   const { data: rawCoachSquads = [], isLoading: isCoachSquadsLoading } =
     useCoachSquads({ enabled: !isStaff });
-  const { data: rawEmpSquads = [], isLoading: isEmpSquadsLoading } =
-    useEmployeeSquads(undefined, { enabled: isStaff });
-  const { data: rawSessionFilters } = useEmployeeSessionFilters(
-    undefined,
-    { enabled: isStaff }
-  );
-  const rawSquadsData = isStaff ? rawEmpSquads : rawCoachSquads;
-  const isSquadsLoading = isStaff ? isEmpSquadsLoading : isCoachSquadsLoading;
 
-  const ageClassMap = useMemo(() => {
-    return buildDashboardAgeClassMap(rawSessionFilters);
-  }, [rawSessionFilters]);
+  const coachAgeClassMap = useMemo(() => {
+    return new Map<string, string>();
+  }, []);
 
-  const dynamicKuOptions = useMemo(() => {
-    return buildDashboardKuOptions(
-      isStaff,
-      rawEmpSquads,
-      rawSessionFilters,
-      rawCoachSquads,
-      ageClassMap
-    );
-  }, [isStaff, rawEmpSquads, rawSessionFilters, rawCoachSquads, ageClassMap]);
+  const coachDynamicKuOptions = useMemo(() => {
+    return buildDashboardKuOptions(false, [], null, rawCoachSquads, coachAgeClassMap);
+  }, [rawCoachSquads, coachAgeClassMap]);
+
+  const coachAvailableSquads: SquadItem[] = useMemo(() => {
+    return buildDashboardAvailableSquads(false, [], null, rawCoachSquads, coachAgeClassMap);
+  }, [rawCoachSquads, coachAgeClassMap]);
 
   const availableSquads: SquadItem[] = useMemo(() => {
-    return buildDashboardAvailableSquads(
-      isStaff,
-      rawEmpSquads,
-      rawSessionFilters,
-      rawCoachSquads,
-      ageClassMap
-    );
-  }, [isStaff, rawEmpSquads, rawSessionFilters, rawCoachSquads, ageClassMap]);
+    if (isStaff) return employeeScheduleData.availableSquads;
+    return coachAvailableSquads;
+  }, [isStaff, employeeScheduleData.availableSquads, coachAvailableSquads]);
+
+  const dynamicKuOptions = useMemo(() => {
+    if (isStaff) return employeeScheduleData.dynamicKuOptions;
+    return coachDynamicKuOptions;
+  }, [isStaff, employeeScheduleData.dynamicKuOptions, coachDynamicKuOptions]);
 
   const currentSquad: SquadItem | null = useMemo(() => {
-    if (availableSquads.length === 0) return null;
+    if (isStaff) return employeeScheduleData.currentSquad;
+    if (coachAvailableSquads.length === 0) return null;
     if (!selectedSquadId || selectedSquadId === "ALL") return null;
-    return availableSquads.find((sq) => sq.id === selectedSquadId) || null;
-  }, [availableSquads, selectedSquadId]);
+    return coachAvailableSquads.find((sq) => sq.id === selectedSquadId) || null;
+  }, [isStaff, employeeScheduleData.currentSquad, coachAvailableSquads, selectedSquadId]);
 
   const modalFilteredSquads = useMemo(() => {
-    return availableSquads.filter((sq) => {
+    if (isStaff) return employeeScheduleData.modalFilteredSquads;
+    return coachAvailableSquads.filter((sq) => {
       const matchAgeClassId = Boolean(
         selectedAgeClassId &&
           sq.ageClassId &&
@@ -188,20 +235,7 @@ export function useDashboardData() {
         sq.headCoach.toLowerCase().includes(modalSearch.toLowerCase());
       return matchKu && matchSearch;
     });
-  }, [availableSquads, kuFilter, selectedAgeClassId, modalSearch]);
-
-  useEffect(() => {
-    if (isStaff && availableSquads.length > 0 && !selectedSquadId) {
-      const first = availableSquads[0];
-      setSelectedSquadId(first.id);
-      if (first.ageClassId) {
-        setSelectedAgeClassId(first.ageClassId);
-      }
-      if (first.ku && first.ku !== "-") {
-        setKuFilter(first.ku);
-      }
-    }
-  }, [isStaff, availableSquads, selectedSquadId]);
+  }, [isStaff, employeeScheduleData.modalFilteredSquads, coachAvailableSquads, kuFilter, selectedAgeClassId, modalSearch]);
 
   const { data: rawCoachSchedules = [], isLoading: isCoachSchedulesLoading } =
     useCoachSchedules(
@@ -212,52 +246,33 @@ export function useDashboardData() {
       },
       { enabled: !isStaff }
     );
-  const { data: rawEmpSessions = [], isLoading: isEmpSessionsLoading } =
-    useEmployeeSessions(
-      {
-        date_from: weekStartIso,
-        date_to: future,
-        sort: "session_date",
-        squad_id:
-          selectedSquadId && selectedSquadId !== "ALL"
-            ? selectedSquadId
-            : undefined,
-        age_class_id: selectedAgeClassId || undefined,
-      },
-      { enabled: isStaff }
-    );
-  const rawSchedules = isStaff ? rawEmpSessions : rawCoachSchedules;
+
   const isSchedulesLoading = isStaff
-    ? isEmpSessionsLoading
+    ? employeeScheduleData.isSchedulesLoading
     : isCoachSchedulesLoading;
 
+  const isSquadsLoading = isStaff ? employeeScheduleData.isSchedulesLoading : isCoachSquadsLoading;
+
   const allSchedulesList = useMemo<DashboardSchedule[]>(() => {
-    const list = unpackSchedules(rawSchedules);
-    if (isStaff && selectedSquadId && selectedSquadId !== "ALL") {
-      const filtered = list.filter((s: any) => {
-        const sqId = s.squad_id || s.squad?.id || s.team_id;
-        const agId = s.age_class_id || s.age_class?.id;
-        if (sqId && String(sqId) === String(selectedSquadId)) return true;
-        if (
-          !sqId &&
-          selectedAgeClassId &&
-          agId &&
-          String(agId) === String(selectedAgeClassId)
-        )
-          return true;
-        return false;
-      });
-      return filtered;
+    if (isStaff) {
+      return employeeScheduleData.allSessions as unknown as DashboardSchedule[];
     }
-    return list;
-  }, [rawSchedules, isStaff, selectedSquadId, selectedAgeClassId]);
+    return unpackSchedules(rawCoachSchedules);
+  }, [isStaff, employeeScheduleData.allSessions, rawCoachSchedules]);
 
   const sessionsOnSelectedDay = useMemo(() => {
+    const targetDate = selectedDay || today;
+    if (isStaff) {
+      return (employeeScheduleData.allSessions as any[]).filter((s) => {
+        const sDate = s.sessionDate || getSessionIsoDate(s);
+        return sDate === targetDate;
+      }) as unknown as DashboardSchedule[];
+    }
     return allSchedulesList.filter((s: any) => {
       const sDate = getSessionIsoDate(s);
-      return sDate === selectedDay;
+      return sDate === targetDate;
     });
-  }, [allSchedulesList, selectedDay]);
+  }, [isStaff, employeeScheduleData.allSessions, allSchedulesList, selectedDay, today]);
 
   const { data: rawCoachStudentLeaves, isLoading: isCoachLeavesLoading } =
     useCoachStudentLeaves(undefined, { enabled: !isStaff });
@@ -301,12 +316,12 @@ export function useDashboardData() {
   }, [rawCoachInjuries]);
 
   const coachSquadsList = useMemo(() => {
-    const fromApi = Array.isArray(rawSquadsData)
-      ? rawSquadsData
-      : Array.isArray((rawSquadsData as any)?.data)
-        ? (rawSquadsData as any).data
-        : Array.isArray((rawSquadsData as any)?.squads)
-          ? (rawSquadsData as any).squads
+    const fromApi = Array.isArray(rawCoachSquads)
+      ? rawCoachSquads
+      : Array.isArray((rawCoachSquads as any)?.data)
+        ? (rawCoachSquads as any).data
+        : Array.isArray((rawCoachSquads as any)?.squads)
+          ? (rawCoachSquads as any).squads
           : [];
     if (fromApi.length > 0) return fromApi;
 
@@ -318,7 +333,7 @@ export function useDashboardData() {
     if (Array.isArray(fromProfile) && fromProfile.length > 0) return fromProfile;
 
     return [];
-  }, [rawSquadsData, profile, user]);
+  }, [rawCoachSquads, profile, user]);
 
   const activeSquadIds = useMemo(() => {
     const set = new Set<string>();
@@ -343,20 +358,26 @@ export function useDashboardData() {
 
   const targetSquadId = useMemo(() => {
     if (isStaff && selectedSquadId && selectedSquadId !== "ALL") {
-      return selectedSquadId;
+      const found: any = availableSquads.find((s) => String(s.id) === String(selectedSquadId));
+      if (found) {
+        const candidate = found.squad_id || found.id;
+        if (isApiId(candidate)) return String(candidate);
+      }
+      if (isApiId(selectedSquadId)) return String(selectedSquadId);
     }
     if (sessionsOnSelectedDay.length > 0) {
       const s = sessionsOnSelectedDay[0] as any;
       const sqId = s.squad_id || s.squad?.id || s.team_id || s.age_class_id;
-      if (sqId) return String(sqId);
+      if (sqId && isApiId(sqId)) return String(sqId);
     }
-    if (coachSquadsList.length > 0) {
+    if (!isStaff && coachSquadsList.length > 0) {
       const sq = coachSquadsList[0] as any;
       const sqId = sq.id || sq.squad_id || sq.team_id;
       if (sqId) return String(sqId);
     }
     if (isStaff && availableSquads.length > 0) {
-      return String(availableSquads[0].id);
+      const firstValid: any = availableSquads.find((s: any) => isApiId(s.squad_id || s.id));
+      if (firstValid) return String(firstValid.squad_id || firstValid.id);
     }
     return undefined;
   }, [isStaff, selectedSquadId, sessionsOnSelectedDay, coachSquadsList, availableSquads]);
@@ -364,26 +385,59 @@ export function useDashboardData() {
   const targetSessionId = useMemo(() => {
     if (sessionsOnSelectedDay.length > 0) {
       const s = sessionsOnSelectedDay[0] as any;
-      if (s?.id) return String(s.id);
+      if (s?.id && isApiId(s.id)) return String(s.id);
+    }
+    if (allSchedulesList.length > 0) {
+      const s = allSchedulesList[0] as any;
+      if (s?.id && isApiId(s.id)) return String(s.id);
     }
     return null;
-  }, [sessionsOnSelectedDay]);
+  }, [sessionsOnSelectedDay, allSchedulesList]);
 
-  const { data: sessionAttendanceData } = useCoachSessionAttendance(
-    targetSessionId,
+  // Coach Queries (Enabled ONLY when !isStaff)
+  const { data: coachSessionAttendance } = useCoachSessionAttendance(
+    !isStaff ? targetSessionId : null,
     {
-      enabled: Boolean(targetSessionId),
+      enabled: !isStaff && Boolean(targetSessionId),
     }
   );
 
-  const { data: squadSummaryData, isLoading: isSquadSummaryLoading } =
-    useCoachSquadAttendanceSummary(targetSquadId, selectedDay, {
-      enabled: Boolean(targetSquadId),
+  const { data: coachSquadSummaryData, isLoading: isCoachSquadSummaryLoading } =
+    useCoachSquadAttendanceSummary(!isStaff ? targetSquadId : null, selectedDay ?? undefined, {
+      enabled: !isStaff && Boolean(targetSquadId),
     });
 
-  const { data: squadStudentsData } = useCoachSquadStudents(targetSquadId, {
-    enabled: Boolean(targetSquadId),
-  });
+  const { data: coachSquadStudents } = useCoachSquadStudents(
+    !isStaff ? targetSquadId : null,
+    {
+      enabled: !isStaff && Boolean(targetSquadId),
+    }
+  );
+
+  // Employee Queries (Enabled ONLY when isStaff)
+  const { data: empSessionAttendance } = useEmployeeSessionAttendance(
+    isStaff ? targetSessionId : null,
+    {
+      enabled: isStaff && Boolean(targetSessionId),
+    }
+  );
+
+  const { data: empSquadSummaryData, isLoading: isEmpSquadSummaryLoading } =
+    useEmployeeSquadAttendanceSummary(isStaff ? targetSquadId : null, selectedDay ?? undefined, {
+      enabled: isStaff && Boolean(targetSquadId),
+    });
+
+  const { data: empSquadStudents } = useEmployeeSquadStudents(
+    isStaff ? targetSquadId : null,
+    {
+      enabled: isStaff && Boolean(targetSquadId),
+    }
+  );
+
+  const sessionAttendanceData = isStaff ? empSessionAttendance : coachSessionAttendance;
+  const squadSummaryData = isStaff ? empSquadSummaryData : coachSquadSummaryData;
+  const squadStudentsData = isStaff ? empSquadStudents : coachSquadStudents;
+  const isSquadSummaryLoading = isStaff ? isEmpSquadSummaryLoading : isCoachSquadSummaryLoading;
 
   const sessionStudentStats = useMemo<SessionStudentStats>(() => {
     let present = 0;
@@ -455,11 +509,43 @@ export function useDashboardData() {
       });
     }
 
+    // Jika pada hari terpilih tidak ada sesi atau present masih 0, cek sesi terdekat dari skuad ini
+    if (present === 0 && allSchedulesList.length > 0) {
+      for (const s of allSchedulesList) {
+        const sAny = s as any;
+        const recMap = getAttendanceRecordMap(sAny);
+        const entries = Object.entries(recMap);
+        if (entries.length > 0) {
+          const pCount = entries.filter(([, st]) => st === "Hadir").length;
+          if (pCount > 0) {
+            present = Math.max(present, pCount);
+            total = Math.max(total, entries.length);
+            break;
+          }
+        }
+
+        if (sAny.attendance_summary && typeof sAny.attendance_summary === "object") {
+          const sp = sAny.attendance_summary.present ?? sAny.attendance_summary.hadir ?? sAny.attendance_summary.present_count;
+          const st = sAny.attendance_summary.total ?? sAny.attendance_summary.total_students;
+          if (typeof sp === "number" && sp > 0) {
+            present = Math.max(present, sp);
+            if (typeof st === "number" && st > 0) total = Math.max(total, st);
+            break;
+          }
+        } else if (typeof sAny.present_count === "number" && sAny.present_count > 0) {
+          present = Math.max(present, sAny.present_count);
+          const st = sAny.total_students || sAny.students_count || sAny.student_count;
+          if (typeof st === "number" && st > 0) total = Math.max(total, st);
+          break;
+        }
+      }
+    }
+
     if (typeof window !== "undefined") {
       try {
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
-          if (k && k.startsWith(`coach_att_${selectedDay}`)) {
+          if (k && (k.startsWith(`coach_att_${selectedDay}`) || k.startsWith(`employee_att_${selectedDay}`))) {
             const raw = localStorage.getItem(k);
             if (raw) {
               const parsed = JSON.parse(raw);
@@ -479,12 +565,12 @@ export function useDashboardData() {
       } catch {}
     }
 
-    if (
-      total === 0 &&
-      Array.isArray(squadStudentsData) &&
-      squadStudentsData.length > 0
-    ) {
-      total = squadStudentsData.length;
+    if (total === 0) {
+      if (Array.isArray(squadStudentsData) && squadStudentsData.length > 0) {
+        total = squadStudentsData.length;
+      } else if (currentSquad && Array.isArray(currentSquad.students) && currentSquad.students.length > 0) {
+        total = currentSquad.students.length;
+      }
     }
 
     let rate = 0;
@@ -503,8 +589,10 @@ export function useDashboardData() {
     sessionAttendanceData,
     squadSummaryData,
     sessionsOnSelectedDay,
+    allSchedulesList,
     selectedDay,
     squadStudentsData,
+    currentSquad,
   ]);
 
   const unreadStudentLeaves = useUnreadStudentLeavesCount(studentLeaves);
@@ -528,6 +616,7 @@ export function useDashboardData() {
     if (squad.ku && squad.ku !== "-") {
       setKuFilter(squad.ku);
     }
+    setSelectedDay(today);
     setIsSquadModalOpen(false);
     toast.success("Filter Skuad Diterapkan", {
       description: `Menampilkan jadwal dan data siswa untuk ${squad.ku} (${squad.teamName}).`,
@@ -539,6 +628,7 @@ export function useDashboardData() {
     setSelectedSquadId("ALL");
     setSelectedAgeClassId(undefined);
     setKuFilter("ALL");
+    setSelectedDay(today);
     setIsSquadModalOpen(false);
     toast.success("Semua Skuad Ditampilkan", {
       description: "Menampilkan jadwal dan data siswa untuk seluruh kelompok usia SSB.",

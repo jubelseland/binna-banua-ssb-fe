@@ -20,6 +20,7 @@ interface StudentLeaveDetailModalProps {
   onApprove: (id: string, name: string, notes?: string) => Promise<void>;
   onReject: (id: string, name: string, reason?: string) => Promise<void>;
   isBusy: boolean;
+  canApprove?: boolean;
 }
 
 export function StudentLeaveDetailModal({
@@ -28,6 +29,7 @@ export function StudentLeaveDetailModal({
   onApprove,
   onReject,
   isBusy,
+  canApprove = false,
 }: StudentLeaveDetailModalProps) {
   const { data: rawDetail, isLoading } = useCoachStudentLeaveDetail(leaveId);
   const [reviewNotes, setReviewNotes] = useState("");
@@ -201,7 +203,7 @@ export function StudentLeaveDetailModal({
 
           {/* FOOTER ACTIONS */}
           <div className="p-4 sm:p-5 pb-6 sm:pb-5 border-t border-slate-100 bg-slate-50/80 flex items-center space-x-3 shrink-0">
-            {detail?.status === "pending" ? (
+            {detail?.status === "pending" && canApprove ? (
               <>
                 <button
                   type="button"

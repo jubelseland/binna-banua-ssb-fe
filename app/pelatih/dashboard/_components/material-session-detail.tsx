@@ -19,6 +19,14 @@ const monthNames = [
   "Juli", "Agustus", "September", "Oktober", "November", "Desember",
 ];
 
+function isUuid(val?: string | null): boolean {
+  if (!val || typeof val !== "string") return false;
+  const trimmed = val.trim();
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) return true;
+  if (/^[0-9a-f]{32}$/i.test(trimmed)) return true;
+  return false;
+}
+
 export function MaterialSessionDetail({
   session,
   material,
@@ -26,12 +34,53 @@ export function MaterialSessionDetail({
   onBack,
 }: MaterialSessionDetailProps) {
   const { t } = useTranslation();
-  const date = session.session_date ? new Date(session.session_date) : new Date();
-  const dayName = dayNames[date.getDay()];
-  const fullDate = `${date.getDate()} ${monthNames[date.getMonth()]} ${date.getFullYear()}`;
-  const sessionTime = session.start_time
-    ? `${session.start_time.substring(0, 5)} - ${(session.end_time || "").substring(0, 5)} WITA`
-    : "16:00 - 18:00 WITA";
+  const s = session as any;
+  const rawDate = s.sessionDate || s.session_date || s.date || s.tanggal;
+  const date = rawDate ? new Date(rawDate) : new Date();
+  const dayName = s.dayName || (!isNaN(date.getTime()) ? dayNames[date.getDay()] : "Hari");
+  const fullDate = s.fullDate || (!isNaN(date.getTime()) ? `${date.getDate()} ${monthNames[date.getMonth()]} ${date.getFullYear()}` : "-");
+
+  const startT = s.start_time || s.startTime || "16:00";
+  const endT = s.end_time || s.endTime || "18:00";
+  const sessionTime =
+    typeof s.time === "string" && s.time.includes("WIB")
+      ? s.time
+      : `${String(startT).substring(0, 5)} - ${String(endT).substring(0, 5)} WIB`;
+
+  const locationStr =
+    (typeof s.location === "string" && s.location.trim() ? s.location : null) ||
+    s.location?.name ||
+    s.venue ||
+    s.field ||
+    "Lapangan SSB";
+
+  const coachStr =
+    (typeof s.coach === "string" && s.coach.trim() && !isUuid(s.coach) ? s.coach : null) ||
+    s.coach_name ||
+    s.coach?.full_name ||
+    s.coach?.name ||
+    s.instructor ||
+    s.employee?.full_name ||
+    s.employee?.name ||
+    "Pelatih SSB";
+
+  const kuStr =
+    s.ku ||
+    s.batch?.name ||
+    s.squad?.name ||
+    s.age_group ||
+    "Skuad SSB";
+
+  const materiStr =
+    s.materi ||
+    s.training_focus ||
+    s.trainingFocus ||
+    s.focus ||
+    s.notes ||
+    s.material_title ||
+    s.title ||
+    s.topic ||
+    "Materi Latihan Lapangan";
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
@@ -47,21 +96,23 @@ export function MaterialSessionDetail({
           </button>
           <div>
             <h1 className="text-base font-bold text-slate-900 leading-tight">{t("student_schedule_detail_title")}</h1>
-            <p className="text-[11px] text-slate-500 font-medium">{session.notes || "Detail Kurikulum Sesi"}</p>
+            <p className="text-[11px] text-slate-500 font-medium truncate max-w-xs">{materiStr}</p>
           </div>
         </div>
       </div>
 
       <MateriDetailView
         session={{
-          id: session.id,
-          materi: session.notes || "Materi Latihan Reguler",
+          id: String(s.id || ""),
+          materi: materiStr,
           dayName,
           fullDate,
           time: sessionTime,
-          location: session.location || "Lapangan Utama SSB Binna Banua",
-          coach: session.coach?.name || "Belum ditentukan",
-          ku: session.batch?.name || "KU-15 / KU-17",
+          location: locationStr,
+          coach: coachStr,
+          ku: kuStr,
+          training_focus_description: s.training_focus_description || s.description || s.notes,
+          session: s.rawSession || s,
         }}
         material={material}
         isLoading={isLoading}

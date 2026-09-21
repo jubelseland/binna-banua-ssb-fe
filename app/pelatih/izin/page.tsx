@@ -37,20 +37,50 @@ export default function CoachIzinPage() {
   const { t } = useTranslation();
   const user = usePwaUserStore((state) => state.user);
 
-  // Cek apakah user memiliki hak akses Admin
-  const roleStr = String(user?.role || "").toLowerCase();
-  const rolesList = (user?.roles ?? []).map((r) => String(r).toLowerCase());
+  // Cek apakah user memiliki hak akses Admin (Approver, BUKAN admin_staff/staf operasional)
+  const roleStr = String(user?.role || "").toLowerCase().trim();
+  const rolesList = (user?.roles ?? []).map((r) => String(r).toLowerCase().trim());
+  const activeActor = String(user?.active_actor || "").toLowerCase().trim();
+
+  // Akun staff / admin_staff adalah staf operasional yang mengajukan cuti, BUKAN approver cuti
+  const isStaffOnly = rolesList.some((r) => r === "admin_staff" || r === "staff" || r === "pegawai");
+
+  // Sinkronisasi otomatis role di store jika sebelumnya tersimpan sebagai "admin" padahal merupakan "admin_staff"
+  useEffect(() => {
+    if (user?.role === "admin" && isStaffOnly) {
+      usePwaUserStore.getState().updateUser({ role: "employee" });
+    }
+  }, [user?.role, isStaffOnly]);
+
   const isAdmin = Boolean(
-    roleStr === "admin" ||
-    roleStr === "superadmin" ||
-    roleStr === "super admin" ||
-    roleStr === "administrator" ||
-    user?.active_actor === "admin" ||
-    rolesList.some((r) => /admin|superadmin|management|administrator/i.test(r))
+    !isStaffOnly &&
+    (
+      (roleStr === "admin" && !rolesList.includes("admin_staff")) ||
+      roleStr === "superadmin" ||
+      roleStr === "super_admin" ||
+      roleStr === "super admin" ||
+      roleStr === "administrator" ||
+      activeActor === "admin" ||
+      rolesList.some((r) => ["superadmin", "super_admin", "super admin", "administrator", "owner", "hrd"].includes(r) || r === "admin")
+    )
   );
 
-  // Mode tampilan: "siswa" (pelatih review izin siswa) atau "pegawai" (pegawai ajukan & riwayat cuti)
-  const [viewScope, setViewScope] = useState<ViewScope>("siswa");
+  // Cek apakah user adalah Pelatih (Coach)
+  const isCoach = Boolean(
+    activeActor === "coach" ||
+    roleStr === "pelatih" ||
+    roleStr === "teacher" ||
+    roleStr === "coach" ||
+    rolesList.some((r) => ["coach", "pelatih", "teacher"].includes(r))
+  );
+
+  // Mode tampilan:
+  // - Employee biasa (bukan coach) langsung diarahkan ke "pegawai" (Cuti & Izin Pegawai)
+  // - Pelatih atau Admin default ke "siswa" (Persetujuan Izin Siswa)
+  const [viewScope, setViewScope] = useState<ViewScope>(() => {
+    if (activeActor === "employee" && !isCoach) return "pegawai";
+    return "siswa";
+  });
   const [isCreateLeaveOpen, setIsCreateLeaveOpen] = useState(false);
 
   const [activeTab, setActiveTab] = useState<"semua" | IzinStatus>("semua");
@@ -131,6 +161,15 @@ export default function CoachIzinPage() {
   };
 
   const handleApprove = async (id: string, name: string, notes?: string) => {
+    if (viewScope === "pegawai" && !isAdmin) {
+      toast.error("Hanya employee dengan peran Admin yang berwenang menyetujui cuti pegawai.");
+      return;
+    }
+    if (viewScope === "siswa" && !isCoach && !isAdmin) {
+      toast.error("Anda tidak memiliki hak akses untuk menyetujui izin siswa.");
+      return;
+    }
+
     setProcessingId(id);
     const toastId = toast.loading(`Menyetujui permohonan ${name}...`);
     try {
@@ -138,7 +177,7 @@ export default function CoachIzinPage() {
         await approveStudentMutation.mutateAsync({ id, notes: notes || "Disetujui oleh Pelatih" });
         await refetchStudentLeaves();
       } else {
-        await approveEmployeeMutation.mutateAsync({ id, notes: notes || "Disetujui" });
+        await approveEmployeeMutation.mutateAsync({ id, notes: notes || "Disetujui oleh Admin" });
         await refetchEmpLeaves();
       }
       toast.success(`Pengajuan ${name} berhasil disetujui.`, { id: toastId, duration: 3500 });
@@ -155,8 +194,17 @@ export default function CoachIzinPage() {
   };
 
   const handleReject = async (id: string, name: string, reason?: string) => {
+    if (viewScope === "pegawai" && !isAdmin) {
+      toast.error("Hanya employee dengan peran Admin yang berwenang menolak cuti pegawai.");
+      return;
+    }
+    if (viewScope === "siswa" && !isCoach && !isAdmin) {
+      toast.error("Anda tidak memiliki hak akses untuk menolak izin siswa.");
+      return;
+    }
+
     setProcessingId(id);
-    const fallbackReason = viewScope === "siswa" ? "Ditolak oleh Pelatih" : "Mohon lengkapi lampiran izin.";
+    const fallbackReason = viewScope === "siswa" ? "Ditolak oleh Pelatih" : "Ditolak oleh Admin";
     const finalReason = reason?.trim() || fallbackReason;
     const toastId = toast.loading(`Menolak permohonan ${name}...`);
     try {
@@ -268,6 +316,7 @@ export default function CoachIzinPage() {
               req={req}
               viewScope={viewScope}
               isAdmin={isAdmin}
+              isCoach={isCoach}
               isBusy={processingId === req.id}
               onSelect={() => {
                 if (viewScope === "siswa") {
@@ -313,6 +362,7 @@ export default function CoachIzinPage() {
           onApprove={handleApprove}
           onReject={handleReject}
           isBusy={Boolean(processingId)}
+          canApprove={isCoach || isAdmin}
         />
       )}
 

@@ -121,6 +121,7 @@ export default function TeacherDashboardPage() {
 
         <SchedulePreview
           schedules={allSchedulesList}
+          availableSquads={availableSquads}
           isLoading={isSchedulesLoading}
           title={scheduleTitle}
           onOpenSchedule={() => router.push("/pelatih/jadwal")}
