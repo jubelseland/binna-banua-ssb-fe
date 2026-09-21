@@ -45,45 +45,58 @@
 }
 
 .auth-screen {
-  position: absolute;
-  inset: 0;
+  position: fixed;
+  top: 0;
+  left: 50%;
+  width: min(100%, 28rem);
+  height: calc(var(--app-height, 100dvh) + var(--safe-bottom));
+  transform: translateX(-50%);
   overflow: hidden;
-  background-color: #020617;
+  background-color: transparent;
 }
 
-/* Only lock scroll on the auth route when the keyboard is open. */
+/* Auth shell: netral, foto hanya di dalam .auth-screen (bukan tiling di kiri-kanan desktop). */
+html[data-route="auth"],
+html[data-route="auth"] body {
+  background-color: #ffffff !important;
+  background-image: none !important;
+}
+
+html[data-route="auth"] body > div {
+  background-color: #ffffff;
+}
+
+@media (min-width: 769px) {
+  html[data-route="auth"],
+  html[data-route="auth"] body,
+  html[data-route="auth"] body > div {
+    background-color: #f1f5f9 !important;
+  }
+}
+
+/* Keyboard open: keep floating card, hide chrome around it. */
 html[data-keyboard="open"][data-route="auth"],
 html[data-keyboard="open"][data-route="auth"] body {
   overflow: hidden;
   overscroll-behavior: none;
-  background-color: #ffffff;
-}
-
-html[data-keyboard="open"][data-route="auth"] .auth-screen {
-  background-color: #ffffff;
-}
-
-html[data-keyboard="open"][data-route="auth"] .auth-hero,
-html[data-keyboard="open"][data-route="auth"] .auth-back-row,
-html[data-keyboard="open"][data-route="auth"] .auth-sheet-handle {
-  display: none;
 }
 
 html[data-keyboard="open"][data-route="auth"] .auth-form-view {
-  padding-top: 0;
   justify-content: flex-end;
 }
 
-html[data-keyboard="open"][data-route="auth"] .auth-sheet {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding-top: 0.75rem;
-  padding-bottom: 0.5rem;
-  border-radius: 0;
-  border-top: none;
-  box-shadow: none;
+html[data-keyboard="open"][data-route="auth"] .auth-screen {
+  height: var(--app-height, 100dvh);
+}
+
+html[data-keyboard="open"][data-route="auth"] .auth-back-row {
+  padding-inline: 1rem;
+}
+
+html[data-keyboard="open"][data-route="auth"] .auth-card {
+  margin: 0;
+  border-radius: 1.75rem 1.75rem 0 0;
+  padding-bottom: 0.75rem;
 }
 
 @theme {
