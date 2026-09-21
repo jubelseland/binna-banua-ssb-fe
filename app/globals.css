@@ -10,6 +10,7 @@
   --safe-top: max(62px, env(safe-area-inset-top, 0px));
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --vv-bottom: 0px;
+  --vv-offset-top: 0px;
   --browser-chrome: 0px;
   --app-height: 100svh;
   --app-header: #0d47a1;
@@ -43,12 +44,38 @@
   }
 }
 
-@media (display-mode: standalone),
-  (display-mode: fullscreen),
-  (display-mode: minimal-ui) {
-  :root {
-    --browser-chrome: 0px;
-  }
+.auth-screen {
+  position: absolute;
+  top: var(--vv-offset-top, 0px);
+  left: 0;
+  right: 0;
+  height: var(--app-height, 100svh);
+  max-height: var(--app-height, 100svh);
+  overflow: hidden;
+}
+
+html[data-keyboard="open"],
+html[data-keyboard="open"] body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html[data-keyboard="open"] .auth-hero,
+html[data-keyboard="open"] .auth-back-row,
+html[data-keyboard="open"] .auth-sheet-handle {
+  display: none;
+}
+
+html[data-keyboard="open"] .auth-form-view {
+  padding-top: 0;
+  justify-content: flex-end;
+}
+
+html[data-keyboard="open"] .auth-sheet {
+  padding-top: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-top-left-radius: 1.25rem;
+  border-top-right-radius: 1.25rem;
 }
 
 @theme {
