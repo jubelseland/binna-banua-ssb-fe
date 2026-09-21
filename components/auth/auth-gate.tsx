@@ -27,6 +27,15 @@ export function AuthGate({
   }, []);
 
   useEffect(() => {
+    const root = document.documentElement;
+    if (isAuthRoute) root.dataset.route = "auth";
+    else delete root.dataset.route;
+    return () => {
+      delete root.dataset.route;
+    };
+  }, [isAuthRoute]);
+
+  useEffect(() => {
     if (!hydrated) return;
 
     tokenStore.markOpen();
