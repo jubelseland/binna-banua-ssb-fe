@@ -146,11 +146,21 @@ export default function AuthPage() {
 
   const ctaPad =
     "pb-[calc(var(--safe-bottom)+var(--browser-chrome)+1rem)]";
-  const sheetPad =
-    "pb-[max(1.75rem,calc(var(--safe-bottom)+1.25rem))]";
+  const sheetClass =
+    "auth-sheet relative z-10 mt-auto shrink-0 bg-white text-slate-800 rounded-t-[32px] px-6 pt-4 pb-[max(0.75rem,var(--safe-bottom))] shadow-2xl border-t border-slate-100";
+
+  useEffect(() => {
+    if (view === "welcome") return;
+    window.history.pushState({ authSheet: view }, "");
+    const onPop = () => {
+      window.history.pushState({ authSheet: view }, "");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [view]);
 
   return (
-    <div className="relative flex h-[var(--app-height,100svh)] max-h-[var(--app-height,100svh)] min-h-0 w-full flex-col overflow-hidden bg-slate-950 font-sans select-none">
+    <div className="auth-screen relative flex min-h-0 w-full flex-col overflow-hidden bg-slate-950 font-sans select-none overscroll-none">
       {/* BACKGROUND IMAGE FROM PUBLIC FOLDER */}
       <div
         className={`absolute inset-0 bg-[url('/img1.jpeg')] bg-cover bg-center transition-all duration-700 pointer-events-none ${
@@ -240,10 +250,10 @@ export default function AuthPage() {
 
       {/* VIEW 2: SLIDE-UP LOGIN FORM (MODAL SHEET) */}
       {view === "form" && (
-        <div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(var(--safe-top)+0.75rem)] animate-in fade-in duration-300">
-          {/* Top Bar with Close Button & Title */}
-          <div className="px-6 flex items-center justify-between text-white">
+        <div className="auth-form-view relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden overscroll-none pt-[calc(var(--safe-top)+0.5rem)]">
+          <div className="auth-back-row shrink-0 px-6 flex items-center justify-between text-white">
             <button
+              type="button"
               onClick={() => setView("welcome")}
               className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
               aria-label="Kembali"
@@ -251,11 +261,10 @@ export default function AuthPage() {
               <ArrowLeft className="w-5 h-5" />
             </button>
             <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200"></span>
-            <div className="w-9" /> {/* Spacer untuk keseimbangan tengah */}
+            <div className="w-9" />
           </div>
 
-          {/* Center Branding Reminder */}
-          <div className="text-center px-6 my-auto py-4">
+          <div className="auth-hero pointer-events-none min-h-0 flex-1 overflow-hidden text-center px-6 flex flex-col items-center justify-center">
             <h2 className="text-2xl font-black italic tracking-wider uppercase text-white drop-shadow-md">
               BINNA BANUA
             </h2>
@@ -264,11 +273,18 @@ export default function AuthPage() {
             </p>
           </div>
 
-          {/* BOTTOM SHEET CARD - FORM CLEAN, ELEGAN, DAN TIDAK COPY-PASTE PEACH */}
-          <div className={`bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 ${sheetPad} shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4`}>
-            <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />{" "}
-            {/* Handle strip ala iOS */}
-            <form onSubmit={handleLogin} className="space-y-4">
+          <div
+            className={sheetClass}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <div className="auth-sheet-handle w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4" />
+            <form
+              onSubmit={handleLogin}
+              className="space-y-3"
+              onFocus={() => {
+                window.scrollTo(0, 0);
+              }}
+            >
               {/* Input Username / Email / NISN / NIP */}
               <div>
                 <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
@@ -377,7 +393,7 @@ export default function AuthPage() {
               </div>
 
               {/* Tombol Submit Utama - Langsung Berfungsi */}
-              <div className="pt-3 space-y-3">
+              <div className="pt-2">
                 <button
                   type="submit"
                   disabled={isLoading}
@@ -405,9 +421,10 @@ export default function AuthPage() {
 
       {/* VIEW 3: FORGOT PASSWORD */}
       {view === "forgot-password" && (
-        <div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(var(--safe-top)+0.75rem)] animate-in fade-in duration-300">
-          <div className="px-6 flex items-center justify-between text-white">
+        <div className="auth-form-view relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden overscroll-none pt-[calc(var(--safe-top)+0.5rem)]">
+          <div className="auth-back-row shrink-0 px-6 flex items-center justify-between text-white">
             <button
+              type="button"
               onClick={() => setView("form")}
               className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
               aria-label="Kembali"
@@ -420,7 +437,7 @@ export default function AuthPage() {
             <div className="w-9" />
           </div>
 
-          <div className="text-center px-6 my-auto py-4">
+          <div className="auth-hero pointer-events-none min-h-0 flex-1 overflow-hidden text-center px-6 flex flex-col items-center justify-center">
             <h2 className="text-2xl font-black italic tracking-wider uppercase text-white drop-shadow-md">
               ACCOUNT RECOVERY
             </h2>
@@ -429,8 +446,11 @@ export default function AuthPage() {
             </p>
           </div>
 
-          <div className={`bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 ${sheetPad} shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4`}>
-            <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />
+          <div
+            className={sheetClass}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <div className="auth-sheet-handle w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4" />
 
             <form onSubmit={handleForgotPassword} className="space-y-4">
               <div>
@@ -473,9 +493,10 @@ export default function AuthPage() {
 
       {/* VIEW 4: RESET PASSWORD (Setelah dapat token) */}
       {view === "reset-password" && (
-        <div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(var(--safe-top)+0.75rem)] animate-in fade-in duration-300">
-          <div className="px-6 flex items-center justify-between text-white">
+        <div className="auth-form-view relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden overscroll-none pt-[calc(var(--safe-top)+0.5rem)]">
+          <div className="auth-back-row shrink-0 px-6 flex items-center justify-between text-white">
             <button
+              type="button"
               onClick={() => setView("forgot-password")}
               className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
               aria-label="Kembali"
@@ -488,7 +509,7 @@ export default function AuthPage() {
             <div className="w-9" />
           </div>
 
-          <div className="text-center px-6 my-auto py-4">
+          <div className="auth-hero pointer-events-none min-h-0 flex-1 overflow-hidden text-center px-6 flex flex-col items-center justify-center">
             <h2 className="text-xl font-black tracking-wider text-white drop-shadow-md">
               CODE RECEIVED
             </h2>
@@ -497,8 +518,11 @@ export default function AuthPage() {
             </p>
           </div>
 
-          <div className={`bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 ${sheetPad} shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4`}>
-            <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />
+          <div
+            className={sheetClass}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <div className="auth-sheet-handle w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4" />
 
             <form onSubmit={handleResetPassword} className="space-y-4">
               <div>

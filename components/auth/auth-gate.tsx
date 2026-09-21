@@ -15,6 +15,7 @@ export function AuthGate({
   const router = useRouter();
   const pathname = usePathname();
   const isAuthRoute = pathname.includes("/auth");
+  const isOfflineRoute = pathname.includes("/offline");
   const [hydrated, setHydrated] = useState(false);
   const isAuthenticated = usePwaUserStore((state) => state.isAuthenticated);
 
@@ -28,23 +29,59 @@ export function AuthGate({
   useEffect(() => {
     if (!hydrated) return;
 
-    const sessionOk = hasAuthSession();
+    tokenStore.markOpen();
     if (isAuthenticated && !tokenStore.get()) {
       usePwaUserStore.getState().clearSession();
     }
 
+    const sessionOk = hasAuthSession();
     if (isAuthRoute && sessionOk) {
       const user = usePwaUserStore.getState().user;
       router.replace(user ? homePathForUser(user) : `/siswa/dashboard`);
       return;
     }
 
-    if (!isAuthRoute && !sessionOk) {
+    if (!isAuthRoute && !isOfflineRoute && !sessionOk) {
       router.replace(`/auth`);
     }
-  }, [hydrated, isAuthRoute, isAuthenticated, router]);
+  }, [hydrated, isAuthRoute, isOfflineRoute, isAuthenticated, router]);
 
-  if (!hydrated) {
+  useEffect(() => {
+    const onHide = () => tokenStore.markClosed();
+    const onShow = () => {
+      tokenStore.markOpen();
+      if (usePwaUserStore.getState().isAuthenticated && !tokenStore.get()) {
+        usePwaUserStore.getState().clearSession();
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) onHide();
+      else onShow();
+    };
+
+    window.addEventListener("pagehide", onHide);
+    window.addEventListener("pageshow", onShow);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      window.removeEventListener("pageshow", onShow);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+
+  const sessionOk = hydrated && hasAuthSession();
+
+  if (
+    !hydrated ||
+    (isAuthRoute && sessionOk) ||
+    (!isAuthRoute && !isOfflineRoute && !sessionOk)
+  ) {
+    const label = !hydrated
+      ? "Memuat Portal SSB..."
+      : sessionOk
+        ? "Masuk ke portal..."
+        : "Mengalihkan ke login...";
     return (
       <div
         className="flex flex-col min-h-screen items-center justify-center bg-slate-50"
@@ -55,24 +92,7 @@ export function AuthGate({
           suppressHydrationWarning
         />
         <p className="mt-2 text-xs font-medium text-slate-400" suppressHydrationWarning>
-          Memuat Portal SSB...
-        </p>
-      </div>
-    );
-  }
-
-  if (!isAuthRoute && !hasAuthSession()) {
-    return (
-      <div
-        className="flex flex-col min-h-screen items-center justify-center bg-slate-50"
-        suppressHydrationWarning
-      >
-        <div
-          className="w-8 h-8 border-4 border-sky-500 border-t-transparent rounded-full animate-spin"
-          suppressHydrationWarning
-        />
-        <p className="mt-2 text-xs font-medium text-slate-400" suppressHydrationWarning>
-          Mengalihkan ke login...
+          {label}
         </p>
       </div>
     );
