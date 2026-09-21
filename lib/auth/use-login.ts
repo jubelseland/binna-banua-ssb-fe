@@ -25,6 +25,7 @@ export function useLogin() {
       usePasskeyDeviceStore.getState().rememberLogin({
         userId: user.id,
         loginHint: loginId,
+        lookup: user.email || user.username || loginId,
       });
       router.push(homePathForUser(user));
     },

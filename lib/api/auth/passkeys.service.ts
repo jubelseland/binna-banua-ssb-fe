@@ -13,6 +13,7 @@ export const passkeysService = {
       method: "POST",
       body: JSON.stringify({
         credential,
+        start_authentication_response: credential,
         ...(activeActor ? { active_actor: activeActor } : {}),
       }),
       requireAuth: false,
@@ -24,11 +25,17 @@ export const passkeysService = {
       body: JSON.stringify({}),
     }),
 
-  register: (credential: Record<string, unknown>, name?: string) =>
+  register: (
+    credential: Record<string, unknown>,
+    name?: string,
+    options?: Record<string, unknown>,
+  ) =>
     fetchApi<unknown>("/api/v1/auth/passkeys/register", {
       method: "POST",
       body: JSON.stringify({
         credential,
+        passkey: JSON.stringify(credential),
+        ...(options ? { options: JSON.stringify(options) } : {}),
         ...(name ? { name } : {}),
       }),
     }),

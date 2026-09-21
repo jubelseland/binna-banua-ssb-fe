@@ -12,7 +12,7 @@ export function PasskeyLoginButton({
   account,
 }: {
   className?: string;
-  account?: Pick<PasskeyAccount, "loginHint" | "credentialId">;
+  account?: Pick<PasskeyAccount, "loginHint" | "credentialId" | "lookup">;
 }) {
   const { t } = useTranslation();
   const login = usePasskeyLogin();

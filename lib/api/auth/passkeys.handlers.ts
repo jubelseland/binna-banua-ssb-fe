@@ -57,8 +57,9 @@ export async function passkeyRegisterOptionsRequest(): Promise<Record<string, un
 export async function passkeyRegisterRequest(
   credential: Record<string, unknown>,
   name?: string,
+  options?: Record<string, unknown>,
 ): Promise<PasskeyCredential | null> {
-  const payload = await passkeysService.register(credential, name);
+  const payload = await passkeysService.register(credential, name, options);
   const data = unwrapApiData(payload);
   if (!data) return null;
   if (typeof data === "object" && data && "id" in data) {

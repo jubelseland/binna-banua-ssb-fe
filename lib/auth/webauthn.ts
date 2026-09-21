@@ -35,11 +35,48 @@ export function deviceLabel(): string {
   return "Perangkat ini";
 }
 
+export function sameCredentialId(
+  left?: string | null,
+  right?: string | null,
+): boolean {
+  if (!left || !right) return false;
+  const norm = (value: string) =>
+    value.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  return norm(left) === norm(right);
+}
+
 export async function createPlatformPasskey(
   options: Record<string, unknown>,
+  excludeCredentialIds: string[] = [],
 ): Promise<Record<string, unknown>> {
+  const existingExclude = Array.isArray(options.excludeCredentials)
+    ? options.excludeCredentials
+    : [];
+  const excludeCredentials = [
+    ...existingExclude,
+    ...excludeCredentialIds.map((id) => ({
+      id,
+      type: "public-key",
+      transports: ["internal"],
+    })),
+  ];
+  const authenticatorSelection = {
+    residentKey: "preferred",
+    requireResidentKey: false,
+    userVerification: "required",
+    ...(options.authenticatorSelection &&
+    typeof options.authenticatorSelection === "object"
+      ? options.authenticatorSelection
+      : {}),
+    authenticatorAttachment: "platform",
+  };
   const credential = await startRegistration({
-    optionsJSON: options as unknown as PublicKeyCredentialCreationOptionsJSON,
+    optionsJSON: {
+      ...options,
+      authenticatorSelection,
+      hints: ["client-device"],
+      ...(excludeCredentials.length > 0 ? { excludeCredentials } : {}),
+    } as unknown as PublicKeyCredentialCreationOptionsJSON,
   });
   return credential as unknown as Record<string, unknown>;
 }
@@ -51,61 +88,37 @@ export function toAssertionCredential(
     raw.response && typeof raw.response === "object"
       ? (raw.response as Record<string, unknown>)
       : {};
-  const payload: Record<string, unknown> = {
+  return {
     id: String(raw.id ?? ""),
     rawId: String(raw.rawId ?? raw.id ?? ""),
     type: raw.type ?? "public-key",
+    authenticatorAttachment: raw.authenticatorAttachment ?? null,
+    clientExtensionResults: raw.clientExtensionResults ?? {},
     response: {
       clientDataJSON: response.clientDataJSON,
       authenticatorData: response.authenticatorData,
       signature: response.signature,
+      userHandle: response.userHandle ?? null,
     },
   };
-  if (response.userHandle) {
-    (payload.response as Record<string, unknown>).userHandle =
-      response.userHandle;
-  }
-  return payload;
-}
-
-function withLocalCredential(
-  options: Record<string, unknown>,
-  credentialId?: string | string[] | null,
-): PublicKeyCredentialRequestOptionsJSON {
-  const ids = (Array.isArray(credentialId) ? credentialId : [credentialId]).filter(
-    (id): id is string => Boolean(id),
-  );
-  const existing = Array.isArray(options.allowCredentials)
-    ? [...options.allowCredentials]
-    : [];
-  for (const id of ids.reverse()) {
-    const already = existing.some(
-      (item) =>
-        item &&
-        typeof item === "object" &&
-        String((item as { id?: unknown }).id) === id,
-    );
-    if (!already) existing.unshift({ id, type: "public-key" });
-  }
-
-  const next: Record<string, unknown> = {
-    timeout: 60_000,
-    ...options,
-  };
-  if (existing.length > 0) {
-    next.allowCredentials = existing;
-  } else {
-    delete next.allowCredentials;
-  }
-  return next as unknown as PublicKeyCredentialRequestOptionsJSON;
 }
 
 export async function getPlatformPasskey(
   options: Record<string, unknown>,
-  credentialId?: string | string[] | null,
 ): Promise<Record<string, unknown>> {
+  const next: Record<string, unknown> = {
+    timeout: 60_000,
+    ...options,
+    userVerification: options.userVerification || "required",
+  };
+  if (
+    Array.isArray(next.allowCredentials) &&
+    next.allowCredentials.length === 0
+  ) {
+    delete next.allowCredentials;
+  }
   const credential = await startAuthentication({
-    optionsJSON: withLocalCredential(options, credentialId),
+    optionsJSON: next as unknown as PublicKeyCredentialRequestOptionsJSON,
   });
   return credential as unknown as Record<string, unknown>;
 }
