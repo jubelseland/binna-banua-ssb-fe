@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { tokenStore } from "@/lib/auth/token";
-import { getApiBaseUrl } from "@/lib/auth/config";
+import { getBrowserApiOrigin } from "@/lib/auth/config";
 
 interface FetchOptions extends RequestInit {
   requireAuth?: boolean;
@@ -8,8 +9,16 @@ interface FetchOptions extends RequestInit {
   silent?: boolean;
 }
 
-export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
-  const { requireAuth = true, sameOrigin = false, silent = false, ...customOptions } = options;
+export async function fetchApi<T>(
+  endpoint: string,
+  options: FetchOptions = {},
+): Promise<T> {
+  const {
+    requireAuth = true,
+    sameOrigin = false,
+    silent = false,
+    ...customOptions
+  } = options;
   const headers = new Headers(customOptions.headers);
 
   // Selalu pastikan FormData tidak memiliki header Content-Type agar browser otomatis menyematkan boundary multipart
@@ -18,7 +27,7 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
   } else if (!headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  
+
   headers.set("Accept", "application/json");
 
   // Otomatis tempel token dari localStorage jika diperlukan
@@ -37,7 +46,7 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
     }
   }
 
-  const baseUrl = getApiBaseUrl();
+  const baseUrl = getBrowserApiOrigin();
   let normalizedEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
 
   // Pastikan selalu menggunakan prefix /api/v1 untuk semua request ke backend
@@ -51,12 +60,23 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
     }
   }
 
-  const url = sameOrigin ? normalizedEndpoint : `${baseUrl}${normalizedEndpoint}`;
+  const url = sameOrigin
+    ? normalizedEndpoint
+    : `${baseUrl}${normalizedEndpoint}`;
 
-  const response = await fetch(url, {
-    ...customOptions,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...customOptions,
+      headers,
+    });
+  } catch {
+    const apiError: any = new Error(
+      "Tidak bisa terhubung ke server. Coba lagi, atau buka apps di https://app-dev.jubelse.com.",
+    );
+    apiError.status = 0;
+    throw apiError;
+  }
 
   // Jika sukses, kembalikan json
   if (response.ok) {
@@ -106,11 +126,21 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
 
   // Normalisasi pesan error 409 Conflict atau identifier mentah
   if (statusCode === 409) {
-    if (!errorMessage || errorMessage === "Terjadi kesalahan pada server." || errorMessage.startsWith("employee.") || /^[0-9a-zA-Z_-]+\.[0-9a-zA-Z-]+$/.test(errorMessage)) {
-      errorMessage = "Terdapat permohonan yang bertabrakan dengan jadwal cuti yang sudah ada pada tanggal tersebut.";
+    if (
+      !errorMessage ||
+      errorMessage === "Terjadi kesalahan pada server." ||
+      errorMessage.startsWith("employee.") ||
+      /^[0-9a-zA-Z_-]+\.[0-9a-zA-Z-]+$/.test(errorMessage)
+    ) {
+      errorMessage =
+        "Terdapat permohonan yang bertabrakan dengan jadwal cuti yang sudah ada pada tanggal tersebut.";
     }
-  } else if (errorMessage.startsWith("employee.") || /^employee\.[0-9a-fA-F-]+$/.test(errorMessage)) {
-    errorMessage = "Terdapat permohonan yang bertabrakan dengan data cuti yang sudah ada.";
+  } else if (
+    errorMessage.startsWith("employee.") ||
+    /^employee\.[0-9a-fA-F-]+$/.test(errorMessage)
+  ) {
+    errorMessage =
+      "Terdapat permohonan yang bertabrakan dengan data cuti yang sudah ada.";
   }
 
   // Handle Unauthorized (Token Expired)

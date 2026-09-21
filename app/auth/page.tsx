@@ -8,11 +8,16 @@ import { EyeIcon } from "@/components/ui/eye";
 import { EyeOffIcon } from "@/components/ui/eye-off";
 import { useLogin } from "@/lib/auth/use-login";
 import { loginInputSchema } from "@/lib/api/auth/auth.schemas";
+import { PasskeyLoginButton } from "@/components/auth/passkey-login-button";
+import { usePasskeyDeviceStore } from "@/store/passkey-device-store";
+import { useTranslation } from "@/store/i18n-store";
 
 import { authService } from "@/lib/api/auth/auth.service";
 
 export default function AuthPage() {
   const login = useLogin();
+  const { t } = useTranslation();
+  const passkeyHint = usePasskeyDeviceStore((state) => state.credentialId);
   const [view, setView] = useState<
     "welcome" | "form" | "forgot-password" | "reset-password"
   >("welcome");
@@ -177,14 +182,30 @@ export default function AuthPage() {
               </div>
 
               <div className="w-full space-y-3 pt-2">
-                <button
-                  onClick={() => setView("form")}
-                  className="w-full bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-900 font-bold py-3.5 rounded-2xl shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 cursor-pointer"
-                >
-                  <span className="text-sm tracking-wide font-extrabold uppercase">
-                    Log In
-                  </span>
-                </button>
+                {passkeyHint ? (
+                  <>
+                    <PasskeyLoginButton
+                      onFallback={() => setView("form")}
+                      className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 font-extrabold uppercase tracking-wide text-slate-900 shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 hover:bg-slate-100 active:scale-[0.98] disabled:opacity-70"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setView("form")}
+                      className="w-full text-center text-xs font-semibold text-white/80 underline-offset-4 hover:underline"
+                    >
+                      {t("passkey_use_password")}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    onClick={() => setView("form")}
+                    className="w-full bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-900 font-bold py-3.5 rounded-2xl shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 cursor-pointer"
+                  >
+                    <span className="text-sm tracking-wide font-extrabold uppercase">
+                      Log In
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -320,7 +341,7 @@ export default function AuthPage() {
               </div>
 
               {/* Tombol Submit Utama - Langsung Berfungsi */}
-              <div className="pt-3">
+              <div className="pt-3 space-y-3">
                 <button
                   type="submit"
                   disabled={isLoading}
@@ -333,6 +354,11 @@ export default function AuthPage() {
                     <ArrowRight className="w-4 h-4 text-sky-100" />
                   )}
                 </button>
+                {passkeyHint ? (
+                  <PasskeyLoginButton
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-3 text-sm font-extrabold text-slate-800 transition-all active:scale-[0.98] disabled:opacity-70"
+                  />
+                ) : null}
               </div>
             </form>
             {/* <div className="mt-5 text-center">

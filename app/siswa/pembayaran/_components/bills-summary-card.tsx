@@ -2,6 +2,7 @@
 
 import { Great_Vibes } from "next/font/google";
 import { Wallet } from "lucide-react";
+import { useSsbProfile } from "@/lib/api/home/use-home";
 import { formatIdr } from "@/lib/api/payments/payments.catalog";
 import { useTranslation } from "@/store/i18n-store";
 import { useCountUp } from "../_utils/use-count-up";
@@ -21,6 +22,8 @@ interface BillsSummaryCardProps {
 
 export function BillsSummaryCard({ totalDue, activeCount, playKey }: BillsSummaryCardProps) {
   const { t } = useTranslation();
+  const { data: ssbProfile } = useSsbProfile();
+  const tenantName = ssbProfile?.name?.trim() || "SSB Binna Banua";
   const animatedTotal = useCountUp(totalDue, undefined, playKey);
 
   return (
@@ -42,7 +45,7 @@ export function BillsSummaryCard({ totalDue, activeCount, playKey }: BillsSummar
             <span className={styles.metaValue}>09/28</span>
           </span>
           <span className={styles.signBand} />
-          <span className={`${styles.sign} ${signature.className}`}>Bina Mulia</span>
+          <span className={`${styles.sign} ${signature.className}`}>{tenantName}</span>
         </div>
       </div>
 
