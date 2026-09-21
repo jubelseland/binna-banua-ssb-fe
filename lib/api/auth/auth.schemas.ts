@@ -6,6 +6,7 @@ export const authUserSchema = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
+  username: z.string().optional(),
   role: userRoleSchema.optional(), // Keep for backwards compatibility
   roles: z.array(z.string()).optional(),
   active_actor: z.string().optional(),

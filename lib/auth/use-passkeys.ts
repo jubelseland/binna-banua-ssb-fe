@@ -17,7 +17,12 @@ import {
   getPlatformPasskey,
   toAssertionCredential,
 } from "@/lib/auth/webauthn";
-import { usePasskeyDeviceStore } from "@/store/passkey-device-store";
+import {
+  loginIdentifier,
+  lastPasskeyAccount,
+  usePasskeyDeviceStore,
+  type PasskeyAccount,
+} from "@/store/passkey-device-store";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 
 const PASSKEYS_QUERY = ["auth", "passkeys"] as const;
@@ -48,7 +53,7 @@ export function useRegisterPasskey() {
       markEnrolled({
         userId: user?.id || "local",
         credentialId: String(credential.id),
-        loginHint: user?.email || user?.name,
+        loginHint: loginIdentifier(user),
       });
       void queryClient.invalidateQueries({ queryKey: PASSKEYS_QUERY });
     },
@@ -72,13 +77,14 @@ export function usePasskeyLogin() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const setSession = usePwaUserStore((state) => state.setSession);
-  const loginHint = usePasskeyDeviceStore((state) => state.loginHint);
-  const credentialId = usePasskeyDeviceStore((state) => state.credentialId);
   const markEnrolled = usePasskeyDeviceStore((state) => state.markEnrolled);
 
   return useMutation({
-    mutationFn: async () => {
-      const options = await passkeyLoginOptionsRequest(loginHint || undefined);
+    mutationFn: async (account?: Pick<PasskeyAccount, "loginHint" | "credentialId">) => {
+      const last = lastPasskeyAccount();
+      const loginHint = account?.loginHint ?? last?.loginHint ?? undefined;
+      const credentialId = account?.credentialId ?? last?.credentialId ?? null;
+      const options = await passkeyLoginOptionsRequest(loginHint);
       const credential = await getPlatformPasskey(options, credentialId);
       const session = await passkeyLoginRequest(
         toAssertionCredential(credential),
@@ -92,10 +98,7 @@ export function usePasskeyLogin() {
       markEnrolled({
         userId: session.user.id,
         credentialId: String(credential.id),
-        loginHint:
-          usePasskeyDeviceStore.getState().loginHint ||
-          session.user.email ||
-          session.user.name,
+        loginHint: loginIdentifier(session.user),
       });
       router.push(homePathForUser(session.user));
     },
