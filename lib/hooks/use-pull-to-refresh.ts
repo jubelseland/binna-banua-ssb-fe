@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const AXIS_SLOP = 8;
 const HORIZONTAL_RATIO = 1.15;
 const RESISTANCE = 0.82;
+const ARM_VISUAL = 100;
+const OVERSCROLL_START = 10;
 const SKIP_SELECTOR = [
   "input",
   "textarea",
@@ -34,6 +36,7 @@ type Gesture = {
   pointerId: number;
   x: number;
   y: number;
+  startScroll: number;
   axis?: "horizontal" | "vertical";
 };
 
@@ -56,24 +59,24 @@ function pageScrollTop() {
   );
 }
 
-function canStartFrom(target: EventTarget | null) {
-  if (!(target instanceof Element)) return pageScrollTop() <= 1;
-  if (target.closest(SKIP_SELECTOR)) return false;
-
+function maxScrollTop(target: EventTarget | null) {
+  let max = pageScrollTop();
+  if (!(target instanceof Element)) return max;
   let node: HTMLElement | null = target instanceof HTMLElement ? target : target.parentElement;
-  while (node && node !== document.body) {
-    if (isScrollable(node) && node.scrollTop > 1) return false;
+  while (node && node !== document.documentElement) {
+    if (isScrollable(node)) max = Math.max(max, node.scrollTop);
     node = node.parentElement;
   }
-  return pageScrollTop() <= 1;
+  return max;
+}
+
+function canTrackFrom(target: EventTarget | null) {
+  if (!(target instanceof Element)) return true;
+  return !target.closest(SKIP_SELECTOR);
 }
 
 function maxVisualPull() {
   return Math.round(Math.min(window.innerHeight * 0.48, 328));
-}
-
-function armDistance() {
-  return Math.round(maxVisualPull() / RESISTANCE);
 }
 
 export function usePullToRefresh({
@@ -85,7 +88,7 @@ export function usePullToRefresh({
   const [status, setStatus] = useState<PullToRefreshStatus>("idle");
   const gestureRef = useRef<Gesture | null>(null);
   const pullRef = useRef(0);
-  const rawRef = useRef(0);
+  const armedRef = useRef(false);
   const statusRef = useRef<PullToRefreshStatus>("idle");
   const onRefreshRef = useRef(onRefresh);
   const disabledRef = useRef(disabled);
@@ -99,9 +102,11 @@ export function usePullToRefresh({
     touchMove: (event: TouchEvent) => void;
   } | null>(null);
 
-  onRefreshRef.current = onRefresh;
-  disabledRef.current = disabled;
-  statusRef.current = status;
+  useEffect(() => {
+    onRefreshRef.current = onRefresh;
+    disabledRef.current = disabled;
+    statusRef.current = status;
+  }, [onRefresh, disabled, status]);
 
   const flush = useCallback(() => {
     rafRef.current = 0;
@@ -125,7 +130,7 @@ export function usePullToRefresh({
     rafRef.current = 0;
     pendingRef.current = null;
     pullRef.current = 0;
-    rawRef.current = 0;
+    armedRef.current = false;
     setPull(0);
     setProgress(0);
   }, []);
@@ -156,8 +161,11 @@ export function usePullToRefresh({
       unbind();
       gestureRef.current = null;
       pullingRef.current = false;
-      resetPull();
-      setStatus("idle");
+      armedRef.current = false;
+      pullRef.current = 0;
+      if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+      pendingRef.current = null;
       return;
     }
 
@@ -171,10 +179,13 @@ export function usePullToRefresh({
       const dy = event.clientY - gesture.y;
       const absX = Math.abs(dx);
       const absY = Math.abs(dy);
+      const atTop = gesture.startScroll <= 1;
 
       if (!gesture.axis) {
-        if (dy > 3 && dy >= absX) event.preventDefault();
-        if (Math.max(absX, absY) < AXIS_SLOP) return;
+        if (Math.max(absX, absY) < AXIS_SLOP) {
+          if (atTop && dy > 3 && dy >= absX) event.preventDefault();
+          return;
+        }
         if (absX > absY * HORIZONTAL_RATIO) {
           gesture.axis = "horizontal";
           pullingRef.current = false;
@@ -186,28 +197,32 @@ export function usePullToRefresh({
         gesture.axis = "vertical";
       }
 
-      if (dy <= 0) {
+      const ptrDy = dy - gesture.startScroll;
+      if (ptrDy <= OVERSCROLL_START) {
         pullingRef.current = false;
-        rawRef.current = 0;
-        schedule({ pull: 0, progress: 0, status: "pulling" });
+        armedRef.current = false;
+        if (pullRef.current > 0) {
+          schedule({ pull: 0, progress: 0, status: "pulling" });
+        }
         return;
       }
 
       event.preventDefault();
       pullingRef.current = true;
-      const threshold = armDistance();
       const maxVisual = maxVisualPull();
-      const cappedDy = Math.min(dy, threshold);
-      rawRef.current = cappedDy;
+      const visual = Math.min(maxVisual, ptrDy * RESISTANCE);
+      const armed = visual >= ARM_VISUAL;
+      armedRef.current = armed;
+      pullRef.current = visual;
       schedule({
-        pull: Math.min(maxVisual, cappedDy * RESISTANCE),
-        progress: cappedDy / threshold,
-        status: cappedDy >= threshold ? "armed" : "pulling",
+        pull: visual,
+        progress: Math.min(1, visual / ARM_VISUAL),
+        status: armed ? "armed" : "pulling",
       });
     };
 
     const onTouchMove = (event: TouchEvent) => {
-      if (!pullingRef.current && gestureRef.current?.axis !== "vertical") return;
+      if (!pullingRef.current) return;
       if (event.cancelable) event.preventDefault();
     };
 
@@ -225,7 +240,7 @@ export function usePullToRefresh({
         return;
       }
 
-      const shouldRefresh = rawRef.current >= armDistance();
+      const shouldRefresh = armedRef.current || pullRef.current >= ARM_VISUAL;
       if (!shouldRefresh) {
         resetPull();
         setStatus("idle");
@@ -247,15 +262,17 @@ export function usePullToRefresh({
       if (disabledRef.current) return;
       if (!event.isPrimary || event.button !== 0) return;
       if (statusRef.current === "refreshing") return;
-      if (!canStartFrom(event.target)) return;
+      if (!canTrackFrom(event.target)) return;
 
       unbind();
       gestureRef.current = {
         pointerId: event.pointerId,
         x: event.clientX,
         y: event.clientY,
+        startScroll: maxScrollTop(event.target),
       };
       pullingRef.current = false;
+      armedRef.current = false;
 
       listenersRef.current = { move: onMove, up: finish, touchMove: onTouchMove };
       window.addEventListener("pointermove", onMove, { passive: false });
@@ -273,10 +290,10 @@ export function usePullToRefresh({
   }, [disabled, resetPull, schedule, unbind]);
 
   return {
-    pull,
-    progress,
-    status,
-    refreshing: status === "refreshing",
-    following: status === "pulling" || status === "armed",
+    pull: disabled ? 0 : pull,
+    progress: disabled ? 0 : progress,
+    status: disabled ? "idle" : status,
+    refreshing: !disabled && status === "refreshing",
+    following: !disabled && (status === "pulling" || status === "armed"),
   };
 }
