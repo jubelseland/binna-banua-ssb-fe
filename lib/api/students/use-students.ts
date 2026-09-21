@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { studentsService } from "./students.service";
 import { isAxiosError } from "axios";
@@ -8,13 +9,17 @@ export function useStudentProfile() {
     queryFn: async () => {
       try {
         const response = await studentsService.getStudentProfile();
-        const data = (response && typeof response === "object" && "data" in response)
-          ? (response as any).data
-          : response;
+        const data =
+          response && typeof response === "object" && "data" in response
+            ? (response as any).data
+            : response;
         return data ?? null;
       } catch (error) {
         if (isAxiosError(error)) {
-          console.warn("Gagal mengambil profil siswa:", error.response?.data?.message || error.message);
+          console.warn(
+            "Gagal mengambil profil siswa:",
+            error.response?.data?.message || error.message,
+          );
           return null;
         }
         console.warn("Gagal mengambil profil siswa:", error);
@@ -34,7 +39,10 @@ export function useStudentSessions(params?: Record<string, any>) {
         return response ?? null;
       } catch (error) {
         if (isAxiosError(error)) {
-          console.warn("Gagal mengambil sesi latihan siswa:", error.response?.data?.message || error.message);
+          console.warn(
+            "Gagal mengambil sesi latihan siswa:",
+            error.response?.data?.message || error.message,
+          );
           return null;
         }
         console.warn("Gagal mengambil sesi latihan siswa:", error);
@@ -108,7 +116,13 @@ export function useUpdateStudentGuardian() {
       payload,
     }: {
       guardianId: string | number;
-      payload: { occupation?: string; address?: string; name?: string; phone?: string; relation?: string };
+      payload: {
+        occupation?: string;
+        address?: string;
+        name?: string;
+        phone?: string;
+        relation?: string;
+      };
     }) => {
       return await studentsService.updateStudentGuardian(guardianId, payload);
     },
@@ -143,7 +157,9 @@ export function useScanAttendanceQr() {
       queryClient.invalidateQueries({ queryKey: ["student", "sessions"] });
       queryClient.invalidateQueries({ queryKey: ["student", "me"] });
       queryClient.invalidateQueries({ queryKey: ["student", "attendance"] });
-      queryClient.invalidateQueries({ queryKey: ["student", "attendance-summary"] });
+      queryClient.invalidateQueries({
+        queryKey: ["student", "attendance-summary"],
+      });
     },
   });
 }
@@ -164,7 +180,10 @@ export function useStudentAttendance(
         return response ?? null;
       } catch (error) {
         if (isAxiosError(error)) {
-          console.warn("Gagal mengambil data absensi siswa:", error.response?.data?.message || error.message);
+          console.warn(
+            "Gagal mengambil data absensi siswa:",
+            error.response?.data?.message || error.message,
+          );
           return null;
         }
         console.warn("Gagal mengambil data absensi siswa:", error);
@@ -186,14 +205,21 @@ export function useStudentAttendanceSummary(
     enabled: options?.enabled ?? true,
     queryFn: async () => {
       try {
-        const response = await studentsService.getStudentAttendanceSummary(params);
+        const response =
+          await studentsService.getStudentAttendanceSummary(params);
         if (typeof window !== "undefined") {
-          console.log("[DEBUG Student Attendance Summary API Response]:", response);
+          console.log(
+            "[DEBUG Student Attendance Summary API Response]:",
+            response,
+          );
         }
         return response ?? null;
       } catch (error) {
         if (isAxiosError(error)) {
-          console.warn("Gagal mengambil ringkasan absensi siswa:", error.response?.data?.message || error.message);
+          console.warn(
+            "Gagal mengambil ringkasan absensi siswa:",
+            error.response?.data?.message || error.message,
+          );
           return null;
         }
         console.warn("Gagal mengambil ringkasan absensi siswa:", error);
@@ -205,6 +231,3 @@ export function useStudentAttendanceSummary(
     retry: 1,
   });
 }
-
-
-
