@@ -8,15 +8,24 @@ import { preparePhotoFile } from "@/lib/utils/image-compression";
 function isUserAdmin(): boolean {
   if (typeof window === "undefined") return false;
   const user = usePwaUserStore.getState().user;
-  const roleStr = String(user?.role || "").toLowerCase();
-  const rolesList = (user?.roles ?? []).map((r) => String(r).toLowerCase());
+  const roleStr = String(user?.role || "").toLowerCase().trim();
+  const rolesList = (user?.roles ?? []).map((r) => String(r).toLowerCase().trim());
+  const activeActor = String(user?.active_actor || "").toLowerCase().trim();
+
+  // Akun staff / admin_staff adalah staf operasional, bukan admin approver
+  const isStaffOnly = rolesList.some((r) => r === "admin_staff" || r === "staff" || r === "pegawai");
+  if (isStaffOnly && !rolesList.includes("superadmin") && !rolesList.includes("super_admin")) {
+    return false;
+  }
+
   return (
-    roleStr === "admin" ||
+    (roleStr === "admin" && !rolesList.includes("admin_staff")) ||
     roleStr === "superadmin" ||
-    user?.active_actor === "admin" ||
-    rolesList.includes("admin") ||
-    rolesList.includes("superadmin") ||
-    rolesList.includes("management")
+    roleStr === "super_admin" ||
+    roleStr === "super admin" ||
+    roleStr === "administrator" ||
+    activeActor === "admin" ||
+    rolesList.some((r) => ["superadmin", "super_admin", "super admin", "administrator", "owner"].includes(r) || r === "admin")
   );
 }
 
@@ -362,6 +371,39 @@ export const employeeService = {
         });
       } catch {
         return [];
+      }
+    }
+  },
+
+  /**
+   * Mengambil ringkasan kehadiran skuad untuk pegawai/staf
+   * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/squads/:id/attendance/summary
+   */
+  getSquadAttendanceSummary: async (squadId: string | number, date?: string) => {
+    const query = date ? `?date=${encodeURIComponent(date)}` : "";
+    try {
+      return await fetchApi<any>(`/api/v1/pwa/employee/squads/${squadId}/attendance/summary${query}`, {
+        method: "GET",
+        headers: { "X-Active-Actor": "employee" },
+        requireAuth: true,
+      });
+    } catch {
+      try {
+        return await fetchApi<any>(`/pwa/employee/squads/${squadId}/attendance/summary${query}`, {
+          method: "GET",
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch {
+        try {
+          return await fetchApi<any>(`/api/v1/pwa/coach/squads/${squadId}/attendance/summary${query}`, {
+            method: "GET",
+            headers: { "X-Active-Actor": "employee" },
+            requireAuth: true,
+          });
+        } catch {
+          return null;
+        }
       }
     }
   },
