@@ -6,18 +6,26 @@ export const tokenStore = {
   get() {
     if (memoryToken) return memoryToken;
     if (typeof window === "undefined") return null;
-    memoryToken = window.localStorage.getItem(TOKEN_KEY);
+    memoryToken =
+      window.sessionStorage.getItem(TOKEN_KEY) ??
+      window.localStorage.getItem(TOKEN_KEY);
+    if (memoryToken && !window.sessionStorage.getItem(TOKEN_KEY)) {
+      window.sessionStorage.setItem(TOKEN_KEY, memoryToken);
+      window.localStorage.removeItem(TOKEN_KEY);
+    }
     return memoryToken;
   },
   set(token: string) {
     memoryToken = token;
     if (typeof window !== "undefined") {
-      window.localStorage.setItem(TOKEN_KEY, token);
+      window.sessionStorage.setItem(TOKEN_KEY, token);
+      window.localStorage.removeItem(TOKEN_KEY);
     }
   },
   clear() {
     memoryToken = null;
     if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem(TOKEN_KEY);
       window.localStorage.removeItem(TOKEN_KEY);
     }
   },

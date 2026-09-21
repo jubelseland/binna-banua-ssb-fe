@@ -270,59 +270,68 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
       }
     }
 
-    const data =
-      response && typeof response === "object" && "data" in response
-        ? (response as any).data
-        : response;
+    return toLoginResponse(response, parsed.username, effectiveActor);
+  } catch (error) {
+    throw toAuthError(error, "Gagal masuk. Periksa identitas lalu coba lagi.");
+  }
+}
 
-    const rawUser = data?.user ?? (data?.token ? data : {}) ?? {};
-    const roles: string[] = Array.isArray(data?.roles)
-      ? data.roles
-      : Array.isArray(rawUser?.roles)
-        ? rawUser.roles
-        : [];
+export function toLoginResponse(
+  response: any,
+  fallbackUsername?: string,
+  effectiveActor?: string,
+): LoginResponse {
+  const data =
+    response && typeof response === "object" && "data" in response
+      ? (response as any).data
+      : response;
 
-    const serverActiveActor = data?.active_actor || rawUser?.active_actor;
-    const currentActiveActor = serverActiveActor || effectiveActor;
+  const rawUser = data?.user ?? (data?.token ? data : {}) ?? {};
+  const roles: string[] = Array.isArray(data?.roles)
+    ? data.roles
+    : Array.isArray(rawUser?.roles)
+      ? rawUser.roles
+      : [];
 
-    const mappedRole = resolveUserRole(roles, {
-      ...rawUser,
-      active_actor: currentActiveActor,
-      profiles: data?.profiles ?? rawUser?.profiles,
-    });
-    const resolvedActor =
-      currentActiveActor ||
-      (mappedRole === "teacher" ||
-      Boolean(data?.profiles?.coach || rawUser?.profiles?.coach)
-        ? "coach"
-        : mappedRole === "employee" || mappedRole === "admin"
-          ? "employee"
-          : mappedRole === "parent"
-            ? "parent"
-            : "student");
-    const resolvedName = resolveUserName(
-      rawUser,
-      data,
-      parsed.username,
-      resolvedActor,
+  const serverActiveActor = data?.active_actor || rawUser?.active_actor;
+  const currentActiveActor = serverActiveActor || effectiveActor;
+
+  const mappedRole = resolveUserRole(roles, {
+    ...rawUser,
+    active_actor: currentActiveActor,
+    profiles: data?.profiles ?? rawUser?.profiles,
+  });
+  const resolvedActor =
+    currentActiveActor ||
+    (mappedRole === "teacher" ||
+    Boolean(data?.profiles?.coach || rawUser?.profiles?.coach)
+      ? "coach"
+      : mappedRole === "employee" || mappedRole === "admin"
+        ? "employee"
+        : mappedRole === "parent"
+          ? "parent"
+          : "student");
+  const resolvedName = resolveUserName(
+    rawUser,
+    data,
+    fallbackUsername,
+    resolvedActor,
+  );
+
+  const token =
+    data?.token ||
+    data?.access_token ||
+    (response as any)?.token ||
+    (response as any)?.access_token;
+  if (!token) {
+    throw new AuthError(
+      "Token otentikasi tidak ditemukan pada respon server.",
     );
+  }
 
-    // Otomatis tentukan active_actor jika tidak ditentukan sebelumnya
-    const autoDetectedActor = resolvedActor;
-
-    const token =
-      data?.token ||
-      data?.access_token ||
-      (response as any)?.token ||
-      (response as any)?.access_token;
-    if (!token) {
-      throw new AuthError(
-        "Token otentikasi tidak ditemukan pada respon server.",
-      );
-    }
-
-    // Sesuaikan dengan schema AuthUser kita
-    const userPayload = {
+  return loginResponseSchema.parse({
+    token,
+    user: {
       ...rawUser,
       id: String(rawUser?.id ?? data?.id ?? "user"),
       name: resolvedName,
@@ -330,17 +339,10 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
       avatar_url: extractAvatarUrl(rawUser, data),
       role: mappedRole,
       roles: data.roles || rawUser?.roles,
-      active_actor: autoDetectedActor,
+      active_actor: resolvedActor,
       profiles: data.profiles || rawUser?.profiles,
-    };
-
-    return loginResponseSchema.parse({
-      token,
-      user: userPayload,
-    });
-  } catch (error) {
-    throw toAuthError(error, "Gagal masuk. Periksa identitas lalu coba lagi.");
-  }
+    },
+  });
 }
 
 export async function meRequest(): Promise<AuthUser> {
@@ -395,12 +397,15 @@ export async function meRequest(): Promise<AuthUser> {
 }
 
 export async function logoutRequest() {
+  if (!tokenStore.get()) return;
   try {
     await authService.logout();
   } catch (error) {
-    console.error("Gagal melakukan logout di server", error);
+    console.warn(
+      "Gagal melakukan logout di server",
+      error instanceof Error ? error.message : error,
+    );
   } finally {
-    // Local session must always clear even if the server logout fails.
     tokenStore.clear();
   }
 }

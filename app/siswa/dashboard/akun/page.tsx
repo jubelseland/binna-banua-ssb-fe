@@ -34,6 +34,7 @@ import { useSectionBack } from "@/lib/nav/use-section-back";
 import { useTranslation } from "@/store/i18n-store";
 import { AccountHeader } from "./_components/account-header";
 import { AccountSettings } from "./_components/account-settings";
+import { PasskeyCard } from "@/components/auth/passkey-card";
 import { ContactCard } from "./_components/contact-card";
 import { DocumentDetailSheet } from "./_components/document-detail-sheet";
 import { DocumentUploadSheet } from "./_components/document-upload-sheet";
@@ -443,6 +444,7 @@ export default function StudentAccountPage() {
             </div>
           </div>
         </div>
+        <PasskeyCard />
         <AccountSettings onLogout={handleLogout} />
       </main>
 

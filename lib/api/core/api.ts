@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { tokenStore } from "@/lib/auth/token";
-import { getApiBaseUrl } from "@/lib/auth/config";
+import { getBrowserApiOrigin } from "@/lib/auth/config";
 
 interface FetchOptions extends RequestInit {
   requireAuth?: boolean;
@@ -46,7 +46,7 @@ export async function fetchApi<T>(
     }
   }
 
-  const baseUrl = getApiBaseUrl();
+  const baseUrl = getBrowserApiOrigin();
   let normalizedEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
 
   // Pastikan selalu menggunakan prefix /api/v1 untuk semua request ke backend
@@ -64,10 +64,19 @@ export async function fetchApi<T>(
     ? normalizedEndpoint
     : `${baseUrl}${normalizedEndpoint}`;
 
-  const response = await fetch(url, {
-    ...customOptions,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...customOptions,
+      headers,
+    });
+  } catch {
+    const apiError: any = new Error(
+      "Tidak bisa terhubung ke server. Coba lagi, atau buka apps di https://app-dev.jubelse.com.",
+    );
+    apiError.status = 0;
+    throw apiError;
+  }
 
   // Jika sukses, kembalikan json
   if (response.ok) {
