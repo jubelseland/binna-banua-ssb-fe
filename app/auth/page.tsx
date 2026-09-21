@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { User, Lock, ArrowRight, ArrowLeft, Sparkles } from "lucide-react";
 import { EyeIcon } from "@/components/ui/eye";
@@ -9,6 +9,7 @@ import { EyeOffIcon } from "@/components/ui/eye-off";
 import { useLogin } from "@/lib/auth/use-login";
 import { loginInputSchema } from "@/lib/api/auth/auth.schemas";
 import { PasskeyLoginButton } from "@/components/auth/passkey-login-button";
+import { hasPlatformPasskey } from "@/lib/auth/webauthn";
 import { usePasskeyDeviceStore } from "@/store/passkey-device-store";
 import { useTranslation } from "@/store/i18n-store";
 
@@ -18,6 +19,7 @@ export default function AuthPage() {
   const login = useLogin();
   const { t } = useTranslation();
   const passkeyHint = usePasskeyDeviceStore((state) => state.credentialId);
+  const [platformPasskey, setPlatformPasskey] = useState(false);
   const [view, setView] = useState<
     "welcome" | "form" | "forgot-password" | "reset-password"
   >("welcome");
@@ -35,6 +37,10 @@ export default function AuthPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isResetting, setIsResetting] = useState(false);
+
+  useEffect(() => {
+    void hasPlatformPasskey().then(setPlatformPasskey);
+  }, []);
 
   const handleLogin = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -185,6 +191,7 @@ export default function AuthPage() {
                 {passkeyHint ? (
                   <>
                     <PasskeyLoginButton
+                      autoStart
                       className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 font-extrabold uppercase tracking-wide text-slate-900 shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 hover:bg-slate-100 active:scale-[0.98] disabled:opacity-70"
                     />
                     <button
@@ -196,14 +203,19 @@ export default function AuthPage() {
                     </button>
                   </>
                 ) : (
-                  <button
-                    onClick={() => setView("form")}
-                    className="w-full bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-900 font-bold py-3.5 rounded-2xl shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 cursor-pointer"
-                  >
-                    <span className="text-sm tracking-wide font-extrabold uppercase">
-                      Log In
-                    </span>
-                  </button>
+                  <>
+                    <button
+                      onClick={() => setView("form")}
+                      className="w-full bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-900 font-bold py-3.5 rounded-2xl shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 cursor-pointer"
+                    >
+                      <span className="text-sm tracking-wide font-extrabold uppercase">
+                        Log In
+                      </span>
+                    </button>
+                    {platformPasskey ? (
+                      <PasskeyLoginButton className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 py-3 text-sm font-extrabold text-white transition-all active:scale-[0.98] disabled:opacity-70" />
+                    ) : null}
+                  </>
                 )}
               </div>
             </div>
@@ -245,7 +257,7 @@ export default function AuthPage() {
               {/* Input Username / Email / NISN / NIP */}
               <div>
                 <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
-                  NISN / NIP / Email
+                  Email / NIK / Username
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
@@ -263,7 +275,10 @@ export default function AuthPage() {
                         }));
                     }}
                     autoComplete="username"
-                    placeholder="Contoh: NISN, NIP, atau Email..."
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    placeholder="Email, NIK, atau username..."
                     className={`w-full bg-slate-50 border rounded-xl pl-11 pr-4 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
                       fieldErrors.username
                         ? "border-rose-400"
@@ -308,6 +323,9 @@ export default function AuthPage() {
                         }));
                     }}
                     autoComplete="current-password"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     placeholder="••••••••"
                     className={`w-full bg-slate-50 border rounded-xl pl-11 pr-12 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
                       fieldErrors.password

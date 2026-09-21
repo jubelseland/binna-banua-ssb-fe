@@ -5,6 +5,7 @@ interface PasskeyDeviceState {
   userId: string | null;
   credentialId: string | null;
   loginHint: string | null;
+  setLoginHint: (loginHint: string) => void;
   markEnrolled: (input: {
     userId: string;
     credentialId: string;
@@ -20,11 +21,16 @@ export const usePasskeyDeviceStore = create<PasskeyDeviceState>()(
       userId: null,
       credentialId: null,
       loginHint: null,
+      setLoginHint: (loginHint) => {
+        const trimmed = loginHint.trim();
+        if (!trimmed) return;
+        set({ loginHint: trimmed });
+      },
       markEnrolled: ({ userId, credentialId, loginHint }) =>
         set({
           userId,
           credentialId,
-          loginHint: loginHint ?? get().loginHint,
+          loginHint: get().loginHint || loginHint?.trim() || null,
         }),
       clearCredential: (credentialId) => {
         if (credentialId && get().credentialId !== credentialId) return;
