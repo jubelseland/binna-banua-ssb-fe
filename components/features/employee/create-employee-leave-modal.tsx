@@ -172,7 +172,7 @@ export function CreateEmployeeLeaveModal({
     e.preventDefault();
 
     if (!startDate || !endDate) {
-      toast.error("Pilih tanggal mulai dan tanggal selesai pengajuan");
+      toast.error("Pilih tanggal mulai dan selesai");
       return;
     }
 
@@ -182,16 +182,16 @@ export function CreateEmployeeLeaveModal({
     }
 
     if (leaveCalculation && leaveCalculation.totalDays <= 0) {
-      toast.error("Rentang tanggal yang dipilih jatuh pada hari Minggu atau hari libur nasional sehingga tidak memerlukan pengajuan cuti.");
+      toast.error("Tanggal yang dipilih merupakan hari libur.");
       return;
     }
 
     if (!reason.trim()) {
-      toast.error("Tuliskan alasan atau keterangan permohonan");
+      toast.error("Tuliskan alasan permohonan");
       return;
     }
 
-    const toastId = toast.loading("Mengirim pengajuan izin / cuti...");
+    const toastId = toast.loading("Mengirim pengajuan...");
 
     try {
       // Body payload lengkap: leave_type, start_date, end_date, reason, attachment, duration
@@ -213,10 +213,10 @@ export function CreateEmployeeLeaveModal({
 
       await createLeaveMutation.mutateAsync(formData);
 
-      toast.success("Pengajuan Berhasil Dikirim!", {
+      toast.success("Pengajuan Berhasil Dikirim", {
         id: toastId,
-        description: "Permohonan izin / cuti Anda akan segera ditinjau.",
-        duration: 4000,
+        description: "Permohonan Anda akan segera ditinjau.",
+        duration: 3000,
       });
 
       // Reset form

@@ -353,12 +353,12 @@ export function useAttendanceData() {
     if (!sessionId) return;
     if (!isCoachAttended) {
       toast.warning("Wajib Absen Masuk", {
-        description: "Silakan absen masuk sebelum membuka sesi latihan.",
+        description: "Silakan absen masuk terlebih dahulu.",
         action: {
           label: "Absen Masuk",
           onClick: () => router.push(`/pelatih/absen-masuk?sessionId=${sessionId}`),
         },
-        duration: 4000,
+        duration: 3500,
       });
       return;
     }
@@ -585,7 +585,7 @@ export function useAttendanceData() {
   const handleSetStatus = async (studentId: string, status: AttendanceStatus) => {
     if (!isSessionOpened) {
       toast.warning("Sesi Belum Dibuka", {
-        description: "Buka sesi latihan terlebih dahulu sebelum mengisi kehadiran siswa.",
+        description: "Buka sesi latihan terlebih dahulu.",
       });
       return;
     }
@@ -634,19 +634,19 @@ export function useAttendanceData() {
 
     if (sessionId && !isSessionOpened) {
       toast.warning("Sesi Belum Dibuka", {
-        description: "Buka sesi latihan terlebih dahulu sebelum mengisi kehadiran siswa.",
+        description: "Buka sesi latihan terlebih dahulu.",
       });
       return;
     }
 
     if (sessionId && !isCoachAttended) {
       toast.warning("Wajib Absen Masuk", {
-        description: "Silakan absen masuk sebelum mengisi kehadiran siswa.",
+        description: "Silakan absen masuk terlebih dahulu.",
         action: {
           label: "Absen Masuk",
           onClick: () => router.push(`/pelatih/absen-masuk?sessionId=${sessionId}`),
         },
-        duration: 4000,
+        duration: 3500,
       });
       return;
     }
