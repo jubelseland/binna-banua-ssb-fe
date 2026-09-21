@@ -147,7 +147,7 @@ export default function AuthPage() {
   const ctaPad =
     "pb-[calc(var(--safe-bottom)+var(--browser-chrome)+1rem)]";
   const sheetClass =
-    "auth-sheet relative z-10 mt-auto shrink-0 bg-white text-slate-800 rounded-t-[32px] px-6 pt-4 pb-[max(0.75rem,var(--safe-bottom))] shadow-2xl border-t border-slate-100";
+    "auth-sheet relative z-10 mt-auto shrink-0 bg-white text-slate-800 rounded-t-[32px] px-6 pt-4 pb-3 shadow-2xl border-t border-slate-100";
 
   useEffect(() => {
     if (view === "welcome") return;
@@ -278,13 +278,7 @@ export default function AuthPage() {
             onPointerDown={(event) => event.stopPropagation()}
           >
             <div className="auth-sheet-handle w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4" />
-            <form
-              onSubmit={handleLogin}
-              className="space-y-3"
-              onFocus={() => {
-                window.scrollTo(0, 0);
-              }}
-            >
+            <form onSubmit={handleLogin} className="space-y-3">
               {/* Input Username / Email / NISN / NIP */}
               <div>
                 <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">

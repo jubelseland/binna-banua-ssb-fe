@@ -99,21 +99,23 @@ export function PwaInstallSheet({ autoOpen = true, delayMs = 700 }: PwaInstallSh
         )}
       </ol>
 
-      <button
-        type="button"
-        onClick={handleInstall}
-        className="w-full bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-900 font-bold py-3.5 rounded-2xl shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 cursor-pointer"
-      >
-        <span className="inline-flex items-center justify-center gap-2 text-sm tracking-wide font-extrabold uppercase">
-          <Download className="w-4 h-4" />
-          Pasang Sekarang
-        </span>
-      </button>
+      {!isIos && (
+        <button
+          type="button"
+          onClick={handleInstall}
+          className="w-full bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-900 font-bold py-3.5 rounded-2xl shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 cursor-pointer"
+        >
+          <span className="inline-flex items-center justify-center gap-2 text-sm tracking-wide font-extrabold uppercase">
+            <Download className="w-4 h-4" />
+            Pasang Sekarang
+          </span>
+        </button>
+      )}
 
       <button
         type="button"
         onClick={dismissForLater}
-        className="w-full mt-3 text-[11px] font-semibold text-white/55 hover:text-white py-1"
+        className={`w-full text-[11px] font-semibold text-white/55 hover:text-white py-1 ${isIos ? "" : "mt-3"}`}
       >
         Nanti saja
       </button>

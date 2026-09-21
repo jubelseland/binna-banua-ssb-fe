@@ -46,36 +46,44 @@
 
 .auth-screen {
   position: absolute;
-  top: var(--vv-offset-top, 0px);
-  left: 0;
-  right: 0;
-  height: var(--app-height, 100svh);
-  max-height: var(--app-height, 100svh);
+  inset: 0;
   overflow: hidden;
+  background-color: #020617;
 }
 
-html[data-keyboard="open"],
-html[data-keyboard="open"] body {
+/* Only lock scroll on the auth route when the keyboard is open. */
+html[data-keyboard="open"][data-route="auth"],
+html[data-keyboard="open"][data-route="auth"] body {
   overflow: hidden;
   overscroll-behavior: none;
+  background-color: #ffffff;
 }
 
-html[data-keyboard="open"] .auth-hero,
-html[data-keyboard="open"] .auth-back-row,
-html[data-keyboard="open"] .auth-sheet-handle {
+html[data-keyboard="open"][data-route="auth"] .auth-screen {
+  background-color: #ffffff;
+}
+
+html[data-keyboard="open"][data-route="auth"] .auth-hero,
+html[data-keyboard="open"][data-route="auth"] .auth-back-row,
+html[data-keyboard="open"][data-route="auth"] .auth-sheet-handle {
   display: none;
 }
 
-html[data-keyboard="open"] .auth-form-view {
+html[data-keyboard="open"][data-route="auth"] .auth-form-view {
   padding-top: 0;
   justify-content: flex-end;
 }
 
-html[data-keyboard="open"] .auth-sheet {
+html[data-keyboard="open"][data-route="auth"] .auth-sheet {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   padding-top: 0.75rem;
   padding-bottom: 0.5rem;
-  border-top-left-radius: 1.25rem;
-  border-top-right-radius: 1.25rem;
+  border-radius: 0;
+  border-top: none;
+  box-shadow: none;
 }
 
 @theme {
