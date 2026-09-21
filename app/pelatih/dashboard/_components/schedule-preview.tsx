@@ -626,17 +626,7 @@ export function SchedulePreview({
                 Tidak ada agenda latihan yang ditemukan pada filter kalender yang sedang aktif.
               </p>
             </div>
-            {selectedDay && (
-              <div className="pt-2 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => setSelectedDay(null)}
-                  className="text-xs font-bold bg-slate-900 text-white px-3.5 py-2 rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
-                >
-                  Lihat Semua Hari
-                </button>
-              </div>
-            )}
+
           </div>
         ) : (
           displayedSchedules.map((schedule, idx) => {
