@@ -28,7 +28,7 @@ export function AttendanceStudentCard({
   const handleNotifyLocked = () => {
     if (!isSessionOpened) {
       toast.warning("Sesi Belum Dibuka", {
-        description: "Buka sesi latihan terlebih dahulu sebelum mengisi kehadiran siswa.",
+        description: "Buka sesi latihan terlebih dahulu.",
       });
     } else if (isSessionClosed) {
       toast.error("Sesi telah selesai atau ditutup. Absensi tidak dapat diubah.");
