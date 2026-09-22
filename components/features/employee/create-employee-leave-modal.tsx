@@ -12,12 +12,24 @@ import {
   HeartPulse,
   Building2,
   Check,
+  Calendar,
   CalendarDays,
   Sparkles,
   Info,
 } from "lucide-react";
 import { useCreateEmployeeLeave, useEmployeeLeaveTypes } from "@/lib/api/employee/use-employee";
 import { calculateLeaveDuration } from "@/lib/utils/leave-calculator";
+import { useModalScrollLock } from "@/lib/hooks/use-modal-scroll-lock";
+
+function formatDateDisplay(dateStr: string) {
+  if (!dateStr) return "";
+  const parts = dateStr.split("-");
+  if (parts.length === 3) {
+    const [year, month, day] = parts;
+    return `${day}/${month}/${year}`;
+  }
+  return dateStr;
+}
 
 interface CreateEmployeeLeaveModalProps {
   isOpen: boolean;
@@ -72,6 +84,7 @@ export function CreateEmployeeLeaveModal({
   onClose,
   onSuccess,
 }: CreateEmployeeLeaveModalProps) {
+  useModalScrollLock(isOpen);
   const { data: apiLeaveTypes } = useEmployeeLeaveTypes({ enabled: isOpen });
 
   const resolvedOptions: LeaveTypeOption[] = useMemo(() => {
@@ -248,17 +261,24 @@ export function CreateEmployeeLeaveModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex justify-center pointer-events-auto overflow-x-hidden">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-employee-leave-title"
+      data-no-pull-refresh="true"
+      className="fixed inset-0 z-[80] flex justify-center pointer-events-auto overflow-x-hidden touch-none"
+    >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200 touch-none overscroll-none"
         onClick={onClose}
+        onTouchMove={(e) => e.preventDefault()}
       />
 
       {/* PWA Shell Container */}
       <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10 overflow-x-hidden">
         <div
-          className="bg-white w-full max-w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[92vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
+          className="bg-white w-full max-w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[92dvh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Drag Handle Bar */}
@@ -271,7 +291,7 @@ export function CreateEmployeeLeaveModal({
                 <Briefcase className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-base font-extrabold text-slate-800 tracking-tight truncate">
+                <h2 id="create-employee-leave-title" className="text-base font-extrabold text-slate-800 tracking-tight truncate">
                   Ajukan Izin & Cuti
                 </h2>
                 <p className="text-xs text-slate-400 font-medium truncate">
@@ -369,34 +389,58 @@ export function CreateEmployeeLeaveModal({
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full min-w-0">
+                <div className="grid grid-cols-2 gap-3 sm:gap-3.5 w-full min-w-0">
                   <div className="min-w-0 flex flex-col">
-                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 truncate">
+                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 truncate">
                       Mulai Dari
                     </span>
-                    <input
-                      type="date"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      onClick={(e) => e.currentTarget.showPicker?.()}
-                      className="w-full min-w-0 max-w-full h-11 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition-all outline-hidden cursor-pointer"
-                      required
-                    />
+                    <div className="relative flex items-center justify-between w-full h-11 px-3 sm:px-3.5 rounded-xl bg-slate-50 border border-slate-200 focus-within:bg-white focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/15 transition-all overflow-hidden cursor-pointer">
+                      <span
+                        className={`text-xs sm:text-sm truncate select-none ${
+                          startDate
+                            ? "font-semibold text-slate-800"
+                            : "font-normal text-slate-400"
+                        }`}
+                      >
+                        {startDate ? formatDateDisplay(startDate) : "dd/mm/yyyy"}
+                      </span>
+                      <Calendar className="w-4 h-4 text-slate-400 shrink-0 pointer-events-none" />
+                      <input
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        onClick={(e) => e.currentTarget.showPicker?.()}
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 [color-scheme:light]"
+                        required
+                      />
+                    </div>
                   </div>
 
                   <div className="min-w-0 flex flex-col">
-                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 truncate">
+                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 truncate">
                       Hingga
                     </span>
-                    <input
-                      type="date"
-                      value={endDate}
-                      min={startDate || undefined}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      onClick={(e) => e.currentTarget.showPicker?.()}
-                      className="w-full min-w-0 max-w-full h-11 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition-all outline-hidden cursor-pointer"
-                      required
-                    />
+                    <div className="relative flex items-center justify-between w-full h-11 px-3 sm:px-3.5 rounded-xl bg-slate-50 border border-slate-200 focus-within:bg-white focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/15 transition-all overflow-hidden cursor-pointer">
+                      <span
+                        className={`text-xs sm:text-sm truncate select-none ${
+                          endDate
+                            ? "font-semibold text-slate-800"
+                            : "font-normal text-slate-400"
+                        }`}
+                      >
+                        {endDate ? formatDateDisplay(endDate) : "dd/mm/yyyy"}
+                      </span>
+                      <Calendar className="w-4 h-4 text-slate-400 shrink-0 pointer-events-none" />
+                      <input
+                        type="date"
+                        value={endDate}
+                        min={startDate || undefined}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        onClick={(e) => e.currentTarget.showPicker?.()}
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 [color-scheme:light]"
+                        required
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -483,7 +527,7 @@ export function CreateEmployeeLeaveModal({
             </div>
 
             {/* Bottom Action Buttons */}
-            <div className="p-4 sm:p-5 pb-6 sm:pb-5 border-t border-slate-100 bg-slate-50/80 flex items-center justify-end space-x-3 shrink-0 w-full min-w-0">
+            <div className="p-4 sm:p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] border-t border-slate-100 bg-slate-50/80 flex items-center justify-end space-x-3 shrink-0 w-full min-w-0">
               <button
                 type="button"
                 disabled={createLeaveMutation.isPending}

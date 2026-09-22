@@ -15,6 +15,7 @@ import { parseEmployeeLeaveItem } from "../_utils";
 import type { IzinRequest } from "../_utils";
 import { LeaveDocumentPreviewSection } from "./leave-document-preview";
 import { calculateLeaveDuration } from "@/lib/utils/leave-calculator";
+import { useModalScrollLock } from "@/lib/hooks/use-modal-scroll-lock";
 
 interface EmployeeLeaveDetailModalProps {
   leaveId: string;
@@ -37,8 +38,9 @@ export function EmployeeLeaveDetailModal({
   onReject,
   isBusy = false,
 }: EmployeeLeaveDetailModalProps) {
+  useModalScrollLock(Boolean(leaveId));
   const { data: rawDetail, isLoading: isQueryLoading } = useEmployeeLeaveDetail(leaveId, {
-    enabled: Boolean(leaveId && !initialData),
+    enabled: Boolean(leaveId),
   });
   const cancelMutation = useCancelEmployeeLeave();
   const [reviewNotes, setReviewNotes] = useState("");
@@ -74,17 +76,24 @@ export function EmployeeLeaveDetailModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex justify-center pointer-events-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="employee-leave-detail-title"
+      data-no-pull-refresh="true"
+      className="fixed inset-0 z-[80] flex justify-center pointer-events-auto overflow-x-hidden touch-none"
+    >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200 touch-none overscroll-none"
         onClick={onClose}
+        onTouchMove={(e) => e.preventDefault()}
       />
 
       {/* PWA Shell Container: aligns perfectly with max-w-md bottom sheet drawer */}
       <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10 overflow-x-hidden">
         <div
-          className="bg-white w-full max-w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[90vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
+          className="bg-white w-full max-w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[90dvh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Drag Handle Bar */}
@@ -97,7 +106,7 @@ export function EmployeeLeaveDetailModal({
                 <Briefcase className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-base font-extrabold text-slate-800 tracking-tight truncate">
+                <h2 id="employee-leave-detail-title" className="text-base font-extrabold text-slate-800 tracking-tight truncate">
                   Detail Pengajuan Cuti
                 </h2>
               </div>
@@ -213,7 +222,7 @@ export function EmployeeLeaveDetailModal({
           </div>
 
           {/* FOOTER ACTIONS */}
-          <div className="p-4 sm:p-5 pb-6 sm:pb-5 border-t border-slate-100 bg-slate-50/80 flex flex-col sm:flex-row items-center gap-2.5 shrink-0">
+          <div className="p-4 sm:p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] border-t border-slate-100 bg-slate-50/80 flex flex-col sm:flex-row items-center gap-2.5 shrink-0">
             {isAdmin && detail?.status === "pending" && onApprove && onReject ? (
               <div className="flex items-center gap-2 w-full">
                 <button

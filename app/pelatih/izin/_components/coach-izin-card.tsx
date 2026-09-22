@@ -5,10 +5,12 @@ import {
   Briefcase,
   CalendarDays,
   CheckCircle2,
+  ChevronRight,
   Eye,
   ExternalLink,
   FileText,
   Loader2,
+  Paperclip,
   XCircle,
 } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
@@ -39,6 +41,7 @@ export function CoachIzinCard({
   const { t } = useTranslation();
   const isPending = req.status === "pending";
   const isApproved = req.status === "disetujui";
+
   // Untuk cuti pegawai: HANYA employee yang memiliki peran admin yang berwenang menyetujui.
   // Untuk izin siswa: HANYA pelatih (coach) atau admin yang berwenang menyetujui.
   // Employee biasa (tanpa peran admin) TIDAK BISA menyetujui cuti pegawai maupun izin siswa.
@@ -46,61 +49,54 @@ export function CoachIzinCard({
     isPending &&
     (viewScope === "siswa" ? Boolean(isCoach || isAdmin) : Boolean(isAdmin));
 
+  const isSick =
+    req.type?.toLowerCase().includes("sakit") ||
+    req.ku?.toLowerCase().includes("sakit");
+
   return (
     <div
       onClick={onSelect}
-      className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/90 shadow-2xs hover:shadow-md transition-all duration-200 relative overflow-hidden cursor-pointer group"
+      className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs hover:shadow-md hover:border-slate-300/90 transition-all duration-200 relative overflow-hidden cursor-pointer group flex flex-col gap-3"
     >
-      {/* Header Row */}
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <div className="flex items-start gap-3 min-w-0 flex-1">
+      {/* 1. Header: Avatar/Icon + Nama & Kategori + Status Badge */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           {viewScope === "siswa" ? (
-            <div className="w-11 h-11 rounded-2xl bg-sky-50 text-sky-700 border border-sky-100/80 flex items-center justify-center font-extrabold text-sm shrink-0 shadow-2xs">
-              {req.name.charAt(0).toUpperCase()}
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br from-sky-50 to-sky-100/70 text-sky-700 border border-sky-200/60 flex items-center justify-center font-extrabold text-sm shrink-0 shadow-2xs">
+              {req.name ? req.name.charAt(0).toUpperCase() : "S"}
             </div>
           ) : (
-            <div className="w-11 h-11 rounded-2xl bg-blue-50 text-blue-600 border border-blue-100/80 flex items-center justify-center shrink-0 shadow-2xs">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50/70 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0 shadow-2xs">
               <Briefcase className="w-5 h-5" />
             </div>
           )}
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm sm:text-[15px] font-extrabold text-slate-800 leading-tight truncate">
-                {req.name}
-              </h3>
-              {req.ku && (
+            <h3 className="text-sm sm:text-[15px] font-extrabold text-slate-800 leading-tight truncate">
+              {req.name}
+            </h3>
+            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+              {viewScope === "siswa" && req.ku && (
                 <span className="text-[10px] font-bold text-sky-700 bg-sky-50 border border-sky-100/80 px-2 py-0.5 rounded-md">
                   {req.ku}
                 </span>
               )}
-              {viewScope === "siswa" && req.type && (
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
-                    req.type.toLowerCase().includes("sakit")
-                      ? "bg-amber-50 text-amber-700 border-amber-200/70"
-                      : "bg-blue-50 text-blue-700 border-blue-200/70"
-                  }`}
-                >
-                  {req.type}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 mt-1.5 text-xs text-slate-500 flex-wrap">
-              <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
-                <CalendarDays className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span>{req.date}</span>
-                <span className="text-slate-300">•</span>
-                <span className="bg-slate-100 text-slate-700 font-bold px-1.5 py-0.5 rounded text-[10px]">
-                  {req.duration}
-                </span>
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+                  isSick
+                    ? "bg-rose-50 text-rose-700 border-rose-200/70"
+                    : "bg-amber-50 text-amber-700 border-amber-200/70"
+                }`}
+              >
+                {viewScope === "pegawai"
+                  ? req.ku || req.type || "Cuti Pegawai"
+                  : req.type || "Izin"}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Status Badge */}
+        {/* Status Badge (Top Right) */}
         <div className="shrink-0">
           <span
             className={`inline-flex items-center px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border shadow-2xs ${
@@ -112,8 +108,12 @@ export function CoachIzinCard({
             }`}
           >
             <span
-              className={`w-1.5 h-1.5 rounded-full mr-1.5 ${
-                isPending ? "bg-amber-500 animate-pulse" : isApproved ? "bg-emerald-500" : "bg-rose-500"
+              className={`w-1.5 h-1.5 rounded-full mr-1.5 shrink-0 ${
+                isPending
+                  ? "bg-amber-500 animate-pulse"
+                  : isApproved
+                  ? "bg-emerald-500"
+                  : "bg-rose-500"
               }`}
             />
             {t(
@@ -129,9 +129,22 @@ export function CoachIzinCard({
         </div>
       </div>
 
-      {/* Reason & Attachment Box */}
-      <div className="bg-slate-50/80 border border-slate-100 rounded-2xl p-3 mb-3">
-        <div className="flex items-center justify-between gap-2 mb-1.5">
+      {/* 2. Full-width Rentang Tanggal & Durasi (Tidak tertekan, tidak ada kata terpotong) */}
+      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">
+        <div className="flex items-center gap-2 min-w-0">
+          <CalendarDays className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span className="text-xs font-semibold text-slate-700 truncate">
+            {req.date}
+          </span>
+        </div>
+        <span className="shrink-0 text-[10px] sm:text-[11px] font-black text-slate-700 bg-white border border-slate-200/80 px-2 py-0.5 rounded-lg shadow-2xs whitespace-nowrap">
+          {req.duration}
+        </span>
+      </div>
+
+      {/* 3. Keterangan & Dokumen (Bersih & Rapi tanpa nested box berlebih) */}
+      <div className="rounded-xl bg-slate-50/70 border border-slate-100/90 p-3 flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
             <FileText className="w-3 h-3 text-slate-400" />
             Keterangan
@@ -144,19 +157,20 @@ export function CoachIzinCard({
               onClick={(e) => e.stopPropagation()}
               className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-600 hover:text-sky-700 bg-white hover:bg-sky-50 border border-sky-100 px-2.5 py-0.5 rounded-lg transition-colors shadow-2xs cursor-pointer active:scale-95"
             >
-              <span>Lihat Dokumen</span>
-              <ExternalLink className="w-3 h-3" />
+              <Paperclip className="w-3 h-3 text-sky-500" />
+              <span>Dokumen</span>
+              <ExternalLink className="w-2.5 h-2.5 text-sky-400" />
             </a>
           )}
         </div>
-        <p className="text-xs text-slate-700 font-medium leading-relaxed bg-white p-2.5 rounded-xl border border-slate-100/90 line-clamp-2">
+        <p className="text-xs text-slate-700 font-medium leading-relaxed line-clamp-2">
           {req.reason || "Tidak ada keterangan tertulis."}
         </p>
       </div>
 
-      {/* Footer Action */}
+      {/* 4. Footer Actions */}
       {canApprove ? (
-        <div className="flex items-center gap-2 pt-2.5 border-t border-slate-100">
+        <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
           <button
             type="button"
             onClick={(e) => {
@@ -201,33 +215,21 @@ export function CoachIzinCard({
         </div>
       ) : (
         <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-          <span className="font-semibold text-slate-500 flex items-center gap-1.5">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                isPending
-                  ? "bg-amber-500 animate-pulse"
-                  : isApproved
-                  ? "bg-emerald-500"
-                  : "bg-rose-500"
-              }`}
-            />
-            {isPending
-              ? "Menunggu Persetujuan"
-              : isApproved
-              ? "Disetujui"
-              : "Ditolak"}
+          <span className="text-[11px] font-medium text-slate-400">
+            {req.timestamp
+              ? new Date(req.timestamp).toLocaleDateString("id-ID", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })
+              : viewScope === "siswa"
+              ? "Permohonan Izin Siswa"
+              : "Permohonan Cuti Pegawai"}
           </span>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect();
-            }}
-            className="font-bold text-sky-600 hover:text-sky-700 flex items-center gap-1 py-1 px-2.5 rounded-lg hover:bg-sky-50 transition-colors cursor-pointer"
-          >
-            <Eye className="w-3.5 h-3.5" />
+          <span className="font-bold text-sky-600 group-hover:text-sky-700 flex items-center gap-1">
             <span>Lihat Detail</span>
-          </button>
+            <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+          </span>
         </div>
       )}
     </div>
