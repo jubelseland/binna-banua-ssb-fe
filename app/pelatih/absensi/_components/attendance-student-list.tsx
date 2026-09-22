@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { AlertCircle, CalendarDays, Users } from "lucide-react";
+import { AlertCircle, CalendarDays, Clock, Loader2, PlayCircle, Users } from "lucide-react";
 import { AttendanceStudentCard } from "./attendance-student-card";
 import type { AttendanceStudentListProps } from "../_utils/types";
 
@@ -17,6 +17,9 @@ export function AttendanceStudentList({
   currentAttendance,
   isSessionClosed,
   isCoachAttended,
+  isSessionOpened,
+  isOpeningSession,
+  onOpenSession,
   onOpenClassModal,
   onCheckInCoach,
   onSetStatus,
@@ -85,31 +88,62 @@ export function AttendanceStudentList({
       ) : (
         <>
           {sessionId && !isSessionClosed && !isCoachAttended && (
-            <div className="bg-amber-50/95 border border-amber-200 text-amber-900 rounded-2xl p-3.5 mb-1 flex items-center justify-between gap-3 shadow-xs">
+            <div className="bg-amber-50/95 border border-amber-200 text-amber-900 rounded-2xl p-3.5 mb-2 flex items-center justify-between gap-3 shadow-xs">
               <div className="flex items-center space-x-2.5 min-w-0">
                 <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
-                <div className="text-xs">
-                  <p className="font-bold">Pelatih/Pegawai Belum Absen Masuk</p>
-                  <p className="text-[11px] text-amber-700 leading-snug">
-                    Wajib melakukan presensi masuk sebelum menyimpan data absensi siswa.
+                <div className="text-xs min-w-0">
+                  <p className="font-bold text-amber-900 truncate">Wajib Absen Masuk</p>
+                  <p className="text-[11px] text-amber-700 leading-snug mt-0.5">
+                    Silakan absen masuk sebelum menyimpan presensi siswa.
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={onCheckInCoach}
-                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shrink-0 transition-colors shadow-2xs cursor-pointer"
+                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 active:scale-95 text-white rounded-xl text-xs font-bold shrink-0 transition-all shadow-2xs cursor-pointer whitespace-nowrap"
               >
                 Absen Masuk
               </button>
             </div>
           )}
+
+          {sessionId && !isSessionClosed && isCoachAttended && !isSessionOpened && (
+            <div className="bg-sky-50/95 border border-sky-200 text-sky-950 rounded-2xl p-3.5 mb-2 flex items-center justify-between gap-3 shadow-xs">
+              <div className="flex items-center space-x-2.5 min-w-0">
+                <Clock className="w-5 h-5 text-sky-600 shrink-0" />
+                <div className="text-xs min-w-0">
+                  <p className="font-bold text-sky-900 truncate">Sesi Belum Dibuka</p>
+                  <p className="text-[11px] text-sky-700 leading-snug mt-0.5">
+                    Buka sesi latihan terlebih dahulu untuk mengisi presensi manual siswa.
+                  </p>
+                </div>
+              </div>
+              {onOpenSession && (
+                <button
+                  type="button"
+                  disabled={isOpeningSession}
+                  onClick={onOpenSession}
+                  className="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-700 active:scale-95 text-white rounded-xl text-xs font-bold shrink-0 transition-all shadow-2xs cursor-pointer whitespace-nowrap flex items-center space-x-1.5 disabled:opacity-60"
+                >
+                  {isOpeningSession ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <PlayCircle className="w-3.5 h-3.5" />
+                  )}
+                  <span>Buka Sesi</span>
+                </button>
+              )}
+            </div>
+          )}
+
           {filteredStudents.map((std) => (
             <AttendanceStudentCard
               key={std.id}
               student={std}
               currentStatus={currentAttendance[std.id]}
               isSessionClosed={isSessionClosed}
+              isSessionOpened={isSessionOpened}
               onSetStatus={onSetStatus}
             />
           ))}

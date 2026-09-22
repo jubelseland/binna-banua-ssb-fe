@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import { PwaInstallSheet } from "@/components/pwa/pwa-install-sheet";
 import { VisualViewportInsets } from "@/components/pwa/visual-viewport-insets";
+import { AuthGate } from "@/components/auth/auth-gate";
 import { QueryProvider } from "@/lib/query-provider";
 import "@fortawesome/fontawesome-free/css/fontawesome.css";
 import "@fortawesome/fontawesome-free/css/solid.css";
@@ -187,7 +188,9 @@ export default function RootLayout({
           className="w-full max-w-md min-h-dvh bg-transparent shadow-xl flex flex-col relative overflow-x-hidden"
           suppressHydrationWarning
         >
-          <QueryProvider>{children}</QueryProvider>
+          <QueryProvider>
+            <AuthGate>{children}</AuthGate>
+          </QueryProvider>
         </div>
         <PwaInstallSheet />
         <VisualViewportInsets />

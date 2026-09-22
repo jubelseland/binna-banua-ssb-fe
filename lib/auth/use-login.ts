@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { loginRequest, homePathForUser } from "@/lib/api/auth/auth.handlers";
 import { loginInputSchema, type LoginInput } from "@/lib/api/auth/auth.schemas";
+import { usePasskeyDeviceStore } from "@/store/passkey-device-store";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 
 export function useLogin() {
@@ -15,14 +16,18 @@ export function useLogin() {
   return useMutation({
     mutationFn: async (input: LoginInput) => {
       const parsed = loginInputSchema.parse(input);
-      return loginRequest(parsed);
+      return { ...await loginRequest(parsed), loginId: parsed.username };
     },
-    onSuccess: ({ user, token }) => {
+    onSuccess: ({ user, token, loginId }) => {
       queryClient.clear();
       setSession(user, token);
       queryClient.setQueryData(["auth", "me"], user);
-      const nextPath = homePathForUser(user);
-      router.push(nextPath);
+      usePasskeyDeviceStore.getState().rememberLogin({
+        userId: user.id,
+        loginHint: loginId,
+        lookup: user.email || user.username || loginId,
+      });
+      router.push(homePathForUser(user));
     },
   });
 }

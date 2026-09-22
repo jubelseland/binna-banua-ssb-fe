@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { isAxiosError } from "axios";
 import axiosInstance from "@/lib/axios";
 import { isLiveApi, resolveAvatarUrl } from "@/lib/auth/config";
@@ -51,10 +52,13 @@ function toAuthError(error: unknown, fallback: string) {
   if (error instanceof z.ZodError) {
     const firstIssue = error.issues[0];
     if (firstIssue) {
-      return new AuthError(`Data pengguna tidak valid: ${firstIssue.path.join(".")} (${firstIssue.message})`);
+      return new AuthError(
+        `Data pengguna tidak valid: ${firstIssue.path.join(".")} (${firstIssue.message})`,
+      );
     }
   }
-  if (error instanceof Error && error.message) return new AuthError(error.message);
+  if (error instanceof Error && error.message)
+    return new AuthError(error.message);
   if (isAxiosError(error)) {
     const payload = error.response?.data as { message?: string } | undefined;
     return new AuthError(payload?.message || fallback);
@@ -62,9 +66,16 @@ function toAuthError(error: unknown, fallback: string) {
   return new AuthError(fallback);
 }
 
-function resolveUserName(rawUser: any, data: any, fallbackUsername?: string, activeActor?: string): string {
+function resolveUserName(
+  rawUser: any,
+  data: any,
+  fallbackUsername?: string,
+  activeActor?: string,
+): string {
   const isEmail = (val?: any) => typeof val === "string" && val.includes("@");
-  const actor = String(activeActor || rawUser?.active_actor || data?.active_actor || "").toLowerCase();
+  const actor = String(
+    activeActor || rawUser?.active_actor || data?.active_actor || "",
+  ).toLowerCase();
   const isCoach =
     actor === "coach" ||
     actor === "pelatih" ||
@@ -118,7 +129,11 @@ function resolveUserName(rawUser: any, data: any, fallbackUsername?: string, act
     rawUser?.nama_lengkap ||
     data?.nama_lengkap;
 
-  if (fullNameCandidate && typeof fullNameCandidate === "string" && fullNameCandidate.trim()) {
+  if (
+    fullNameCandidate &&
+    typeof fullNameCandidate === "string" &&
+    fullNameCandidate.trim()
+  ) {
     return fullNameCandidate.trim();
   }
 
@@ -137,15 +152,23 @@ function resolveUserName(rawUser: any, data: any, fallbackUsername?: string, act
     rawUser?.profiles?.coach?.employee?.name ||
     data?.profiles?.coach?.employee?.name;
 
-  if (nameCandidate && typeof nameCandidate === "string" && nameCandidate.trim()) {
+  if (
+    nameCandidate &&
+    typeof nameCandidate === "string" &&
+    nameCandidate.trim()
+  ) {
     return nameCandidate.trim();
   }
 
   // Fallback: Jika berupa email, format menjadi nama panggilan yang bersih
-  const rawFallback = rawUser?.name || data?.name || rawUser?.username || fallbackUsername;
+  const rawFallback =
+    rawUser?.name || data?.name || rawUser?.username || fallbackUsername;
   if (rawFallback && typeof rawFallback === "string") {
     if (isEmail(rawFallback)) {
-      const clean = rawFallback.split("@")[0].replace(/[-_.]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      const clean = rawFallback
+        .split("@")[0]
+        .replace(/[-_.]/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase());
       if (clean) return clean;
     }
     return rawFallback;
@@ -154,17 +177,23 @@ function resolveUserName(rawUser: any, data: any, fallbackUsername?: string, act
   return "Pengguna";
 }
 
-function resolveUserRole(roles: string[], rawUser: any): "teacher" | "student" | "parent" | "admin" | "employee" | undefined {
+function resolveUserRole(
+  roles: string[],
+  rawUser: any,
+): "teacher" | "student" | "parent" | "admin" | "employee" | undefined {
   // 1. Cek jika active_actor diset
   const actor = String(rawUser?.active_actor || "").toLowerCase();
-  if (actor === "coach" || actor === "pelatih" || actor === "teacher") return "teacher";
+  if (actor === "coach" || actor === "pelatih" || actor === "teacher")
+    return "teacher";
   if (actor === "employee" || actor === "admin") return "employee";
-  if (actor === "student" || actor === "siswa" || actor === "pemain") return "student";
+  if (actor === "student" || actor === "siswa" || actor === "pemain")
+    return "student";
   if (actor === "parent" || actor === "orangtua") return "parent";
 
   // 2. Cek roles array - PRIORITASKAN PELATIH daripada employee
   if (roles.some((r) => /pelatih|teacher|coach/i.test(r))) return "teacher";
-  if (roles.some((r) => /admin|superadmin|administrator/i.test(r))) return "admin";
+  if (roles.some((r) => /admin|superadmin|administrator/i.test(r)))
+    return "admin";
   if (roles.some((r) => /employee|pegawai|staff/i.test(r))) return "employee";
   if (roles.some((r) => /siswa|student|pemain/i.test(r))) return "student";
   if (roles.some((r) => /parent|orangtua|wali/i.test(r))) return "parent";
@@ -200,11 +229,17 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
       // Jika login tanpa active_actor gagal, otomatis coba coach lalu employee
       if (!parsed.active_actor) {
         try {
-          response = await authService.login({ ...parsed, active_actor: "coach" });
+          response = await authService.login({
+            ...parsed,
+            active_actor: "coach",
+          });
           effectiveActor = "coach";
         } catch {
           try {
-            response = await authService.login({ ...parsed, active_actor: "employee" });
+            response = await authService.login({
+              ...parsed,
+              active_actor: "employee",
+            });
             effectiveActor = "employee";
           } catch {
             throw firstErr;
@@ -212,14 +247,20 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
         }
       } else if (parsed.active_actor === "coach") {
         try {
-          response = await authService.login({ ...parsed, active_actor: "employee" });
+          response = await authService.login({
+            ...parsed,
+            active_actor: "employee",
+          });
           effectiveActor = "employee";
         } catch {
           throw firstErr;
         }
       } else if (parsed.active_actor === "employee") {
         try {
-          response = await authService.login({ ...parsed, active_actor: "coach" });
+          response = await authService.login({
+            ...parsed,
+            active_actor: "coach",
+          });
           effectiveActor = "coach";
         } catch {
           throw firstErr;
@@ -229,64 +270,80 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
       }
     }
 
-    const data = (response && typeof response === "object" && "data" in response)
+    return toLoginResponse(response, parsed.username, effectiveActor);
+  } catch (error) {
+    throw toAuthError(error, "Gagal masuk. Periksa identitas lalu coba lagi.");
+  }
+}
+
+export function toLoginResponse(
+  response: any,
+  fallbackUsername?: string,
+  effectiveActor?: string,
+): LoginResponse {
+  const data =
+    response && typeof response === "object" && "data" in response
       ? (response as any).data
       : response;
 
-    const rawUser = data?.user ?? (data?.token ? data : {}) ?? {};
-    const roles: string[] = Array.isArray(data?.roles)
-      ? data.roles
-      : Array.isArray(rawUser?.roles)
+  const rawUser = data?.user ?? (data?.token ? data : {}) ?? {};
+  const roles: string[] = Array.isArray(data?.roles)
+    ? data.roles
+    : Array.isArray(rawUser?.roles)
       ? rawUser.roles
       : [];
 
-    const serverActiveActor = data?.active_actor || rawUser?.active_actor;
-    const currentActiveActor = serverActiveActor || effectiveActor;
+  const serverActiveActor = data?.active_actor || rawUser?.active_actor;
+  const currentActiveActor = serverActiveActor || effectiveActor;
 
-    const mappedRole = resolveUserRole(roles, {
-      ...rawUser,
-      active_actor: currentActiveActor,
-      profiles: data?.profiles ?? rawUser?.profiles,
-    });
-    const resolvedActor =
-      currentActiveActor ||
-      (mappedRole === "teacher" || Boolean(data?.profiles?.coach || rawUser?.profiles?.coach)
-        ? "coach"
-        : mappedRole === "employee" || mappedRole === "admin"
+  const mappedRole = resolveUserRole(roles, {
+    ...rawUser,
+    active_actor: currentActiveActor,
+    profiles: data?.profiles ?? rawUser?.profiles,
+  });
+  const resolvedActor =
+    currentActiveActor ||
+    (mappedRole === "teacher" ||
+    Boolean(data?.profiles?.coach || rawUser?.profiles?.coach)
+      ? "coach"
+      : mappedRole === "employee" || mappedRole === "admin"
         ? "employee"
         : mappedRole === "parent"
-        ? "parent"
-        : "student");
-    const resolvedName = resolveUserName(rawUser, data, parsed.username, resolvedActor);
+          ? "parent"
+          : "student");
+  const resolvedName = resolveUserName(
+    rawUser,
+    data,
+    fallbackUsername,
+    resolvedActor,
+  );
 
-    // Otomatis tentukan active_actor jika tidak ditentukan sebelumnya
-    const autoDetectedActor = resolvedActor;
+  const token =
+    data?.token ||
+    data?.access_token ||
+    (response as any)?.token ||
+    (response as any)?.access_token;
+  if (!token) {
+    throw new AuthError(
+      "Token otentikasi tidak ditemukan pada respon server.",
+    );
+  }
 
-    const token = data?.token || data?.access_token || (response as any)?.token || (response as any)?.access_token;
-    if (!token) {
-      throw new AuthError("Token otentikasi tidak ditemukan pada respon server.");
-    }
-
-    // Sesuaikan dengan schema AuthUser kita
-    const userPayload = {
+  return loginResponseSchema.parse({
+    token,
+    user: {
       ...rawUser,
       id: String(rawUser?.id ?? data?.id ?? "user"),
       name: resolvedName,
       email: rawUser?.email ?? data?.email ?? "",
+      username: rawUser?.username ?? data?.username ?? undefined,
       avatar_url: extractAvatarUrl(rawUser, data),
       role: mappedRole,
       roles: data.roles || rawUser?.roles,
-      active_actor: autoDetectedActor,
+      active_actor: resolvedActor,
       profiles: data.profiles || rawUser?.profiles,
-    };
-
-    return loginResponseSchema.parse({
-      token,
-      user: userPayload,
-    });
-  } catch (error) {
-    throw toAuthError(error, "Gagal masuk. Periksa identitas lalu coba lagi.");
-  }
+    },
+  });
 }
 
 export async function meRequest(): Promise<AuthUser> {
@@ -297,22 +354,29 @@ export async function meRequest(): Promise<AuthUser> {
 
   try {
     const response = await authService.getCurrentUser();
-    const data = (response && typeof response === "object" && "data" in response)
-      ? (response as any).data
-      : response;
+    const data =
+      response && typeof response === "object" && "data" in response
+        ? (response as any).data
+        : response;
 
     const rawUser = data?.user ?? (data?.id ? data : {}) ?? {};
     const roles: string[] = Array.isArray(data?.roles)
       ? data.roles
       : Array.isArray(rawUser?.roles)
-      ? rawUser.roles
-      : [];
+        ? rawUser.roles
+        : [];
 
-    const mappedRole = resolveUserRole(roles, { ...rawUser, profiles: data?.profiles ?? rawUser?.profiles });
+    const mappedRole = resolveUserRole(roles, {
+      ...rawUser,
+      profiles: data?.profiles ?? rawUser?.profiles,
+    });
     const activeActor =
       data?.active_actor ||
       rawUser?.active_actor ||
-      (mappedRole === "teacher" || Boolean(data?.profiles?.coach || rawUser?.profiles?.coach) ? "coach" : undefined);
+      (mappedRole === "teacher" ||
+      Boolean(data?.profiles?.coach || rawUser?.profiles?.coach)
+        ? "coach"
+        : undefined);
     const resolvedName = resolveUserName(rawUser, data, undefined, activeActor);
 
     const userPayload = {
@@ -320,6 +384,7 @@ export async function meRequest(): Promise<AuthUser> {
       id: String(rawUser?.id ?? data?.id ?? "user"),
       name: resolvedName,
       email: rawUser?.email ?? data?.email ?? "",
+      username: rawUser?.username ?? data?.username ?? undefined,
       avatar_url: extractAvatarUrl(rawUser, data),
       role: mappedRole,
       roles: data.roles || rawUser?.roles,
@@ -334,12 +399,15 @@ export async function meRequest(): Promise<AuthUser> {
 }
 
 export async function logoutRequest() {
+  if (!tokenStore.get()) return;
   try {
     await authService.logout();
   } catch (error) {
-    console.error("Gagal melakukan logout di server", error);
+    console.warn(
+      "Gagal melakukan logout di server",
+      error instanceof Error ? error.message : error,
+    );
   } finally {
-    // Local session must always clear even if the server logout fails.
     tokenStore.clear();
   }
 }

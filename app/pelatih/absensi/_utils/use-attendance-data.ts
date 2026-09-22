@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useSectionBack } from "@/lib/nav/use-section-back";
 import { usePwaUserStore } from "@/store/pwa-user-store";
-import { useCoachSchedules } from "@/lib/api/schedules/use-schedules";
+import { useCoachSchedules, useOpenCoachSession } from "@/lib/api/schedules/use-schedules";
 import {
   useCoachProfile,
   useCoachSessionAttendance,
@@ -286,6 +286,105 @@ export function useAttendanceData() {
     return false;
   }, [sessionId, matchingSession, sessionDetail, requestedSessionDetail, user, selectedDate]);
 
+  const [sessionOpenedOverrides, setSessionOpenedOverrides] = useState<Record<string, boolean>>({});
+  const openSessionMutation = useOpenCoachSession();
+  const [isOpeningSession, setIsOpeningSession] = useState(false);
+
+  const isSessionOpened = useMemo(() => {
+    if (!sessionId) return false;
+    if (isSessionClosed) return false;
+
+    if (sessionOpenedOverrides[sessionId]) return true;
+    if (typeof window !== "undefined") {
+      try {
+        if (localStorage.getItem(`session_opened_${sessionId}`) === "true") return true;
+      } catch {}
+    }
+
+    const item = matchingSession || sessionDetail || requestedSessionDetail;
+    if (!item) return false;
+
+    const rawStatus = String(
+      item.status?.value ||
+      item.status?.name ||
+      item.status ||
+      item.session_status ||
+      item.state ||
+      ""
+    ).toLowerCase().trim();
+
+    if (["opened", "open", "in_progress", "ongoing", "dibuka", "berlangsung"].includes(rawStatus)) {
+      return true;
+    }
+
+    if (
+      item.attendance_opened_at ||
+      item.attendance_started_at ||
+      item.opened_at ||
+      item.started_at ||
+      item.is_opened ||
+      item.is_open ||
+      item.is_attendance_open ||
+      item.is_attendance_opened
+    ) {
+      return true;
+    }
+
+    const raw = item.rawSession || item.raw || {};
+    const rawSt = String(raw.status || "").toLowerCase().trim();
+    if (["opened", "open", "in_progress", "ongoing", "dibuka", "berlangsung"].includes(rawSt)) {
+      return true;
+    }
+    if (raw.attendance_opened_at || raw.opened_at || raw.is_opened) {
+      return true;
+    }
+
+    return false;
+  }, [
+    sessionId,
+    isSessionClosed,
+    sessionOpenedOverrides,
+    matchingSession,
+    sessionDetail,
+    requestedSessionDetail,
+  ]);
+
+  const handleOpenSession = async () => {
+    if (!sessionId) return;
+    if (!isCoachAttended) {
+      toast.warning("Wajib Absen Masuk", {
+        description: "Silakan absen masuk terlebih dahulu.",
+        action: {
+          label: "Absen Masuk",
+          onClick: () => router.push(`/pelatih/absen-masuk?sessionId=${sessionId}`),
+        },
+        duration: 3500,
+      });
+      return;
+    }
+
+    setIsOpeningSession(true);
+    const toastId = toast.loading("Membuka absensi sesi...");
+    try {
+      await openSessionMutation.mutateAsync(sessionId);
+      setSessionOpenedOverrides((prev) => ({ ...prev, [sessionId]: true }));
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(`session_opened_${sessionId}`, "true");
+        } catch {}
+      }
+      toast.success("Absensi sesi berhasil dibuka!", { id: toastId, duration: 3000 });
+    } catch (err: any) {
+      toast.error("Gagal membuka absensi sesi", {
+        id: toastId,
+        description: err?.message || "Terjadi kendala saat membuka sesi di server.",
+        duration: 3500,
+      });
+    } finally {
+      setIsOpeningSession(false);
+    }
+  };
+
   const currentSquad = useMemo<SquadItem>(() => {
     if (isStaff && !selectedSquadId && !requestedSessionId) {
       return {
@@ -484,6 +583,13 @@ export function useAttendanceData() {
   }, [currentSquad.students, searchQuery]);
 
   const handleSetStatus = async (studentId: string, status: AttendanceStatus) => {
+    if (!isSessionOpened) {
+      toast.warning("Sesi Belum Dibuka", {
+        description: "Buka sesi latihan terlebih dahulu.",
+      });
+      return;
+    }
+
     if (isSessionClosed) {
       toast.error("Sesi telah selesai atau ditutup. Absensi tidak dapat diubah.");
       return;
@@ -526,15 +632,21 @@ export function useAttendanceData() {
   const handleSave = async () => {
     if (isSaving) return;
 
+    if (sessionId && !isSessionOpened) {
+      toast.warning("Sesi Belum Dibuka", {
+        description: "Buka sesi latihan terlebih dahulu.",
+      });
+      return;
+    }
+
     if (sessionId && !isCoachAttended) {
-      toast.warning("Wajib Absen Masuk Terlebih Dahulu!", {
-        description:
-          "Pelatih atau pegawai yang bertugas harus melakukan Absen Masuk sebelum menyimpan kehadiran siswa.",
+      toast.warning("Wajib Absen Masuk", {
+        description: "Silakan absen masuk terlebih dahulu.",
         action: {
           label: "Absen Masuk",
           onClick: () => router.push(`/pelatih/absen-masuk?sessionId=${sessionId}`),
         },
-        duration: 4500,
+        duration: 3500,
       });
       return;
     }
@@ -689,6 +801,9 @@ export function useAttendanceData() {
     currentAttendance,
     isSessionClosed,
     isCoachAttended,
+    isSessionOpened,
+    isOpeningSession,
+    handleOpenSession,
     isDataLoading,
     kuFilter,
     setKuFilter,

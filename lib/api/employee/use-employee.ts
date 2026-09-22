@@ -490,6 +490,34 @@ export function useEmployeeSquadStudents(squadId?: string | number | null, optio
 }
 
 /**
+ * Hook query untuk mengambil ringkasan kehadiran skuad pegawai
+ * GET {{baseUrl}}{{apiBasePath}}/pwa/employee/squads/:id/attendance/summary
+ */
+export function useEmployeeSquadAttendanceSummary(
+  squadId?: string | number | null,
+  date?: string,
+  options?: { enabled?: boolean }
+) {
+  const isValid = isValidSquadId(squadId);
+  const validId = isValid ? String(squadId).trim() : "";
+
+  return useQuery({
+    queryKey: ["employee", "squad", validId, "attendance-summary", date],
+    queryFn: async () => {
+      if (!isValid || !validId) return null;
+      try {
+        const response: any = await employeeService.getSquadAttendanceSummary(validId, date);
+        return response?.data ?? response ?? null;
+      } catch (error) {
+        return null;
+      }
+    },
+    enabled: isValid && (options?.enabled ?? true),
+    staleTime: 60 * 1000,
+  });
+}
+
+/**
  * Hook query untuk mengambil data absensi sesi latihan employee
  * GET {{baseUrl}}{{apiBasePath}}/employee/sessions/{{sessionId}}/attendance
  */

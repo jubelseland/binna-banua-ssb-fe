@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Copy, Loader2, QrCode, ShieldCheck } from "lucide-react";
 import { Great_Vibes } from "next/font/google";
 import { toast } from "sonner";
+import { useSsbProfile } from "@/lib/api/home/use-home";
 import { STATIC_QRIS_SRC } from "@/lib/api/marketplace/marketplace.catalog";
 import {
   formatIdr,
@@ -65,6 +66,8 @@ export function InstructionView({
   onCheckStatus,
 }: InstructionViewProps) {
   const { t, lang } = useTranslation();
+  const { data: ssbProfile } = useSsbProfile();
+  const tenantName = ssbProfile?.name?.trim() || "SSB Binna Banua";
   const [copied, setCopied] = useState(false);
   const title = getBillTitle(bill, lang);
   const billName = bill.bill_type?.name?.trim() || title;
@@ -150,7 +153,7 @@ export function InstructionView({
           </div>
 
           <div className={styles.signBand}>
-            <span className={`${styles.sign} ${signature.className}`}>Bina Mulia</span>
+            <span className={`${styles.sign} ${signature.className}`}>{tenantName}</span>
           </div>
         </div>
 

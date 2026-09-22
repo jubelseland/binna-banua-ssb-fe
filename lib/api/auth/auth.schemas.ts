@@ -6,6 +6,7 @@ export const authUserSchema = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
+  username: z.string().optional(),
   role: userRoleSchema.optional(), // Keep for backwards compatibility
   roles: z.array(z.string()).optional(),
   active_actor: z.string().optional(),
@@ -26,7 +27,7 @@ export const authUserSchema = z.object({
 });
 
 export const loginInputSchema = z.object({
-  username: z.string().trim().min(1, "Username atau email wajib diisi"),
+  username: z.string().trim().min(1, "Email, NIK, atau username wajib diisi"),
   password: z.string().min(1, "Password wajib diisi"),
   active_actor: z.string().optional(),
 });

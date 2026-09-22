@@ -137,14 +137,13 @@ export default function TeacherSchedulePage() {
   const handleOpenSession = async (session: TrainingSession) => {
     // Validasi Prasyarat: Pelatih/pegawai harus sudah melakukan absen masuk (check-in)
     if (!session.hasCoachAttended) {
-      toast.warning("Wajib Absen Masuk Terlebih Dahulu!", {
-        description:
-          "Pelatih atau staf yang bertugas harus melakukan Absen Masuk sebelum membuka absensi sesi latihan.",
+      toast.warning("Wajib Absen Masuk", {
+        description: "Silakan absen masuk terlebih dahulu.",
         action: {
           label: "Absen Masuk",
           onClick: () => router.push(`/pelatih/absen-masuk?sessionId=${session.id}`),
         },
-        duration: 4500,
+        duration: 3500,
       });
       return;
     }
@@ -154,11 +153,11 @@ export default function TeacherSchedulePage() {
       await openSessionMutation.mutateAsync(session.id);
       setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "opened" }));
       setActiveQrSession({ ...session, status: "opened" });
-      toast.success("Absensi sesi dibuka! QR Code presensi siap dipindai.", { id: toastId, duration: 3500 });
+      toast.success("Absensi sesi dibuka!", { id: toastId, duration: 2500 });
     } catch (err: any) {
-      toast.error("Gagal membuka absensi sesi di server", {
+      toast.error("Gagal membuka absensi sesi", {
         id: toastId,
-        description: err?.message || "Terjadi kendala saat membuka sesi di server.",
+        description: err?.message || "Silakan coba beberapa saat lagi.",
         duration: 3500,
       });
     }
@@ -166,14 +165,14 @@ export default function TeacherSchedulePage() {
 
   // Handler menyelesaikan sesi latihan
   const handleCompleteSession = async (session: TrainingSession) => {
-    const toastId = toast.loading("Menyelesaikan sesi latihan...");
+    const toastId = toast.loading("Menyelesaikan sesi...");
     try {
       await closeSessionMutation.mutateAsync(session.id);
       setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "completed" }));
       if (activeQrSession?.id === session.id) {
         setActiveQrSession(null);
       }
-      toast.success("Sesi latihan berhasil diselesaikan!", { id: toastId, duration: 3500 });
+      toast.success("Sesi latihan selesai!", { id: toastId, duration: 2500 });
     } catch (err: any) {
       setSessionStatusOverrides((prev) => ({ ...prev, [session.id]: "completed" }));
       if (activeQrSession?.id === session.id) {

@@ -13,6 +13,14 @@ export function getApiBaseUrl(): string {
   ).replace(/\/+$/, "");
 }
 
+/** Same-origin on localhost so browser skips CORS (Next rewrites /api/v1 → staging). */
+export function getBrowserApiOrigin(): string {
+  if (typeof window === "undefined") return getApiBaseUrl();
+  const host = window.location.hostname;
+  if (host === "localhost" || host === "127.0.0.1") return "";
+  return getApiBaseUrl();
+}
+
 export function resolveAvatarUrl(rawUrl?: string | null): string {
   if (!rawUrl || typeof rawUrl !== "string" || !rawUrl.trim()) {
     return "";

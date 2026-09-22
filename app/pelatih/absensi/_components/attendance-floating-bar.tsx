@@ -9,6 +9,7 @@ interface AttendanceFloatingBarProps {
   attendedCount: number;
   isSaving: boolean;
   squadShortName: string;
+  isSessionOpened?: boolean;
   onSave: () => void;
 }
 
@@ -17,10 +18,12 @@ export function AttendanceFloatingBar({
   attendedCount,
   isSaving,
   squadShortName,
+  isSessionOpened = true,
   onSave,
 }: AttendanceFloatingBarProps) {
   const { t } = useTranslation();
   const isAllAttended = totalStudents > 0 && attendedCount === totalStudents;
+  const isDisabled = attendedCount === 0 || isSaving || !isSessionOpened;
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-40 flex justify-center pointer-events-none">
@@ -45,10 +48,12 @@ export function AttendanceFloatingBar({
 
           <button
             onClick={onSave}
-            disabled={attendedCount === 0 || isSaving}
+            disabled={isDisabled}
             className={`w-full font-bold py-3.5 rounded-2xl transition-all flex items-center justify-center space-x-2.5 active:scale-[0.97] cursor-pointer ${
               isSaving
                 ? "bg-blue-400 text-white cursor-wait"
+                : !isSessionOpened
+                ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed shadow-none"
                 : isAllAttended
                 ? "bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-[0_6px_20px_rgba(16,185,129,0.35)]"
                 : attendedCount > 0

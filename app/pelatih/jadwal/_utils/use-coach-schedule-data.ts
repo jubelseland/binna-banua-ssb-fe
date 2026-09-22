@@ -37,6 +37,7 @@ import {
   getUserScopedKey,
   loadStorageSet,
 } from "@/lib/api/coach/coach-checkin.utils";
+import { isSessionMatchingSquad } from "@/lib/api/coach/coach-attendance.utils";
 
 interface UseCoachScheduleDataParams {
   user: AuthUser | null;
@@ -439,15 +440,24 @@ export function useCoachScheduleData({
   ]);
 
   // Fetch coach schedules from API (/pwa/coach/sessions)
-  const { data: apiSchedulesData, isLoading: isSchedulesLoading } = useCoachSchedules(apiQueryParams);
-  const { data: employeeSessionsData } = useEmployeeSessions(apiQueryParams, { enabled: isStaff });
+  const { data: apiSchedulesData, isLoading: isCoachSchedulesLoading } = useCoachSchedules(apiQueryParams, {
+    enabled: !isStaff,
+  });
+  const { data: employeeSessionsData, isLoading: isEmpSessionsLoading } = useEmployeeSessions(apiQueryParams, {
+    enabled: isStaff,
+  });
+  const { data: rawEmpAllSessions, isLoading: isEmpAllLoading } = useEmployeeSessions(undefined, {
+    enabled: isStaff,
+  });
+
+  const isSchedulesLoading = isStaff
+    ? isEmpSessionsLoading && isEmpAllLoading
+    : isCoachSchedulesLoading;
 
   // Unpack array sesi jika API membungkus data dalam struktur bersarang
   const rawSessionsList = useMemo(() => {
-    const sources = [apiSchedulesData, employeeSessionsData, rawSessionFilters];
-
-    for (const src of sources) {
-      if (!src) continue;
+    const unpackList = (src: any): any[] => {
+      if (!src) return [];
       if (Array.isArray(src) && src.length > 0) return src;
       const obj = src as any;
       if (Array.isArray(obj.sessions) && obj.sessions.length > 0) return obj.sessions;
@@ -460,19 +470,71 @@ export function useCoachScheduleData({
         if (Array.isArray(obj.data.data) && obj.data.data.length > 0) return obj.data.data;
         if (Array.isArray(obj.data.items) && obj.data.items.length > 0) return obj.data.items;
       }
+      return [];
+    };
+
+    if (!isStaff) {
+      const coachSources = [apiSchedulesData, rawSessionFilters];
+      for (const src of coachSources) {
+        const res = unpackList(src);
+        if (res.length > 0) return res;
+      }
+      return [];
     }
 
-    for (const src of sources) {
-      if (!src) continue;
-      if (Array.isArray(src)) return src;
-      const obj = src as any;
-      if (Array.isArray(obj.sessions)) return obj.sessions;
-      if (Array.isArray(obj.schedules)) return obj.schedules;
-      if (Array.isArray(obj.data)) return obj.data;
-      if (Array.isArray(obj.items)) return obj.items;
+    // Untuk pegawai/staf:
+    // 1. Coba hasil dari employeeSessionsData (yang dipanggil dengan apiQueryParams)
+    const filteredEmpList = unpackList(employeeSessionsData);
+    if (filteredEmpList.length > 0) {
+      return filteredEmpList;
     }
-    return [];
-  }, [apiSchedulesData, employeeSessionsData, rawSessionFilters]);
+
+    // 2. Fallback: ambil dari seluruh sesi pegawai (rawEmpAllSessions)
+    const allEmpList = unpackList(rawEmpAllSessions);
+    if (allEmpList.length > 0) {
+      // Jika user memilih skuad tertentu (bukan ALL), filter sesuai skuad terpilih
+      if (selectedSquadId && selectedSquadId !== "ALL") {
+        const selectedSquad = availableSquads.find((s) => String(s.id) === String(selectedSquadId));
+        const matched = allEmpList.filter((s: any) => {
+          if (isSessionMatchingSquad(s, selectedSquad, selectedSquadId)) return true;
+          const sqId = s.squad_id ?? s.squad?.id ?? s.team_id ?? s.batch_id;
+          if (sqId && (String(sqId) === String(selectedSquadId) || (selectedSquad && String(sqId) === String(selectedSquad.id)))) {
+            return true;
+          }
+          if (selectedSquad?.ageClassId) {
+            const agId = s.age_class_id ?? s.age_class?.id;
+            if (agId && String(agId) === String(selectedSquad.ageClassId)) return true;
+          }
+          if (selectedSquad?.ku) {
+            const normKu = selectedSquad.ku.toLowerCase().replace(/[^a-z0-9]/g, "");
+            const sKu = (s.ku || s.age_group || s.age_class?.name || s.age_class_name || "")
+              .toLowerCase()
+              .replace(/[^a-z0-9]/g, "");
+            if (normKu && sKu && (normKu === sKu || normKu.includes(sKu) || sKu.includes(normKu))) {
+              return true;
+            }
+          }
+          return false;
+        });
+
+        if (matched.length > 0) {
+          return matched;
+        }
+      }
+      return allEmpList;
+    }
+
+    // 3. Fallback terakhir ke rawSessionFilters
+    return unpackList(rawSessionFilters);
+  }, [
+    isStaff,
+    apiSchedulesData,
+    employeeSessionsData,
+    rawEmpAllSessions,
+    rawSessionFilters,
+    selectedSquadId,
+    availableSquads,
+  ]);
 
   // Informasi skuad binaan pelatih dinamis dari API / profil / sesi aktif
   const coachSquadInfo = useMemo(() => {
@@ -831,7 +893,7 @@ export function useCoachScheduleData({
           squadCoachMap.set(String(s.squad_id), s.coach);
         }
       }
-      return parsed.map((s: { squad_id?: string | number; coach: string }) => {
+      return parsed.map((s) => {
         if (s.coach === "Belum ditentukan" && s.squad_id) {
           const resolved = squadCoachMap.get(String(s.squad_id));
           if (resolved) return { ...s, coach: resolved };

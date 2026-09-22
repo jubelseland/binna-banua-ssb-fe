@@ -71,6 +71,7 @@ export default function TeacherAccountPage() {
         onClose={() => setIsEditModalOpen(false)}
         initialData={initialFormData}
         onSave={handleSaveProfile}
+        isStaff={isStaff}
       />
     </div>
   );

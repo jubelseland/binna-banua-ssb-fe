@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { User, Lock, ArrowRight, ArrowLeft, Sparkles } from "lucide-react";
 import { EyeIcon } from "@/components/ui/eye";
@@ -127,21 +127,36 @@ export default function AuthPage() {
 
   const ctaPad =
     "pb-[calc(var(--safe-bottom)+var(--browser-chrome)+1rem)]";
-  const sheetPad =
-    "pb-[max(1.75rem,calc(var(--safe-bottom)+1.25rem))]";
+  const cardClass =
+    "auth-card w-full shrink-0 rounded-t-[28px] bg-white px-6 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-slate-800 shadow-[0_-8px_30px_rgba(0,0,0,0.2)]";
+
+  useEffect(() => {
+    if (view === "welcome") return;
+    window.history.pushState({ authSheet: view }, "");
+    const onPop = () => {
+      window.history.pushState({ authSheet: view }, "");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [view]);
 
   return (
-    <div className="relative flex h-[var(--app-height,100svh)] max-h-[var(--app-height,100svh)] min-h-0 w-full flex-col overflow-hidden bg-slate-950 font-sans select-none">
-      {/* BACKGROUND IMAGE FROM PUBLIC FOLDER */}
+    <div className="auth-screen flex min-h-0 w-full flex-col overflow-hidden font-sans select-none overscroll-none">
+      {/* Full-bleed photo — slight blur on form views, never solid black */}
       <div
-        className={`absolute inset-0 bg-[url('/img1.jpeg')] bg-cover bg-center transition-all duration-700 pointer-events-none ${
-          view === "form"
-            ? "scale-105 blur-[6px] brightness-50"
-            : "scale-100 brightness-90"
+        className={`absolute inset-0 bg-[url('/img1.jpeg')] bg-cover bg-center pointer-events-none ${
+          view === "welcome"
+            ? "scale-100 brightness-90"
+            : "scale-105 brightness-[0.78] blur-[2.5px]"
         }`}
       />
-      {/* Gradient overlays agar teks selalu terbaca kontras tajam */}
-      <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/30 to-slate-900/50 pointer-events-none" />
+      <div
+        className={`absolute inset-0 pointer-events-none ${
+          view === "welcome"
+            ? "bg-gradient-to-t from-black/50 via-slate-900/20 to-slate-900/35"
+            : "bg-black/25"
+        }`}
+      />
 
       {/* VIEW 1: WELCOME / LANDING SCREEN */}
       {view === "welcome" && (
@@ -178,6 +193,7 @@ export default function AuthPage() {
 
               <div className="w-full space-y-3 pt-2">
                 <button
+                  type="button"
                   onClick={() => setView("form")}
                   className="w-full bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-900 font-bold py-3.5 rounded-2xl shadow-[0_8px_30px_rgba(255,255,255,0.15)] transition-all duration-200 cursor-pointer"
                 >
@@ -191,41 +207,40 @@ export default function AuthPage() {
         </div>
       )}
 
-      {/* VIEW 2: SLIDE-UP LOGIN FORM (MODAL SHEET) */}
+      {/* VIEW 2: form di bawah + float + padding; foto full di belakang */}
       {view === "form" && (
-        <div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(var(--safe-top)+0.75rem)] animate-in fade-in duration-300">
-          {/* Top Bar with Close Button & Title */}
-          <div className="px-6 flex items-center justify-between text-white">
+        <div className="auth-form-view relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden overscroll-none pt-[calc(var(--safe-top)+0.5rem)]">
+          <div className="auth-back-row shrink-0 px-5 flex items-center justify-between text-white">
             <button
+              type="button"
               onClick={() => setView("welcome")}
-              className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
+              className="p-2 rounded-full bg-black/25 hover:bg-black/35 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
               aria-label="Kembali"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200"></span>
-            <div className="w-9" /> {/* Spacer untuk keseimbangan tengah */}
+            <div className="w-9" />
           </div>
 
-          {/* Center Branding Reminder */}
-          <div className="text-center px-6 my-auto py-4">
+          <div className="auth-hero pointer-events-none shrink-0 flex flex-col items-center justify-start px-5 pt-6 pb-4 text-center">
             <h2 className="text-2xl font-black italic tracking-wider uppercase text-white drop-shadow-md">
               BINNA BANUA
             </h2>
-            <p className="text-xs text-slate-200 mt-1 font-light">
+            <p className="text-xs text-white/90 mt-1 font-light drop-shadow">
               Enter your credentials to continue your activity
             </p>
           </div>
 
-          {/* BOTTOM SHEET CARD - FORM CLEAN, ELEGAN, DAN TIDAK COPY-PASTE PEACH */}
-          <div className={`bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 ${sheetPad} shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4`}>
-            <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />{" "}
-            {/* Handle strip ala iOS */}
-            <form onSubmit={handleLogin} className="space-y-4">
-              {/* Input Username / Email / NISN / NIP */}
+          <div className="min-h-0 flex-1" />
+
+          <div
+            className={cardClass}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <form onSubmit={handleLogin} className="space-y-3">
               <div>
                 <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
-                  NISN / NIP / Email
+                  Email / NIK / Username
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
@@ -242,9 +257,14 @@ export default function AuthPage() {
                           username: undefined,
                         }));
                     }}
+                    name="login"
+                    id="login-identifier"
                     autoComplete="username"
-                    placeholder="Contoh: NISN, NIP, atau Email..."
-                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-4 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    placeholder="Email, NIK, atau username..."
+                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-4 py-3.5 text-sm normal-case text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
                       fieldErrors.username
                         ? "border-rose-400"
                         : "border-slate-200"
@@ -258,11 +278,10 @@ export default function AuthPage() {
                 )}
               </div>
 
-              {/* Input Password */}
               <div>
                 <div className="flex items-center justify-between ml-1 mb-1">
                   <label className="text-xs font-bold text-slate-600">
-                    Password
+                    Kata sandi
                   </label>
                   <button
                     type="button"
@@ -287,9 +306,14 @@ export default function AuthPage() {
                           password: undefined,
                         }));
                     }}
-                    autoComplete="current-password"
-                    placeholder="••••••••"
-                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-12 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
+                    name="kata_sandi"
+                    id="login-secret"
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    placeholder="kata sandi akun ini"
+                    className={`w-full bg-slate-50 border rounded-xl pl-11 pr-12 py-3.5 text-sm normal-case text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all ${
                       fieldErrors.password
                         ? "border-rose-400"
                         : "border-slate-200"
@@ -319,8 +343,7 @@ export default function AuthPage() {
                 )}
               </div>
 
-              {/* Tombol Submit Utama - Langsung Berfungsi */}
-              <div className="pt-3">
+              <div className="pt-1">
                 <button
                   type="submit"
                   disabled={isLoading}
@@ -335,46 +358,43 @@ export default function AuthPage() {
                 </button>
               </div>
             </form>
-            {/* <div className="mt-5 text-center">
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                Demo: <span className="font-semibold text-slate-500">pemain</span>,{" "}
-                <span className="font-semibold text-slate-500">orangtua</span>, atau{" "}
-                <span className="font-semibold text-slate-500">pelatih</span> / password
-              </p>
-            </div> */}
           </div>
         </div>
       )}
 
       {/* VIEW 3: FORGOT PASSWORD */}
       {view === "forgot-password" && (
-        <div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(var(--safe-top)+0.75rem)] animate-in fade-in duration-300">
-          <div className="px-6 flex items-center justify-between text-white">
+        <div className="auth-form-view relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden overscroll-none pt-[calc(var(--safe-top)+0.5rem)]">
+          <div className="auth-back-row shrink-0 px-5 flex items-center justify-between text-white">
             <button
+              type="button"
               onClick={() => setView("form")}
-              className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
+              className="p-2 rounded-full bg-black/25 hover:bg-black/35 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
               aria-label="Kembali"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200">
+            <span className="text-xs uppercase tracking-widest font-extrabold text-white/90">
               Forgot Password
             </span>
             <div className="w-9" />
           </div>
 
-          <div className="text-center px-6 my-auto py-4">
+          <div className="auth-hero pointer-events-none shrink-0 flex flex-col items-center justify-start px-5 pt-6 pb-4 text-center">
             <h2 className="text-2xl font-black italic tracking-wider uppercase text-white drop-shadow-md">
               ACCOUNT RECOVERY
             </h2>
-            <p className="text-xs text-slate-200 mt-1 font-light">
+            <p className="text-xs text-white/90 mt-1 font-light drop-shadow">
               Enter your email to reset your password
             </p>
           </div>
 
-          <div className={`bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 ${sheetPad} shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4`}>
-            <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />
+          <div className="min-h-0 flex-1" />
 
+          <div
+            className={cardClass}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
             <form onSubmit={handleForgotPassword} className="space-y-4">
               <div>
                 <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
@@ -395,7 +415,7 @@ export default function AuthPage() {
                 </div>
               </div>
 
-              <div className="pt-3">
+              <div className="pt-1">
                 <button
                   type="submit"
                   disabled={isResetting}
@@ -414,35 +434,39 @@ export default function AuthPage() {
         </div>
       )}
 
-      {/* VIEW 4: RESET PASSWORD (Setelah dapat token) */}
+      {/* VIEW 4: RESET PASSWORD */}
       {view === "reset-password" && (
-        <div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(var(--safe-top)+0.75rem)] animate-in fade-in duration-300">
-          <div className="px-6 flex items-center justify-between text-white">
+        <div className="auth-form-view relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden overscroll-none pt-[calc(var(--safe-top)+0.5rem)]">
+          <div className="auth-back-row shrink-0 px-5 flex items-center justify-between text-white">
             <button
+              type="button"
               onClick={() => setView("forgot-password")}
-              className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
+              className="p-2 rounded-full bg-black/25 hover:bg-black/35 active:scale-95 text-white transition-all duration-150 backdrop-blur-md"
               aria-label="Kembali"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <span className="text-xs uppercase tracking-widest font-extrabold text-slate-200">
+            <span className="text-xs uppercase tracking-widest font-extrabold text-white/90">
               Create New Password
             </span>
             <div className="w-9" />
           </div>
 
-          <div className="text-center px-6 my-auto py-4">
+          <div className="auth-hero pointer-events-none shrink-0 flex flex-col items-center justify-start px-5 pt-6 pb-4 text-center">
             <h2 className="text-xl font-black tracking-wider text-white drop-shadow-md">
               CODE RECEIVED
             </h2>
-            <p className="text-xs text-slate-200 mt-1 font-light">
+            <p className="text-xs text-white/90 mt-1 font-light drop-shadow">
               Enter your new password below
             </p>
           </div>
 
-          <div className={`bg-white text-slate-800 rounded-t-[32px] sm:rounded-3xl p-7 ${sheetPad} shadow-2xl border-t border-slate-100 mt-auto animate-in slide-in-from-bottom duration-300 sm:mx-4 sm:mb-4`}>
-            <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />
+          <div className="min-h-0 flex-1" />
 
+          <div
+            className={cardClass}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
             <form onSubmit={handleResetPassword} className="space-y-4">
               <div>
                 <label className="text-xs font-bold text-slate-600 ml-1 mb-1 block">
@@ -493,7 +517,7 @@ export default function AuthPage() {
                 </div>
               </div>
 
-              <div className="pt-3">
+              <div className="pt-1">
                 <button
                   type="submit"
                   disabled={isResetting}

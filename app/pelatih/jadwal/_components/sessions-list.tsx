@@ -53,18 +53,6 @@ export function SessionsList({
               Tidak ada agenda latihan yang ditemukan pada filter kalender yang sedang aktif.
             </p>
           </div>
-
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
-            {selectedDay && (
-              <button
-                type="button"
-                onClick={onClearSelectedDay}
-                className="text-xs font-bold bg-slate-900 text-white px-3.5 py-2 rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                Lihat Semua Hari
-              </button>
-            )}
-          </div>
         </div>
       ) : (
         <>

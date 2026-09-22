@@ -4,7 +4,6 @@ import React, { useState, useMemo } from "react";
 import { toast } from "sonner";
 import {
   X,
-  Calendar,
   FileText,
   UploadCloud,
   Loader2,
@@ -13,12 +12,24 @@ import {
   HeartPulse,
   Building2,
   Check,
+  Calendar,
   CalendarDays,
   Sparkles,
   Info,
 } from "lucide-react";
 import { useCreateEmployeeLeave, useEmployeeLeaveTypes } from "@/lib/api/employee/use-employee";
 import { calculateLeaveDuration } from "@/lib/utils/leave-calculator";
+import { useModalScrollLock } from "@/lib/hooks/use-modal-scroll-lock";
+
+function formatDateDisplay(dateStr: string) {
+  if (!dateStr) return "";
+  const parts = dateStr.split("-");
+  if (parts.length === 3) {
+    const [year, month, day] = parts;
+    return `${day}/${month}/${year}`;
+  }
+  return dateStr;
+}
 
 interface CreateEmployeeLeaveModalProps {
   isOpen: boolean;
@@ -73,6 +84,7 @@ export function CreateEmployeeLeaveModal({
   onClose,
   onSuccess,
 }: CreateEmployeeLeaveModalProps) {
+  useModalScrollLock(isOpen);
   const { data: apiLeaveTypes } = useEmployeeLeaveTypes({ enabled: isOpen });
 
   const resolvedOptions: LeaveTypeOption[] = useMemo(() => {
@@ -173,7 +185,7 @@ export function CreateEmployeeLeaveModal({
     e.preventDefault();
 
     if (!startDate || !endDate) {
-      toast.error("Pilih tanggal mulai dan tanggal selesai pengajuan");
+      toast.error("Pilih tanggal mulai dan selesai");
       return;
     }
 
@@ -183,16 +195,16 @@ export function CreateEmployeeLeaveModal({
     }
 
     if (leaveCalculation && leaveCalculation.totalDays <= 0) {
-      toast.error("Rentang tanggal yang dipilih jatuh pada hari Minggu atau hari libur nasional sehingga tidak memerlukan pengajuan cuti.");
+      toast.error("Tanggal yang dipilih merupakan hari libur.");
       return;
     }
 
     if (!reason.trim()) {
-      toast.error("Tuliskan alasan atau keterangan permohonan");
+      toast.error("Tuliskan alasan permohonan");
       return;
     }
 
-    const toastId = toast.loading("Mengirim pengajuan izin / cuti...");
+    const toastId = toast.loading("Mengirim pengajuan...");
 
     try {
       // Body payload lengkap: leave_type, start_date, end_date, reason, attachment, duration
@@ -214,10 +226,10 @@ export function CreateEmployeeLeaveModal({
 
       await createLeaveMutation.mutateAsync(formData);
 
-      toast.success("Pengajuan Berhasil Dikirim!", {
+      toast.success("Pengajuan Berhasil Dikirim", {
         id: toastId,
-        description: "Permohonan izin / cuti Anda akan segera ditinjau.",
-        duration: 4000,
+        description: "Permohonan Anda akan segera ditinjau.",
+        duration: 3000,
       });
 
       // Reset form
@@ -249,17 +261,24 @@ export function CreateEmployeeLeaveModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex justify-center pointer-events-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-employee-leave-title"
+      data-no-pull-refresh="true"
+      className="fixed inset-0 z-[80] flex justify-center pointer-events-auto overflow-x-hidden touch-none"
+    >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200 touch-none overscroll-none"
         onClick={onClose}
+        onTouchMove={(e) => e.preventDefault()}
       />
 
       {/* PWA Shell Container */}
-      <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10">
+      <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10 overflow-x-hidden">
         <div
-          className="bg-white w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[92vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
+          className="bg-white w-full max-w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[92dvh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Drag Handle Bar */}
@@ -267,15 +286,15 @@ export function CreateEmployeeLeaveModal({
 
           {/* Header */}
           <div className="px-5 pt-3 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
-            <div className="flex items-center space-x-3">
+            <div className="flex items-center space-x-3 min-w-0">
               <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shrink-0 shadow-xs">
                 <Briefcase className="w-4 h-4" />
               </div>
-              <div>
-                <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
+              <div className="min-w-0">
+                <h2 id="create-employee-leave-title" className="text-base font-extrabold text-slate-800 tracking-tight truncate">
                   Ajukan Izin & Cuti
                 </h2>
-                <p className="text-xs text-slate-400 font-medium">
+                <p className="text-xs text-slate-400 font-medium truncate">
                   Formulir permohonan izin & cuti kerja
                 </p>
               </div>
@@ -283,7 +302,7 @@ export function CreateEmployeeLeaveModal({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-2"
               aria-label="Tutup"
             >
               <X className="w-4 h-4" />
@@ -291,10 +310,10 @@ export function CreateEmployeeLeaveModal({
           </div>
 
           {/* Form Content */}
-          <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-            <div className="overflow-y-auto px-5 py-4 space-y-4 flex-1">
+          <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden w-full max-w-full min-w-0">
+            <div className="overflow-y-auto overflow-x-hidden px-4 sm:px-5 py-4 space-y-4 flex-1 w-full max-w-full touch-pan-y overscroll-contain min-w-0">
               {/* 1. Jenis Pengajuan */}
-              <div>
+              <div className="w-full min-w-0">
                 <div className="flex items-center justify-between mb-2">
                   <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
                     <Sparkles className="w-3.5 h-3.5 text-sky-500" />
@@ -302,7 +321,7 @@ export function CreateEmployeeLeaveModal({
                     <span className="text-red-500">*</span>
                   </label>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2 w-full min-w-0">
                   {resolvedOptions.map((opt) => {
                     const isSelected = leaveType === opt.value;
                     const Icon = opt.icon;
@@ -311,7 +330,7 @@ export function CreateEmployeeLeaveModal({
                         key={opt.value}
                         type="button"
                         onClick={() => setLeaveType(opt.value)}
-                        className={`relative p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[72px] ${
+                        className={`relative p-2.5 sm:p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[72px] min-w-0 overflow-hidden ${
                           isSelected
                             ? `${opt.accentBg} ${opt.accentBorder} shadow-xs`
                             : "border-slate-200 bg-slate-50/50 hover:bg-slate-100/70 hover:border-slate-300"
@@ -319,21 +338,21 @@ export function CreateEmployeeLeaveModal({
                       >
                         <div className="flex items-center justify-between w-full">
                           <div
-                            className={`w-7 h-7 rounded-xl flex items-center justify-center ${
+                            className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
                               isSelected ? `${opt.accentText} bg-white shadow-2xs` : "text-slate-400 bg-white/80"
                             }`}
                           >
                             <Icon className="w-3.5 h-3.5" />
                           </div>
                           {isSelected && (
-                            <div className="w-4 h-4 rounded-full bg-sky-500 text-white flex items-center justify-center shadow-2xs">
+                            <div className="w-4 h-4 rounded-full bg-sky-500 text-white flex items-center justify-center shadow-2xs shrink-0">
                               <Check className="w-2.5 h-2.5 stroke-[3]" />
                             </div>
                           )}
                         </div>
-                        <div className="mt-1.5">
+                        <div className="mt-1.5 min-w-0 w-full">
                           <span
-                            className={`block text-xs font-extrabold leading-tight ${
+                            className={`block text-xs font-extrabold leading-tight truncate ${
                               isSelected ? "text-slate-900" : "text-slate-700"
                             }`}
                           >
@@ -350,7 +369,7 @@ export function CreateEmployeeLeaveModal({
               </div>
 
               {/* 2. Tanggal Mulai & Hingga */}
-              <div>
+              <div className="w-full min-w-0">
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
                     <CalendarDays className="w-3.5 h-3.5 text-sky-500" />
@@ -370,59 +389,64 @@ export function CreateEmployeeLeaveModal({
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                  <div>
-                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                <div className="grid grid-cols-2 gap-3 sm:gap-3.5 w-full min-w-0">
+                  <div className="min-w-0 flex flex-col">
+                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 truncate">
                       Mulai Dari
                     </span>
-                    <input
-                      type="date"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden"
-                      required
-                    />
+                    <div className="relative flex items-center justify-between w-full h-11 px-3 sm:px-3.5 rounded-xl bg-slate-50 border border-slate-200 focus-within:bg-white focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/15 transition-all overflow-hidden cursor-pointer">
+                      <span
+                        className={`text-xs sm:text-sm truncate select-none ${
+                          startDate
+                            ? "font-semibold text-slate-800"
+                            : "font-normal text-slate-400"
+                        }`}
+                      >
+                        {startDate ? formatDateDisplay(startDate) : "dd/mm/yyyy"}
+                      </span>
+                      <Calendar className="w-4 h-4 text-slate-400 shrink-0 pointer-events-none" />
+                      <input
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        onClick={(e) => e.currentTarget.showPicker?.()}
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 [color-scheme:light]"
+                        required
+                      />
+                    </div>
                   </div>
 
-                  <div>
-                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                  <div className="min-w-0 flex flex-col">
+                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 truncate">
                       Hingga
                     </span>
-                    <input
-                      type="date"
-                      value={endDate}
-                      min={startDate || undefined}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden"
-                      required
-                    />
+                    <div className="relative flex items-center justify-between w-full h-11 px-3 sm:px-3.5 rounded-xl bg-slate-50 border border-slate-200 focus-within:bg-white focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/15 transition-all overflow-hidden cursor-pointer">
+                      <span
+                        className={`text-xs sm:text-sm truncate select-none ${
+                          endDate
+                            ? "font-semibold text-slate-800"
+                            : "font-normal text-slate-400"
+                        }`}
+                      >
+                        {endDate ? formatDateDisplay(endDate) : "dd/mm/yyyy"}
+                      </span>
+                      <Calendar className="w-4 h-4 text-slate-400 shrink-0 pointer-events-none" />
+                      <input
+                        type="date"
+                        value={endDate}
+                        min={startDate || undefined}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        onClick={(e) => e.currentTarget.showPicker?.()}
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 [color-scheme:light]"
+                        required
+                      />
+                    </div>
                   </div>
                 </div>
-
-                {/* Info Hari Minggu & Libur Nasional yang dilewati */}
-                {leaveCalculation && (leaveCalculation.sundaysCount > 0 || leaveCalculation.holidaysCount > 0) && (
-                  <div className="mt-2 text-[11px] font-medium text-slate-600 bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 space-y-1">
-                    <div className="flex items-center space-x-1.5 text-slate-700 font-bold text-[10.5px]">
-                      <Info className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-                      <span>{leaveCalculation.excludedDaysCount} hari dilewati (tidak dihitung cuti):</span>
-                    </div>
-                    <div className="space-y-0.5 text-[10px] text-slate-500 pl-5">
-                      {leaveCalculation.sundaysCount > 0 && (
-                        <p>• {leaveCalculation.sundaysCount} hari Minggu (libur mingguan)</p>
-                      )}
-                      {leaveCalculation.holidays.map((h) => (
-                        <p key={h.date}>• {h.name} ({h.date})</p>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                <p className="text-[10px] text-slate-400 mt-1.5">
-                  * Hari Minggu dan Hari Libur Nasional otomatis tidak dihitung sebagai hari cuti.
-                </p>
               </div>
 
               {/* 3. Alasan / Keterangan */}
-              <div>
+              <div className="w-full min-w-0">
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
                   <FileText className="w-3.5 h-3.5 text-amber-500" />
                   <span>Alasan / Keterangan</span>
@@ -433,13 +457,13 @@ export function CreateEmployeeLeaveModal({
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Tuliskan keperluan izin, alasan cuti, atau kondisi medis..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-medium placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden resize-none"
+                  className="w-full min-w-0 max-w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-medium placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden resize-none"
                   required
                 />
               </div>
 
               {/* 4. Dokumen Pendukung */}
-              <div>
+              <div className="w-full min-w-0">
                 <label className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
                   <span className="flex items-center space-x-1.5">
                     <Paperclip className="w-3.5 h-3.5 text-indigo-500" />
@@ -449,7 +473,7 @@ export function CreateEmployeeLeaveModal({
                     (opsional, maks. 5MB)
                   </span>
                 </label>
-                <div className="border-2 border-dashed border-slate-200 hover:border-sky-400 rounded-2xl p-3.5 text-center transition-colors bg-slate-50/60 relative">
+                <div className="border-2 border-dashed border-slate-200 hover:border-sky-400 rounded-2xl p-3.5 text-center transition-colors bg-slate-50/60 relative w-full min-w-0 overflow-hidden">
                   <input
                     type="file"
                     accept="image/*,.pdf,.doc,.docx"
@@ -468,7 +492,7 @@ export function CreateEmployeeLeaveModal({
                 </div>
 
                 {file && (
-                  <div className="mt-2.5 flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+                  <div className="mt-2.5 flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200 w-full min-w-0">
                     <div className="flex items-center space-x-2.5 min-w-0">
                       {filePreview ? (
                         <div className="w-10 h-10 rounded-lg overflow-hidden border border-slate-200 shrink-0">
@@ -503,7 +527,7 @@ export function CreateEmployeeLeaveModal({
             </div>
 
             {/* Bottom Action Buttons */}
-            <div className="p-4 sm:p-5 pb-6 sm:pb-5 border-t border-slate-100 bg-slate-50/80 flex items-center justify-end space-x-3 shrink-0">
+            <div className="p-4 sm:p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] border-t border-slate-100 bg-slate-50/80 flex items-center justify-end space-x-3 shrink-0 w-full min-w-0">
               <button
                 type="button"
                 disabled={createLeaveMutation.isPending}

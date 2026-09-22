@@ -1,5 +1,5 @@
 import axios from "axios";
-import { getApiBaseUrl } from "@/lib/auth/config";
+import { getApiBaseUrl, getBrowserApiOrigin } from "@/lib/auth/config";
 import { tokenStore } from "@/lib/auth/token";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 
@@ -12,7 +12,7 @@ export const axiosInstance = axios.create({
 });
 
 axiosInstance.interceptors.request.use((config) => {
-  config.baseURL = getApiBaseUrl();
+  config.baseURL = getBrowserApiOrigin();
   const token = tokenStore.get();
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
