@@ -13,6 +13,7 @@ import { useCoachStudentLeaveDetail } from "@/lib/api/coach/use-coach";
 import { parseLeaveItem } from "../_utils";
 import type { IzinRequest } from "../_utils";
 import { LeaveDocumentPreviewSection } from "./leave-document-preview";
+import { useModalScrollLock } from "@/lib/hooks/use-modal-scroll-lock";
 
 interface StudentLeaveDetailModalProps {
   leaveId: string;
@@ -31,6 +32,7 @@ export function StudentLeaveDetailModal({
   isBusy,
   canApprove = false,
 }: StudentLeaveDetailModalProps) {
+  useModalScrollLock(Boolean(leaveId));
   const { data: rawDetail, isLoading } = useCoachStudentLeaveDetail(leaveId);
   const [reviewNotes, setReviewNotes] = useState("");
 
@@ -45,37 +47,44 @@ export function StudentLeaveDetailModal({
   const parentContact = student?.emergency_contact || student?.parent_phone || student?.phone || null;
 
   return (
-    <div className="fixed inset-0 z-[80] flex justify-center pointer-events-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="student-leave-detail-title"
+      data-no-pull-refresh="true"
+      className="fixed inset-0 z-[80] flex justify-center pointer-events-auto overflow-x-hidden touch-none"
+    >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200 touch-none overscroll-none"
         onClick={onClose}
+        onTouchMove={(e) => e.preventDefault()}
       />
 
       {/* PWA Shell Container: aligns perfectly with max-w-md bottom sheet drawer */}
-      <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10">
+      <div className="relative w-full max-w-md h-full flex flex-col justify-end pointer-events-none z-10 overflow-x-hidden">
         <div
-          className="bg-white w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[90vh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
+          className="bg-white w-full max-w-full rounded-t-[32px] overflow-hidden shadow-[0_-8px_32px_rgba(0,0,0,0.2)] border-t border-slate-100 max-h-[90dvh] flex flex-col pointer-events-auto animate-in slide-in-from-bottom duration-250 text-slate-800"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Drag Handle Bar */}
           <div className="w-12 h-1.5 bg-slate-200 hover:bg-slate-300 rounded-full mx-auto mt-3 shrink-0" />
 
           {/* Header */}
-          <div className="px-5 pt-3.5 pb-3.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
-            <div className="flex items-center space-x-3">
+          <div className="px-5 pt-3.5 pb-3.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white min-w-0">
+            <div className="flex items-center space-x-3 min-w-0">
               <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shrink-0 shadow-xs">
                 <FileText className="w-4 h-4" />
               </div>
-              <div>
-                <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
+              <div className="min-w-0">
+                <h2 id="student-leave-detail-title" className="text-base font-extrabold text-slate-800 tracking-tight truncate">
                   Detail Pengajuan Izin Siswa
                 </h2>
               </div>
             </div>
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-2"
               aria-label="Tutup"
             >
               <X className="w-4 h-4" />
@@ -83,7 +92,7 @@ export function StudentLeaveDetailModal({
           </div>
 
           {/* CONTENT */}
-          <div className="p-5 overflow-y-auto flex-1 space-y-4 text-slate-700">
+          <div className="p-5 overflow-y-auto overflow-x-hidden flex-1 space-y-4 text-slate-700 w-full max-w-full touch-pan-y overscroll-contain min-w-0">
             {isLoading ? (
               <div className="py-12 flex flex-col items-center justify-center text-slate-400 space-y-2">
                 <Loader2 className="w-8 h-8 animate-spin text-sky-600" />
@@ -202,7 +211,7 @@ export function StudentLeaveDetailModal({
           </div>
 
           {/* FOOTER ACTIONS */}
-          <div className="p-4 sm:p-5 pb-6 sm:pb-5 border-t border-slate-100 bg-slate-50/80 flex items-center space-x-3 shrink-0">
+          <div className="p-4 sm:p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] border-t border-slate-100 bg-slate-50/80 flex items-center space-x-3 shrink-0">
             {detail?.status === "pending" && canApprove ? (
               <>
                 <button
