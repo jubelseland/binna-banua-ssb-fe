@@ -2,15 +2,10 @@
 
 /* eslint-disable @next/next/no-img-element -- avatar URL from R2 must paint in iOS PWA */
 
-import { useRef, useState, type ReactNode } from "react";
-import { Bell, Camera, Loader2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Bell } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { resolveAvatarUrl } from "@/lib/auth/config";
-import { coachService } from "@/lib/api/coach/coach.service";
-import { usePwaUserStore } from "@/store/pwa-user-store";
-import { formatProfileErrorMessage } from "@/app/pelatih/dashboard/akun/_utils/account-helpers";
 import styles from "@/app/siswa/dashboard/_components/dashboard-header.module.css";
 
 type DashboardHeaderProps = {
@@ -36,13 +31,9 @@ export function DashboardHeader({
   children,
 }: DashboardHeaderProps) {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [localPhotoUrl, setLocalPhotoUrl] = useState<string | null>(null);
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
-  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
-  const resolvedAvatar = localPhotoUrl || resolveAvatarUrl(avatarUrl);
+  const resolvedAvatar = resolveAvatarUrl(avatarUrl);
   const canShowAvatar = Boolean(resolvedAvatar && brokenSrc !== resolvedAvatar);
   const openProfile =
     onOpenProfile || (() => router.push("/pelatih/dashboard/akun"));
@@ -56,87 +47,6 @@ export function DashboardHeader({
   const initial = cleanName.charAt(0).toUpperCase() || (isStaff ? "S" : "C");
   const roleLabel = isStaff ? "Official" : "Pelatih";
 
-  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = "";
-
-    // 1. Validasi tipe file
-    if (!file.type.startsWith("image/")) {
-      toast.error("Format File Tidak Didukung", {
-        description: "Pilih file gambar JPG, PNG, atau WEBP.",
-        duration: 3000,
-      });
-      return;
-    }
-
-    // 2. Validasi ukuran file (maksimal 5 MB)
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Ukuran Foto Terlalu Besar", {
-        description: "Maksimal ukuran file foto 5 MB.",
-        duration: 3000,
-      });
-      return;
-    }
-
-    const previewUrl = URL.createObjectURL(file);
-    setLocalPhotoUrl(previewUrl);
-    setIsUploadingPhoto(true);
-    const toastId = toast.loading("Mengunggah foto profil...");
-
-    try {
-      const res = await coachService.uploadPhoto(file);
-      const uploadedUrl =
-        res?.data?.photo_url ||
-        res?.data?.photo_path ||
-        res?.data?.avatar_url ||
-        res?.data?.url ||
-        res?.photo_url ||
-        res?.photo_path ||
-        res?.avatar_url ||
-        res?.url;
-
-      if (uploadedUrl) {
-        const store = usePwaUserStore.getState();
-        if (store.user) {
-          store.updateUser({
-            avatar_url: uploadedUrl,
-            profiles: {
-              ...store.user.profiles,
-              coach: {
-                ...(store.user.profiles?.coach || {}),
-                photo_url: uploadedUrl,
-                photo_path: uploadedUrl,
-              },
-            },
-          });
-        }
-      }
-
-      await queryClient.invalidateQueries({ queryKey: ["coach", "me"] });
-      await queryClient.invalidateQueries({ queryKey: ["employee", "me"] });
-      await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
-
-      toast.success("Foto Profil Berhasil Diperbarui", {
-        id: toastId,
-        duration: 2500,
-      });
-    } catch (err: unknown) {
-      setLocalPhotoUrl(null);
-      const friendlyError = formatProfileErrorMessage(
-        err,
-        "Foto belum berhasil diperbarui. Silakan coba lagi."
-      );
-      toast.error("Gagal Memperbarui Foto", {
-        id: toastId,
-        description: friendlyError,
-        duration: 3500,
-      });
-    } finally {
-      setIsUploadingPhoto(false);
-    }
-  };
-
   return (
     <div className="relative bg-[#0D47A1] px-5 pb-20 pt-[calc(var(--safe-top)+0.75rem)] text-white overflow-hidden rounded-b-[28px] shadow-sm">
       <div className={styles.backgroundMotion} aria-hidden="true">
@@ -149,13 +59,6 @@ export function DashboardHeader({
       <div className="relative z-10 mb-6 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center space-x-2 sm:space-x-3">
           <div className="relative shrink-0">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handlePhotoSelect}
-            />
             <button
               type="button"
               onClick={openProfile}
@@ -175,20 +78,6 @@ export function DashboardHeader({
                 <span className="select-none text-xs font-black text-[#0D47A1] sm:text-sm">
                   {initial}
                 </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploadingPhoto}
-              className="absolute -bottom-1 -right-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-sky-500 text-white shadow-md transition-transform hover:bg-sky-400 active:scale-90 disabled:opacity-60"
-              title="Ubah Foto Profil"
-              aria-label="Ubah Foto Profil"
-            >
-              {isUploadingPhoto ? (
-                <Loader2 className="h-2.5 w-2.5 animate-spin" />
-              ) : (
-                <Camera className="h-2.5 w-2.5" />
               )}
             </button>
           </div>
