@@ -158,6 +158,29 @@ html[data-keyboard="open"][data-route="auth"] .auth-card {
     padding: 0;
     -webkit-font-smoothing: antialiased;
   }
+
+  /* Universal form controls normalization on mobile / WebKit */
+  input,
+  textarea,
+  select,
+  button {
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"] {
+    -webkit-appearance: none;
+    appearance: none;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
+    line-height: inherit;
+  }
 }
 
 /* Every sticky header sits below the Dynamic Island, not in it. */

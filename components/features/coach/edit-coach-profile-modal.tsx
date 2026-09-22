@@ -263,7 +263,7 @@ export function EditCoachProfileModal({
               )}
 
               {/* Nama Lengkap */}
-              <div className="w-full min-w-0">
+              <div className="w-full min-w-0 max-w-full">
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
                   <User className="w-3.5 h-3.5 text-sky-500" />
                   <span>Nama Lengkap</span>
@@ -275,12 +275,12 @@ export function EditCoachProfileModal({
                   value={formData.fullName}
                   onChange={(e) => setFormData((prev) => ({ ...prev, fullName: e.target.value }))}
                   placeholder="Masukkan nama lengkap beserta gelar"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden min-w-0"
+                  className="w-full max-w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden min-w-0 box-border"
                 />
               </div>
 
               {/* Nama Panggilan */}
-              <div className="w-full min-w-0">
+              <div className="w-full min-w-0 max-w-full">
                 <div className="flex items-center justify-between gap-1.5 mb-1.5 flex-wrap">
                   <span className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
                     <Sparkles className="w-3.5 h-3.5 text-amber-500" />
@@ -298,7 +298,7 @@ export function EditCoachProfileModal({
                   value={formData.nickname}
                   onChange={(e) => setFormData((prev) => ({ ...prev, nickname: e.target.value }))}
                   placeholder={isStaff ? "-" : "Contoh: Coach Agim"}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all outline-hidden min-w-0 ${
+                  className={`w-full max-w-full h-11 px-3.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all outline-hidden min-w-0 box-border ${
                     isStaff
                       ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none placeholder:text-slate-400"
                       : "bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15"
@@ -307,7 +307,7 @@ export function EditCoachProfileModal({
               </div>
 
               {/* Jenis Kelamin */}
-              <div className="w-full min-w-0">
+              <div className="w-full min-w-0 max-w-full">
                 <div className="flex items-center justify-between gap-1.5 mb-1.5 flex-wrap">
                   <span className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
                     <Users className="w-3.5 h-3.5 text-indigo-500" />
@@ -319,12 +319,12 @@ export function EditCoachProfileModal({
                     </span>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-2.5 w-full max-w-full">
                   <button
                     type="button"
                     disabled={isStaff}
                     onClick={() => !isStaff && setFormData((prev) => ({ ...prev, gender: "Laki-laki" }))}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 border transition-all ${
+                    className={`h-11 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 border transition-all box-border ${
                       isStaff
                         ? (formData.gender === "Laki-laki" || formData.gender === "male")
                           ? "bg-slate-200 text-slate-600 border-slate-300 cursor-not-allowed select-none"
@@ -343,7 +343,7 @@ export function EditCoachProfileModal({
                     type="button"
                     disabled={isStaff}
                     onClick={() => !isStaff && setFormData((prev) => ({ ...prev, gender: "Perempuan" }))}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 border transition-all ${
+                    className={`h-11 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 border transition-all box-border ${
                       isStaff
                         ? (formData.gender === "Perempuan" || formData.gender === "female")
                           ? "bg-slate-200 text-slate-600 border-slate-300 cursor-not-allowed select-none"
@@ -362,7 +362,7 @@ export function EditCoachProfileModal({
               </div>
 
               {/* Tempat Lahir */}
-              <div className="w-full min-w-0">
+              <div className="w-full min-w-0 max-w-full">
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
                   <MapPin className="w-3.5 h-3.5 text-rose-500" />
                   <span>Tempat Lahir</span>
@@ -372,12 +372,12 @@ export function EditCoachProfileModal({
                   value={formData.birthPlace}
                   onChange={(e) => setFormData((prev) => ({ ...prev, birthPlace: e.target.value }))}
                   placeholder="Contoh: Jakarta"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden min-w-0"
+                  className="w-full max-w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden min-w-0 box-border"
                 />
               </div>
 
               {/* Tanggal Lahir */}
-              <div className="w-full min-w-0">
+              <div className="w-full min-w-0 max-w-full">
                 <div className="flex items-center justify-between gap-1.5 mb-1.5 flex-wrap">
                   <span className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
                     <Calendar className="w-3.5 h-3.5 text-emerald-500" />
@@ -397,7 +397,7 @@ export function EditCoachProfileModal({
                   </div>
                 </div>
                 <div
-                  className={`relative flex items-center justify-between w-full h-11 px-3.5 rounded-xl border transition-all overflow-hidden ${
+                  className={`relative flex items-center justify-between w-full max-w-full h-11 px-3.5 rounded-xl border transition-all overflow-hidden box-border ${
                     isStaff
                       ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none"
                       : "bg-slate-50 border-slate-200 focus-within:bg-white focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/15 cursor-pointer"
@@ -428,7 +428,7 @@ export function EditCoachProfileModal({
               </div>
 
               {/* Tanggal Masuk (Bergabung) */}
-              <div className="w-full min-w-0">
+              <div className="w-full min-w-0 max-w-full">
                 <div className="flex items-center justify-between gap-1.5 mb-1.5 flex-wrap">
                   <span className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
                     <Calendar className="w-3.5 h-3.5 text-sky-500" />
@@ -441,7 +441,7 @@ export function EditCoachProfileModal({
                   )}
                 </div>
                 <div
-                  className={`relative flex items-center justify-between w-full h-11 px-3.5 rounded-xl border transition-all overflow-hidden ${
+                  className={`relative flex items-center justify-between w-full max-w-full h-11 px-3.5 rounded-xl border transition-all overflow-hidden box-border ${
                     isStaff
                       ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none"
                       : "bg-slate-50 border-slate-200 focus-within:bg-white focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/15 cursor-pointer"
@@ -472,16 +472,16 @@ export function EditCoachProfileModal({
               </div>
 
               {/* Pilihan Agama */}
-              <div className="w-full min-w-0">
+              <div className="w-full min-w-0 max-w-full">
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
                   <Heart className="w-3.5 h-3.5 text-red-500" />
                   <span>Agama</span>
                 </label>
-                <div className="relative">
+                <div className="relative w-full max-w-full">
                   <select
                     value={formData.religion}
                     onChange={(e) => setFormData((prev) => ({ ...prev, religion: e.target.value }))}
-                    className="w-full appearance-none px-3.5 py-2.5 pr-10 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition-all outline-hidden cursor-pointer"
+                    className="w-full max-w-full h-11 appearance-none px-3.5 pr-10 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition-all outline-hidden cursor-pointer box-border"
                   >
                     {RELIGIONS.map((r) => (
                       <option key={r} value={r}>
@@ -496,7 +496,7 @@ export function EditCoachProfileModal({
               </div>
 
               {/* Nomor Telepon / WhatsApp */}
-              <div className="w-full min-w-0">
+              <div className="w-full min-w-0 max-w-full">
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
                   <Phone className="w-3.5 h-3.5 text-emerald-500" />
                   <span>Nomor Telepon / WhatsApp</span>
@@ -508,12 +508,12 @@ export function EditCoachProfileModal({
                   value={formData.phone}
                   onChange={(e) => setFormData((prev) => ({ ...prev, phone: e.target.value }))}
                   placeholder="Contoh: 08123456789"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden min-w-0"
+                  className="w-full max-w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden min-w-0 box-border"
                 />
               </div>
 
               {/* Email Resmi */}
-              <div className="w-full min-w-0">
+              <div className="w-full min-w-0 max-w-full">
                 <div className="flex items-center justify-between gap-1.5 mb-1.5 flex-wrap">
                   <span className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
                     <Mail className="w-3.5 h-3.5 text-sky-500" />
@@ -531,7 +531,7 @@ export function EditCoachProfileModal({
                   value={formData.email}
                   onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
                   placeholder={isStaff ? "pegawai@ssb-binnabanua.com" : "pelatih@ssb-binnabanua.com"}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all outline-hidden min-w-0 ${
+                  className={`w-full max-w-full h-11 px-3.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all outline-hidden min-w-0 box-border ${
                     isStaff
                       ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none placeholder:text-slate-400"
                       : "bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15"
@@ -540,7 +540,7 @@ export function EditCoachProfileModal({
               </div>
 
               {/* Alamat Tempat Tinggal */}
-              <div className="w-full min-w-0">
+              <div className="w-full min-w-0 max-w-full">
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
                   <MapPin className="w-3.5 h-3.5 text-orange-500" />
                   <span>Alamat Tempat Tinggal</span>
@@ -550,7 +550,7 @@ export function EditCoachProfileModal({
                   value={formData.address}
                   onChange={(e) => setFormData((prev) => ({ ...prev, address: e.target.value }))}
                   placeholder={isStaff ? "Alamat lengkap tempat tinggal pegawai..." : "Alamat lengkap tempat tinggal pelatih..."}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-medium placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden resize-none min-w-0 min-h-[84px] leading-relaxed"
+                  className="w-full max-w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-medium placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden resize-none min-w-0 min-h-[84px] leading-relaxed box-border"
                 />
               </div>
 
