@@ -139,10 +139,6 @@ export default function TeacherSchedulePage() {
     if (!session.hasCoachAttended) {
       toast.warning("Wajib Absen Masuk", {
         description: "Silakan absen masuk terlebih dahulu.",
-        action: {
-          label: "Absen Masuk",
-          onClick: () => router.push(`/pelatih/absen-masuk?sessionId=${session.id}`),
-        },
         duration: 3500,
       });
       return;

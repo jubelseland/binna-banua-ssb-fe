@@ -9,7 +9,7 @@ export function isLiveApi(): boolean {
 
 export function getApiBaseUrl(): string {
   return (
-    process.env.NEXT_PUBLIC_API_BASE_URL || "https://staging-ssb.jubelse.com"
+    process.env.NEXT_PUBLIC_API_BASE_URL || "https://dev.binnabanuafc.com"
   ).replace(/\/+$/, "");
 }
 
