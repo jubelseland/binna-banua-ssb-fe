@@ -85,6 +85,12 @@ export function getProductStock(product: MarketplaceProduct) {
   return product.stock_quantity || 0;
 }
 
+export function getProductTotalStock(product: MarketplaceProduct) {
+  const total = product.total_stock_quantity;
+  if (typeof total === "number" && Number.isFinite(total)) return Math.max(0, total);
+  return getProductStock(product);
+}
+
 export const STATIC_QRIS_SRC = "/images/merchandise/qris-static.svg";
 
 export type MarketplaceOrderPhase = "waiting" | "paid" | "cancelled";
@@ -358,8 +364,24 @@ export function getQrisPhotoUrl(data?: { photo_qris?: string | null; qris_url?: 
 
 function errorCode(error: unknown) {
   if (!error || typeof error !== "object") return "";
-  const record = error as { message?: string; data?: { code?: string; error?: string; message?: string } };
-  return String(record.data?.code || record.data?.error || record.data?.message || record.message || "")
+  const record = error as {
+    message?: string;
+    data?: {
+      code?: string;
+      error?: string;
+      message?: string;
+      data?: { code?: string; error?: string; message?: string };
+    };
+  };
+  return String(
+    record.data?.code ||
+      record.data?.error ||
+      record.data?.data?.code ||
+      record.data?.data?.error ||
+      record.data?.message ||
+      record.message ||
+      "",
+  )
     .toUpperCase()
     .replace(/[\s-]+/g, "_");
 }

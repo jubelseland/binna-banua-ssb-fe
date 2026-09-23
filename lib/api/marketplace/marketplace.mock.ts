@@ -27,6 +27,7 @@ export const MOCK_MARKETPLACE_PRODUCTS: MarketplaceProduct[] = [
     image_path: "marketplace-products/31b0afef-1ec9-46b3-bc38-9e024aa83a6c.webp",
     price: 100000,
     stock_quantity: 20,
+    total_stock_quantity: 50,
     is_active: true,
     created_at: "2026-09-06T18:49:16.000000Z",
     updated_at: "2026-09-06T18:49:16.000000Z",

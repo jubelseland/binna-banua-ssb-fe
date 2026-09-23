@@ -6,7 +6,7 @@ export const coachProfileDict = {
     coach_profile_specialization: "Pelatih Tim",
     coach_profile_license: "Lisensi",
     coach_profile_join_date: "Tanggal Masuk",
-    coach_profile_logout: "Keluar dari Akun (Logout)",
+    coach_profile_logout: "Keluar",
   },
   en: {
     coach_profile_career: "Coaching Career Data",
@@ -16,5 +16,5 @@ export const coachProfileDict = {
     coach_profile_license: "License",
     coach_profile_join_date: "Join Date",
     coach_profile_logout: "Logout",
-  }
+  },
 };

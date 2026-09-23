@@ -126,6 +126,10 @@ export function useCreateMarketplaceOrder() {
         queryClient.setQueryData(marketplaceQueryKeys.order(response.data.id), response.data);
       }
     },
+    onError: () => {
+      queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.cart });
+      invalidateProductStock(queryClient);
+    },
   });
 }
 
@@ -152,6 +156,7 @@ export function useCancelMarketplaceOrder() {
     },
     onSuccess: (response, orderId) => {
       queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.orders });
+      queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.cart });
       queryClient.setQueryData(marketplaceQueryKeys.order(orderId), response.data ?? null);
       invalidateProductStock(queryClient);
     },
@@ -207,6 +212,9 @@ export function useAddMarketplaceCartItem() {
         queryClient.setQueryData(marketplaceQueryKeys.cart, response.data);
       }
       queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.cart });
+      invalidateProductStock(queryClient);
+    },
+    onError: () => {
       invalidateProductStock(queryClient);
     },
   });

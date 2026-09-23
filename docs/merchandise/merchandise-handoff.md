@@ -136,7 +136,8 @@ Favorit: `useToggleMarketplaceFavorite({ productId, favorite })`. `favorite: tru
 {
   "id": "…",
   "price": "250000.00",
-  "stock_quantity": 4,
+  "stock_quantity": 3,
+  "total_stock_quantity": 8,
   "sizes": [
     {
       "id": "a2340ee9-…",
@@ -168,16 +169,27 @@ Favorit: `useToggleMarketplaceFavorite({ productId, favorite })`. `favorite: tru
 - Payload: **id record ALL_SIZE**, bukan id XS palsu. Field `size` kirim `"ALL_SIZE"`.
 - Label tampilan: **All Size** (`formatSizeLabel` / `getOrderItemSizeLabel`). Jangan tampilkan `ALL_SIZE` mentah di ringkasan.
 
-### Stok
+### Stok (efektif BE)
 
-| Permukaan | Rumus |
+BE kirim dua angka. Jangan jumlahkan `sizes[]` / `variants[].sizes[]` di FE.
+
+| Field | Arti |
 |---|---|
-| **Kartu list / favorit** | Total: `sum(product.sizes)` (atau `stock_quantity` kalau sizes kosong) **+** sum semua `variants[].sizes`. `getProductStock()` |
-| **Sheet + detail** | Stok opsi/ukuran yang dipilih. `selectedOptionStock()` |
+| `stock_quantity` | Stok efektif untuk checkout |
+| `total_stock_quantity` | Stok produk utama + seluruh stok varian aktif |
 
-Setelah add/update/hapus cart, checkout, atau batal order → invalidate `["marketplace", "products"]` + favorites supaya angka kartu ikut BE.
+| Permukaan | Sumber |
+|---|---|
+| **Kartu list / favorit** | `total_stock_quantity` via `getProductTotalStock()` |
+| **Sheet + detail + tombol checkout** | Stok opsi/ukuran yang dipilih: `sizes[].stock_quantity` atau `variants[].sizes[].stock_quantity` via `selectedOptionStock()` |
 
-`inStock` kartu = total > 0.
+Kalau `total_stock_quantity` belum ada, kartu fallback ke `stock_quantity`.
+
+Setelah add/update/hapus cart, checkout (sukses/gagal), atau batal order → invalidate catalog + favorites. Sheet yang terbuka refetch detail produk. Jangan andalkan stok cache lokal.
+
+Error checkout/add: `ORDER_OUT_OF_STOCK`, `PRODUCT_SIZE_REQUIRED`, `VARIANT_SIZE_REQUIRED` → `marketplaceErrorMessage()`.
+
+`inStock` kartu = `total_stock_quantity > 0`.
 
 ---
 

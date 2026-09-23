@@ -63,6 +63,10 @@ export function AddToCartSheet({
     Boolean(source && activeOption && stock > 0) &&
     (optionSizeKeys(activeOption).length === 0 || Boolean(selectedSize));
 
+  useEffect(() => {
+    setQty((value) => Math.min(value, Math.max(1, stock || 1)));
+  }, [stock]);
+
   const handleAdd = async () => {
     if (!source || !view || !activeOption) return;
     const next = buildAddCartPayload(source.id, activeOption, selectedSize, qty);
