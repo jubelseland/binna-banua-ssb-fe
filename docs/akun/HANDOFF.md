@@ -12,10 +12,10 @@ Flow dokumen saat ini:
 
 1. Siswa membuka `/siswa/dashboard/akun`.
 2. Halaman meminta katalog tipe dari `GET /api/v1/pwa/student/documents/types` dan dokumen yang sudah tersimpan dari `GET /api/v1/pwa/student/documents`.
-3. Siswa memilih `Indonesia (WNI)` atau `Luar negeri (WNA)`; pilihan ini tidak mengikuti bahasa aplikasi.
+3. Region dokumen otomatis mengikuti `nationality_code`/`nationality` profile; pilihan ini tidak mengikuti bahasa aplikasi. Jika nationality belum tersedia, sheet menyediakan fallback pemilihan region.
 4. Kartu dan sheet hanya menampilkan tipe yang sesuai:
    - WNI: `family_card` dan `birth_certificate`.
-   - WNA: `passport` dan `foreign_birth_certificate`.
+   - WNA: semua tipe non-Indonesia yang dikirim endpoint, misalnya `passport`, `foreign_birth_certificate`, atau `kitas`.
 5. Siswa wajib memilih satu tipe yang tersedia dari daftar server.
 6. Siswa memilih file PDF/JPG/PNG maksimal 10 MB.
 7. Client mengirim multipart dengan `document_type` berisi `document_type_code` dan `file` berisi file pilihan.
@@ -23,7 +23,7 @@ Flow dokumen saat ini:
 9. Jika dokumen sudah tersedia, satu status `Lengkap` ditampilkan di header kartu. Baris dokumen menjadi tombol `Lihat` yang langsung membuka preview di bottom sheet.
 10. Detail diambil dari endpoint per dokumen. Preview memiliki area scroll khusus, tombol expand ke fullscreen, dan aksi unduh melalui endpoint download terproteksi.
 
-Tidak ada input nama dokumen, input negara penerbit, banner penjelasan, atau draft lokal. Bahasa aplikasi hanya menentukan label `id/en`; region dokumen adalah validasi bisnis lokal untuk mencegah `family_card`, `passport`, dan dua birth certificate tampil bersamaan.
+Tidak ada input nama dokumen, input negara penerbit, banner penjelasan, atau draft lokal. Bahasa aplikasi hanya menentukan label `id/en`; nationality profile menentukan region dokumen dan mencegah tipe Indonesia serta internasional tampil bersamaan.
 
 ## Struktur file
 
@@ -161,10 +161,10 @@ Pilih file dan unggah
 
 Prinsip yang dipertahankan:
 
-- region dokumen wajib dipilih secara eksplisit, bukan diturunkan dari bahasa aplikasi;
+- region dokumen otomatis dikunci dari nationality profile; pemilihan manual hanya fallback ketika nationality belum tersedia;
 - tipe dokumen wajib dipilih melalui tombol list, bukan diketik;
 - tipe yang sudah `is_uploaded: true` ditampilkan sebagai lengkap dan tidak dipilih ulang melalui create upload;
-- tombol back berpindah file → tipe → region;
+- tombol back berpindah file → tipe; region hanya menjadi langkah back ketika nationality belum tersedia;
 - close, Escape, dan drag down ditangani oleh primitive shared;
 - tidak ada `overflow-y-auto` atau sticky footer yang membuat konten terpotong;
 - validasi extension tetap menjadi fallback ketika browser mengirim MIME kosong;
@@ -206,7 +206,7 @@ Dokumen seperti KK, akta, passport, dan national ID berisi PII. Client hanya mel
 - Response `types` dengan empat item tetap dipertahankan sebagai kontrak server.
 - Response daftar `documents` yang berisi dokumen tersimpan mengubah status kartu menjadi uploaded.
 - Pilihan WNI hanya menampilkan `family_card` + `birth_certificate`.
-- Pilihan WNA hanya menampilkan `passport` + `foreign_birth_certificate`.
+- Pilihan WNA menampilkan tipe non-Indonesia dari server, termasuk `passport`, `foreign_birth_certificate`, `kitas`, atau tipe internasional baru.
 - Toggle bahasa mengganti label dari `document_type_labels.id/en`.
 - Mengganti bahasa tidak mengganti region dokumen.
 - Tipe yang diklik dikirim sebagai `document_type_code`, bukan label tampilan.
@@ -227,11 +227,11 @@ Dokumen seperti KK, akta, passport, dan national ID berisi PII. Client hanya mel
 
 - Sheet tidak memiliki scrollbar internal.
 - Kartu tanpa region menampilkan empty state informatif, bukan pilihan WNI/WNA.
-- Buka `Tambah` tanpa region menampilkan validasi region sebagai langkah pertama di bottom sheet.
+- Buka `Tambah` dengan nationality WNI/WNA langsung menuju tipe dokumen yang sesuai; fallback region hanya muncul jika nationality belum tersedia.
 - Bahasa English pada akun Indonesia tidak memindahkan siswa ke WNA.
 - WNI tidak melihat Passport atau `foreign_birth_certificate`.
 - WNA tidak melihat Family Card atau `birth_certificate` Indonesia.
-- Back dari tipe kembali ke region; back dari file kembali ke tipe.
+- Back dari file kembali ke tipe; back ke region hanya tersedia pada fallback nationality kosong.
 - Pilih tipe membuka langkah file.
 - Back dari file kembali ke pilihan tipe.
 - Close, drag down, dan Escape menutup sheet.

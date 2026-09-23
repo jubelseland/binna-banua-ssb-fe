@@ -8,6 +8,7 @@ import {
   MapPin,
   Calendar,
   Heart,
+  Users,
   Loader2,
   CheckCircle2,
   Pencil,
@@ -26,10 +27,14 @@ export interface StudentBiodataFormData {
   address: string;
 }
 
+interface StudentBiodataInitialData extends Partial<StudentBiodataFormData> {
+  gender?: string;
+}
+
 interface EditBiodataModalProps {
   isOpen: boolean;
   onClose: () => void;
-  initialData: Partial<StudentBiodataFormData>;
+  initialData: StudentBiodataInitialData;
   onSave: (data: StudentBiodataFormData) => Promise<void> | void;
 }
 
@@ -61,6 +66,13 @@ function formatDateDisplay(dateStr?: string) {
   return dateStr;
 }
 
+function normalizeGenderLabel(value?: string) {
+  const gender = String(value ?? "").trim().toLowerCase();
+  if (gender === "l" || gender.includes("laki") || gender.includes("male")) return "Laki-laki";
+  if (gender === "p" || gender.includes("perempuan") || gender.includes("female")) return "Perempuan";
+  return value?.trim() || "-";
+}
+
 export function EditBiodataModal({
   isOpen,
   onClose,
@@ -69,6 +81,7 @@ export function EditBiodataModal({
 }: EditBiodataModalProps) {
   const { t } = useTranslation();
   useModalScrollLock(isOpen);
+  const genderLabel = normalizeGenderLabel(initialData.gender);
 
   const [formData, setFormData] = useState<StudentBiodataFormData>({
     fullName: "",
@@ -99,6 +112,8 @@ export function EditBiodataModal({
         }
       }
 
+      // The modal form must reset from the latest profile snapshot each time it opens.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFormData({
         fullName: initialData.fullName && initialData.fullName !== "-" ? initialData.fullName : "",
         nickname: initialData.nickname && initialData.nickname !== "-" ? initialData.nickname : "",
@@ -232,6 +247,21 @@ export function EditBiodataModal({
               <p className="text-[10px] text-slate-400 mt-1 font-medium">
                 Nama panggilan akan digunakan untuk sapaan dan nama punggung latihan.
               </p>
+            </div>
+
+            {/* Jenis kelamin berasal dari profil dan tidak dikirim sebagai field update */}
+            <div>
+              <label className="mb-1.5 flex items-center space-x-1.5 text-xs font-bold text-slate-700">
+                <Users className="h-3.5 w-3.5 text-indigo-500" />
+                <span>{t("profile_gender")}</span>
+              </label>
+              <div
+                aria-readonly="true"
+                className="flex min-h-11 items-center justify-between rounded-xl border border-slate-200 bg-slate-100 px-3.5 text-xs font-semibold text-slate-700"
+              >
+                <span>{genderLabel}</span>
+                <span className="text-[10px] font-bold text-slate-400">{t("profile_gender_readonly")}</span>
+              </div>
             </div>
 
             {/* Grid Tempat Lahir & Tanggal Lahir */}

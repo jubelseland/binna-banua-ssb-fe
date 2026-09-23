@@ -1,6 +1,6 @@
 # Profile Add Document — Technical Handoff
 
-**Terakhir diperbarui:** 13 September 2026  
+**Terakhir diperbarui:** 23 September 2026
 **Scope:** fitur tambah, lihat, preview, dan unduh dokumen pada akun siswa `/siswa/dashboard/akun`  
 **Status:** UI dan integrasi client sudah tersedia; backend upload/detail/download dikonsumsi melalui service terpisah.
 
@@ -11,16 +11,17 @@ Fitur ini menangani dokumen identitas siswa dengan dua jalur dokumen yang jelas:
 - **Indonesia (WNI):** Kartu Keluarga dan Akta Kelahiran.
 - **Luar negeri (WNA):** Passport dan Birth Certificate.
 
-Region dokumen dipilih secara eksplisit saat siswa menekan **Tambah**. Pilihan ini tidak diturunkan dari bahasa aplikasi, karena siswa Indonesia tetap dapat menggunakan bahasa Inggris.
+Region dokumen diambil otomatis dari `nationality_code`/`nationality` profile saat siswa menekan **Tambah**. Pilihan ini tidak diturunkan dari bahasa aplikasi, karena siswa Indonesia tetap dapat menggunakan bahasa Inggris. Jika nationality belum tersedia, barulah UI menyediakan fallback pemilihan region manual.
 
 ## Flow pengguna
 
 ~~~
 Akun siswa
   ↓ klik Tambah / empty state
-Bottom sheet: pilih wilayah dokumen
-  ├─ Indonesia (WNI)
-  └─ Luar negeri (WNA)
+Profile menentukan wilayah dokumen
+  ├─ nationality WNI → Indonesia
+  ├─ nationality WNA → luar negeri
+  └─ nationality belum tersedia → fallback pilih wilayah
         ↓
 Bottom sheet: pilih jenis dokumen
         ↓
@@ -40,11 +41,11 @@ Bottom sheet detail langsung membuka preview
 
 ### Aturan bisnis
 
-- Region wajib dipilih sebelum jenis dokumen.
+- Region mengikuti `nationality_code`/`nationality` profile. Pemilihan manual hanya fallback ketika data nationality belum tersedia.
 - Jenis dokumen wajib dipilih, walaupun user tidak mengetik nama dokumen.
 - Jenis yang sudah terunggah tidak ditawarkan lagi pada create flow.
 - WNI tidak menampilkan passport atau `foreign_birth_certificate`.
-- WNA tidak menampilkan family card atau `birth_certificate` Indonesia.
+- WNA tidak menampilkan family card atau `birth_certificate` Indonesia; tipe WNA lainnya seperti `kitas` diterima dari katalog backend.
 - Bahasa aplikasi hanya memengaruhi label `id/en`, bukan region dokumen.
 - Empty state menggunakan status yang jelas: **Belum lengkap** / **Belum ada dokumen**, bukan daftar file palsu.
 - Setelah upload sukses, data harus diambil ulang dari server agar tetap tampil setelah refresh browser.
@@ -78,7 +79,7 @@ lib/api/students/
 
 - `page.tsx` mengatur orchestration: query, selected document, modal state, upload, retry, dan download.
 - `akun/_components` berisi UI dan interaksi yang hanya digunakan halaman akun siswa.
-- `akun/_utils/documents.ts` berisi aturan region, filter tipe, validasi extension, MIME, dan ukuran file.
+- `akun/_utils/documents.ts` berisi mapping nationality ke region, filter tipe, validasi extension, MIME, dan ukuran file.
 - `lib/api/students` berisi kontrak response, adapter view model, service request, dan React Query hook.
 - `components/ui/bottom-sheet.tsx` adalah primitive bersama; jangan membuat modal baru khusus fitur ini.
 - State sementara flow upload tetap lokal di `DocumentUploadSheet`; tidak perlu dipindah ke `lib` karena belum dipakai lintas halaman.
@@ -188,6 +189,12 @@ Belum dihubungkan ke UI. Jika nanti dibutuhkan fitur ganti file, gunakan detail 
 
 ## Detail desain UI
 
+### Biodata yang tidak editable
+
+- Email siswa tidak menjadi field update biodata siswa.
+- Gender dibaca dari `gender_code`/`gender` profile API dan ditampilkan sebagai field read-only.
+- Gender tidak masuk ke payload `PATCH /api/v1/pwa/student/me`; jika API mengirim laki-laki, UI menampilkan Laki-laki, dan jika mengirim perempuan, UI menampilkan Perempuan.
+
 ### Add flow
 
 `DocumentUploadSheet` memakai shared `BottomSheet` dengan tiga langkah:
@@ -273,14 +280,17 @@ Jangan log signed URL atau isi file ke console produksi.
 
 ### Add/upload
 
-- [ ] Klik **Tambah** saat empty membuka langkah region.
-- [ ] Pilih Indonesia hanya menampilkan Family Card dan Birth Certificate.
-- [ ] Pilih luar negeri hanya menampilkan Passport dan Birth Certificate luar negeri.
+- [ ] Klik **Tambah** pada profile dengan nationality membuka tipe dokumen region tersebut.
+- [ ] Profile tanpa nationality membuka fallback langkah region.
+- [ ] Profile dengan `nationality_code: wni` otomatis menampilkan region Indonesia.
+- [ ] Profile dengan `nationality_code: wna` otomatis menampilkan region luar negeri.
+- [ ] WNI hanya menampilkan Family Card dan Birth Certificate.
+- [ ] WNA menampilkan tipe non-Indonesia dari server, termasuk Passport, Birth Certificate luar negeri, KITAS, atau tipe internasional baru.
 - [ ] Ganti bahasa aplikasi tidak mengganti region dokumen.
 - [ ] Jenis yang dipilih dikirim sebagai code backend.
 - [ ] Upload memakai multipart dengan field `document_type` dan `file`.
 - [ ] PDF/JPG/PNG valid diterima, file >10 MB ditolak sebelum request.
-- [ ] Back file → jenis → region berfungsi.
+- [ ] Back file → jenis berfungsi; back ke region hanya tersedia pada fallback nationality kosong.
 - [ ] Error API menyediakan retry dan tidak membuat sheet macet.
 - [ ] Setelah upload, row tetap tampil setelah reload browser.
 
@@ -322,4 +332,3 @@ Catatan: `npm run lint` penuh masih dapat melaporkan error lama di area project 
 - [API adapter](../../lib/api/students/student-documents.adapter.ts)
 - [React Query hooks](../../lib/api/students/use-student-documents.ts)
 - [Shared bottom sheet](../../components/ui/bottom-sheet.tsx)
-

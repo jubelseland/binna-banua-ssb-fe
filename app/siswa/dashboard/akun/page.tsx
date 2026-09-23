@@ -359,9 +359,10 @@ export default function StudentAccountPage() {
     await logout();
   };
 
-  const editBiodataInitialData: Partial<StudentBiodataFormData> = {
+  const editBiodataInitialData = {
     fullName: account.fullName !== "-" ? account.fullName : "",
     nickname: account.nickname !== "-" ? account.nickname : "",
+    gender: account.gender,
     birthPlace: account.birthPlace !== "-" ? account.birthPlace : "",
     birthDate: account.birthDateInput,
     religion: account.religion !== "-" ? account.religion : "Islam",

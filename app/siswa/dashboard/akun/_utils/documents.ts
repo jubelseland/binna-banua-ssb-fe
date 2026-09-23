@@ -56,9 +56,10 @@ export function inferDocumentRegionFromDocuments(
   const hasIndonesiaDocument = documents.some((document) =>
     INDONESIAN_DOCUMENT_TYPE_CODES.includes(document.typeCode ?? ""),
   );
-  const hasInternationalDocument = documents.some((document) =>
-    !INDONESIAN_DOCUMENT_TYPE_CODES.includes(document.typeCode ?? ""),
-  );
+  const hasInternationalDocument = documents.some((document) => {
+    const typeCode = document.typeCode ?? "";
+    return Boolean(typeCode) && !INDONESIAN_DOCUMENT_TYPE_CODES.includes(typeCode);
+  });
 
   if (hasIndonesiaDocument === hasInternationalDocument) return null;
 

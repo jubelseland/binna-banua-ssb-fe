@@ -5,7 +5,8 @@ import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { ProductImage } from "@/components/features/merchandise/product-image";
-import { useAddMarketplaceCartItem } from "@/lib/api/marketplace/use-marketplace";
+import { useAddMarketplaceCartItem, useMarketplaceProduct } from "@/lib/api/marketplace/use-marketplace";
+import { marketplaceErrorMessage } from "@/lib/api/marketplace/marketplace.catalog";
 import { useTranslation } from "@/store/i18n-store";
 import { cn } from "@/lib/utils";
 import type { MarketplaceProduct } from "@/lib/api/marketplace/marketplace.schemas";
@@ -29,16 +30,18 @@ export function AddToCartSheet({
 }) {
   const { lang, t } = useTranslation();
   const addCartItem = useAddMarketplaceCartItem();
-  const view = product ? toProductView(product, lang) : null;
+  const live = useMarketplaceProduct(open ? product?.id : null);
+  const source = live.data ?? product;
+  const view = source ? toProductView(source, lang) : null;
   const [selectedOption, setSelectedOption] = useState(0);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
 
   useEffect(() => {
-    if (!product) return;
+    if (!source) return;
     setSelectedOption(0);
     setQty(1);
-  }, [product, lang]);
+  }, [source?.id, lang]);
 
   const activeOption = view?.options[selectedOption];
   const sizes = optionSizeKeys(activeOption);
@@ -57,12 +60,12 @@ export function AddToCartSheet({
       ? activeOption.name
       : (view?.card.shortName ?? "");
   const canAdd =
-    Boolean(product && activeOption && stock > 0) &&
+    Boolean(source && activeOption && stock > 0) &&
     (optionSizeKeys(activeOption).length === 0 || Boolean(selectedSize));
 
   const handleAdd = async () => {
-    if (!product || !view || !activeOption) return;
-    const next = buildAddCartPayload(product.id, activeOption, selectedSize, qty);
+    if (!source || !view || !activeOption) return;
+    const next = buildAddCartPayload(source.id, activeOption, selectedSize, qty);
     if (!next.ok) {
       toast.error(t("student_merch_pick_size"));
       return;
@@ -70,7 +73,7 @@ export function AddToCartSheet({
     try {
       await addCartItem.mutateAsync(next.payload);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("student_merch_cart_toast_error"));
+      toast.error(marketplaceErrorMessage(error, t("student_merch_cart_toast_error")));
       return;
     }
     toast.success(t("student_merch_added"), {

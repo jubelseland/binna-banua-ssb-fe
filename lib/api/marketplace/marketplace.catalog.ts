@@ -82,18 +82,7 @@ export function resolveProductImage(path?: string | null) {
 }
 
 export function getProductStock(product: MarketplaceProduct) {
-  const sizes = (product.sizes ?? []).filter((size) => size.is_active !== false);
-  const ownSizeStock = sizes.reduce((sum, size) => sum + (size.stock_quantity || 0), 0);
-  const own = sizes.length > 0 ? ownSizeStock : product.stock_quantity || 0;
-  const variantStock = (product.variants ?? [])
-    .filter((variant) => variant.is_active !== false)
-    .reduce((sum, variant) => {
-      const variantSizes = (variant.sizes ?? []).filter((size) => size.is_active !== false);
-      return (
-        sum + variantSizes.reduce((inner, size) => inner + (size.stock_quantity || 0), 0)
-      );
-    }, 0);
-  return own + variantStock;
+  return product.stock_quantity || 0;
 }
 
 export const STATIC_QRIS_SRC = "/images/merchandise/qris-static.svg";
@@ -365,4 +354,27 @@ export function getQrisPhotoUrl(data?: { photo_qris?: string | null; qris_url?: 
     data?.image_path?.trim() ||
     STATIC_QRIS_SRC
   );
+}
+
+function errorCode(error: unknown) {
+  if (!error || typeof error !== "object") return "";
+  const record = error as { message?: string; data?: { code?: string; error?: string; message?: string } };
+  return String(record.data?.code || record.data?.error || record.data?.message || record.message || "")
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_");
+}
+
+export function marketplaceErrorMessage(error: unknown, fallback: string) {
+  const code = errorCode(error);
+  if (code.includes("ORDER_OUT_OF_STOCK") || code.includes("OUT_OF_STOCK")) {
+    return "Stok tidak cukup.";
+  }
+  if (code.includes("PRODUCT_SIZE_REQUIRED")) {
+    return "Ukuran produk wajib dipilih.";
+  }
+  if (code.includes("VARIANT_SIZE_REQUIRED")) {
+    return "Ukuran varian wajib dipilih.";
+  }
+  if (error instanceof Error && error.message.trim()) return error.message;
+  return fallback;
 }
