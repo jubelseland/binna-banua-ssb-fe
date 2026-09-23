@@ -227,44 +227,14 @@ export const paymentsService = {
   },
 
   downloadReceipt: async (billId: string): Promise<StudentBillDownload> => {
-    const path = `/api/v1/pwa/student/bills/${encodeURIComponent(billId)}/receipt/download`;
-    const response = await fetchAuthenticated(
-      path,
-      "application/pdf,image/*,text/html,application/json,application/octet-stream,*/*",
-    );
-    const contentType = response.headers.get("content-type") || "application/octet-stream";
-    const mimeType = contentType.split(";")[0]?.trim() || "application/octet-stream";
-    const fileName = resolveDownloadFileName(
-      response.headers.get("content-disposition"),
-      billId,
-      mimeType,
-    );
+    const path = `/api/v1/pwa/student/bills/${encodeURIComponent(billId)}/receipt.pdf`;
+    const response = await fetchAuthenticated(path, "application/pdf,application/octet-stream");
+    const contentType = response.headers.get("content-type") || "application/pdf";
 
-    if (contentType.includes("application/json")) {
-      const raw = (await response.json()) as Record<string, unknown>;
-      const nested = raw.data && typeof raw.data === "object" ? (raw.data as Record<string, unknown>) : raw;
-      const nestedUrl = [nested.download_url, nested.url, nested.file_url, raw.download_url, raw.url].find(
-        (value) => typeof value === "string" && value.trim(),
-      ) as string | undefined;
-
-      if (nestedUrl) {
-        const fileResponse = nestedUrl.startsWith("http")
-          ? await fetch(nestedUrl, { headers: authHeaders("application/pdf,image/*,application/octet-stream,*/*") })
-          : await fetchAuthenticated(nestedUrl.startsWith("/") ? nestedUrl : `/${nestedUrl}`, "application/pdf,image/*,application/octet-stream,*/*");
-        if (!fileResponse.ok) {
-          throw new Error(await downloadErrorMessage(fileResponse, "Kwitansi gagal diunduh."));
-        }
-        const blob = await fileResponse.blob();
-        if (blob.size === 0) throw new Error("Berkas kwitansi kosong dan tidak dapat diunduh.");
-        const nestedType = fileResponse.headers.get("content-type") || blob.type || "application/octet-stream";
-        return {
-          blob,
-          mimeType: nestedType.split(";")[0]?.trim() || blob.type,
-          fileName: resolveDownloadFileName(fileResponse.headers.get("content-disposition"), billId, nestedType),
-        };
-      }
-
-      throw new Error(typeof raw.message === "string" ? raw.message : "Server tidak mengirimkan berkas kwitansi yang valid.");
+    if (contentType.includes("application/json") || contentType.includes("text/html")) {
+      throw new Error(
+        await downloadErrorMessage(response, "Server tidak mengirimkan berkas PDF kwitansi yang valid."),
+      );
     }
 
     const blob = await response.blob();
@@ -274,8 +244,12 @@ export const paymentsService = {
 
     return {
       blob,
-      mimeType: mimeType || blob.type,
-      fileName,
+      mimeType: "application/pdf",
+      fileName: resolveDownloadFileName(
+        response.headers.get("content-disposition"),
+        billId,
+        "application/pdf",
+      ),
     };
   },
 };

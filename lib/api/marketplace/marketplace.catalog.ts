@@ -82,16 +82,18 @@ export function resolveProductImage(path?: string | null) {
 }
 
 export function getProductStock(product: MarketplaceProduct) {
-  const ownSizeStock = (product.sizes ?? []).reduce(
-    (sum, size) => sum + (size.stock_quantity || 0),
-    0,
-  );
-  const variantStock = product.variants.reduce(
-    (sum, variant) =>
-      sum + variant.sizes.reduce((inner, size) => inner + (size.stock_quantity || 0), 0),
-    0,
-  );
-  return Math.max(product.stock_quantity || 0, ownSizeStock, variantStock);
+  const sizes = (product.sizes ?? []).filter((size) => size.is_active !== false);
+  const ownSizeStock = sizes.reduce((sum, size) => sum + (size.stock_quantity || 0), 0);
+  const own = sizes.length > 0 ? ownSizeStock : product.stock_quantity || 0;
+  const variantStock = (product.variants ?? [])
+    .filter((variant) => variant.is_active !== false)
+    .reduce((sum, variant) => {
+      const variantSizes = (variant.sizes ?? []).filter((size) => size.is_active !== false);
+      return (
+        sum + variantSizes.reduce((inner, size) => inner + (size.stock_quantity || 0), 0)
+      );
+    }, 0);
+  return own + variantStock;
 }
 
 export const STATIC_QRIS_SRC = "/images/merchandise/qris-static.svg";
@@ -138,6 +140,18 @@ export function getOrderItemName(item: MarketplaceOrderItem, lang: LanguageCode 
     item.variant?.name?.trim() ||
     "Merchandise"
   );
+}
+
+export function getOrderItemSizeLabel(item: MarketplaceOrderItem) {
+  return formatCartSize(
+    item.size_snapshot || item.product_size?.size || item.variant_size?.size || "",
+  );
+}
+
+export function getOrderItemDetailLine(item: MarketplaceOrderItem) {
+  return [item.variant_name_snapshot?.trim(), getOrderItemSizeLabel(item), `x${item.quantity || 1}`]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 type NestedOrderItemImage = MarketplaceOrderItem & {

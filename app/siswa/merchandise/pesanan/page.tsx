@@ -99,6 +99,9 @@ export default function MerchandiseOrdersPage() {
                     }))}
                   />
                   <div className="min-w-0 flex-1 flex flex-col">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      {t("student_merch_pay_order_no")}
+                    </p>
                     <p className="text-sm font-black text-slate-900 truncate">
                       {order.order_number || order.id}
                     </p>
