@@ -8,7 +8,6 @@ import {
   MapPin,
   Calendar,
   Heart,
-  Users,
   Loader2,
   CheckCircle2,
   Pencil,
@@ -20,7 +19,6 @@ import { useModalScrollLock } from "@/lib/hooks/use-modal-scroll-lock";
 export interface StudentBiodataFormData {
   fullName: string;
   nickname: string;
-  gender: "male" | "female" | "L" | "P" | string;
   birthPlace: string;
   birthDate: string; // YYYY-MM-DD
   religion: string;
@@ -75,7 +73,6 @@ export function EditBiodataModal({
   const [formData, setFormData] = useState<StudentBiodataFormData>({
     fullName: "",
     nickname: "",
-    gender: "male",
     birthPlace: "",
     birthDate: "",
     religion: "Islam",
@@ -88,12 +85,6 @@ export function EditBiodataModal({
   // Normalisasi data awal saat modal dibuka
   useEffect(() => {
     if (isOpen) {
-      let normGender = "male";
-      const g = (initialData.gender || "").toLowerCase();
-      if (g === "p" || g.includes("perempuan") || g.includes("female")) {
-        normGender = "female";
-      }
-
       // Normalisasi format tanggal lahir ke YYYY-MM-DD untuk input date
       let dateVal = "";
       if (initialData.birthDate && initialData.birthDate !== "-") {
@@ -111,7 +102,6 @@ export function EditBiodataModal({
       setFormData({
         fullName: initialData.fullName && initialData.fullName !== "-" ? initialData.fullName : "",
         nickname: initialData.nickname && initialData.nickname !== "-" ? initialData.nickname : "",
-        gender: normGender,
         birthPlace: initialData.birthPlace && initialData.birthPlace !== "-" ? initialData.birthPlace : "",
         birthDate: dateVal,
         religion: initialData.religion && initialData.religion !== "-" ? initialData.religion : "Islam",
@@ -242,40 +232,6 @@ export function EditBiodataModal({
               <p className="text-[10px] text-slate-400 mt-1 font-medium">
                 Nama panggilan akan digunakan untuk sapaan dan nama punggung latihan.
               </p>
-            </div>
-
-            {/* Pilihan Jenis Kelamin */}
-            <div>
-              <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
-                <Users className="w-3.5 h-3.5 text-indigo-500" />
-                <span>{t("profile_gender")}</span>
-              </label>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setFormData((prev) => ({ ...prev, gender: "L" }))}
-                  className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 border transition-all cursor-pointer ${
-                    formData.gender === "male" || formData.gender === "L"
-                      ? "bg-sky-500 text-white border-sky-500 shadow-sm shadow-sky-500/25"
-                      : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  <span>Laki-laki</span>
-                  {(formData.gender === "male" || formData.gender === "L") && <CheckCircle2 className="w-3.5 h-3.5 ml-1" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFormData((prev) => ({ ...prev, gender: "female" }))}
-                  className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 border transition-all cursor-pointer ${
-                    formData.gender === "female" || formData.gender === "P"
-                      ? "bg-sky-500 text-white border-sky-500 shadow-sm shadow-sky-500/25"
-                      : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  <span>Perempuan</span>
-                  {(formData.gender === "female" || formData.gender === "P") && <CheckCircle2 className="w-3.5 h-3.5 ml-1" />}
-                </button>
-              </div>
             </div>
 
             {/* Grid Tempat Lahir & Tanggal Lahir */}

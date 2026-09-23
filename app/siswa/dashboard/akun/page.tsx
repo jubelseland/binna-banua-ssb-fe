@@ -43,6 +43,7 @@ import { PersonalDataCard } from "./_components/personal-data-card";
 import { StatsCard } from "./_components/stats-card";
 import {
   filterDocumentTypesByRegion,
+  inferDocumentRegionFromNationality,
   inferDocumentRegionFromDocuments,
   inferDocumentRegionFromUploadedTypes,
   type StudentDocumentRegion,
@@ -166,7 +167,11 @@ export default function StudentAccountPage() {
       ?? inferDocumentRegionFromDocuments(studentDocumentViews),
     [documentTypes, studentDocumentViews],
   );
-  const resolvedDocumentRegion = documentRegion ?? inferredDocumentRegion;
+  const nationalityDocumentRegion = useMemo(
+    () => inferDocumentRegionFromNationality(account.nationalityCode),
+    [account.nationalityCode],
+  );
+  const resolvedDocumentRegion = nationalityDocumentRegion ?? documentRegion ?? inferredDocumentRegion;
   const visibleDocumentTypes = useMemo(
     () => (resolvedDocumentRegion ? filterDocumentTypesByRegion(documentTypes, resolvedDocumentRegion) : []),
     [documentTypes, resolvedDocumentRegion],
@@ -211,7 +216,6 @@ export default function StudentAccountPage() {
     try {
       await updateProfileMutation.mutateAsync({
         name: formData.fullName,
-        gender: formData.gender === "female" || formData.gender === "P" ? "female" : "male",
         address: formData.address || "",
         religion: (formData.religion || "").toLowerCase(),
         birth_date: formData.birthDate,
@@ -358,7 +362,6 @@ export default function StudentAccountPage() {
   const editBiodataInitialData: Partial<StudentBiodataFormData> = {
     fullName: account.fullName !== "-" ? account.fullName : "",
     nickname: account.nickname !== "-" ? account.nickname : "",
-    gender: account.gender === "Perempuan" ? "female" : "male",
     birthPlace: account.birthPlace !== "-" ? account.birthPlace : "",
     birthDate: account.birthDateInput,
     religion: account.religion !== "-" ? account.religion : "Islam",

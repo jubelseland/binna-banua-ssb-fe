@@ -56,6 +56,7 @@ export function DocumentUploadSheet({
   const [selectedTypeCode, setSelectedTypeCode] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [error, setError] = useState("");
+  const isRegionLocked = Boolean(initialRegion);
 
   const regionTypes = useMemo(
     () => (selectedRegion ? filterDocumentTypesByRegion(documentTypes, selectedRegion) : []),
@@ -134,6 +135,8 @@ export function DocumentUploadSheet({
   };
 
   const handleBackToRegion = () => {
+    if (isRegionLocked) return;
+
     setSelectedTypeCode(null);
     setSelectedFile(null);
     setError("");
@@ -219,14 +222,18 @@ export function DocumentUploadSheet({
         ) : step === "type" ? (
           <div className="mt-5">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={handleBackToRegion}
-                className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-slate-500 transition-colors hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/25"
-              >
-                <ArrowLeft className="size-3.5" aria-hidden="true" />
-                {t("profile_documents_back")}
-              </button>
+              {isRegionLocked ? (
+                <span className="text-[11px] font-bold text-slate-400">{t("profile_documents_region_label")}</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleBackToRegion}
+                  className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-slate-500 transition-colors hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/25"
+                >
+                  <ArrowLeft className="size-3.5" aria-hidden="true" />
+                  {t("profile_documents_back")}
+                </button>
+              )}
               <span className="text-[11px] font-bold text-slate-400">
                 {selectedRegion === "indonesia" ? t("profile_documents_region_indonesia") : t("profile_documents_region_international")}
               </span>

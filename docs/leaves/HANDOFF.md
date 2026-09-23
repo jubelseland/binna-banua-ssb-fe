@@ -1,6 +1,6 @@
 # Leaves — Technical Handoff
 
-**Terakhir diperbarui:** 16 September 2026
+**Terakhir diperbarui:** 23 September 2026
 **Scope:** PWA siswa `/siswa/izin`  
 **Status integrasi:** live API untuk list, detail attachment, dan submit multipart.
 
@@ -146,10 +146,12 @@ Draft form tidak dipersist ke localStorage karena `File` tidak aman untuk dipers
 
 - Date picker memakai `components/ui/date-picker.tsx` dan tampil satu kolom penuh (`w-full`) agar popover tidak menimpa field alasan.
 - Summary ketidakhadiran memakai kartu horizontal-kompak dan selalu menampilkan unit durasi (`8 hari`, `0 hari`) agar angka tidak ambigu.
+- Kartu riwayat menampilkan waktu pengajuan dari `created_at` dengan label **Diajukan**.
 - Kartu kategori Sakit menggunakan aksen rose/pink; kategori Izin memakai aksen sky.
 - Preview attachment bukan modal tengah. `LeaveAttachmentSheet` memakai `BottomSheet` dengan:
   - lazy GET detail;
   - merge detail/list yang mempertahankan metadata attachment list jika detail mengembalikan `null`;
+  - header hanya menampilkan kategori dan rentang tanggal; nama file storage/UUID tidak ditampilkan ke user;
   - preview gambar native atau PDF iframe melalui `/api/pwa-media?url=...` agar signed URL R2 dengan `Content-Disposition: attachment` tetap dirender inline;
   - scrollbar bottom sheet dan scrollbar native PDF di-clipping/hide tanpa mematikan scroll touch/wheel;
   - loading, error, retry, dan unavailable state;
@@ -157,6 +159,7 @@ Draft form tidak dipersist ke localStorage karena `File` tidak aman untuk dipers
 - Status list dipetakan ke `pending`, `approved`, atau `rejected` dari `status/status_code`.
 - Jika response tidak mengirim field kategori, `getLeaveKind()` memakai attachment dan kata kunci alasan sakit sebagai fallback agar riwayat tidak selalu terbaca sebagai Izin.
 - Pesan error teknis seperti header idempotensi yang kosong dipetakan ke instruksi user-friendly; detail upload juga diberi pesan lokal.
+- Response `409` dengan `error_code: LEAVE_DAILY_LIMIT` memakai judul khusus dan mempertahankan `message` backend (contoh: pengajuan hari ini sudah ada, coba lagi besok).
 
 ## QA minimum
 

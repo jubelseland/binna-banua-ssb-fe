@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -12,7 +11,6 @@ import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { useSsbProfile } from "@/lib/api/home/use-home";
 import {
-  buildNotaHtml,
   formatIdr,
   formatPaymentDate,
   formatPaymentDateTime,
@@ -26,7 +24,6 @@ import {
   useDownloadBillReceipt,
   useStudentBill,
   useStudentBillPayments,
-  useStudentBillReceipt,
 } from "@/lib/api/payments/use-payments";
 import { useTranslation } from "@/store/i18n-store";
 import { useCountUp } from "../_utils/use-count-up";
@@ -42,9 +39,7 @@ export function ReceiptSheet({ billId, open, onClose }: ReceiptSheetProps) {
   const { data: ssbProfile } = useSsbProfile();
   const billQuery = useStudentBill(billId);
   const paymentsQuery = useStudentBillPayments(billId);
-  const receiptQuery = useStudentBillReceipt(billId);
   const downloadReceipt = useDownloadBillReceipt();
-  const [fileUrl, setFileUrl] = useState<string | null>(null);
 
   const bill = billQuery.data ?? null;
   const payments = Array.isArray(paymentsQuery.data)
@@ -52,7 +47,6 @@ export function ReceiptSheet({ billId, open, onClose }: ReceiptSheetProps) {
     : Array.isArray(bill?.payments)
       ? bill.payments
       : [];
-  const receipt = receiptQuery.data ?? null;
   const latestPayment = payments[0];
   const tenantName = ssbProfile?.name?.trim() || "SSB Binna Banua";
   const tenantLogo = ssbProfile?.image?.trim() || "/bb.png";
@@ -61,54 +55,19 @@ export function ReceiptSheet({ billId, open, onClose }: ReceiptSheetProps) {
     : 0;
   const animatedAmount = useCountUp(paidAmount, undefined, open ? billId : `closed-${billId}`);
 
-  useEffect(() => {
-    if (receipt?.kind !== "file") {
-      setFileUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(receipt.blob);
-    setFileUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [receipt]);
-
   const isLoading = Boolean(billId) && billQuery.isPending && !bill;
   const title = bill ? getBillTitle(bill, lang) : t("student_spp_receipt_title");
 
   const handleDownload = async () => {
     if (!billId) return;
 
-    const save = (blob: Blob, fileName: string) => {
-      triggerBlobDownload(blob, fileName);
-      toast.success(t("student_spp_download_success"));
-    };
-
     try {
       const result = await downloadReceipt.mutateAsync(billId);
-      save(result.blob, result.fileName);
-      return;
+      triggerBlobDownload(result.blob, result.fileName);
+      toast.success(t("student_spp_download_success"));
     } catch {
-      // Fallback ke berkas receipt, lalu ke nota HTML dari data tagihan.
+      toast.error(t("student_spp_download_error"));
     }
-
-    if (receipt?.kind === "file") {
-      save(receipt.blob, receipt.fileName);
-      return;
-    }
-
-    if (receipt?.kind === "html") {
-      save(new Blob([receipt.html], { type: "text/html;charset=utf-8" }), `kwitansi-${billId}.html`);
-      return;
-    }
-
-    if (bill) {
-      save(
-        new Blob([buildNotaHtml(bill, payments, lang)], { type: "text/html;charset=utf-8" }),
-        `kwitansi-${bill.invoice_number || billId}.html`,
-      );
-      return;
-    }
-
-    toast.error(t("student_spp_download_error"));
   };
 
   return (
@@ -223,13 +182,6 @@ export function ReceiptSheet({ billId, open, onClose }: ReceiptSheetProps) {
                     </p>
                   </div>
                 ))}
-              </div>
-            ) : null}
-
-            {fileUrl && receipt?.kind === "file" && receipt.mimeType.startsWith("image/") ? (
-              <div className="px-5 pb-4">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={fileUrl} alt={title} className="w-full rounded-2xl object-contain" />
               </div>
             ) : null}
           </article>
