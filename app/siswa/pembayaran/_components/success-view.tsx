@@ -63,9 +63,12 @@ function makeConfetti(seed: string, count = 64) {
       x: Math.cos(angle) * distance,
       y: Math.sin(angle) * distance * 0.92 - 20,
       rot: Math.round((next() - 0.5) * 780),
+      fall: 220 + Math.floor(next() * 280),
+      drift: Math.round((next() - 0.5) * 90),
+      spin: Math.round((next() - 0.5) * 240),
       color: CONFETTI_COLORS[Math.floor(next() * CONFETTI_COLORS.length)],
       delay: `${Math.floor(next() * 220)}ms`,
-      duration: `${980 + Math.floor(next() * 720)}ms`,
+      duration: `${2600 + Math.floor(next() * 1400)}ms`,
       w: 4 + Math.floor(next() * 8),
       h: 8 + Math.floor(next() * 12),
       round: next() > 0.62,
@@ -125,6 +128,9 @@ export function SuccessView({ bill, attempt, selectedChannel, onHome }: SuccessV
                 "--x": `${piece.x}px`,
                 "--y": `${piece.y}px`,
                 "--rot": `${piece.rot}deg`,
+                "--fall": `${piece.fall}px`,
+                "--drift": `${piece.drift}px`,
+                "--spin": `${piece.spin}deg`,
               } as CSSProperties
             }
           />
