@@ -2,6 +2,8 @@ import type { LanguageCode } from "@/lib/i18n/dictionaries";
 import { getLocalizedText } from "@/lib/api/home/home.catalog";
 import type {
   StudentBill,
+  StudentBillDetail,
+  StudentBillReceipt,
   StudentBillsSummary,
   StudentPayment,
   StudentPaymentAttempt,
@@ -382,7 +384,9 @@ export function getPaymentPaidAt(payment?: StudentPayment | null) {
 
 export function getPaymentBillId(payment?: StudentPayment | null) {
   if (!payment) return null;
-  return firstText(payment.finance_bill_id, payment.bill?.id, payment.id) || null;
+  const id = firstText(payment.finance_bill_id, payment.bill?.id);
+  if (!id || id === "undefined" || id === "null") return null;
+  return id;
 }
 
 export function getPaymentTitle(payment?: StudentPayment | null, lang: LanguageCode = "id") {
@@ -404,11 +408,38 @@ export function isPaymentReceiptAvailable(payment?: StudentPayment | null) {
   return PAID_STATUS_CODES.has(code) && Boolean(getPaymentBillId(payment));
 }
 
+export function getReceiptDownloadUrl(receipt?: StudentBillReceipt | null) {
+  return (
+    firstText(
+      receipt?.download_url,
+      receipt?.receipt_url,
+      receipt?.bill?.download_url,
+      receipt?.bill?.receipt_url,
+    ) || null
+  );
+}
+
 export function isAttemptPaid(attempt: StudentPaymentAttempt | null | undefined) {
   if (!attempt) return false;
   const code = String(attempt.status_code || "").trim().toLowerCase();
   const status = String(attempt.status || "").trim().toLowerCase();
   return PAID_STATUS_CODES.has(code) || PAID_STATUS_CODES.has(status);
+}
+
+export function isFlowPaid(
+  bill?: StudentBill | StudentBillDetail | null,
+  attempt?: StudentPaymentAttempt | null,
+) {
+  if (isAttemptPaid(attempt)) return true;
+  if (bill && isBillPaid(bill)) return true;
+
+  const payments =
+    bill && "payments" in bill && Array.isArray(bill.payments) ? bill.payments : [];
+  return payments.some((payment) => {
+    const code = String(payment.status_code || payment.status || "").trim().toLowerCase();
+    if (PAID_STATUS_CODES.has(code)) return true;
+    return Boolean(firstText(payment.settled_at, payment.paid_at));
+  });
 }
 
 export function isAttemptPending(attempt: StudentPaymentAttempt | null | undefined) {

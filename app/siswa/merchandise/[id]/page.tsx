@@ -14,6 +14,7 @@ import {
   useToggleMarketplaceFavorite,
 } from "@/lib/api/marketplace/use-marketplace";
 import { formatPrice } from "../_utils/format-price";
+import { marketplaceErrorMessage } from "@/lib/api/marketplace/marketplace.catalog";
 import {
   buildAddCartPayload,
   optionSizeKeys,
@@ -68,6 +69,10 @@ export default function MerchandiseDetailPage() {
     });
   }, [activeOption?.id]);
 
+  React.useEffect(() => {
+    setQty((value) => Math.min(value, Math.max(1, displayStock || 1)));
+  }, [displayStock]);
+
   if (isLoading && !product) {
     return (
       <div className="min-h-screen bg-[#f8f7ff] pb-8">
@@ -108,8 +113,16 @@ export default function MerchandiseDetailPage() {
       : product.shortName);
   const longDescription = (product.description?.trim().length ?? 0) > 140;
 
+  const canAdd =
+    displayStock > 0 &&
+    (optionSizeKeys(activeOption).length === 0 || Boolean(selectedSize));
+
   const handleAdd = async () => {
     if (!activeOption) return false;
+    if (displayStock <= 0) {
+      toast.error("Stok tidak cukup.");
+      return false;
+    }
     const next = buildAddCartPayload(product.id, activeOption, selectedSize, qty);
     if (!next.ok) {
       toast.error(t("student_merch_pick_size"));
@@ -118,7 +131,7 @@ export default function MerchandiseDetailPage() {
     try {
       await addCartItem.mutateAsync(next.payload);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("student_merch_cart_add_error"));
+      toast.error(marketplaceErrorMessage(error, t("student_merch_cart_add_error")));
       return false;
     }
     toast.success(t("student_merch_added_cart"), {
@@ -318,7 +331,7 @@ export default function MerchandiseDetailPage() {
               </button>
               <span className="w-8 text-center text-sm font-bold">{qty}</span>
               <button
-                onClick={() => setQty(qty + 1)}
+                onClick={() => setQty(Math.min(Math.max(1, displayStock), qty + 1))}
                 className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center active:scale-95"
               >
                 <Plus className="w-4 h-4" />
@@ -332,15 +345,15 @@ export default function MerchandiseDetailPage() {
           <div className="grid grid-cols-2 gap-3 mt-5">
             <button
               onClick={handleAdd}
-              disabled={addCartItem.isPending}
+              disabled={!canAdd || addCartItem.isPending}
               className="h-[52px] rounded-full bg-[#ede9fe] border border-[#ddd6fe] text-[#4f46e5] font-bold text-sm active:scale-[0.98] transition disabled:opacity-60"
             >
               {t("student_merch_add_cart_full")}
             </button>
             <button
               onClick={handleBuy}
-              disabled={addCartItem.isPending}
-              className="h-[52px] rounded-full bg-[#4f46e5] hover:bg-[#4338ca] text-white font-bold text-sm shadow-lg shadow-indigo-500/20 active:scale-[0.98] transition"
+              disabled={!canAdd || addCartItem.isPending}
+              className="h-[52px] rounded-full bg-[#4f46e5] hover:bg-[#4338ca] text-white font-bold text-sm shadow-lg shadow-indigo-500/20 active:scale-[0.98] transition disabled:opacity-60"
             >
               {t("student_merch_buy_now")}
             </button>

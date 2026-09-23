@@ -2,7 +2,7 @@ export const profileDict = {
   id: {
     profile_app_lang: "Bahasa Aplikasi",
     profile_switch_lang: "Switch to English",
-    profile_logout: "Keluar dari Akun (Logout)",
+    profile_logout: "Keluar",
     profile_official_doc: "Dokumen Resmi & Kontak",
     profile_doc_desc: "NIK, NISN, & Alamat Rumah",
     profile_contact_title: "Kontak Siswa",
@@ -11,16 +11,20 @@ export const profileDict = {
     profile_documents_desc: "Bukti identitas, keluarga, dan kelahiran",
     profile_documents_kicker: "Dokumen resmi",
     profile_documents_region_title: "Dokumen kamu dari mana?",
-    profile_documents_region_desc: "Pilih Indonesia (WNI) atau luar negeri (WNA) agar daftar dokumennya tepat. Ini bukan pengaturan bahasa.",
+    profile_documents_region_desc:
+      "Pilih Indonesia (WNI) atau luar negeri (WNA) agar daftar dokumennya tepat. Ini bukan pengaturan bahasa.",
     profile_documents_region_label: "Wilayah dokumen",
     profile_documents_region_indonesia: "Indonesia (WNI)",
     profile_documents_region_indonesia_desc: "KK dan akta kelahiran",
     profile_documents_region_international: "Luar negeri (WNA)",
-    profile_documents_region_international_desc: "Passport dan birth certificate",
+    profile_documents_region_international_desc:
+      "Passport dan birth certificate",
     profile_documents_region_empty_title: "Belum ada tipe untuk wilayah ini",
-    profile_documents_region_empty_desc: "Coba pilih wilayah lain atau hubungi official.",
+    profile_documents_region_empty_desc:
+      "Coba pilih wilayah lain atau hubungi official.",
     profile_documents_type_title: "Pilih jenis dokumen",
-    profile_documents_type_desc: "Pilih jenis yang sesuai. Pilihan ini akan dikirim bersama file.",
+    profile_documents_type_desc:
+      "Pilih jenis yang sesuai. Pilihan ini akan dikirim bersama file.",
     profile_documents_type_label: "Jenis dokumen",
     profile_documents_file_title: "Unggah file dokumen",
     profile_documents_file_desc: "Gunakan file PDF atau gambar yang jelas.",
@@ -34,7 +38,8 @@ export const profileDict = {
     profile_documents_add: "Tambah",
     profile_documents_empty_status: "Belum lengkap",
     profile_documents_empty_title: "Belum ada dokumen",
-    profile_documents_empty_desc: "Tambahkan dokumen resmi untuk melengkapi profil.",
+    profile_documents_empty_desc:
+      "Tambahkan dokumen resmi untuk melengkapi profil.",
     profile_documents_empty_action: "Lengkapi sekarang",
     profile_documents_uploaded: "Sudah diunggah",
     profile_documents_not_uploaded: "Belum diunggah",
@@ -42,10 +47,12 @@ export const profileDict = {
     profile_documents_ready: "Lengkap",
     profile_documents_required: "Perlu diunggah",
     profile_documents_all_uploaded: "Semua dokumen sudah diunggah",
-    profile_documents_all_uploaded_desc: "Tidak ada dokumen yang perlu ditambahkan saat ini.",
+    profile_documents_all_uploaded_desc:
+      "Tidak ada dokumen yang perlu ditambahkan saat ini.",
     profile_documents_selected_type: "Jenis terpilih",
     profile_documents_select_type_hint: "Pilih untuk melanjutkan",
-    profile_documents_select_type_required: "Pilih jenis dokumen terlebih dahulu.",
+    profile_documents_select_type_required:
+      "Pilih jenis dokumen terlebih dahulu.",
     profile_documents_file: "File dokumen",
     profile_documents_file_help: "PDF, JPG, PNG · maksimal 10 MB",
     profile_documents_choose: "Pilih PDF atau gambar",
@@ -55,7 +62,8 @@ export const profileDict = {
     profile_documents_upload: "Unggah dokumen",
     profile_documents_uploading: "Mengunggah...",
     profile_documents_upload_success: "Dokumen berhasil diunggah",
-    profile_documents_upload_error: "Dokumen gagal diunggah. Silakan coba lagi.",
+    profile_documents_upload_error:
+      "Dokumen gagal diunggah. Silakan coba lagi.",
     profile_documents_detail_title: "Detail dokumen",
     profile_documents_detail_desc: "Periksa file yang sudah diunggah.",
     profile_documents_detail_loading: "Memuat detail dokumen",
@@ -67,11 +75,13 @@ export const profileDict = {
     profile_documents_file_size: "Ukuran",
     profile_documents_uploaded_at: "Diunggah",
     profile_documents_preview_label: "Preview dokumen",
-    profile_documents_preview_hint: "Geser area preview untuk melihat bagian lainnya.",
+    profile_documents_preview_hint:
+      "Geser area preview untuk melihat bagian lainnya.",
     profile_documents_download: "Unduh dokumen",
     profile_documents_downloading: "Mengunduh...",
     profile_documents_download_success: "Dokumen berhasil diunduh",
-    profile_documents_download_error: "Dokumen gagal diunduh. Silakan coba lagi.",
+    profile_documents_download_error:
+      "Dokumen gagal diunduh. Silakan coba lagi.",
     profile_documents_pdf_preview: "File siap dibuka",
     profile_documents_pdf_preview_desc: "Buka file untuk melihat isi dokumen.",
     profile_documents_types_error_title: "Jenis dokumen gagal dimuat",
@@ -112,6 +122,7 @@ export const profileDict = {
     profile_birth_info: "Informasi Kelahiran & Fisik",
     profile_nickname: "Nama Panggilan",
     profile_gender: "Jenis Kelamin",
+    profile_gender_readonly: "Dari profil",
     profile_birthplace: "Tempat Lahir",
     profile_birthdate: "Tanggal Lahir",
     profile_age: "Usia",
@@ -151,16 +162,21 @@ export const profileDict = {
     profile_documents_desc: "Identity, family, and birth proof",
     profile_documents_kicker: "Official documents",
     profile_documents_region_title: "Where is your document from?",
-    profile_documents_region_desc: "Choose Indonesia (WNI) or outside Indonesia (WNA) so the right documents appear. This does not change your app language.",
+    profile_documents_region_desc:
+      "Choose Indonesia (WNI) or outside Indonesia (WNA) so the right documents appear. This does not change your app language.",
     profile_documents_region_label: "Document region",
     profile_documents_region_indonesia: "Indonesia (WNI)",
-    profile_documents_region_indonesia_desc: "Family Card and birth certificate",
+    profile_documents_region_indonesia_desc:
+      "Family Card and birth certificate",
     profile_documents_region_international: "Outside Indonesia (WNA)",
-    profile_documents_region_international_desc: "Passport and birth certificate",
+    profile_documents_region_international_desc:
+      "Passport and birth certificate",
     profile_documents_region_empty_title: "No types for this region yet",
-    profile_documents_region_empty_desc: "Try another region or contact the official team.",
+    profile_documents_region_empty_desc:
+      "Try another region or contact the official team.",
     profile_documents_type_title: "Choose document type",
-    profile_documents_type_desc: "Choose the right type. This selection is sent with the file.",
+    profile_documents_type_desc:
+      "Choose the right type. This selection is sent with the file.",
     profile_documents_type_label: "Document type",
     profile_documents_file_title: "Upload document file",
     profile_documents_file_desc: "Use a clear PDF or image file.",
@@ -174,7 +190,8 @@ export const profileDict = {
     profile_documents_add: "Add",
     profile_documents_empty_status: "Incomplete",
     profile_documents_empty_title: "No documents yet",
-    profile_documents_empty_desc: "Add official documents to complete the profile.",
+    profile_documents_empty_desc:
+      "Add official documents to complete the profile.",
     profile_documents_empty_action: "Complete now",
     profile_documents_uploaded: "Uploaded",
     profile_documents_not_uploaded: "Not uploaded",
@@ -182,7 +199,8 @@ export const profileDict = {
     profile_documents_ready: "Complete",
     profile_documents_required: "Needs upload",
     profile_documents_all_uploaded: "All documents are uploaded",
-    profile_documents_all_uploaded_desc: "There are no documents to add right now.",
+    profile_documents_all_uploaded_desc:
+      "There are no documents to add right now.",
     profile_documents_selected_type: "Selected type",
     profile_documents_select_type_hint: "Choose to continue",
     profile_documents_select_type_required: "Choose a document type first.",
@@ -207,13 +225,16 @@ export const profileDict = {
     profile_documents_file_size: "Size",
     profile_documents_uploaded_at: "Uploaded",
     profile_documents_preview_label: "Document preview",
-    profile_documents_preview_hint: "Scroll the preview area to see the rest of the document.",
+    profile_documents_preview_hint:
+      "Scroll the preview area to see the rest of the document.",
     profile_documents_download: "Download document",
     profile_documents_downloading: "Downloading...",
     profile_documents_download_success: "Document downloaded successfully",
-    profile_documents_download_error: "Document download failed. Please try again.",
+    profile_documents_download_error:
+      "Document download failed. Please try again.",
     profile_documents_pdf_preview: "File ready to open",
-    profile_documents_pdf_preview_desc: "Open the file to view the document contents.",
+    profile_documents_pdf_preview_desc:
+      "Open the file to view the document contents.",
     profile_documents_types_error_title: "Document types could not load",
     profile_documents_types_error: "The document list could not be loaded.",
     profile_documents_loading: "Loading document types",
@@ -252,6 +273,7 @@ export const profileDict = {
     profile_birth_info: "Birth & Physical Info",
     profile_nickname: "Nickname",
     profile_gender: "Gender",
+    profile_gender_readonly: "From profile",
     profile_birthplace: "Birthplace",
     profile_birthdate: "Birthdate",
     profile_age: "Age",
@@ -278,5 +300,5 @@ export const profileDict = {
     profile_edit_saving: "Saving...",
     profile_edit_cancel: "Cancel",
     profile_edit_success: "Personal biodata updated successfully",
-  }
+  },
 };

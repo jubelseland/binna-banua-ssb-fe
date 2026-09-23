@@ -5,10 +5,7 @@ import type {
 
 export type StudentDocumentRegion = "indonesia" | "international";
 
-const DOCUMENT_TYPE_CODES_BY_REGION: Record<StudentDocumentRegion, string[]> = {
-  indonesia: ["family_card", "birth_certificate"],
-  international: ["passport", "foreign_birth_certificate"],
-};
+const INDONESIAN_DOCUMENT_TYPE_CODES = ["family_card", "birth_certificate"];
 
 export const DOCUMENT_ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
 export const DOCUMENT_MAX_SIZE = 10 * 1024 * 1024;
@@ -17,19 +14,35 @@ export function filterDocumentTypesByRegion(
   documentTypes: StudentDocumentTypeView[],
   region: StudentDocumentRegion,
 ) {
-  const allowedCodes = DOCUMENT_TYPE_CODES_BY_REGION[region];
+  if (region === "indonesia") {
+    return documentTypes.filter((documentType) => INDONESIAN_DOCUMENT_TYPE_CODES.includes(documentType.code));
+  }
 
-  return documentTypes.filter((documentType) => allowedCodes.includes(documentType.code));
+  // WNA types are server-driven. This keeps the UI compatible with types such as
+  // passport, foreign birth certificate, KITAS, or future international documents.
+  return documentTypes.filter((documentType) => !INDONESIAN_DOCUMENT_TYPE_CODES.includes(documentType.code));
+}
+
+export function inferDocumentRegionFromNationality(value: unknown): StudentDocumentRegion | null {
+  const nationality = String(value ?? "").trim().toLowerCase();
+
+  if (!nationality) return null;
+  if (nationality === "wni" || nationality.includes("indonesia")) return "indonesia";
+  if (nationality === "wna" || nationality.includes("foreign") || nationality.includes("international")) {
+    return "international";
+  }
+
+  return null;
 }
 
 export function inferDocumentRegionFromUploadedTypes(
   documentTypes: StudentDocumentTypeView[],
 ): StudentDocumentRegion | null {
   const hasIndonesiaDocument = documentTypes.some(
-    (documentType) => documentType.isUploaded && DOCUMENT_TYPE_CODES_BY_REGION.indonesia.includes(documentType.code),
+    (documentType) => documentType.isUploaded && INDONESIAN_DOCUMENT_TYPE_CODES.includes(documentType.code),
   );
   const hasInternationalDocument = documentTypes.some(
-    (documentType) => documentType.isUploaded && DOCUMENT_TYPE_CODES_BY_REGION.international.includes(documentType.code),
+    (documentType) => documentType.isUploaded && !INDONESIAN_DOCUMENT_TYPE_CODES.includes(documentType.code),
   );
 
   if (hasIndonesiaDocument === hasInternationalDocument) return null;
@@ -41,11 +54,12 @@ export function inferDocumentRegionFromDocuments(
   documents: StudentDocumentView[],
 ): StudentDocumentRegion | null {
   const hasIndonesiaDocument = documents.some((document) =>
-    ["family_card", "birth_certificate"].includes(document.typeCode ?? ""),
+    INDONESIAN_DOCUMENT_TYPE_CODES.includes(document.typeCode ?? ""),
   );
-  const hasInternationalDocument = documents.some((document) =>
-    ["passport", "foreign_birth_certificate"].includes(document.typeCode ?? ""),
-  );
+  const hasInternationalDocument = documents.some((document) => {
+    const typeCode = document.typeCode ?? "";
+    return Boolean(typeCode) && !INDONESIAN_DOCUMENT_TYPE_CODES.includes(typeCode);
+  });
 
   if (hasIndonesiaDocument === hasInternationalDocument) return null;
 

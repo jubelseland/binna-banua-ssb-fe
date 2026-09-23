@@ -38,6 +38,22 @@ export function formatLeaveRange(leave: StudentLeave, language: "id" | "en") {
   return `${formatLeaveDate(leave.start_date, language)} — ${formatLeaveDate(leave.end_date, language)}`;
 }
 
+export function formatLeaveCreatedAt(value: string | null | undefined, language: "id" | "en") {
+  if (!value) return language === "id" ? "Tanggal pengajuan belum tersedia" : "Submission date unavailable";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return language === "id" ? "Tanggal pengajuan belum tersedia" : "Submission date unavailable";
+  }
+
+  return new Intl.DateTimeFormat(language === "id" ? "id-ID" : "en-US", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
 export function getLeaveDuration(leave: StudentLeave) {
   const start = parseUtcDate(leave.start_date);
   const end = parseUtcDate(leave.end_date);

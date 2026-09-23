@@ -23,6 +23,11 @@ export const marketplaceQueryKeys = {
   qris: ["marketplace", "qris"] as const,
 };
 
+function invalidateProductStock(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: ["marketplace", "products"] });
+  queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.favorites });
+}
+
 export function useMarketplaceCategories() {
   return useQuery({
     queryKey: marketplaceQueryKeys.categories,
@@ -116,9 +121,14 @@ export function useCreateMarketplaceOrder() {
     onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.orders });
       queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.cart });
+      invalidateProductStock(queryClient);
       if (response.data?.id) {
         queryClient.setQueryData(marketplaceQueryKeys.order(response.data.id), response.data);
       }
+    },
+    onError: () => {
+      queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.cart });
+      invalidateProductStock(queryClient);
     },
   });
 }
@@ -146,7 +156,9 @@ export function useCancelMarketplaceOrder() {
     },
     onSuccess: (response, orderId) => {
       queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.orders });
+      queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.cart });
       queryClient.setQueryData(marketplaceQueryKeys.order(orderId), response.data ?? null);
+      invalidateProductStock(queryClient);
     },
   });
 }
@@ -200,6 +212,10 @@ export function useAddMarketplaceCartItem() {
         queryClient.setQueryData(marketplaceQueryKeys.cart, response.data);
       }
       queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.cart });
+      invalidateProductStock(queryClient);
+    },
+    onError: () => {
+      invalidateProductStock(queryClient);
     },
   });
 }
@@ -216,6 +232,7 @@ export function useUpdateMarketplaceCartItem() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.cart });
+      invalidateProductStock(queryClient);
     },
   });
 }
@@ -227,6 +244,7 @@ export function useRemoveMarketplaceCartItem() {
     mutationFn: async (cartItemId: string) => marketplaceService.removeCartItem(cartItemId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.cart });
+      invalidateProductStock(queryClient);
     },
   });
 }
@@ -239,6 +257,7 @@ export function useClearMarketplaceCart() {
     onSuccess: () => {
       queryClient.setQueryData(marketplaceQueryKeys.cart, { items: [] });
       queryClient.invalidateQueries({ queryKey: marketplaceQueryKeys.cart });
+      invalidateProductStock(queryClient);
     },
   });
 }

@@ -1,7 +1,7 @@
 import type { MerchProduct } from "@/lib/data/merchandise";
 import type { LanguageCode } from "@/lib/i18n/dictionaries";
 import {
-  getProductStock,
+  getProductTotalStock,
   pickLocalized,
   resolveMarketplaceMediaUrl,
   resolveProductImage,
@@ -125,6 +125,7 @@ export function toProductView(
   const original = toDefaultOption(product, name, image);
   const options: ProductOptionView[] = variants.length ? [original, ...variants] : [original];
   const sizes = [...new Set(variants.flatMap((option) => option.sizes.map((size) => size.size)))];
+  const stockQuantity = getProductTotalStock(product);
 
   return {
     categoryId: product.marketplace_category_id || product.category?.id || "",
@@ -143,8 +144,8 @@ export function toProductView(
       colors: [],
       description: pickLocalized(product.description, lang),
       badge: category,
-      inStock: getProductStock(product) > 0,
-      stockQuantity: product.stock_quantity ?? 0,
+      inStock: stockQuantity > 0,
+      stockQuantity,
       hasVariants: variants.length > 0,
       variantCount: variants.length,
     },
