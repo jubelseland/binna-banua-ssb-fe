@@ -894,21 +894,48 @@ export const employeeService = {
       sick: "sakit",
       permit: "izin",
       absent: "alpa",
+      hadir: "hadir",
+      sakit: "sakit",
+      izin: "izin",
+      alpa: "alpa",
     };
-    const statuses = [rawStatus, rawStatus ? indonesianStatus[rawStatus] || rawStatus : null];
-    const uniqueStatuses = [...new Set(statuses.filter((s) => s !== undefined))];
+    const englishStatus: Record<string, string> = {
+      hadir: "present",
+      sakit: "sick",
+      izin: "permit",
+      alpa: "absent",
+      present: "present",
+      sick: "sick",
+      permit: "permit",
+      absent: "absent",
+    };
 
-    const methods = ["POST", "PATCH", "PUT"];
+    const normalizedLower = String(rawStatus || "").toLowerCase();
+    const indo = indonesianStatus[normalizedLower] || normalizedLower;
+    const eng = englishStatus[normalizedLower] || normalizedLower;
+
+    // Prioritaskan format bahasa Indonesia huruf kecil ("hadir", "sakit", "izin", "alpa") terlebih dahulu
+    const uniqueStatuses = [
+      indo,
+      eng,
+      rawStatus,
+      indo.toUpperCase(),
+      eng.toUpperCase(),
+    ].filter((s, idx, arr) => Boolean(s) && arr.indexOf(s) === idx);
+
+    // Menggunakan PATCH terlebih dahulu sesuai standar REST endpoint absensi
+    const methods = ["PATCH", "POST", "PUT"];
     const basePaths = [
       `/api/v1/pwa/employee/sessions/${sessionId}/attendance/${studentId}`,
       `/pwa/employee/sessions/${sessionId}/attendance/${studentId}`,
       `/api/v1/employee/sessions/${sessionId}/attendance/${studentId}`,
+      `/api/v1/pwa/coach/sessions/${sessionId}/attendance/${studentId}`,
     ];
 
     let lastError: any;
 
     for (const nextStatus of uniqueStatuses) {
-      const payloadObj = typeof status === "object" && status !== null ? status : {
+      const payloadObj = typeof status === "object" && status !== null ? { ...status, status: nextStatus, attendance_status: nextStatus } : {
         status: nextStatus,
         attendance_status: nextStatus,
         student_id: studentId,
@@ -926,7 +953,11 @@ export const employeeService = {
             });
           } catch (err: any) {
             lastError = err;
-            if (err?.status && err.status !== 404 && err.status !== 405) {
+            // Jika 422 (The selected status is invalid), 405 (Method Not Allowed), atau 404, coba status / method / path berikutnya
+            if (err?.status === 422 || err?.status === 405 || err?.status === 404) {
+              continue;
+            }
+            if (err?.status === 401) {
               throw err;
             }
           }

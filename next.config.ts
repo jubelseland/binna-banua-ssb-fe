@@ -1,7 +1,7 @@
-﻿import type { NextConfig } from "next";
+import type { NextConfig } from "next";
 
 const apiBase = (
-  process.env.NEXT_PUBLIC_API_BASE_URL || "https://staging-ssb.jubelse.com"
+  process.env.NEXT_PUBLIC_API_BASE_URL || "https://dev.binnabanuafc.com"
 ).replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {

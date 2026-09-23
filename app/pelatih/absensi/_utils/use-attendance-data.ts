@@ -253,6 +253,7 @@ export function useAttendanceData() {
   ]);
 
   const isCoachAttended = useMemo(() => {
+    if (isStaff) return true;
     if (!sessionId) return true;
     const item = matchingSession || sessionDetail || requestedSessionDetail;
     const isApiPresent = Boolean(
@@ -284,7 +285,7 @@ export function useAttendanceData() {
       } catch {}
     }
     return false;
-  }, [sessionId, matchingSession, sessionDetail, requestedSessionDetail, user, selectedDate]);
+  }, [isStaff, sessionId, matchingSession, sessionDetail, requestedSessionDetail, user, selectedDate]);
 
   const [sessionOpenedOverrides, setSessionOpenedOverrides] = useState<Record<string, boolean>>({});
   const openSessionMutation = useOpenCoachSession();
@@ -293,6 +294,7 @@ export function useAttendanceData() {
   const isSessionOpened = useMemo(() => {
     if (!sessionId) return false;
     if (isSessionClosed) return false;
+    if (isStaff) return true;
 
     if (sessionOpenedOverrides[sessionId]) return true;
     if (typeof window !== "undefined") {
@@ -354,10 +356,6 @@ export function useAttendanceData() {
     if (!isCoachAttended) {
       toast.warning("Wajib Absen Masuk", {
         description: "Silakan absen masuk terlebih dahulu.",
-        action: {
-          label: "Absen Masuk",
-          onClick: () => router.push(`/pelatih/absen-masuk?sessionId=${sessionId}`),
-        },
         duration: 3500,
       });
       return;
@@ -641,11 +639,7 @@ export function useAttendanceData() {
 
     if (sessionId && !isCoachAttended) {
       toast.warning("Wajib Absen Masuk", {
-        description: "Silakan absen masuk terlebih dahulu.",
-        action: {
-          label: "Absen Masuk",
-          onClick: () => router.push(`/pelatih/absen-masuk?sessionId=${sessionId}`),
-        },
+        description: "Silakan absen masuk sebelum menyimpan presensi siswa.",
         duration: 3500,
       });
       return;
