@@ -228,11 +228,24 @@ export const createPaymentAttemptResponseSchema = z
   })
   .passthrough();
 
+export const studentBillReceiptDataSchema = z
+  .object({
+    invoice_number: nullableStringSchema,
+    receipt_number: nullableStringSchema,
+    bill: studentBillSchema.nullable().optional(),
+    logo_url: nullableStringSchema,
+    receipt_url: nullableStringSchema,
+    download_url: nullableStringSchema,
+    download_format: nullableStringSchema,
+    download_note: nullableStringSchema,
+  })
+  .passthrough();
+
 export const studentBillReceiptJsonSchema = z
   .object({
     success: z.boolean().optional(),
     message: z.string().optional(),
-    data: z.unknown().nullable().optional(),
+    data: studentBillReceiptDataSchema.nullable().optional(),
     meta: z.unknown().nullable().optional(),
   })
   .passthrough();
@@ -245,6 +258,7 @@ export type StudentBillDetail = z.infer<typeof studentBillDetailSchema>;
 export type StudentPayment = z.infer<typeof studentPaymentSchema>;
 export type StudentPaymentAttempt = z.infer<typeof studentPaymentAttemptSchema>;
 export type StudentBillsSummary = z.infer<typeof studentBillsSummarySchema>;
+export type StudentBillReceipt = z.infer<typeof studentBillReceiptDataSchema>;
 export type CreatePaymentAttemptPayload = z.infer<typeof createPaymentAttemptPayloadSchema>;
 export type CreatePaymentAttemptResponse = z.infer<typeof createPaymentAttemptResponseSchema>;
 

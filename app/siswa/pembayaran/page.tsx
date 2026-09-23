@@ -13,6 +13,7 @@ import { InstructionView } from "./_components/instruction-view";
 import { PaymentHeader } from "./_components/payment-header";
 import { PendingBillsPanel } from "./_components/pending-bills-panel";
 import { ReceiptSheet } from "./_components/receipt-sheet";
+import { SuccessView } from "./_components/success-view";
 import {
   EMPTY_PAYMENT_FILTER,
   PAYMENT_PANEL_WIDTH,
@@ -158,8 +159,8 @@ export default function StudentPaymentPage() {
 
   return (
     <div
-      className={`flex min-h-screen select-none flex-col pb-8 font-sans text-slate-800 ${
-        view === "list" ? "bg-slate-50" : "bg-[#f3f6fb]"
+      className={`flex min-h-screen select-none flex-col font-sans text-slate-800 ${
+        view === "list" ? "bg-slate-50 pb-8" : view === "success" ? "bg-white" : "bg-[#f3f6fb] pb-8"
       }`}
     >
       <PaymentHeader
@@ -253,6 +254,18 @@ export default function StudentPaymentPage() {
             onCheckStatus={() => void refreshSelectedBill()}
           />
         )}
+
+        {view === "success" && selectedBill && (
+          <SuccessView
+            bill={selectedBill}
+            attempt={selectedAttempt}
+            selectedChannel={selectedChannel}
+            onHome={() => {
+              resetFlow();
+              router.push("/siswa/dashboard");
+            }}
+          />
+        )}
       </div>
 
       <BillsFilterSheet
@@ -268,7 +281,7 @@ export default function StudentPaymentPage() {
         open={Boolean(receiptBillId)}
         onClose={closeReceipt}
       />
-      <MobileDock />
+      {view !== "success" ? <MobileDock /> : null}
     </div>
   );
 }

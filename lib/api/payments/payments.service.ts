@@ -1,5 +1,4 @@
 import { fetchApi } from "@/lib/api/core/api";
-import { getApiBaseUrl } from "@/lib/auth/config";
 import { tokenStore } from "@/lib/auth/token";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import {
@@ -13,6 +12,7 @@ import {
   studentPaymentHistoryResponseSchema,
   studentPaymentMethodsResponseSchema,
   type CreatePaymentAttemptPayload,
+  type StudentBillReceipt,
 } from "./payments.schemas";
 
 export interface StudentBillDownload {
@@ -20,11 +20,6 @@ export interface StudentBillDownload {
   fileName: string;
   mimeType: string;
 }
-
-export type StudentBillReceiptResult =
-  | { kind: "json"; data: unknown }
-  | { kind: "html"; html: string }
-  | { kind: "file"; blob: Blob; mimeType: string; fileName: string };
 
 function sanitizeFileName(value: string) {
   const lastSegment = value.replace(/\\/g, "/").split("/").pop() || "";
@@ -95,24 +90,6 @@ async function downloadErrorMessage(response: Response, fallback: string) {
     }
   }
   return fallback;
-}
-
-async function fetchAuthenticated(path: string, accept: string) {
-  const response = await fetch(`${getApiBaseUrl()}${path}`, {
-    method: "GET",
-    cache: "no-store",
-    headers: authHeaders(accept),
-  });
-
-  if (!response.ok) {
-    if (response.status === 401) {
-      tokenStore.clear();
-      usePwaUserStore.getState().clearSession();
-    }
-    throw new Error(await downloadErrorMessage(response, "Kwitansi gagal dimuat."));
-  }
-
-  return response;
 }
 
 export const paymentsService = {
@@ -191,46 +168,48 @@ export const paymentsService = {
     return createPaymentAttemptResponseSchema.parse(raw);
   },
 
-  getReceipt: async (billId: string): Promise<StudentBillReceiptResult> => {
-    const path = `/api/v1/pwa/student/bills/${encodeURIComponent(billId)}/receipt`;
-    const response = await fetchAuthenticated(
-      path,
-      "application/json,application/pdf,image/*,text/html,application/octet-stream,*/*",
+  getReceipt: async (billId: string): Promise<StudentBillReceipt> => {
+    const raw = await fetchApi<unknown>(
+      `/api/v1/pwa/student/bills/${encodeURIComponent(billId)}/receipt`,
+      {
+        method: "GET",
+        cache: "no-store",
+        requireAuth: true,
+      },
     );
-    const contentType = response.headers.get("content-type") || "";
-    const mimeType = contentType.split(";")[0]?.trim() || "application/octet-stream";
-
-    if (contentType.includes("application/json")) {
-      const raw = studentBillReceiptJsonSchema.parse(await response.json());
-      return { kind: "json", data: raw.data ?? raw };
+    const parsed = studentBillReceiptJsonSchema.parse(raw);
+    if (!parsed.data) {
+      throw new Error(parsed.message?.trim() || "Kwitansi tidak dapat dimuat.");
     }
-
-    if (contentType.includes("text/html")) {
-      return { kind: "html", html: await response.text() };
-    }
-
-    const blob = await response.blob();
-    if (blob.size === 0) {
-      throw new Error("Kwitansi kosong dan tidak dapat ditampilkan.");
-    }
-
-    return {
-      kind: "file",
-      blob,
-      mimeType: mimeType || blob.type,
-      fileName: resolveDownloadFileName(
-        response.headers.get("content-disposition"),
-        billId,
-        mimeType || blob.type,
-      ),
-    };
+    return parsed.data;
   },
 
-  downloadReceipt: async (billId: string): Promise<StudentBillDownload> => {
-    const path = `/api/v1/pwa/student/bills/${encodeURIComponent(billId)}/receipt.pdf`;
-    const response = await fetchAuthenticated(path, "application/pdf,application/octet-stream");
-    const contentType = response.headers.get("content-type") || "application/pdf";
+  downloadReceipt: async (
+    billId: string,
+    downloadUrl?: string | null,
+  ): Promise<StudentBillDownload> => {
+    const usableId = billId.trim();
+    if (!usableId || usableId === "undefined" || usableId === "null") {
+      throw new Error("Tagihan kwitansi tidak valid.");
+    }
 
+    const receipt = downloadUrl?.trim() ? null : await paymentsService.getReceipt(usableId);
+    const resolvedId = receipt?.bill?.id?.trim() || usableId;
+    const response = await fetch(`/api/pwa-receipt/${encodeURIComponent(resolvedId)}`, {
+      method: "GET",
+      cache: "no-store",
+      headers: authHeaders("application/pdf,application/octet-stream"),
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        tokenStore.clear();
+        usePwaUserStore.getState().clearSession();
+      }
+      throw new Error(await downloadErrorMessage(response, "Kwitansi gagal diunduh."));
+    }
+
+    const contentType = response.headers.get("content-type") || "application/pdf";
     if (contentType.includes("application/json") || contentType.includes("text/html")) {
       throw new Error(
         await downloadErrorMessage(response, "Server tidak mengirimkan berkas PDF kwitansi yang valid."),
@@ -242,12 +221,13 @@ export const paymentsService = {
       throw new Error("Berkas kwitansi kosong dan tidak dapat diunduh.");
     }
 
+    const invoice = receipt?.invoice_number || receipt?.receipt_number || resolvedId;
     return {
       blob,
       mimeType: "application/pdf",
       fileName: resolveDownloadFileName(
         response.headers.get("content-disposition"),
-        billId,
+        invoice,
         "application/pdf",
       ),
     };

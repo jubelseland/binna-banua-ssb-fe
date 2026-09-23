@@ -1,21 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   findCheckoutPaymentMethod,
   getAttemptMethodCode,
   getBillPayAmount,
-  getBillTitle,
   getLatestPendingAttempt,
   getPaymentBillId,
   getSummaryActiveCount,
   getSummaryOutstanding,
   hasSummaryAmount,
   hasSummaryCount,
-  isAttemptPaid,
   isBillOutstanding,
   isBillPaid,
+  isFlowPaid,
   sumOutstandingAmount,
   toCheckoutPaymentMethods,
 } from "@/lib/api/payments/payments.catalog";
@@ -49,12 +48,12 @@ export function useStudentPaymentPage() {
   const setTab = usePaymentUiStore((state) => state.setTab);
   const openCheckout = usePaymentUiStore((state) => state.openCheckout);
   const openInstruction = usePaymentUiStore((state) => state.openInstruction);
+  const openSuccess = usePaymentUiStore((state) => state.openSuccess);
   const resumePendingAttempt = usePaymentUiStore((state) => state.resumePendingAttempt);
   const openReceipt = usePaymentUiStore((state) => state.openReceipt);
   const setChannel = usePaymentUiStore((state) => state.setChannel);
   const backFromFlow = usePaymentUiStore((state) => state.backFromFlow);
   const resetFlow = usePaymentUiStore((state) => state.resetFlow);
-  const showHistory = usePaymentUiStore((state) => state.showHistory);
   const skipCheckout = usePaymentUiStore((state) => state.skipCheckout);
   const queryClient = useQueryClient();
   const [isManualChecking, setIsManualChecking] = useState(false);
@@ -103,7 +102,11 @@ export function useStudentPaymentPage() {
     setChannel(selectedMethod.id);
   }, [selectedChannel, selectedMethod, setChannel, skipCheckout]);
 
-  const selectedBill = selectedBillQuery.data ?? pendingBills.find((bill) => bill.id === selectedBillId) ?? null;
+  const selectedBill =
+    selectedBillQuery.data ??
+    pendingBills.find((bill) => bill.id === selectedBillId) ??
+    paidBills.find((bill) => bill.id === selectedBillId) ??
+    null;
 
   const selectedAttempt = useMemo<StudentPaymentAttempt | null>(() => {
     const attempts = Array.isArray(selectedBillQuery.data?.payment_attempts)
@@ -160,6 +163,20 @@ export function useStudentPaymentPage() {
     view,
   ]);
 
+  const finishPaid = useCallback(() => {
+    openSuccess();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    void queryClient.invalidateQueries({ queryKey: paymentQueryKeys.list });
+    void queryClient.invalidateQueries({ queryKey: paymentQueryKeys.summary });
+    void queryClient.invalidateQueries({ queryKey: paymentQueryKeys.history });
+  }, [openSuccess, queryClient]);
+
+  useEffect(() => {
+    if (view !== "instruction") return;
+    if (!isFlowPaid(selectedBillQuery.data, selectedAttempt)) return;
+    finishPaid();
+  }, [finishPaid, selectedAttempt, selectedBillQuery.data, view]);
+
   const startPay = async (bill: StudentBill) => {
     let detail =
       queryClient.getQueryData<StudentBillDetail>(paymentQueryKeys.detail(bill.id)) ?? null;
@@ -214,17 +231,11 @@ export function useStudentPaymentPage() {
         },
       });
       const attempt = response.data ?? null;
-      const title = getBillTitle(selectedBill, lang);
       const refreshed = await selectedBillQuery.refetch();
       const latestBill = refreshed.data;
 
-      if (isAttemptPaid(attempt) || (latestBill && !isBillOutstanding(latestBill))) {
-        toast.success(t("student_spp_toast_success_title"), {
-          description: t("student_spp_toast_success_desc").replace("{title}", title),
-          duration: 3500,
-        });
-        showHistory();
-        window.scrollTo({ top: 0, behavior: "smooth" });
+      if (isFlowPaid(latestBill, attempt)) {
+        finishPaid();
         return;
       }
 
@@ -250,14 +261,8 @@ export function useStudentPaymentPage() {
     try {
       const result = await selectedBillQuery.refetch();
       const bill = result.data;
-      if (bill && !isBillOutstanding(bill)) {
-        toast.success(t("student_spp_toast_success_title"), {
-          description: t("student_spp_toast_success_desc").replace(
-            "{title}",
-            getBillTitle(bill, lang),
-          ),
-        });
-        showHistory();
+      if (isFlowPaid(bill, selectedAttempt)) {
+        finishPaid();
       }
     } finally {
       setIsManualChecking(false);

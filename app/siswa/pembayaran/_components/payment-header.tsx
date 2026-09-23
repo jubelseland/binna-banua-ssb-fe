@@ -34,7 +34,9 @@ export function PaymentHeader({
       className={`sticky top-0 z-30 px-5 pt-7 pb-4 transition-all ${
         view === "list"
           ? "border-b border-slate-100 bg-white shadow-xs"
-          : "border-b border-transparent bg-[#f3f6fb]"
+          : view === "success"
+            ? "border-b border-transparent bg-white"
+            : "border-b border-transparent bg-[#f3f6fb]"
       }`}
     >
       <div className={`flex items-center space-x-3.5 ${view === "list" ? "mb-4" : ""}`}>
@@ -51,6 +53,7 @@ export function PaymentHeader({
             {view === "list" && t("student_spp_title_list")}
             {view === "checkout" && t("student_spp_title_checkout")}
             {view === "instruction" && t("student_spp_title_instruction")}
+            {view === "success" && t("student_spp_title_success")}
           </h1>
         </div>
       </div>
@@ -58,7 +61,14 @@ export function PaymentHeader({
       {view !== "list" && (
         <div className="mt-4 flex gap-2 px-1" aria-hidden>
           <span className="h-[3px] flex-1 rounded-full bg-slate-900" />
-          <span className={`h-[3px] flex-1 rounded-full ${view === "instruction" ? "bg-slate-900" : "bg-slate-200"}`} />
+          <span
+            className={`h-[3px] flex-1 rounded-full ${
+              view === "instruction" || view === "success" ? "bg-slate-900" : "bg-slate-200"
+            }`}
+          />
+          <span
+            className={`h-[3px] flex-1 rounded-full ${view === "success" ? "bg-slate-900" : "bg-slate-200"}`}
+          />
         </div>
       )}
 
