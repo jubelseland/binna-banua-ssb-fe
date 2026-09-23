@@ -132,8 +132,8 @@ export function LeaveAttachmentSheet({ open, leaveId, summary, onClose }: LeaveA
                 <p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-600">
                   {getLeaveKind(leave) === "SAKIT" ? t("leave_type_sick") : t("leave_type_permit")}
                 </p>
-                <h2 id="leave-attachment-title" className="mt-0.5 truncate text-base font-black text-slate-950">
-                  {getLeaveAttachmentName(leave)}
+                <h2 id="leave-attachment-title" className="sr-only">
+                  {t("student_leave_attachment_title")}
                 </h2>
                 <p className="mt-1 text-[11px] font-medium text-slate-500">
                   {formatLeaveRange(leave, lang)}

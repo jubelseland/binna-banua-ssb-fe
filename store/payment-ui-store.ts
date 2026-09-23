@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type PaymentView = "list" | "checkout" | "instruction";
+export type PaymentView = "list" | "checkout" | "instruction" | "success";
 export type PaymentTab = "tagihan" | "riwayat";
 
 interface PaymentUiState {
@@ -14,6 +14,7 @@ interface PaymentUiState {
   setTab: (tab: PaymentTab) => void;
   openCheckout: (billId: string) => void;
   openInstruction: (attemptId?: string | null) => void;
+  openSuccess: () => void;
   resumePendingAttempt: (payload: {
     billId: string;
     attemptId?: string | null;
@@ -54,6 +55,11 @@ export const usePaymentUiStore = create<PaymentUiState>((set, get) => ({
       lastAttemptId: attemptId ?? get().lastAttemptId,
       skipCheckout: false,
     }),
+  openSuccess: () =>
+    set({
+      view: "success",
+      skipCheckout: false,
+    }),
   resumePendingAttempt: ({ billId, attemptId, channel }) =>
     set({
       selectedBillId: billId,
@@ -67,6 +73,10 @@ export const usePaymentUiStore = create<PaymentUiState>((set, get) => ({
   setChannel: (selectedChannel) => set({ selectedChannel }),
   backFromFlow: () => {
     const { view, skipCheckout } = get();
+    if (view === "success") {
+      set({ ...INITIAL_FLOW, activeTab: "riwayat" });
+      return "list";
+    }
     if (view === "instruction") {
       if (skipCheckout) {
         set(INITIAL_FLOW);

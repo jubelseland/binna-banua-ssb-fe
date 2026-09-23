@@ -1,152 +1,209 @@
-# Pembayaran Siswa — Handoff UI
+# Pembayaran Siswa — Handoff terakhir
 
-**Terakhir diperbarui:** 17 September 2026  
+**Terakhir diperbarui:** 24 September 2026  
 **Route:** `/siswa/pembayaran`  
-**Status:** Live API + UI checkout wallet, list tagihan, invoice, kwitansi, dan filter
+**Status:** Live API. Flow sampai halaman sukses + unduh kwitansi PDF.
 
-Handoff lama (mock icon/API flag) ada di `docs/payment/pembayaran-handoff.md`. Dokumen ini menggantikan bagian UI siswa yang berlaku sekarang.
+Handoff mock lama ada di `docs/payment/pembayaran-handoff.md` (historis). Dokumen ini yang berlaku.
 
 ## Ringkasan
 
-Halaman pembayaran siswa punya tiga view di satu route:
+Satu route, empat view:
 
 1. **List** — tab Tagihan + Riwayat
-2. **Checkout** — pilih metode di wallet 3D (QRIS / VA / tunai)
-3. **Instruksi** — QRIS, nomor VA, atau arahan tunai
+2. **Checkout** — pilih metode di wallet 3 lapis
+3. **Instruksi** — kode bayar / QRIS / tunai, poll status 5 detik
+4. **Sukses** — settled / lunas / paid, konfeti, tombol pulang ke beranda
 
-Tagihan aktif, riwayat, invoice belum lunas, dan kwitansi lunas memakai bahasa visual yang sama: biru pekat, kartu kaca, list putih ramping tanpa halo border.
+List, checkout, instruksi, invoice, dan kwitansi tetap bahasa visual biru + kaca. **Halaman sukses sengaja putih** (bukan kartu biru), circle centang biru, konfeti di belakang layar.
+
+Nama SSB di kartu kaca, invoice, dan kwitansi **bukan hardcode**. Pakai `useSsbProfile()` → `ssbProfile?.name?.trim() || "SSB Binna Banua"` (sama seperti dashboard). Siap multi-tenant.
 
 ## Alur
 
 1. Dashboard → `/siswa/pembayaran`.
-2. Tab **Tagihan**: summary total + daftar outstanding, diurut jatuh tempo terdekat.
-3. Tap baris → checkout wallet. Pilih QRIS / Virtual Account / Uang Tunai.
-4. **Lihat invoice** membuka sheet dokumen belum dibayar (stempel BELUM DIBAYAR).
-5. Lanjut → instruksi bayar. Cek status sampai lunas, lalu pindah ke Riwayat.
-6. Tab **Riwayat**: tap baris → sheet kwitansi native, lalu unduh.
-7. Tombol filter di kanan tab: jenis tagihan, rentang tanggal shadcn, chip jatuh tempo.
+2. Tab **Tagihan**: summary total + daftar outstanding, sort jatuh tempo terdekat.
+3. Tap baris. Kalau bill detail sudah punya attempt pending → **langsung instruksi** (skip checkout). Kalau tidak → wallet.
+4. Pilih metode dari `GET /payment-methods`. POST attempt `{ amount, payment_method_id }`.
+5. Instruksi: kode pembayaran (live atau simulasi), QRIS kalau ada. Poll 5 detik. Spinner **Cek status** hanya saat tap, bukan tiap poll.
+6. Backend `status_code` `paid` / `lunas` / `settled` (atau `outstanding_amount = 0` + payment `settled_at`) → view **success**. Jangan toast lalu loncat riwayat.
+7. Sukses: **Kembali ke Beranda** → dashboard. Back header → tab Riwayat.
+8. Riwayat → sheet kwitansi. Unduh = JSON `GET /receipt` lalu PDF lewat proxy.
 
-Back di checkout/instruksi mundur view. Back di list ke dashboard.
+Kalau hanya 1 tagihan outstanding + attempt pending, buka `/siswa/pembayaran` langsung resume instruksi. Back dari situ (skip checkout) → dashboard.
 
 ## File
 
 | Path | Peran |
 |---|---|
-| `app/siswa/pembayaran/page.tsx` | Shell: tab swipe, filter state, view checkout/instruksi |
-| `app/siswa/pembayaran/_utils/use-student-payment-page.ts` | Query bills/summary/history/methods, create attempt |
-| `app/siswa/pembayaran/_utils/filter-payments.ts` | Filter list + sort due date |
-| `app/siswa/pembayaran/_utils/use-count-up.ts` | Animasi nominal |
-| `app/siswa/pembayaran/_components/payment-header.tsx` | Judul, tab, tombol filter |
-| `app/siswa/pembayaran/_components/bills-summary-card.tsx` | Hero biru + kartu kaca CC |
-| `app/siswa/pembayaran/_components/bills-summary-card.module.css` | Gradien, vignette tepi, foil kartu |
-| `app/siswa/pembayaran/_components/pending-bills-panel.tsx` | Summary + list outstanding |
-| `app/siswa/pembayaran/_components/pending-bill-card.tsx` | Baris tagihan |
-| `app/siswa/pembayaran/_components/history-payments-panel.tsx` | List lunas |
-| `app/siswa/pembayaran/_components/history-payment-card.tsx` | Baris riwayat → buka kwitansi |
-| `app/siswa/pembayaran/_components/bills-filter-sheet.tsx` | Bottom sheet filter |
-| `app/siswa/pembayaran/_components/checkout-view.tsx` | Wallet + daftar metode |
-| `app/siswa/pembayaran/_components/checkout-wallet.module.css` | Saku, jahitan, stack kartu, lip |
-| `app/siswa/pembayaran/_components/invoice-sheet.tsx` | Invoice belum dibayar |
-| `app/siswa/pembayaran/_components/instruction-view.tsx` | Instruksi QRIS / VA / tunai |
-| `app/siswa/pembayaran/_components/receipt-sheet.tsx` | Preview kwitansi + unduh |
-| `components/ui/date-picker.tsx` | `DatePicker` + `DateRangePicker` (Calendar `mode="range"`) |
-| `lib/api/payments/payments.service.ts` | GET bills/methods, POST attempt `payment_method_id` |
-| `lib/api/payments/payments.catalog.ts` | `formatIdr`, tanggal, copy metode, invoice/nota HTML |
-| `lib/i18n/dictionaries/student/pembayaran.ts` | Copy `student_spp_*` (id/en) |
-| `store/payment-ui-store.ts` | `view`, tab, bill terpilih, channel, receipt id |
+| `app/siswa/pembayaran/page.tsx` | Shell: tab swipe, filter, checkout / instruksi / sukses. Dock disembunyikan di sukses |
+| `app/siswa/pembayaran/_utils/use-student-payment-page.ts` | Query, POST attempt, resume pending, `isFlowPaid` → `openSuccess` |
+| `app/siswa/pembayaran/_utils/filter-payments.ts` | Filter list + sort due |
+| `app/siswa/pembayaran/_utils/use-count-up.ts` | Nominal ~900ms, hormati reduced motion |
+| `app/siswa/pembayaran/_components/payment-header.tsx` | Judul + 3 batang progress (checkout / instruksi / sukses) |
+| `app/siswa/pembayaran/_components/bills-summary-card.tsx` | Hero biru + foil CC, tanda tangan tenant |
+| `app/siswa/pembayaran/_components/instruction-view.tsx` | Panel biru + kartu kaca kode bayar |
+| `app/siswa/pembayaran/_components/success-view.tsx` | Sukses putih, centang biru, konfeti |
+| `app/siswa/pembayaran/_components/success-view.module.css` | Burst → jatuh pelan → fade |
+| `app/siswa/pembayaran/_components/receipt-sheet.tsx` | Preview kwitansi + unduh PDF |
+| `app/api/pwa-receipt/[billId]/route.ts` | Proxy server-side ke `.../receipt.pdf` |
+| `lib/api/payments/payments.service.ts` | Methods, attempts, `getReceipt`, `downloadReceipt` |
+| `lib/api/payments/payments.catalog.ts` | `isFlowPaid`, `getReceiptDownloadUrl`, channel, format |
+| `lib/api/payments/payments.schemas.ts` | `studentBillReceiptDataSchema` |
+| `lib/i18n/dictionaries/student/pembayaran.ts` | `student_spp_*` id/en |
+| `store/payment-ui-store.ts` | `view`: `list` \| `checkout` \| `instruction` \| `success` |
+| `next.config.ts` | Rewrite `/api/v1/:path*` di **`beforeFiles`** (supaya `.pdf` tidak 404 statis) |
 
-Metode checkout diambil dari `GET /pwa/student/payment-methods` (`code` + UUID). POST attempt mengirim `payment_method_id`, bukan `channel`.
+Metode: `GET /pwa/student/payment-methods`. POST attempt pakai UUID `payment_method_id`, bukan `channel`.
 
 ```
 GET  /api/v1/pwa/student/payment-methods
 POST /api/v1/pwa/student/bills/{billId}/payment-attempts
      { amount, payment_method_id }
+GET  /api/v1/pwa/student/bills/{billId}                 # detail + payment_attempts
+GET  /api/v1/pwa/student/bills/{billId}/receipt         # JSON kwitansi
+GET  /api/v1/pwa/student/bills/{billId}/receipt.pdf     # berkas PDF (lewat proxy)
 ```
 
-Daftar metode di wallet mengikuti `sort_order` API (`cash`, `transfer`, `qris`, `va`). Copy/ikon tetap dari catalog berdasarkan `code`.
+Wallet stack **3 lapis** (`MAX_STACK_CARDS = 2` di belakang + 1 depan). Key metode = `paymentMethodId` (Kartu Kredit ≠ Transfer).
+
+## Status lunas
+
+`isFlowPaid(bill, attempt)` true jika salah satu:
+
+- `attempt.status` / `status_code` ∈ `paid`, `lunas`, `settled`, `completed`, `success`
+- bill `outstanding_amount === 0` dan status di set yang sama
+- ada `payments[]` dengan `settled_at` / `paid_at` atau status paid
+
+Trigger sukses:
+
+- Poll 5 detik di view instruksi
+- Tap **Cek status**
+- POST attempt langsung settled (misalnya tunai)
+
+Jangan `showHistory()` + toast sebagai ganti halaman sukses.
+
+## Halaman sukses
+
+- Latar **putih**. Bukan kartu gradient biru.
+- Circle centang **`#2f5cd8`** + halo biru (bukan hijau).
+- Konfeti full-screen di **belakang** konten: warna acak, burst dari centang, lalu **turun pelan dan fade**. Hormati `prefers-reduced-motion` (konfeti dimatikan).
+- Kartu rincian putih: jenis, invoice, metode, tanggal, total, chip Lunas.
+- Footer fixed, CTA `#0b1220` **Kembali ke Beranda** (sama dengan tombol checkout/instruksi).
+- Dock mobile **tidak** tampil di view ini.
+
+Keys i18n: `student_spp_title_success`, `student_spp_success_*`.
+
+## Kwitansi / unduh PDF
+
+`GET /receipt` mengembalikan JSON, bukan HTML:
+
+```json
+{
+  "data": {
+    "invoice_number": "INV-...",
+    "receipt_number": "INV-...",
+    "bill": { "...": "status Lunas, receipt_available, download_url" },
+    "logo_url": "https://....r2.dev/...",
+    "receipt_url": "https://.../bills/{id}/receipt.pdf",
+    "download_url": "https://.../bills/{id}/receipt.pdf",
+    "download_format": "pdf"
+  }
+}
+```
+
+Preview sheet memakai JSON ini (logo, invoice, status, nominal). Field kosong (`student`, `bill_type`) diisi dari detail bill.
+
+**Jangan** fetch `localhost:.../receipt.pdf` langsung. Next menganggap `.pdf` file statis → 404. **Jangan** unduh HTML.
+
+Alur unduh:
+
+1. `GET /receipt` (JSON)
+2. `bill.id` yang valid (bukan `undefined`, bukan `payment.id`)
+3. Browser `GET /api/pwa-receipt/{billId}` + Bearer + `X-Active-Actor`
+4. Route handler fetch `{API}/api/v1/pwa/student/bills/{billId}/receipt.pdf`
+5. Nama file `kwitansi-{invoice_number}.pdf`
+
+`getPaymentBillId` hanya `finance_bill_id` atau `bill.id`.
 
 ## UI yang harus dipertahankan
 
-### Summary list
+### Summary + instruksi (biru kaca)
 
-- Gradien biru senada wallet, tepi lebih pekat (bukan hero merah lama).
-- Dua kartu kaca di kanan: belakang cukup magnetic stripe; depan chip, NFC, PAN, valid thru, pita tanda tangan **Bina Mulia**.
-- Jangan numpuk field. Kartu belakang tidak boleh tembus tulisan ke kartu depan.
-- Tepi tiap foil gelap (vignette), tetap kaca.
+- Gradien biru senada wallet, tepi pekat.
+- Foil kaca: belakang stripe; depan chip, NFC, PAN, valid thru, pita tanda tangan **nama tenant**.
+- Kartu belakang tidak tembus ke depan. Vignette tepi.
+- Nama panjang di signature: ellipsis.
 
-### List tagihan & riwayat
+### List
 
-- Kontainer putih rounded, **tanpa** border `slate-100` (halo itu kelihatan seperti bayangan).
-- Baris ramping: ikon 36px, judul, meta, nominal.
-- Tagihan: `Jatuh Tempo 30 Sep · 13 hari lagi`.
-- Riwayat: tanggal · metode · Lunas.
-- Default sort tagihan: due terdekat (termasuk lewat tempo dulu).
+- Kontainer putih rounded, **tanpa** halo `border-slate-100`.
+- Baris ramping. Tagihan: `Jatuh Tempo 30 Sep · 13 hari lagi`. Riwayat: tanggal · metode · Lunas.
 
-### Checkout wallet
+### Checkout
 
-- Pocket 3D, lip lipatan, jahitan hanya atas & bawah (bukan samping).
-- Stack kartu = jumlah metode.
-- Ganti metode: kartu lama turun, kartu baru naik.
-- Due date pakai label **Jatuh Tempo** + ikon kalender.
+- Pocket 3D, jahitan atas & bawah saja.
+- Stack 3 lapis. Ganti metode: kartu lama turun, baru naik.
+- Label **Jatuh Tempo** + ikon kalender.
+- CTA navy `#0b1220` rounded-full.
 
-### Invoice & kwitansi
+### Invoice
 
-- Invoice unpaid: dokumen native di BottomSheet, tombol cetak/simpan satu.
-- Kwitansi history: header biru pekat + logo + chip Lunas, bukan blok `#0f172a` datar. Count-up nominal setiap kali sheet dibuka.
+- BottomSheet unpaid, stempel belum dibayar, satu tombol cetak.
+
+### Kwitansi
+
+- Header biru + logo tenant/`logo_url` + chip Lunas. Count-up tiap buka sheet.
 
 ## Filter
 
-Tombol `SlidersHorizontal` di kanan SegmentedTabs. Aktif → tombol gelap + titik.
+Tombol `SlidersHorizontal` kanan tab. Aktif → gelap + titik.
 
 | Kontrol | Tagihan | Riwayat |
 |---|---|---|
 | Chip jatuh tempo | Semua / **H-7** / Lewat tempo | disembunyikan |
-| Jenis tagihan | chip dari `bill_type` | sama |
-| Rentang tanggal | `due_date` | `paid_at` |
+| Jenis | chip `bill_type` | sama |
+| Rentang | `due_date` | `paid_at` |
 
-- **H-7** (ID) / **D-7** (EN): due dari hari ini sampai 7 hari ke depan (`0 <= daysLeft <= 7`).
-- Range: satu `DateRangePicker` shadcn. Kalender **jangan auto-close** setelah tanggal kedua; tutup lewat klik luar atau Terapkan.
-- Summary total **tidak** ikut ter-filter (tetap total outstanding semua).
-- Tab count juga unfiltered.
+- **H-7** / **D-7**: `0 <= daysLeft <= 7`.
+- `DateRangePicker` jangan auto-close setelah tanggal kedua.
+- Summary total dan tab count **tidak** ter-filter.
+- State filter di `page.tsx`, bukan Zustand.
 
-State filter hidup di `page.tsx`, bukan Zustand.
-
-## Count-up
-
-Jalan ~900ms, hormati `prefers-reduced-motion`.
+## Count-up (~900ms)
 
 | Tempat | Count-up |
 |---|---|
-| Summary tagihan | ya, replay saat balik ke tab Tagihan |
-| Baris list tagihan / riwayat | tidak |
-| Nominal wallet checkout | ya |
-| Nominal instruksi | ya |
-| Nominal kwitansi history | ya, replay tiap buka sheet |
+| Summary tagihan | ya, replay balik ke tab Tagihan |
+| Baris list | tidak |
+| Wallet checkout | ya |
+| Instruksi | ya |
+| Kwitansi | ya, replay tiap buka |
+| Sukses (nominal di subtitle + total) | ya |
 
-## i18n penting
+## Poll instruksi
 
-Keys baru filter: `student_spp_filter_*`.
-
-- `student_spp_filter_due_week`: `"H-7"` (id), `"D-7"` (en)
-- `student_spp_filter_date_placeholder`: satu field range, bukan dari/sampai terpisah
+- `refetchInterval: 5_000` hanya saat `view === "instruction"`.
+- Spinner tombol = `isManualChecking`, bukan `isFetching`.
+- Tidak ada timeout poll. Berhenti saat pindah view (sukses / back).
 
 ## QA cepat
 
-1. Login siswa → `/siswa/pembayaran`.
-2. Summary biru, kartu kaca rapi, tepi gelap, count-up hanya di total.
-3. List tidak gemuk, tidak ada halo abu di sudut rounded.
-4. Bayar → wallet menampilkan metode dari API (Tunai, Transfer Bank, QRIS, VA), kartu stack sesuai jumlah metode.
-5. Lihat invoice → sheet unpaid, satu tombol cetak.
-6. Lanjut → instruksi sesuai metode.
-7. Riwayat → buka kwitansi, nominal count-up, unduh.
-8. Filter: chip **H-7**, range kalender tetap terbuka saat pilih, Terapkan menutup sheet.
-9. Ganti bahasa EN: chip jadi **D-7**.
+1. Login siswa → `/siswa/pembayaran`. Summary biru, tanda tangan = nama SSB profil, bukan “Bina Mulia”.
+2. List ramping, tanpa halo abu.
+3. Checkout: metode dari API, stack 3, Transfer ≠ Kartu Kredit.
+4. Invoice unpaid → cetak.
+5. Instruksi biru + kode kaca. Poll 5s. Tap cek status: spinner hanya saat tap.
+6. Admin set lunas / settled → halaman sukses putih, centang biru, konfeti burst lalu jatuh dan hilang.
+7. Sukses: Beranda → dashboard. Back → Riwayat.
+8. Riwayat → kwitansi. Unduh PDF (bukan HTML). Network: `/receipt` JSON + `/api/pwa-receipt/{uuid}`. Tidak ada `/bills/undefined/receipt`.
+9. Filter H-7 / D-7. Reduced motion: konfeti mati, count-up langsung ke angka.
+10. Setelah ubah `next.config.ts`, restart `bun dev`.
 
-## Yang tidak diubah di handoff ini
+## Yang tidak diubah
 
-- Kontrak API bills/attempts/receipt tetap di `lib/api/payments/*`.
-- Dashboard siswa, PWA shell, dock.
-- Handoff mock lama di `docs/payment/pembayaran-handoff.md` (ikon Lucide / flag mock) — historis.
+- Dashboard / dock / PWA shell (kecuali dock disembunyikan di sukses).
+- Handoff mock `docs/payment/pembayaran-handoff.md`.
 
 ```bash
 bun dev --port=3001

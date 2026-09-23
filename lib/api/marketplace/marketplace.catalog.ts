@@ -82,16 +82,13 @@ export function resolveProductImage(path?: string | null) {
 }
 
 export function getProductStock(product: MarketplaceProduct) {
-  const ownSizeStock = (product.sizes ?? []).reduce(
-    (sum, size) => sum + (size.stock_quantity || 0),
-    0,
-  );
-  const variantStock = product.variants.reduce(
-    (sum, variant) =>
-      sum + variant.sizes.reduce((inner, size) => inner + (size.stock_quantity || 0), 0),
-    0,
-  );
-  return Math.max(product.stock_quantity || 0, ownSizeStock, variantStock);
+  return product.stock_quantity || 0;
+}
+
+export function getProductTotalStock(product: MarketplaceProduct) {
+  const total = product.total_stock_quantity;
+  if (typeof total === "number" && Number.isFinite(total)) return Math.max(0, total);
+  return getProductStock(product);
 }
 
 export const STATIC_QRIS_SRC = "/images/merchandise/qris-static.svg";
@@ -138,6 +135,18 @@ export function getOrderItemName(item: MarketplaceOrderItem, lang: LanguageCode 
     item.variant?.name?.trim() ||
     "Merchandise"
   );
+}
+
+export function getOrderItemSizeLabel(item: MarketplaceOrderItem) {
+  return formatCartSize(
+    item.size_snapshot || item.product_size?.size || item.variant_size?.size || "",
+  );
+}
+
+export function getOrderItemDetailLine(item: MarketplaceOrderItem) {
+  return [item.variant_name_snapshot?.trim(), getOrderItemSizeLabel(item), `x${item.quantity || 1}`]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 type NestedOrderItemImage = MarketplaceOrderItem & {
@@ -351,4 +360,43 @@ export function getQrisPhotoUrl(data?: { photo_qris?: string | null; qris_url?: 
     data?.image_path?.trim() ||
     STATIC_QRIS_SRC
   );
+}
+
+function errorCode(error: unknown) {
+  if (!error || typeof error !== "object") return "";
+  const record = error as {
+    message?: string;
+    data?: {
+      code?: string;
+      error?: string;
+      message?: string;
+      data?: { code?: string; error?: string; message?: string };
+    };
+  };
+  return String(
+    record.data?.code ||
+      record.data?.error ||
+      record.data?.data?.code ||
+      record.data?.data?.error ||
+      record.data?.message ||
+      record.message ||
+      "",
+  )
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_");
+}
+
+export function marketplaceErrorMessage(error: unknown, fallback: string) {
+  const code = errorCode(error);
+  if (code.includes("ORDER_OUT_OF_STOCK") || code.includes("OUT_OF_STOCK")) {
+    return "Stok tidak cukup.";
+  }
+  if (code.includes("PRODUCT_SIZE_REQUIRED")) {
+    return "Ukuran produk wajib dipilih.";
+  }
+  if (code.includes("VARIANT_SIZE_REQUIRED")) {
+    return "Ukuran varian wajib dipilih.";
+  }
+  if (error instanceof Error && error.message.trim()) return error.message;
+  return fallback;
 }

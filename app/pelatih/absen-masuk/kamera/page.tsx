@@ -676,25 +676,36 @@ function CameraScannerContent() {
   };
 
   return (
-    <div className="flex flex-col w-full min-h-screen bg-slate-900 text-white font-sans relative overflow-hidden select-none">
-      {/* 1. Header Bar */}
-      <div className="relative z-20 flex items-center justify-between bg-slate-900/80 backdrop-blur-md border-b border-slate-800 px-4 pb-4 pt-[calc(var(--safe-top)+0.75rem)]">
+    <div className="relative flex flex-col w-full h-[100dvh] bg-black text-white font-sans overflow-hidden select-none">
+      {/* 1. Fullscreen Video Stream (No Bezel) */}
+      <div className="absolute inset-0 w-full h-full bg-slate-950 flex items-center justify-center overflow-hidden">
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          muted
+          className="w-full h-full object-cover scale-x-[-1]"
+        />
+      </div>
+
+      {/* 2. Top Header Overlay */}
+      <div className="relative z-20 flex items-center justify-between bg-gradient-to-b from-black/80 via-black/40 to-transparent px-4 pb-6 pt-[calc(var(--safe-top)+0.75rem)]">
         <button
           type="button"
           onClick={goBack}
-          className="w-10 h-10 rounded-full bg-slate-800/80 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-slate-200 transition-all cursor-pointer"
+          className="w-10 h-10 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-md border border-white/10 active:scale-95 flex items-center justify-center text-white transition-all cursor-pointer shadow-md"
           aria-label="Kembali"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
 
         <div className="flex flex-col items-center">
-          <h1 className="text-sm font-bold text-white tracking-tight">
+          <h1 className="text-sm font-bold text-white tracking-tight drop-shadow-md">
             {isCheckOut
               ? "Verifikasi Tutup Absensi"
               : "Verifikasi Wajah (Selfie)"}
           </h1>
-          <span className="text-[10px] text-slate-400 font-medium">
+          <span className="text-[10px] text-slate-300 font-medium drop-shadow-sm">
             {isEmployee
               ? "Presensi Pegawai / Staf"
               : targetSession?.title || "Presensi Pelatih"}
@@ -704,10 +715,36 @@ function CameraScannerContent() {
         <div className="w-10 h-10" />
       </div>
 
-      {/* 2. Video Scanner Container */}
-      <div className="relative flex-1 flex flex-col items-center justify-center p-4">
-        {cameraError ? (
-          <div className="p-6 bg-rose-500/10 border border-rose-500/30 rounded-3xl max-w-sm text-center">
+      {/* 3. Top Status Badge (Wajah Terdeteksi) */}
+      {isFaceDetected && (
+        <div className="absolute top-[calc(var(--safe-top)+4.75rem)] inset-x-4 z-20 flex justify-center pointer-events-none animate-in fade-in zoom-in-95 duration-200">
+          <div className="px-3.5 py-1.5 rounded-full text-[11px] font-bold flex items-center space-x-1.5 backdrop-blur-md bg-emerald-500/30 text-emerald-300 border border-emerald-500/50 shadow-lg">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Wajah Terdeteksi</span>
+          </div>
+        </div>
+      )}
+
+      {/* 4. Center Face Guide Frame */}
+      <div
+        className={`absolute inset-0 z-10 flex flex-col items-center justify-center pointer-events-none p-6 transition-all duration-300 ${
+          isFaceDetected
+            ? "opacity-0 scale-95 pointer-events-none"
+            : "opacity-100 scale-100"
+        }`}
+      >
+        <div className="w-56 h-72 sm:w-64 sm:h-80 border-2 border-dashed border-sky-400/80 rounded-[48px] flex flex-col items-center justify-center relative animate-pulse shadow-[0_0_40px_rgba(56,189,248,0.2)]">
+          <ScanFace className="w-16 h-16 text-sky-400/70" />
+          <span className="text-[10px] font-bold text-sky-200 mt-2.5 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full border border-sky-500/30 shadow-sm">
+            Posisikan Wajah Anda
+          </span>
+        </div>
+      </div>
+
+      {/* 5. Camera Error Overlay (if any) */}
+      {cameraError && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center p-6 bg-slate-950/90 backdrop-blur-md">
+          <div className="p-6 bg-slate-900 border border-rose-500/30 rounded-3xl max-w-sm text-center shadow-2xl">
             <AlertCircle className="w-12 h-12 text-rose-400 mx-auto mb-3" />
             <h3 className="text-sm font-bold text-white mb-1">
               Akses Kamera Diperlukan
@@ -721,78 +758,42 @@ function CameraScannerContent() {
               Coba Lagi
             </button>
           </div>
-        ) : (
-          <div className="relative w-full max-w-[320px] aspect-[3/4] rounded-[36px] overflow-hidden bg-slate-950 border-2 border-slate-700/60 shadow-[0_0_50px_rgba(13,148,136,0.15)] flex items-center justify-center">
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              className="w-full h-full object-cover scale-x-[-1]"
-            />
+        </div>
+      )}
 
-            {/* Frame Panduan Wajah (Face Overlay) - Otomatis hilang saat wajah terdeteksi */}
-            <div
-              className={`absolute inset-0 flex flex-col items-center justify-center pointer-events-none p-6 transition-all duration-300 ${
-                isFaceDetected
-                  ? "opacity-0 scale-95 pointer-events-none"
-                  : "opacity-100 scale-100"
-              }`}
-            >
-              <div className="w-48 h-64 border-2 border-dashed border-sky-400/80 rounded-[48px] flex flex-col items-center justify-center relative animate-pulse">
-                <ScanFace className="w-16 h-16 text-sky-400/60" />
-                <span className="text-[10px] font-bold text-sky-200 mt-2 bg-slate-900/80 px-2.5 py-1 rounded-full border border-sky-500/30">
-                  Posisikan Wajah Anda
-                </span>
-              </div>
-            </div>
-
-            {/* Indikator Wajah Berhasil Terdeteksi (Muncul di bagian atas saat wajah berada dalam kamera) */}
-            {isFaceDetected && (
-              <div className="absolute top-4 inset-x-4 flex justify-center pointer-events-none animate-in fade-in zoom-in-95 duration-200 z-10">
-                <div className="px-3.5 py-1.5 rounded-full text-[11px] font-bold flex items-center space-x-1.5 backdrop-blur-md bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 shadow-sm">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Wajah Terdeteksi</span>
-                </div>
-              </div>
+      {/* 6. Bottom Floating Action Area */}
+      <div className="relative z-20 mt-auto p-5 pb-[calc(var(--safe-bottom)+1.25rem)] bg-gradient-to-t from-black/95 via-black/60 to-transparent flex flex-col items-center space-y-3.5">
+        {/* GPS Verification Badge */}
+        <div className="flex justify-center">
+          <div
+            className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold flex items-center space-x-1.5 backdrop-blur-md border shadow-lg ${
+              isVerifyingGPS
+                ? "bg-amber-500/25 text-amber-300 border-amber-500/50 animate-pulse"
+                : gpsVerified
+                  ? "bg-emerald-500/25 text-emerald-300 border-emerald-500/50"
+                  : "bg-rose-500/25 text-rose-300 border-rose-500/50"
+            }`}
+          >
+            {isVerifyingGPS ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                <span>Memverifikasi Lokasi...</span>
+              </>
+            ) : gpsVerified ? (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Lokasi Terverifikasi</span>
+              </>
+            ) : (
+              <>
+                <MapPin className="w-3.5 h-3.5 text-rose-400" />
+                <span>Lokasi Belum Terkunci</span>
+              </>
             )}
-
-            {/* GPS Verification Badge */}
-            <div className="absolute bottom-4 inset-x-4 flex justify-center">
-              <div
-                className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center space-x-1.5 backdrop-blur-md border ${
-                  isVerifyingGPS
-                    ? "bg-amber-500/20 text-amber-300 border-amber-500/40 animate-pulse"
-                    : gpsVerified
-                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                      : "bg-rose-500/20 text-rose-300 border-rose-500/40"
-                }`}
-              >
-                {isVerifyingGPS ? (
-                  <>
-                    <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
-                    <span>Memverifikasi Lokasi...</span>
-                  </>
-                ) : gpsVerified ? (
-                  <>
-                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                    <span>Lokasi Terverifikasi</span>
-                  </>
-                ) : (
-                  <>
-                    <MapPin className="w-3 h-3 text-rose-400" />
-                    <span>Lokasi Belum Terkunci</span>
-                  </>
-                )}
-              </div>
-            </div>
           </div>
-        )}
-      </div>
+        </div>
 
-      {/* 3. Bottom Action Bar */}
-      <div className="relative z-20 p-6 bg-slate-900/90 backdrop-blur-md border-t border-slate-800 flex flex-col items-center space-y-3">
-        <p className="text-[11px] text-slate-400 text-center max-w-xs">
+        <p className="text-[11px] text-slate-300 text-center max-w-xs drop-shadow-sm font-medium">
           Pastikan wajah terlihat jelas dan berada di dalam lingkaran panduan
           sebelum menekan tombol.
         </p>
@@ -801,12 +802,12 @@ function CameraScannerContent() {
           type="button"
           disabled={isCapturing || !gpsVerified || Boolean(cameraError)}
           onClick={handleCapture}
-          className={`w-full max-w-sm py-4 rounded-2xl font-bold text-sm flex items-center justify-center space-x-2 shadow-lg transition-all active:scale-95 cursor-pointer ${
+          className={`w-full max-w-sm py-4 rounded-2xl font-bold text-sm flex items-center justify-center space-x-2 shadow-xl transition-all active:scale-95 cursor-pointer ${
             isCapturing || !gpsVerified || Boolean(cameraError)
-              ? "bg-slate-800 text-slate-500 cursor-not-allowed"
+              ? "bg-slate-800/90 text-slate-500 cursor-not-allowed border border-slate-700/50"
               : isCheckOut
-                ? "bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/30"
-                : "bg-sky-500 hover:bg-sky-400 text-white shadow-sky-900/30"
+                ? "bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/40"
+                : "bg-sky-500 hover:bg-sky-400 text-white shadow-sky-900/40"
           }`}
         >
           {isCapturing ? (

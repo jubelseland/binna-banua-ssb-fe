@@ -27,6 +27,7 @@ import {
   getCartItems,
   getCartItemSizeLabel,
   getCartTotal,
+  marketplaceErrorMessage,
   toCartCheckoutItem,
 } from "@/lib/api/marketplace/marketplace.catalog";
 import { ProductImage } from "@/components/features/merchandise/product-image";
@@ -79,16 +80,15 @@ export default function CartPage() {
       router.push(`/siswa/merchandise/pembayaran/${orderId}`);
     } catch (error) {
       toast.error(t("student_merch_cart_toast_error"), {
-        description:
-          error instanceof Error
-            ? error.message
-            : t("student_merch_cart_toast_error_desc"),
+        description: marketplaceErrorMessage(error, t("student_merch_cart_toast_error_desc")),
       });
     }
   };
 
+  const showCheckout = !isLoading && !isError && items.length > 0;
+
   return (
-    <div className="flex flex-col w-full min-h-screen bg-[#f8f7ff] text-slate-800 pb-8">
+    <div className="flex flex-col w-full min-h-dvh bg-[#f8f7ff] text-slate-800">
       <div className="bg-[#f8f7ff]/90 backdrop-blur-md px-4 pt-6 pb-3 sticky top-0 z-30 flex items-center justify-between">
         <button
           onClick={goBack}
@@ -105,7 +105,7 @@ export default function CartPage() {
         </button>
       </div>
 
-      <div className="px-4 max-w-lg mx-auto w-full flex-1 space-y-4">
+      <div className={`px-4 max-w-lg mx-auto w-full flex-1 space-y-4 ${showCheckout ? "pb-[calc(5.75rem+env(safe-area-inset-bottom))]" : "pb-8"}`}>
         {isLoading ? (
           <div className="bg-white rounded-[24px] border border-slate-100 h-40 animate-pulse" />
         ) : isError ? (
@@ -235,17 +235,24 @@ export default function CartPage() {
                 </div>
               </div>
             </div>
+          </>
+        )}
+      </div>
 
+      {showCheckout ? (
+        <div className="fixed inset-x-0 bottom-0 z-20 bg-[#f8f7ff]/95 backdrop-blur-md px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <div className="max-w-lg mx-auto">
             <button
+              type="button"
               onClick={handleCheckout}
               disabled={createOrder.isPending}
               className="w-full h-[52px] rounded-full bg-[#4f46e5] hover:bg-[#4338ca] text-white font-bold text-sm shadow-lg shadow-indigo-500/20 active:scale-[0.98] transition disabled:opacity-70"
             >
-              {createOrder.isPending ? "..." : "Checkout"}
+              {createOrder.isPending ? "..." : t("student_merch_cart_checkout")}
             </button>
-          </>
-        )}
-      </div>
+          </div>
+        </div>
+      ) : null}
 
       <MobileDock />
     </div>

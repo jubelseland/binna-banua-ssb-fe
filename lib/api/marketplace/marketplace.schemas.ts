@@ -71,6 +71,7 @@ export const marketplaceProductSchema = z
     image_path: z.string().nullable().optional(),
     price: moneySchema,
     stock_quantity: z.number().optional().default(0),
+    total_stock_quantity: z.number().optional(),
     is_active: z.boolean().optional(),
     created_at: z.string().nullable().optional(),
     updated_at: z.string().nullable().optional(),

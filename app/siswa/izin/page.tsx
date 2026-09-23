@@ -260,16 +260,27 @@ export default function StudentLeaveRequestPage() {
       });
     } catch (error) {
       const rawMessage = error instanceof Error ? error.message : "";
-      const description = /idempotency(?:[- ]?key)?|header.*wajib|header.*required/i.test(rawMessage)
-        ? t("student_leave_submit_retry")
-        : /attachment failed to upload/i.test(rawMessage)
-          ? t("student_leave_upload_rejected")
-          : /student\.\s*[0-9a-f]{8,}(?:-[0-9a-f]{4,}){1,}/i.test(rawMessage)
-            ? t("student_leave_submit_validation_error")
-          : rawMessage || undefined;
-      toast.error(t("student_leave_submit_error"), {
-        description,
-      });
+      const apiError = error as Error & {
+        data?: { error_code?: unknown; message?: unknown };
+      };
+      const errorCode = typeof apiError.data?.error_code === "string" ? apiError.data.error_code : "";
+      const apiMessage = typeof apiError.data?.message === "string" ? apiError.data.message : "";
+      const isDailyLimit = errorCode === "LEAVE_DAILY_LIMIT" || /sudah mengajukan izin hari ini/i.test(rawMessage);
+      let title = t("student_leave_submit_error");
+      let description = rawMessage || undefined;
+
+      if (isDailyLimit) {
+        title = t("student_leave_daily_limit_title");
+        description = apiMessage || rawMessage || t("student_leave_daily_limit_desc");
+      } else if (/idempotency(?:[- ]?key)?|header.*wajib|header.*required/i.test(rawMessage)) {
+        description = t("student_leave_submit_retry");
+      } else if (/attachment failed to upload/i.test(rawMessage)) {
+        description = t("student_leave_upload_rejected");
+      } else if (/student\.\s*[0-9a-f]{8,}(?:-[0-9a-f]{4,}){1,}/i.test(rawMessage)) {
+        description = t("student_leave_submit_validation_error");
+      }
+
+      toast.error(title, { description });
     }
   };
 

@@ -269,8 +269,13 @@ export const coachService = {
       sick: "sakit",
       permit: "izin",
       absent: "alpa",
+      hadir: "hadir",
+      sakit: "sakit",
+      izin: "izin",
+      alpa: "alpa",
     };
-    const statuses = [status, status ? indonesianStatus[status] || status : null];
+    const indo = status ? indonesianStatus[status.toLowerCase()] || status : null;
+    const statuses = [indo, status].filter(Boolean);
     let lastError: unknown;
 
     for (const nextStatus of [...new Set(statuses)]) {

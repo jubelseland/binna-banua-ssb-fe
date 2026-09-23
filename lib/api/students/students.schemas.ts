@@ -21,10 +21,14 @@ export const studentProfileSchema = z
     batch_id: z.union([z.string(), z.number()]).nullable().optional().transform((v) => (v != null ? String(v) : undefined)),
     name: z.string().nullable().optional(),
     nickname: z.string().nullable().optional(),
+    email: z.string().nullable().optional(),
+    nationality: z.string().nullable().optional(),
+    nationality_code: z.string().nullable().optional(),
     birth_place: z.string().nullable().optional(),
     birth_year: z.union([z.string(), z.number()]).nullable().optional(),
     birthdate: z.string().nullable().optional(),
-    gender: z.string().nullable().optional(), // 'L' atau 'P'
+    gender: z.string().nullable().optional(), // 'Laki-laki'/'Perempuan' atau 'L'/'P'
+    gender_code: z.string().nullable().optional(), // 'male' atau 'female'
     religion: z.string().nullable().optional(),
     nik: z.string().nullable().optional(),
     nisn: z.string().nullable().optional(),

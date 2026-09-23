@@ -87,28 +87,30 @@ export function AttendanceStudentList({
         </div>
       ) : (
         <>
-          {sessionId && !isSessionClosed && !isCoachAttended && (
-            <div className="bg-amber-50/95 border border-amber-200 text-amber-900 rounded-2xl p-3.5 mb-2 flex items-center justify-between gap-3 shadow-xs">
-              <div className="flex items-center space-x-2.5 min-w-0">
-                <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
-                <div className="text-xs min-w-0">
-                  <p className="font-bold text-amber-900 truncate">Wajib Absen Masuk</p>
-                  <p className="text-[11px] text-amber-700 leading-snug mt-0.5">
-                    Silakan absen masuk sebelum menyimpan presensi siswa.
-                  </p>
-                </div>
+          {sessionId && !isSessionClosed && !isStaff && !isCoachAttended && (
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={onCheckInCoach}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onCheckInCoach();
+                }
+              }}
+              className="bg-amber-50/95 border border-amber-200 text-amber-900 rounded-2xl p-3.5 mb-2 flex items-center space-x-2.5 shadow-xs cursor-pointer hover:bg-amber-100/70 active:scale-[0.99] transition-all"
+            >
+              <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
+              <div className="text-xs min-w-0">
+                <p className="font-bold text-amber-900 truncate">Wajib Absen Masuk</p>
+                <p className="text-[11px] text-amber-700 leading-snug mt-0.5">
+                  Silakan absen masuk sebelum menyimpan presensi siswa.
+                </p>
               </div>
-              <button
-                type="button"
-                onClick={onCheckInCoach}
-                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 active:scale-95 text-white rounded-xl text-xs font-bold shrink-0 transition-all shadow-2xs cursor-pointer whitespace-nowrap"
-              >
-                Absen Masuk
-              </button>
             </div>
           )}
 
-          {sessionId && !isSessionClosed && isCoachAttended && !isSessionOpened && (
+          {sessionId && !isSessionClosed && !isStaff && isCoachAttended && !isSessionOpened && (
             <div className="bg-sky-50/95 border border-sky-200 text-sky-950 rounded-2xl p-3.5 mb-2 flex items-center justify-between gap-3 shadow-xs">
               <div className="flex items-center space-x-2.5 min-w-0">
                 <Clock className="w-5 h-5 text-sky-600 shrink-0" />

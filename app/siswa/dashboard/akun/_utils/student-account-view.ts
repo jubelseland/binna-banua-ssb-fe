@@ -22,6 +22,7 @@ export interface StudentAccountView {
   birthDateInput: string;
   age: string;
   gender: string;
+  nationalityCode: string;
   religion: string;
   email: string;
   nik: string;
@@ -42,7 +43,6 @@ export interface StudentAccountView {
 export interface StudentAccountEdits {
   fullName: string;
   nickname: string;
-  gender: string;
   birthPlace: string;
   birthDate: string;
   religion: string;
@@ -284,7 +284,8 @@ export function normalizeStudentAccount(
     birthDate: edits?.birthDate ? formatDate(edits.birthDate) : formatDate(rawBirthDate),
     birthDateInput: edits?.birthDate ? formatDateInput(edits.birthDate) : formatDateInput(rawBirthDate),
     age,
-    gender: edits?.gender ? normalizeGender(edits.gender) : normalizeGender(profile.gender ?? profile.jenis_kelamin ?? user.gender),
+    gender: normalizeGender(profile.gender_code ?? profile.gender ?? profile.jenis_kelamin ?? user.gender),
+    nationalityCode: rawText(profile.nationality_code, profile.nationality, user.nationality),
     religion: edits?.religion || text(profile.religion, profile.agama),
     email: text(profile.email, user.email),
     nik: text(profile.nik, profile.no_nik, profile.no_ktp),

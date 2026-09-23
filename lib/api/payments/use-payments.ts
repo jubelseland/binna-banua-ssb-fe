@@ -130,12 +130,18 @@ export function useStudentPaymentMethods() {
   });
 }
 
-export function useStudentBillReceipt(billId?: string | null) {
+export function useStudentBillReceipt(billId?: string | null, options?: { enabled?: boolean }) {
   const authEnabled = usePaymentsEnabled();
 
   return useQuery({
     queryKey: paymentQueryKeys.receipt(billId || "none"),
-    enabled: Boolean(billId) && authEnabled,
+    enabled:
+      Boolean(billId) &&
+      billId !== "undefined" &&
+      billId !== "null" &&
+      billId !== "none" &&
+      authEnabled &&
+      (options?.enabled ?? true),
     queryFn: async () => {
       if (!billId) return null;
       return paymentsService.getReceipt(billId);
@@ -167,6 +173,12 @@ export function useCreateBillPaymentAttempt() {
 
 export function useDownloadBillReceipt() {
   return useMutation({
-    mutationFn: (billId: string) => paymentsService.downloadReceipt(billId),
+    mutationFn: ({
+      billId,
+      downloadUrl,
+    }: {
+      billId: string;
+      downloadUrl?: string | null;
+    }) => paymentsService.downloadReceipt(billId, downloadUrl),
   });
 }
