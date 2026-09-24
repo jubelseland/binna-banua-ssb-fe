@@ -3,8 +3,9 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, RefreshCw, Plus, Briefcase } from "lucide-react";
+import { motion } from "framer-motion";
 import { useTranslation } from "@/store/i18n-store";
-import { SegmentedTabs } from "@/components/ui/segmented-tabs";
+import { useSwipeTabs } from "@/lib/hooks/use-swipe-tabs";
 import type { ViewScope } from "../_utils";
 
 interface CoachIzinHeaderProps {
@@ -17,6 +18,8 @@ interface CoachIzinHeaderProps {
   unreadEmployeeCount: number;
 }
 
+const SCOPE_VALUES = ["siswa", "pegawai"] as const;
+
 export function CoachIzinHeader({
   viewScope,
   onViewScopeChange,
@@ -28,6 +31,17 @@ export function CoachIzinHeader({
 }: CoachIzinHeaderProps) {
   const router = useRouter();
   const { t } = useTranslation();
+
+  const {
+    swipeOffsetX,
+    isSwiping,
+    containerWidth,
+    ...swipeHandlers
+  } = useSwipeTabs<ViewScope>({
+    value: viewScope,
+    values: SCOPE_VALUES,
+    onValueChange: onViewScopeChange,
+  });
 
   return (
     <div className="relative bg-[#0D47A1] px-5 pt-[calc(var(--safe-top)+1rem)] pb-16 overflow-hidden shadow-md">
@@ -79,39 +93,59 @@ export function CoachIzinHeader({
         </div>
       </div>
 
-      {/* TOGGLE SCOPE PILL (IZIN SISWA VS CUTI PEGAWAI) */}
-      <div className="relative z-10 mt-5">
-        <SegmentedTabs<ViewScope>
-          value={viewScope}
-          onValueChange={onViewScopeChange}
-          aria-label="Pilih Mode Izin"
-          trackClassName="border border-white/20 bg-sky-950/25 shadow-inner backdrop-blur-md rounded-2xl p-1"
-          indicatorClassName="bg-white rounded-xl shadow-md"
-          itemClassName="rounded-xl py-2 text-xs font-bold transition-all"
-          activeItemClassName="text-[#0D47A1]"
-          inactiveItemClassName="text-white/80 hover:text-white"
-          items={[
+      {/* TOGGLE SCOPE PILL (IZIN SISWA VS CUTI PEGAWAI) DENGAN SWIPE TAB GESTURES */}
+      <div className="relative z-10 mt-5 select-none" {...swipeHandlers}>
+        <div className="border border-white/20 bg-sky-950/25 shadow-inner backdrop-blur-md rounded-2xl p-1 flex items-center justify-between relative touch-pan-y">
+          {[
             {
-              value: "siswa",
+              value: "siswa" as const,
               label: "Izin Siswa",
-              badge: unreadStudentCount > 0 ? (
-                <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
-                  {unreadStudentCount}
-                </span>
-              ) : undefined,
+              badge: unreadStudentCount > 0 ? unreadStudentCount : undefined,
             },
             {
-              value: "pegawai",
+              value: "pegawai" as const,
               label: "Cuti Pegawai",
               icon: Briefcase,
-              badge: unreadEmployeeCount > 0 ? (
-                <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
-                  {unreadEmployeeCount}
-                </span>
-              ) : undefined,
+              badge: unreadEmployeeCount > 0 ? unreadEmployeeCount : undefined,
             },
-          ]}
-        />
+          ].map((item) => {
+            const isActive = viewScope === item.value;
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => onViewScopeChange(item.value)}
+                className={`relative flex-1 py-2 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer z-10 flex items-center justify-center gap-1.5 text-center ${
+                  isActive ? "text-[#0D47A1]" : "text-white/80 hover:text-white"
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="coach-izin-scope-indicator"
+                    className="absolute inset-0 bg-white rounded-xl shadow-md -z-10"
+                    transition={{
+                      type: "spring",
+                      stiffness: 480,
+                      damping: 34,
+                    }}
+                  />
+                )}
+                {Icon && <Icon className="w-3.5 h-3.5 shrink-0" />}
+                <span>{item.label}</span>
+                {item.badge && (
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold shrink-0 ${
+                      isActive ? "bg-amber-500 text-white" : "bg-amber-400 text-slate-900"
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
