@@ -29,9 +29,13 @@ import { parseLeaveItem, parseEmployeeLeaveItem } from "./_utils";
 import { CoachIzinHeader } from "./_components/coach-izin-header";
 import { CoachIzinStats } from "./_components/coach-izin-stats";
 import { CoachIzinFilterBar } from "./_components/coach-izin-filter-bar";
+import { AnimatePresence, motion } from "framer-motion";
 import { CoachIzinCard } from "./_components/coach-izin-card";
+import { CoachIzinPagination } from "./_components/coach-izin-pagination";
 import { StudentLeaveDetailModal } from "./_components/student-leave-detail-modal";
 import { EmployeeLeaveDetailModal } from "./_components/employee-leave-detail-modal";
+
+const ITEMS_PER_PAGE = 5;
 
 export default function CoachIzinPage() {
   const { t } = useTranslation();
@@ -88,6 +92,12 @@ export default function CoachIzinPage() {
   const [selectedLeaveId, setSelectedLeaveId] = useState<string | null>(null);
   const [selectedEmployeeLeaveId, setSelectedEmployeeLeaveId] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Reset pagination ke halaman 1 ketika viewScope, tab filter, atau search query berubah
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [viewScope, activeTab, searchQuery]);
 
   // Ambil data pengajuan izin siswa real dari API (GET /pwa/employee/student-leaves)
   const {
@@ -250,6 +260,32 @@ export default function CoachIzinPage() {
     });
   }, [currentRequests, activeTab, searchQuery]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredRequests.length / ITEMS_PER_PAGE));
+
+  // Pastikan currentPage tidak melebihi totalPages ketika data berkurang
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const paginatedRequests = useMemo(() => {
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    return filteredRequests.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredRequests, currentPage]);
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    if (typeof window !== "undefined") {
+      const listEl = document.getElementById("izin-list-container");
+      if (listEl) {
+        listEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    }
+  };
+
   const unreadStudentCount = useUnreadStudentLeavesCount(studentRequests);
   const unreadEmployeeCount = useUnreadEmployeeLeavesCount(employeeRequests);
 
@@ -299,7 +335,7 @@ export default function CoachIzinPage() {
       />
 
       {/* LIST OF REQUESTS */}
-      <div className="px-5 space-y-4">
+      <div id="izin-list-container" className="px-5 space-y-4 scroll-mt-20">
         {isLoading ? (
           <div className="space-y-3 py-6 flex flex-col items-center justify-center text-slate-400">
             <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-2" />
@@ -309,26 +345,46 @@ export default function CoachIzinPage() {
                 : "Memuat pengajuan izin siswa..."}
             </p>
           </div>
-        ) : filteredRequests.length > 0 ? (
-          filteredRequests.map((req) => (
-            <CoachIzinCard
-              key={req.id}
-              req={req}
-              viewScope={viewScope}
-              isAdmin={isAdmin}
-              isCoach={isCoach}
-              isBusy={processingId === req.id}
-              onSelect={() => {
-                if (viewScope === "siswa") {
-                  setSelectedLeaveId(req.id);
-                } else {
-                  setSelectedEmployeeLeaveId(req.id);
-                }
-              }}
-              onApprove={(id, name) => handleApprove(id, name)}
-              onReject={(id, name) => handleReject(id, name)}
-            />
-          ))
+        ) : paginatedRequests.length > 0 ? (
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${viewScope}-${activeTab}-${currentPage}`}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="space-y-4"
+            >
+              {paginatedRequests.map((req) => (
+                <CoachIzinCard
+                  key={req.id}
+                  req={req}
+                  viewScope={viewScope}
+                  isAdmin={isAdmin}
+                  isCoach={isCoach}
+                  isBusy={processingId === req.id}
+                  onSelect={() => {
+                    if (viewScope === "siswa") {
+                      setSelectedLeaveId(req.id);
+                    } else {
+                      setSelectedEmployeeLeaveId(req.id);
+                    }
+                  }}
+                  onApprove={(id, name) => handleApprove(id, name)}
+                  onReject={(id, name) => handleReject(id, name)}
+                />
+              ))}
+
+              {/* PAGINATION BAR */}
+              <CoachIzinPagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalItems={filteredRequests.length}
+                itemsPerPage={ITEMS_PER_PAGE}
+                onPageChange={handlePageChange}
+              />
+            </motion.div>
+          </AnimatePresence>
         ) : (
           <div className="bg-white border border-dashed border-slate-200 rounded-3xl p-8 flex flex-col items-center justify-center text-center shadow-xs">
             <Filter className="w-10 h-10 text-slate-300 mb-3" />

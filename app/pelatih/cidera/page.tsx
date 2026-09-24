@@ -37,8 +37,11 @@ import {
   markInjuriesAsSeen,
   markSingleInjuryAsSeen,
 } from "@/lib/utils/coach-notification-tracker";
+import { motion } from "framer-motion";
+import { CoachInjuryPagination } from "./_components/coach-injury-pagination";
 
 type CoachInjuryTab = "semua" | "pending" | "reviewed" | "rejected";
+const ITEMS_PER_PAGE = 5;
 
 function CoachInjuryCard({ report }: { report: InjuryReport }) {
   const router = useRouter();
@@ -177,7 +180,6 @@ function CoachInjuryCard({ report }: { report: InjuryReport }) {
             </Button>
           </div>
         )}
-
       </div>
     </div>
   );
@@ -188,6 +190,7 @@ export default function CoachInjuryPage() {
   const { t } = useTranslation();
   const { data: reports = [], isLoading, refetch, isRefetching } = useCoachInjuries();
   const [activeTab, setActiveTab] = useState<CoachInjuryTab>("semua");
+  const [currentPage, setCurrentPage] = useState(1);
 
   React.useEffect(() => {
     if (reports.length > 0) {
@@ -207,6 +210,17 @@ export default function CoachInjuryPage() {
 
     return sortStudentInjuriesDesc(list);
   }, [activeTab, reports]);
+
+  const totalPages = Math.ceil(filteredReports.length / ITEMS_PER_PAGE);
+  const paginatedReports = useMemo(() => {
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    return filteredReports.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredReports, currentPage]);
+
+  const handleTabChange = (tab: CoachInjuryTab) => {
+    setActiveTab(tab);
+    setCurrentPage(1);
+  };
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
@@ -265,28 +279,45 @@ export default function CoachInjuryPage() {
       </div>
 
       <div className="px-5 mb-4">
-        <div className="bg-slate-200/60 p-1.5 rounded-2xl flex items-center justify-between">
-          {(["semua", "pending", "reviewed", "rejected"] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`flex-1 py-2 rounded-xl text-[11px] font-bold transition-all duration-200 cursor-pointer ${
-                activeTab === tab
-                  ? "bg-white text-blue-700 shadow-sm border border-slate-100"
-                  : "text-slate-500 hover:text-slate-700"
-              }`}
-            >
-              {t(
-                  tab === "semua"
-                  ? "coach_injury_tab_all"
-                  : tab === "pending"
-                    ? "coach_injury_tab_pending"
-                    : tab === "reviewed"
+        <div className="bg-slate-200/60 p-1.5 rounded-2xl flex items-center justify-between relative">
+          {(["semua", "pending", "reviewed", "rejected"] as const).map((tab) => {
+            const isActive = activeTab === tab;
+            return (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => handleTabChange(tab)}
+                className={`relative flex-1 py-2 rounded-xl text-[11px] font-bold transition-colors duration-200 cursor-pointer z-10 text-center ${
+                  isActive
+                    ? "text-blue-700"
+                    : "text-slate-500 hover:text-slate-700"
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="coach-injury-tab-indicator"
+                    className="absolute inset-0 bg-white rounded-xl shadow-xs border border-slate-100/80 -z-10"
+                    transition={{
+                      type: "spring",
+                      stiffness: 480,
+                      damping: 34,
+                    }}
+                  />
+                )}
+                <span className="relative z-10 truncate block">
+                  {t(
+                    tab === "semua"
+                      ? "coach_injury_tab_all"
+                      : tab === "pending"
+                      ? "coach_injury_tab_pending"
+                      : tab === "reviewed"
                       ? "coach_injury_tab_approved"
                       : "coach_injury_tab_rejected"
-              )}
-            </button>
-          ))}
+                  )}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -302,11 +333,29 @@ export default function CoachInjuryPage() {
             <p className="text-[11px] text-slate-400 mt-1">{t("coach_injury_empty_filter")}</p>
           </div>
         ) : (
-          filteredReports.map((report) => <CoachInjuryCard key={report.id} report={report} />)
+          <>
+            {paginatedReports.map((report) => (
+              <CoachInjuryCard key={report.id} report={report} />
+            ))}
+
+            {/* Pagination Controls */}
+            {totalPages > 1 && (
+              <div className="pt-2">
+                <CoachInjuryPagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  totalItems={filteredReports.length}
+                  itemsPerPage={ITEMS_PER_PAGE}
+                  onPageChange={(page) => {
+                    setCurrentPage(page);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                />
+              </div>
+            )}
+          </>
         )}
       </div>
-
-
     </div>
   );
 }
