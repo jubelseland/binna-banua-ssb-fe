@@ -32,10 +32,12 @@ import { CoachIzinFilterBar } from "./_components/coach-izin-filter-bar";
 import { AnimatePresence, motion } from "framer-motion";
 import { CoachIzinCard } from "./_components/coach-izin-card";
 import { CoachIzinPagination } from "./_components/coach-izin-pagination";
+import { useSwipeTabs } from "@/lib/hooks/use-swipe-tabs";
 import { StudentLeaveDetailModal } from "./_components/student-leave-detail-modal";
 import { EmployeeLeaveDetailModal } from "./_components/employee-leave-detail-modal";
 
 const ITEMS_PER_PAGE = 5;
+const IZIN_TAB_VALUES = ["semua", "pending", "disetujui", "ditolak"] as const;
 
 export default function CoachIzinPage() {
   const { t } = useTranslation();
@@ -93,6 +95,20 @@ export default function CoachIzinPage() {
   const [selectedEmployeeLeaveId, setSelectedEmployeeLeaveId] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+
+  const {
+    swipeOffsetX,
+    isSwiping,
+    containerWidth,
+    ...swipeTabHandlers
+  } = useSwipeTabs({
+    value: activeTab,
+    values: IZIN_TAB_VALUES,
+    onValueChange: (tab) => {
+      setActiveTab(tab);
+      setCurrentPage(1);
+    },
+  });
 
   // Reset pagination ke halaman 1 ketika viewScope, tab filter, atau search query berubah
   useEffect(() => {
@@ -334,80 +350,93 @@ export default function CoachIzinPage() {
         onActiveTabChange={setActiveTab}
       />
 
-      {/* LIST OF REQUESTS */}
-      <div id="izin-list-container" className="px-5 space-y-4 scroll-mt-20">
-        {isLoading ? (
-          <div className="space-y-3 py-6 flex flex-col items-center justify-center text-slate-400">
-            <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-2" />
-            <p className="text-xs font-medium">
-              {viewScope === "pegawai"
-                ? "Memuat riwayat cuti pegawai..."
-                : "Memuat pengajuan izin siswa..."}
-            </p>
-          </div>
-        ) : paginatedRequests.length > 0 ? (
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={`${viewScope}-${activeTab}-${currentPage}`}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2, ease: "easeOut" }}
-              className="space-y-4"
-            >
-              {paginatedRequests.map((req) => (
-                <CoachIzinCard
-                  key={req.id}
-                  req={req}
-                  viewScope={viewScope}
-                  isAdmin={isAdmin}
-                  isCoach={isCoach}
-                  isBusy={processingId === req.id}
-                  onSelect={() => {
-                    if (viewScope === "siswa") {
-                      setSelectedLeaveId(req.id);
-                    } else {
-                      setSelectedEmployeeLeaveId(req.id);
-                    }
-                  }}
-                  onApprove={(id, name) => handleApprove(id, name)}
-                  onReject={(id, name) => handleReject(id, name)}
-                />
-              ))}
-
-              {/* PAGINATION BAR */}
-              <CoachIzinPagination
-                currentPage={currentPage}
-                totalPages={totalPages}
-                totalItems={filteredRequests.length}
-                itemsPerPage={ITEMS_PER_PAGE}
-                onPageChange={handlePageChange}
-              />
-            </motion.div>
-          </AnimatePresence>
-        ) : (
-          <div className="bg-white border border-dashed border-slate-200 rounded-3xl p-8 flex flex-col items-center justify-center text-center shadow-xs">
-            <Filter className="w-10 h-10 text-slate-300 mb-3" />
-            <h4 className="text-[13px] font-bold text-slate-600">
-              {viewScope === "pegawai" ? "Belum Ada Permohonan Cuti" : t("coach_leave_empty_title") || "Tidak Ada Pengajuan"}
-            </h4>
-            <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
-              {viewScope === "pegawai"
-                ? "Anda belum memiliki riwayat pengajuan cuti atau izin kerja."
-                : `${t("coach_leave_empty_desc") || "Belum ada pengajuan izin dalam kategori"} "${activeTab}"`}
-            </p>
-            {viewScope === "pegawai" && (
-              <button
-                type="button"
-                onClick={() => setIsCreateLeaveOpen(true)}
-                className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center space-x-1.5 cursor-pointer"
+      {/* LIST OF REQUESTS WITH SWIPE TAB GESTURES */}
+      <div
+        id="izin-list-container"
+        {...swipeTabHandlers}
+        className="px-5 space-y-4 scroll-mt-20 touch-pan-y overflow-hidden select-none"
+      >
+        <div
+          style={{
+            transform: `translate3d(${swipeOffsetX}px, 0, 0)`,
+            transition: isSwiping ? "none" : "transform 250ms cubic-bezier(0.2, 0, 0, 1)",
+            willChange: isSwiping ? "transform" : "auto",
+          }}
+          className="space-y-4"
+        >
+          {isLoading ? (
+            <div className="space-y-3 py-6 flex flex-col items-center justify-center text-slate-400">
+              <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-2" />
+              <p className="text-xs font-medium">
+                {viewScope === "pegawai"
+                  ? "Memuat riwayat cuti pegawai..."
+                  : "Memuat pengajuan izin siswa..."}
+              </p>
+            </div>
+          ) : paginatedRequests.length > 0 ? (
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`${viewScope}-${activeTab}-${currentPage}`}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
+                className="space-y-4"
               >
-                <Plus className="w-4 h-4" />
-                <span>Ajukan Cuti Sekarang</span>
-              </button>
-            )}
-          </div>
-        )}
+                {paginatedRequests.map((req) => (
+                  <CoachIzinCard
+                    key={req.id}
+                    req={req}
+                    viewScope={viewScope}
+                    isAdmin={isAdmin}
+                    isCoach={isCoach}
+                    isBusy={processingId === req.id}
+                    onSelect={() => {
+                      if (viewScope === "siswa") {
+                        setSelectedLeaveId(req.id);
+                      } else {
+                        setSelectedEmployeeLeaveId(req.id);
+                      }
+                    }}
+                    onApprove={(id, name) => handleApprove(id, name)}
+                    onReject={(id, name) => handleReject(id, name)}
+                  />
+                ))}
+
+                {/* PAGINATION BAR */}
+                <CoachIzinPagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  totalItems={filteredRequests.length}
+                  itemsPerPage={ITEMS_PER_PAGE}
+                  onPageChange={handlePageChange}
+                />
+              </motion.div>
+            </AnimatePresence>
+          ) : (
+            <div className="bg-white border border-dashed border-slate-200 rounded-3xl p-8 flex flex-col items-center justify-center text-center shadow-xs">
+              <Filter className="w-10 h-10 text-slate-300 mb-3" />
+              <h4 className="text-[13px] font-bold text-slate-600">
+                {viewScope === "pegawai" ? "Belum Ada Permohonan Cuti" : t("coach_leave_empty_title") || "Tidak Ada Pengajuan"}
+              </h4>
+              <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
+                {viewScope === "pegawai"
+                  ? "Anda belum memiliki riwayat pengajuan cuti atau izin kerja."
+                  : `${t("coach_leave_empty_desc") || "Belum ada pengajuan izin dalam kategori"} "${activeTab}"`}
+              </p>
+              {viewScope === "pegawai" && (
+                <button
+                  type="button"
+                  onClick={() => setIsCreateLeaveOpen(true)}
+                  className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center space-x-1.5 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Ajukan Cuti Sekarang</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* DETAIL MODAL (UNTUK PELATIH MENINJAU IZIN SISWA) */}

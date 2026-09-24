@@ -38,9 +38,11 @@ import {
   markSingleInjuryAsSeen,
 } from "@/lib/utils/coach-notification-tracker";
 import { motion } from "framer-motion";
+import { useSwipeTabs } from "@/lib/hooks/use-swipe-tabs";
 import { CoachInjuryPagination } from "./_components/coach-injury-pagination";
 
-type CoachInjuryTab = "semua" | "pending" | "reviewed" | "rejected";
+const INJURY_TAB_VALUES = ["semua", "pending", "reviewed", "rejected"] as const;
+type CoachInjuryTab = (typeof INJURY_TAB_VALUES)[number];
 const ITEMS_PER_PAGE = 5;
 
 function CoachInjuryCard({ report }: { report: InjuryReport }) {
@@ -222,6 +224,17 @@ export default function CoachInjuryPage() {
     setCurrentPage(1);
   };
 
+  const {
+    swipeOffsetX,
+    isSwiping,
+    containerWidth,
+    ...swipeTabHandlers
+  } = useSwipeTabs({
+    value: activeTab,
+    values: INJURY_TAB_VALUES,
+    onValueChange: handleTabChange,
+  });
+
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 pb-28 select-none font-sans">
       <div className="relative bg-[#0D47A1] px-5 pt-[calc(var(--safe-top)+1rem)] pb-16 overflow-hidden shadow-md">
@@ -321,40 +334,52 @@ export default function CoachInjuryPage() {
         </div>
       </div>
 
-      <div className="px-5 space-y-4 max-w-lg mx-auto w-full">
-        {isLoading ? (
-          <div className="bg-white rounded-2xl p-8 text-center text-xs text-slate-400 border border-slate-100">
-            Memuat pengajuan cedera...
-          </div>
-        ) : filteredReports.length === 0 ? (
-          <div className="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center text-center">
-            <Filter className="w-10 h-10 text-slate-300 mb-3" />
-            <h4 className="text-[13px] font-bold text-slate-600">{t("coach_injury_empty")}</h4>
-            <p className="text-[11px] text-slate-400 mt-1">{t("coach_injury_empty_filter")}</p>
-          </div>
-        ) : (
-          <>
-            {paginatedReports.map((report) => (
-              <CoachInjuryCard key={report.id} report={report} />
-            ))}
+      <div
+        {...swipeTabHandlers}
+        className="px-5 space-y-4 max-w-lg mx-auto w-full touch-pan-y overflow-hidden select-none"
+      >
+        <div
+          style={{
+            transform: `translate3d(${swipeOffsetX}px, 0, 0)`,
+            transition: isSwiping ? "none" : "transform 250ms cubic-bezier(0.2, 0, 0, 1)",
+            willChange: isSwiping ? "transform" : "auto",
+          }}
+          className="space-y-4"
+        >
+          {isLoading ? (
+            <div className="bg-white rounded-2xl p-8 text-center text-xs text-slate-400 border border-slate-100">
+              Memuat pengajuan cedera...
+            </div>
+          ) : filteredReports.length === 0 ? (
+            <div className="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center text-center">
+              <Filter className="w-10 h-10 text-slate-300 mb-3" />
+              <h4 className="text-[13px] font-bold text-slate-600">{t("coach_injury_empty")}</h4>
+              <p className="text-[11px] text-slate-400 mt-1">{t("coach_injury_empty_filter")}</p>
+            </div>
+          ) : (
+            <>
+              {paginatedReports.map((report) => (
+                <CoachInjuryCard key={report.id} report={report} />
+              ))}
 
-            {/* Pagination Controls */}
-            {totalPages > 1 && (
-              <div className="pt-2">
-                <CoachInjuryPagination
-                  currentPage={currentPage}
-                  totalPages={totalPages}
-                  totalItems={filteredReports.length}
-                  itemsPerPage={ITEMS_PER_PAGE}
-                  onPageChange={(page) => {
-                    setCurrentPage(page);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                />
-              </div>
-            )}
-          </>
-        )}
+              {/* Pagination Controls */}
+              {totalPages > 1 && (
+                <div className="pt-2">
+                  <CoachInjuryPagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    totalItems={filteredReports.length}
+                    itemsPerPage={ITEMS_PER_PAGE}
+                    onPageChange={(page) => {
+                      setCurrentPage(page);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                  />
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
