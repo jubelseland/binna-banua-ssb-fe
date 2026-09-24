@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Search } from "lucide-react";
+import { motion } from "framer-motion";
 import { useTranslation } from "@/store/i18n-store";
 import type { IzinStatus, ViewScope } from "../_utils";
 
@@ -50,32 +51,49 @@ export function CoachIzinFilterBar({
         </div>
       </div>
 
-      {/* TABS & FILTER */}
+      {/* TABS & FILTER WITH SLIDING ANIMATION */}
       <div className="px-5 mb-4">
-        <div className="bg-slate-200/60 p-1.5 rounded-2xl flex items-center justify-between">
-          {(["semua", "pending", "disetujui", "ditolak"] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => onActiveTabChange(tab)}
-              className={`flex-1 py-2 rounded-xl text-[11px] font-bold transition-all duration-200 cursor-pointer capitalize ${
-                activeTab === tab
-                  ? "bg-white text-blue-700 shadow-sm border border-slate-100"
-                  : "text-slate-500 hover:text-slate-700"
-              }`}
-            >
-              {t(
-                `leave_tab_${
-                  tab === "semua"
-                    ? "all"
-                    : tab === "disetujui"
-                    ? "approved"
-                    : tab === "ditolak"
-                    ? "rejected"
-                    : tab
-                }`
-              )}
-            </button>
-          ))}
+        <div className="bg-slate-200/60 p-1.5 rounded-2xl flex items-center justify-between relative">
+          {(["semua", "pending", "disetujui", "ditolak"] as const).map((tab) => {
+            const isActive = activeTab === tab;
+            return (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => onActiveTabChange(tab)}
+                className={`relative flex-1 py-2 rounded-xl text-[11px] font-bold transition-colors duration-200 cursor-pointer capitalize z-10 text-center ${
+                  isActive
+                    ? "text-blue-700"
+                    : "text-slate-500 hover:text-slate-700"
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="coach-izin-tab-indicator"
+                    className="absolute inset-0 bg-white rounded-xl shadow-xs border border-slate-100/80 -z-10"
+                    transition={{
+                      type: "spring",
+                      stiffness: 480,
+                      damping: 34,
+                    }}
+                  />
+                )}
+                <span className="relative z-10 truncate block">
+                  {t(
+                    `leave_tab_${
+                      tab === "semua"
+                        ? "all"
+                        : tab === "disetujui"
+                        ? "approved"
+                        : tab === "ditolak"
+                        ? "rejected"
+                        : tab
+                    }`
+                  )}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </>

@@ -156,6 +156,19 @@ export function EmployeeLeaveDetailModal({
                   </span>
                 </div>
 
+                {/* PEGAWAI / PEMOHON CARD */}
+                <div className="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 flex items-center space-x-3">
+                  <div className="w-11 h-11 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-base border border-blue-200 shrink-0 shadow-2xs">
+                    {detail.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h4 className="text-sm font-bold text-slate-800 truncate">{detail.name}</h4>
+                    <div className="flex items-center space-x-2 text-[11px] text-slate-500 mt-0.5">
+                      <span className="font-semibold text-blue-600">{detail.ku}</span>
+                    </div>
+                  </div>
+                </div>
+
                 {/* RENTANG WAKTU */}
                 <div className="bg-slate-50 rounded-2xl p-3.5 border border-slate-100 flex items-center space-x-3">
                   <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">

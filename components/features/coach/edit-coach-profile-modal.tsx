@@ -254,20 +254,20 @@ export function EditCoachProfileModal({
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden w-full max-w-full min-w-0">
             <div className="overflow-y-auto overflow-x-hidden px-5 py-4 space-y-3.5 flex-1 w-full max-w-full touch-pan-y overscroll-contain min-w-0">
               
-              {/* Info Banner untuk Pegawai */}
-              {isStaff && (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-600 flex items-center gap-2.5">
-                  <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span className="font-medium">Field berwarna abu-abu dikunci oleh sistem dan tidak dapat diubah.</span>
-                </div>
-              )}
+              {/* Info Keterangan Field */}
+              <div className="bg-slate-50 border border-slate-200/90 rounded-xl px-3.5 py-2 text-[11px] text-slate-600 flex items-center gap-2">
+                <span className="text-red-500 font-extrabold text-xs">*</span>
+                <span>
+                  Field bertanda (<span className="text-red-500 font-bold">*</span>) dapat diubah. Field tanpa tanda dikunci oleh sistem.
+                </span>
+              </div>
 
               {/* Nama Lengkap */}
               <div className="w-full min-w-0 max-w-full">
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
                   <User className="w-3.5 h-3.5 text-sky-500" />
                   <span>Nama Lengkap</span>
-                  <span className="text-red-500">*</span>
+                  <span className="text-red-500 font-bold">*</span>
                 </label>
                 <input
                   type="text"
@@ -279,85 +279,39 @@ export function EditCoachProfileModal({
                 />
               </div>
 
-              {/* Nama Panggilan */}
+              {/* Nama Panggilan (Readonly dari profil) */}
               <div className="w-full min-w-0 max-w-full">
-                <div className="flex items-center justify-between gap-1.5 mb-1.5 flex-wrap">
-                  <span className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Nama Panggilan</span>
-                  </span>
-                  {isStaff && (
-                    <span className="text-[10px] font-medium text-slate-400 flex items-center gap-1 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded-md shrink-0">
-                      <Lock className="w-2.5 h-2.5" /> Tidak dapat diubah
-                    </span>
-                  )}
+                <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Nama Panggilan</span>
+                </label>
+                <div
+                  aria-readonly="true"
+                  className="flex min-h-11 items-center justify-between rounded-xl border border-slate-200 bg-slate-100 px-3.5 text-xs sm:text-sm font-semibold text-slate-700 select-none"
+                >
+                  <span>{formData.nickname || "-"}</span>
+                  <span className="text-[10px] font-bold text-slate-400">{t("profile_gender_readonly") || "Dari profil"}</span>
                 </div>
-                <input
-                  type="text"
-                  disabled={isStaff}
-                  value={formData.nickname}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, nickname: e.target.value }))}
-                  placeholder={isStaff ? "-" : "Contoh: Coach Agim"}
-                  className={`w-full max-w-full h-11 px-3.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all outline-hidden min-w-0 box-border ${
-                    isStaff
-                      ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none placeholder:text-slate-400"
-                      : "bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15"
-                  }`}
-                />
               </div>
 
-              {/* Jenis Kelamin */}
+              {/* Jenis Kelamin (Tetap / Readonly dari profil) */}
               <div className="w-full min-w-0 max-w-full">
-                <div className="flex items-center justify-between gap-1.5 mb-1.5 flex-wrap">
-                  <span className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
-                    <Users className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>Jenis Kelamin</span>
+                <label className="mb-1.5 flex items-center space-x-1.5 text-xs font-bold text-slate-700">
+                  <Users className="w-3.5 h-3.5 text-indigo-500" />
+                  <span>{t("profile_gender") || "Jenis Kelamin"}</span>
+                </label>
+                <div
+                  aria-readonly="true"
+                  className="flex min-h-11 items-center justify-between rounded-xl border border-slate-200 bg-slate-100 px-3.5 text-xs sm:text-sm font-semibold text-slate-700 select-none"
+                >
+                  <span>
+                    {formData.gender === "female" || formData.gender === "Perempuan" || formData.gender === "P"
+                      ? "Perempuan"
+                      : "Laki-laki"}
                   </span>
-                  {isStaff && (
-                    <span className="text-[10px] font-medium text-slate-400 flex items-center gap-1 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded-md shrink-0">
-                      <Lock className="w-2.5 h-2.5" /> Tidak dapat diubah
-                    </span>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-2.5 w-full max-w-full">
-                  <button
-                    type="button"
-                    disabled={isStaff}
-                    onClick={() => !isStaff && setFormData((prev) => ({ ...prev, gender: "Laki-laki" }))}
-                    className={`h-11 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 border transition-all box-border ${
-                      isStaff
-                        ? (formData.gender === "Laki-laki" || formData.gender === "male")
-                          ? "bg-slate-200 text-slate-600 border-slate-300 cursor-not-allowed select-none"
-                          : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none opacity-60"
-                        : (formData.gender === "Laki-laki" || formData.gender === "male")
-                          ? "bg-sky-500 text-white border-sky-500 shadow-sm shadow-sky-500/25 cursor-pointer"
-                          : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
-                    }`}
-                  >
-                    <span>Laki-laki</span>
-                    {(formData.gender === "Laki-laki" || formData.gender === "male") && (
-                      <CheckCircle2 className="w-3.5 h-3.5 ml-1" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isStaff}
-                    onClick={() => !isStaff && setFormData((prev) => ({ ...prev, gender: "Perempuan" }))}
-                    className={`h-11 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 border transition-all box-border ${
-                      isStaff
-                        ? (formData.gender === "Perempuan" || formData.gender === "female")
-                          ? "bg-slate-200 text-slate-600 border-slate-300 cursor-not-allowed select-none"
-                          : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none opacity-60"
-                        : (formData.gender === "Perempuan" || formData.gender === "female")
-                          ? "bg-sky-500 text-white border-sky-500 shadow-sm shadow-sky-500/25 cursor-pointer"
-                          : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
-                    }`}
-                  >
-                    <span>Perempuan</span>
-                    {(formData.gender === "Perempuan" || formData.gender === "female") && (
-                      <CheckCircle2 className="w-3.5 h-3.5 ml-1" />
-                    )}
-                  </button>
+                  <span className="text-[10px] font-bold text-slate-400">
+                    {t("profile_gender_readonly") || "Dari profil"}
+                  </span>
                 </div>
               </div>
 
@@ -366,6 +320,7 @@ export function EditCoachProfileModal({
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
                   <MapPin className="w-3.5 h-3.5 text-rose-500" />
                   <span>Tempat Lahir</span>
+                  <span className="text-red-500 font-bold">*</span>
                 </label>
                 <input
                   type="text"
@@ -376,98 +331,40 @@ export function EditCoachProfileModal({
                 />
               </div>
 
-              {/* Tanggal Lahir */}
+              {/* Tanggal Lahir (Readonly dari profil) */}
               <div className="w-full min-w-0 max-w-full">
                 <div className="flex items-center justify-between gap-1.5 mb-1.5 flex-wrap">
                   <span className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
                     <Calendar className="w-3.5 h-3.5 text-emerald-500" />
                     <span>Tanggal Lahir</span>
                   </span>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {calculatedAge !== null && (
-                      <span className="text-[11px] font-black text-sky-700 bg-sky-50 border border-sky-200/70 px-2 py-0.5 rounded-md shadow-2xs">
-                        {calculatedAge} {t("profile_years")}
-                      </span>
-                    )}
-                    {isStaff && (
-                      <span className="text-[10px] font-medium text-slate-400 flex items-center gap-1 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded-md">
-                        <Lock className="w-2.5 h-2.5" /> Tidak dapat diubah
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div
-                  className={`relative flex items-center justify-between w-full max-w-full h-11 px-3.5 rounded-xl border transition-all overflow-hidden box-border ${
-                    isStaff
-                      ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none"
-                      : "bg-slate-50 border-slate-200 focus-within:bg-white focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/15 cursor-pointer"
-                  }`}
-                >
-                  <span
-                    className={`text-xs sm:text-sm select-none truncate ${
-                      formData.birthDate
-                        ? isStaff
-                          ? "font-semibold text-slate-500"
-                          : "font-semibold text-slate-800"
-                        : "font-normal text-slate-400"
-                    }`}
-                  >
-                    {formData.birthDate ? formatDateDisplay(formData.birthDate) : "Pilih tanggal lahir"}
-                  </span>
-                  <Calendar className="w-4 h-4 text-emerald-500 shrink-0 pointer-events-none" />
-                  {!isStaff && (
-                    <input
-                      type="date"
-                      value={formData.birthDate}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, birthDate: e.target.value }))}
-                      onClick={(e) => e.currentTarget.showPicker?.()}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 [color-scheme:light]"
-                    />
-                  )}
-                </div>
-              </div>
-
-              {/* Tanggal Masuk (Bergabung) */}
-              <div className="w-full min-w-0 max-w-full">
-                <div className="flex items-center justify-between gap-1.5 mb-1.5 flex-wrap">
-                  <span className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
-                    <Calendar className="w-3.5 h-3.5 text-sky-500" />
-                    <span>Tanggal Masuk (Bergabung)</span>
-                  </span>
-                  {isStaff && (
-                    <span className="text-[10px] font-medium text-slate-400 flex items-center gap-1 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded-md shrink-0">
-                      <Lock className="w-2.5 h-2.5" /> Tidak dapat diubah
+                  {calculatedAge !== null && (
+                    <span className="text-[11px] font-black text-sky-700 bg-sky-50 border border-sky-200/70 px-2 py-0.5 rounded-md shadow-2xs shrink-0">
+                      {calculatedAge} {t("profile_years")}
                     </span>
                   )}
                 </div>
                 <div
-                  className={`relative flex items-center justify-between w-full max-w-full h-11 px-3.5 rounded-xl border transition-all overflow-hidden box-border ${
-                    isStaff
-                      ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none"
-                      : "bg-slate-50 border-slate-200 focus-within:bg-white focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/15 cursor-pointer"
-                  }`}
+                  aria-readonly="true"
+                  className="flex min-h-11 items-center justify-between rounded-xl border border-slate-200 bg-slate-100 px-3.5 text-xs sm:text-sm font-semibold text-slate-700 select-none"
                 >
-                  <span
-                    className={`text-xs sm:text-sm select-none truncate ${
-                      formData.joinDate
-                        ? isStaff
-                          ? "font-semibold text-slate-500"
-                          : "font-semibold text-slate-800"
-                        : "font-normal text-slate-400"
-                    }`}
-                  >
-                    {formData.joinDate ? formatDateDisplay(formData.joinDate) : "Pilih tanggal bergabung"}
-                  </span>
-                  <Calendar className="w-4 h-4 text-sky-500 shrink-0 pointer-events-none" />
-                  {!isStaff && (
-                    <input
-                      type="date"
-                      value={formData.joinDate}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, joinDate: e.target.value }))}
-                      onClick={(e) => e.currentTarget.showPicker?.()}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 [color-scheme:light]"
-                    />
-                  )}
+                  <span>{formData.birthDate ? formatDateDisplay(formData.birthDate) : "-"}</span>
+                  <span className="text-[10px] font-bold text-slate-400">{t("profile_gender_readonly") || "Dari profil"}</span>
+                </div>
+              </div>
+
+              {/* Tanggal Masuk (Bergabung) (Readonly dari profil) */}
+              <div className="w-full min-w-0 max-w-full">
+                <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-sky-500" />
+                  <span>Tanggal Masuk (Bergabung)</span>
+                </label>
+                <div
+                  aria-readonly="true"
+                  className="flex min-h-11 items-center justify-between rounded-xl border border-slate-200 bg-slate-100 px-3.5 text-xs sm:text-sm font-semibold text-slate-700 select-none"
+                >
+                  <span>{formData.joinDate ? formatDateDisplay(formData.joinDate) : "-"}</span>
+                  <span className="text-[10px] font-bold text-slate-400">{t("profile_gender_readonly") || "Dari profil"}</span>
                 </div>
               </div>
 
@@ -476,6 +373,7 @@ export function EditCoachProfileModal({
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
                   <Heart className="w-3.5 h-3.5 text-red-500" />
                   <span>Agama</span>
+                  <span className="text-red-500 font-bold">*</span>
                 </label>
                 <div className="relative w-full max-w-full">
                   <select
@@ -500,7 +398,7 @@ export function EditCoachProfileModal({
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
                   <Phone className="w-3.5 h-3.5 text-emerald-500" />
                   <span>Nomor Telepon / WhatsApp</span>
-                  <span className="text-red-500">*</span>
+                  <span className="text-red-500 font-bold">*</span>
                 </label>
                 <input
                   type="tel"
@@ -512,31 +410,19 @@ export function EditCoachProfileModal({
                 />
               </div>
 
-              {/* Email Resmi */}
+              {/* Email Resmi (Readonly dari profil) */}
               <div className="w-full min-w-0 max-w-full">
-                <div className="flex items-center justify-between gap-1.5 mb-1.5 flex-wrap">
-                  <span className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
-                    <Mail className="w-3.5 h-3.5 text-sky-500" />
-                    <span>Email Resmi</span>
-                  </span>
-                  {isStaff && (
-                    <span className="text-[10px] font-medium text-slate-400 flex items-center gap-1 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded-md shrink-0">
-                      <Lock className="w-2.5 h-2.5" /> Tidak dapat diubah
-                    </span>
-                  )}
+                <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
+                  <Mail className="w-3.5 h-3.5 text-sky-500" />
+                  <span>Email Resmi</span>
+                </label>
+                <div
+                  aria-readonly="true"
+                  className="flex min-h-11 items-center justify-between rounded-xl border border-slate-200 bg-slate-100 px-3.5 text-xs sm:text-sm font-semibold text-slate-700 select-none"
+                >
+                  <span className="truncate">{formData.email || "-"}</span>
+                  <span className="text-[10px] font-bold text-slate-400 shrink-0">{t("profile_gender_readonly") || "Dari profil"}</span>
                 </div>
-                <input
-                  type="email"
-                  disabled={isStaff}
-                  value={formData.email}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
-                  placeholder={isStaff ? "pegawai@ssb-binnabanua.com" : "pelatih@ssb-binnabanua.com"}
-                  className={`w-full max-w-full h-11 px-3.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all outline-hidden min-w-0 box-border ${
-                    isStaff
-                      ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none placeholder:text-slate-400"
-                      : "bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15"
-                  }`}
-                />
               </div>
 
               {/* Alamat Tempat Tinggal */}
@@ -544,6 +430,7 @@ export function EditCoachProfileModal({
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
                   <MapPin className="w-3.5 h-3.5 text-orange-500" />
                   <span>Alamat Tempat Tinggal</span>
+                  <span className="text-red-500 font-bold">*</span>
                 </label>
                 <textarea
                   rows={3}
