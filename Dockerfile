@@ -4,7 +4,7 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 
-RUN npm ci || npm install
+RUN npm ci 
 
 
 FROM node:24-bookworm-slim AS builder
