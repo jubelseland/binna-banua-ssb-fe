@@ -62,9 +62,6 @@ export function useStudentSessionDetail(id?: string | number | null) {
       if (!id || String(id).startsWith("ses-")) return null;
       try {
         const response = await studentsService.getStudentSessionDetail(id);
-        if (typeof window !== "undefined") {
-          console.log(`[DEBUG Student Session Detail ${id}]:`, response);
-        }
         return response ?? null;
       } catch (error) {
         console.warn(`Gagal mengambil detail sesi ${id}:`, error);
@@ -174,9 +171,6 @@ export function useStudentAttendance(
     queryFn: async () => {
       try {
         const response = await studentsService.getStudentAttendance(params);
-        if (typeof window !== "undefined") {
-          console.log("[DEBUG Student Attendance API Response]:", response);
-        }
         return response ?? null;
       } catch (error) {
         if (isAxiosError(error)) {
@@ -207,12 +201,6 @@ export function useStudentAttendanceSummary(
       try {
         const response =
           await studentsService.getStudentAttendanceSummary(params);
-        if (typeof window !== "undefined") {
-          console.log(
-            "[DEBUG Student Attendance Summary API Response]:",
-            response,
-          );
-        }
         return response ?? null;
       } catch (error) {
         if (isAxiosError(error)) {

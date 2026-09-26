@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { NotificationCard } from "@/components/notifications/notification-card";
+import { PushPermissionBanner } from "@/components/notifications/push-permission-banner";
 import { Button } from "@/components/ui/button";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { homeService } from "@/lib/api/home/home.service";
@@ -309,6 +310,8 @@ export function NotificationInbox({
       </div>
 
       <div className="mx-auto w-full max-w-lg space-y-4 p-5">
+        <PushPermissionBanner />
+
         <SegmentedTabs
           value={filter}
           onValueChange={setFilter}

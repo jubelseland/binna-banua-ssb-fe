@@ -57,12 +57,35 @@ function toAuthError(error: unknown, fallback: string) {
       );
     }
   }
-  if (error instanceof Error && error.message)
-    return new AuthError(error.message);
-  if (isAxiosError(error)) {
+  let msg = "";
+  if (error instanceof Error && error.message) {
+    msg = error.message;
+  } else if (isAxiosError(error)) {
     const payload = error.response?.data as { message?: string } | undefined;
-    return new AuthError(payload?.message || fallback);
+    msg = payload?.message || "";
   }
+
+  const status =
+    (error as any)?.status ||
+    (isAxiosError(error) ? error.response?.status : null);
+
+  if (
+    status === 429 ||
+    /too many (attempts|requests)/i.test(msg) ||
+    /throttle/i.test(msg)
+  ) {
+    const matchSeconds = msg.match(/(\d+)\s*(?:seconds?|detik|s\b)/i);
+    if (matchSeconds) {
+      return new AuthError(
+        `Terlalu banyak percobaan masuk. Harap tunggu ${matchSeconds[1]} detik sebelum mencoba kembali.`,
+      );
+    }
+    return new AuthError(
+      "Terlalu banyak percobaan masuk. Harap tunggu beberapa saat sebelum mencoba kembali.",
+    );
+  }
+
+  if (msg) return new AuthError(msg);
   return new AuthError(fallback);
 }
 
