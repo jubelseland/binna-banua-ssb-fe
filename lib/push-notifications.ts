@@ -69,7 +69,7 @@ export const requestNotificationPermission = async (): Promise<string | null> =>
 
     const messaging = await getFirebaseMessagingInstance();
     if (!messaging) {
-      console.warn("[FCM] Messaging instance could not be initialized.");
+      console.error("[FCM] Messaging instance could not be initialized. Check browser Push/Notification support or Firebase config.");
       return null;
     }
 
