@@ -2,7 +2,7 @@
 
 **Terakhir diperbarui:** 11 September 2026 (ikon per modul + unread = titik)  
 **Scope:** PWA siswa dan PWA pelatih  
-**Status integrasi:** inbox **live** ke `GET/POST/DELETE /api/v1/pwa/notifications`. Push FCM / suara **belum** — `lib/push-notifications.ts` masih dummy token.
+**Status integrasi:** inbox **live** ke `GET/POST/DELETE /api/v1/pwa/notifications`. Push FCM foreground/background **terintegrasi** ke `POST/DELETE /api/v1/pwa/push-tokens` via Firebase Cloud Messaging.
 
 Inbox siswa dan pelatih memakai **satu UI + satu endpoint**. Role hanya beda judul, `homeHref`, empty copy, dan prefix deep-link.
 
@@ -260,7 +260,6 @@ Mutasi optimistic (mark/delete) patch semua list cache lalu `invalidateQueries` 
 
 ## Yang belum ada
 
-- Push foreground/background + suara. `requestNotificationPermission()` masih dummy `fcm_dummy_token_ssb_*`.
 - Badge unread di dashboard **siswa** (pelatih + dock sudah).
 - Endpoint per-role terpisah — tidak perlu, kecuali backend pecah path.
 

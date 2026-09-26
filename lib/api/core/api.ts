@@ -124,6 +124,28 @@ export async function fetchApi<T>(
     errorMessage = response.statusText || errorMessage;
   }
 
+  // Normalisasi pesan error 429 Too Many Requests / Rate Limiting (Laravel Throttle)
+  if (
+    statusCode === 429 ||
+    /too many (attempts|requests)/i.test(errorMessage) ||
+    /throttle/i.test(errorMessage)
+  ) {
+    const matchSeconds = errorMessage.match(/(\d+)\s*(?:seconds?|detik|s\b)/i);
+    const retryAfterHeader = response.headers.get("Retry-After");
+    const seconds = matchSeconds
+      ? matchSeconds[1]
+      : retryAfterHeader && !isNaN(Number(retryAfterHeader))
+        ? retryAfterHeader
+        : null;
+
+    if (seconds) {
+      errorMessage = `Terlalu banyak percobaan. Harap tunggu ${seconds} detik sebelum mencoba kembali.`;
+    } else {
+      errorMessage =
+        "Terlalu banyak percobaan. Harap tunggu beberapa saat sebelum mencoba kembali.";
+    }
+  }
+
   // Normalisasi pesan error 409 Conflict atau identifier mentah
   if (statusCode === 409) {
     if (

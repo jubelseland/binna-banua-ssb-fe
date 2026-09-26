@@ -9,10 +9,11 @@ const PRECACHE_URLS = [
   "/icon-512x512.png",
   "/apple-touch-icon.png",
   "/pdf.worker.min.mjs",
+  "/sounds/notifikasi.wav",
 ];
 
 function isStaticAsset(url) {
-  return /\.(png|jpe?g|webp|gif|svg|ico|avif|pdf|docx?|mjs|woff2?)$/i.test(url.pathname);
+  return /\.(png|jpe?g|webp|gif|svg|ico|avif|pdf|docx?|mjs|woff2?|wav|mp3|ogg)$/i.test(url.pathname);
 }
 
 function stableMediaKey(requestUrl) {
