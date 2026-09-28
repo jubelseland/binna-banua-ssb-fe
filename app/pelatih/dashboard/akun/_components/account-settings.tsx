@@ -3,6 +3,7 @@
 import React from "react";
 import { Globe, LogOut } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
+import { PushNotificationToggle } from "@/components/notifications/push-notification-toggle";
 
 interface AccountSettingsProps {
   onToggleLanguage: () => void;
@@ -17,6 +18,7 @@ export function AccountSettings({
 
   return (
     <div className="pt-4 space-y-3">
+      <PushNotificationToggle />
       <button
         onClick={onToggleLanguage}
         className="w-full py-3.5 px-5 bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 active:scale-[0.98] text-slate-700 font-bold rounded-2xl shadow-xs transition-all flex items-center justify-between cursor-pointer group"

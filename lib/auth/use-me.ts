@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { logoutRequest, meRequest } from "@/lib/api/auth/auth.handlers";
 import { removeFCMTokenOnLogout } from "@/lib/push-notifications";
 import { tokenStore } from "@/lib/auth/token";
@@ -27,14 +27,16 @@ export function useMe() {
 
 export function useLogout() {
   const router = useRouter();
-  const params = useParams<{ domain?: string }>();
   const queryClient = useQueryClient();
   const clearSession = usePwaUserStore((state) => state.clearSession);
-  const user = usePwaUserStore((state) => state.user);
 
   return async () => {
+    try {
+      await removeFCMTokenOnLogout();
+    } catch (err) {
+      console.warn("Error removing push token on logout:", err);
+    }
     await logoutRequest();
-    removeFCMTokenOnLogout();
     clearSession();
     queryClient.clear();
     if (typeof window !== "undefined") {

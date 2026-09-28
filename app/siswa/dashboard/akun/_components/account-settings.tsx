@@ -1,11 +1,13 @@
 import { ChevronRight, Globe2, LogOut } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
+import { PushNotificationToggle } from "@/components/notifications/push-notification-toggle";
 
 export function AccountSettings({ onLogout }: { onLogout: () => void }) {
   const { t, lang, toggleLanguage } = useTranslation();
 
   return (
     <div className="space-y-3 pt-1">
+      <PushNotificationToggle />
       <button
         type="button"
         onClick={toggleLanguage}

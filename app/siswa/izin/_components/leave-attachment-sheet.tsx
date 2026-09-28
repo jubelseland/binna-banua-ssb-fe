@@ -3,6 +3,7 @@
 import {
   AlertCircle,
   CheckCircle2,
+  Clock3,
   Download,
   FileImage,
   FileText,
@@ -12,7 +13,7 @@ import {
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { PdfPagesPreview } from "@/components/media/pdf-pages-preview";
 import {
-  formatLeaveRange,
+  formatLeaveCreatedAt,
   getLeaveAttachmentName,
   getLeaveAttachmentPreviewUrl,
   getLeaveKind,
@@ -135,8 +136,9 @@ export function LeaveAttachmentSheet({ open, leaveId, summary, onClose }: LeaveA
                 <h2 id="leave-attachment-title" className="sr-only">
                   {t("student_leave_attachment_title")}
                 </h2>
-                <p className="mt-1 text-[11px] font-medium text-slate-500">
-                  {formatLeaveRange(leave, lang)}
+                <p className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-slate-700">
+                  <Clock3 className="size-3.5" aria-hidden="true" />
+                  <span>{t("student_leave_submitted_at")}{" "}{formatLeaveCreatedAt(leave.created_at, lang)}</span>
                 </p>
               </div>
             </div>
@@ -169,6 +171,15 @@ export function LeaveAttachmentSheet({ open, leaveId, summary, onClose }: LeaveA
                   <p className="text-xs font-semibold leading-relaxed text-slate-500">{t("student_leave_attachment_unavailable")}</p>
                 </div>
               )}
+            </div>
+
+            <div className="rounded-2xl border border-slate-100 bg-slate-50 px-3.5 py-3">
+              <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">
+                {t("student_leave_form_reason")}
+              </p>
+              <p className="mt-1.5 text-sm font-medium leading-relaxed text-slate-700">
+                {leave.reason || t("student_leave_reason_unavailable")}
+              </p>
             </div>
 
             <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-3.5 py-3 text-[11px]">

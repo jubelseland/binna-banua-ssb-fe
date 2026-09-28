@@ -27,6 +27,7 @@
     "date-fns": "^4.4.0",
     "embla-carousel-autoplay": "^8.6.0",
     "embla-carousel-react": "^8.6.0",
+    "firebase": "^12.19.0",
     "framer-motion": "^12.43.0",
     "html5-qrcode": "^2.3.8",
     "lucide-react": "^1.41.0",
@@ -53,9 +54,5 @@
     "eslint-config-next": "16.2.12",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3"
-  },
-  "optionalDependencies": {
-    "@emnapi/core": "1.11.3",
-    "@emnapi/runtime": "1.11.3"
   }
 }

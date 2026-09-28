@@ -1,6 +1,7 @@
 import { getApiBaseUrl } from "@/lib/auth/config";
 import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 import { calculateEffectiveLeaveDays } from "@/lib/utils/leave-calculator";
+import { usePwaUserStore } from "@/store/pwa-user-store";
 import type { IzinRequest, IzinStatus } from "./types";
 
 export * from "./types";
@@ -144,14 +145,14 @@ export function parseLeaveItem(item: any): IzinRequest {
   }
 
   let ageClassName = "";
-  if (calculatedKu) {
-    ageClassName = calculatedKu;
-  } else if (rawAgeClassName) {
+  if (rawAgeClassName) {
     if (/^\d+$/.test(rawAgeClassName.trim())) {
       ageClassName = `U-${rawAgeClassName.trim()}`;
     } else {
       ageClassName = rawAgeClassName;
     }
+  } else if (calculatedKu) {
+    ageClassName = calculatedKu;
   }
 
   const rawSquadTitle =
@@ -340,14 +341,53 @@ export function parseEmployeeLeaveItem(item: any): IzinRequest {
     }
   }
 
-  const empName =
+  // Ekstrak nama pegawai yang mengajukan cuti
+  const rawEmpName =
     item.employee?.full_name ||
     item.employee?.name ||
+    item.employee?.nama ||
     item.user?.name ||
     item.user?.full_name ||
+    item.user?.nama ||
+    item.coach?.name ||
+    item.coach?.full_name ||
+    item.coach?.nama ||
+    item.staff?.name ||
+    item.staff?.full_name ||
+    item.staff?.nama ||
     item.employee_name ||
-    item.name ||
-    "Pengajuan Cuti";
+    item.employee_full_name ||
+    item.nama_pegawai ||
+    item.nama_lengkap ||
+    item.nama_karyawan ||
+    item.staff_name ||
+    item.user_name ||
+    item.applicant_name ||
+    item.pemohon ||
+    item.nama_pemohon ||
+    item.creator?.name ||
+    item.creator?.full_name ||
+    (typeof item.name === "string" &&
+    !item.name.toLowerCase().includes("pengajuan") &&
+    !item.name.toLowerCase().includes("cuti") &&
+    !item.name.toLowerCase().includes("izin")
+      ? item.name
+      : null) ||
+    (typeof item.nama === "string" &&
+    !item.nama.toLowerCase().includes("pengajuan") &&
+    !item.nama.toLowerCase().includes("cuti") &&
+    !item.nama.toLowerCase().includes("izin")
+      ? item.nama
+      : null);
+
+  const currentUser = typeof window !== "undefined" ? usePwaUserStore.getState().user : null;
+  const currentUserName =
+    currentUser?.name ||
+    (currentUser as any)?.full_name ||
+    (currentUser as any)?.nama ||
+    "Pegawai SSB";
+
+  const empName = rawEmpName || currentUserName;
 
   const rawEmpCreatedAt = item.created_at || item.start_date || item.date || item.updated_at || null;
   let timestamp = 0;
@@ -378,10 +418,20 @@ export function parseEmployeeLeaveItem(item: any): IzinRequest {
     type = String(item.leave_type || item.type);
   }
 
+  const empPosition =
+    item.employee?.position ||
+    item.employee?.job_title ||
+    item.employee?.role ||
+    item.employee?.jabatan ||
+    item.user?.role ||
+    item.position ||
+    item.jabatan ||
+    "Pegawai SSB";
+
   return {
     id: String(item.id || Math.random()),
     name: empName,
-    ku: `${type} Pegawai`,
+    ku: empPosition,
     type,
     duration: item.start_date && item.end_date ? durationStr : (item.duration ? `${item.duration} Hari` : durationStr),
     reason: item.reason || item.notes || item.keterangan || item.description || "Tidak ada keterangan tertulis.",

@@ -11,6 +11,19 @@ import { loginInputSchema } from "@/lib/api/auth/auth.schemas";
 
 import { authService } from "@/lib/api/auth/auth.service";
 
+function formatAuthErrorMessage(error: unknown): string {
+  const msg = error instanceof Error ? error.message : String(error ?? "");
+  if (!msg) return "Terjadi kesalahan. Silakan coba beberapa saat lagi.";
+  if (/too many (attempts|requests)/i.test(msg) || /throttle/i.test(msg)) {
+    const matchSeconds = msg.match(/(\d+)\s*(?:seconds?|detik|s\b)/i);
+    if (matchSeconds) {
+      return `Terlalu banyak percobaan. Harap tunggu ${matchSeconds[1]} detik sebelum mencoba lagi.`;
+    }
+    return "Terlalu banyak percobaan. Harap tunggu beberapa saat sebelum mencoba kembali.";
+  }
+  return msg;
+}
+
 export default function AuthPage() {
   const login = useLogin();
   const [view, setView] = useState<
@@ -58,8 +71,8 @@ export default function AuthPage() {
       },
       onError: (error) => {
         toast.error("Gagal masuk", {
-          description: error.message,
-          duration: 2200,
+          description: formatAuthErrorMessage(error),
+          duration: 3500,
         });
       },
     });
@@ -88,7 +101,9 @@ export default function AuthPage() {
         });
       }
     } catch (error: any) {
-      toast.error("Gagal mengirim email reset", { description: error.message });
+      toast.error("Gagal mengirim email reset", {
+        description: formatAuthErrorMessage(error),
+      });
     } finally {
       setIsResetting(false);
     }
@@ -119,7 +134,9 @@ export default function AuthPage() {
       setPassword(newPassword);
       setUsername(forgotEmail);
     } catch (error: any) {
-      toast.error("Gagal reset password", { description: error.message });
+      toast.error("Gagal reset password", {
+        description: formatAuthErrorMessage(error),
+      });
     } finally {
       setIsResetting(false);
     }

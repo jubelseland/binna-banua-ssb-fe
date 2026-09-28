@@ -14,7 +14,14 @@ export function ServiceWorkerRegister() {
     if (process.env.NODE_ENV === "development" || isLocalhost) {
       navigator.serviceWorker.getRegistrations().then((registrations) => {
         for (const registration of registrations) {
-          registration.unregister();
+          const scriptUrl =
+            registration.active?.scriptURL ||
+            registration.installing?.scriptURL ||
+            registration.waiting?.scriptURL ||
+            "";
+          if (scriptUrl.includes("sw.js") && !scriptUrl.includes("firebase")) {
+            registration.unregister();
+          }
         }
       });
       return;

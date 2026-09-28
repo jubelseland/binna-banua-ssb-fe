@@ -6,6 +6,7 @@ import { PwaInstallSheet } from "@/components/pwa/pwa-install-sheet";
 import { VisualViewportInsets } from "@/components/pwa/visual-viewport-insets";
 import { AuthGate } from "@/components/auth/auth-gate";
 import { QueryProvider } from "@/lib/query-provider";
+import { PushNotificationSync } from "@/components/notifications/push-notification-sync";
 import "@fortawesome/fontawesome-free/css/fontawesome.css";
 import "@fortawesome/fontawesome-free/css/solid.css";
 import "@fortawesome/fontawesome-free/css/regular.css";
@@ -189,6 +190,7 @@ export default function RootLayout({
           suppressHydrationWarning
         >
           <QueryProvider>
+            <PushNotificationSync />
             <AuthGate>{children}</AuthGate>
           </QueryProvider>
         </div>
