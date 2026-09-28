@@ -67,13 +67,6 @@ export function IzinCard({ data, onPreviewImage }: IzinCardProps) {
               ? t("student_leave_status_rejected")
               : t("leave_card_status_pending")}
         </span>
-        <div className="order-3 -mt-6 flex basis-full items-center justify-center gap-1 text-center text-[10px] font-semibold text-slate-950">
-          <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">
-            {t("student_leave_submitted_at")}{" "}
-            {formatLeaveCreatedAt(data.created_at, lang)}
-          </span>
-        </div>
       </div>
 
       <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
@@ -88,20 +81,26 @@ export function IzinCard({ data, onPreviewImage }: IzinCardProps) {
         </span>
       </div>
 
-      <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">
-        <p className="min-w-0 flex-1 line-clamp-2 text-xs font-medium leading-relaxed text-slate-700">
-          {data.reason || t("student_leave_reason_unavailable")}
-        </p>
-        {hasAttachment ? (
-          <button
-            type="button"
-            onClick={() => onPreviewImage(data.id)}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-sky-100 bg-white px-2 py-1 text-[10px] font-bold text-sky-600 shadow-2xs transition-colors hover:border-sky-200 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30 active:scale-95"
-          >
-            <FileImage className="size-3.5 text-sky-500" aria-hidden="true" />
-            <span>{t("leave_card_view_doc")}</span>
-          </button>
-        ) : null}
+      <div className="mt-2.5 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 flex-1 truncate text-xs font-medium text-slate-700">
+            {data.reason || t("student_leave_reason_unavailable")}
+          </p>
+          {hasAttachment ? (
+            <button
+              type="button"
+              onClick={() => onPreviewImage(data.id)}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-sky-100 bg-white px-2 py-1 text-[10px] font-bold text-sky-600 shadow-2xs transition-colors hover:border-sky-200 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30 active:scale-95"
+            >
+              <FileImage className="size-3.5 text-sky-500" aria-hidden="true" />
+              <span>{t("leave_card_view_doc")}</span>
+            </button>
+          ) : null}
+        </div>
+        <div className="mt-1.5 flex items-center gap-1 text-[10px] font-medium text-slate-500">
+          <Clock3 className="size-3" aria-hidden="true" />
+          <span>{t("student_leave_submitted_at")}{" "}{formatLeaveCreatedAt(data.created_at, lang)}</span>
+        </div>
       </div>
     </article>
   );
