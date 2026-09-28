@@ -29,7 +29,7 @@ import {
   useMarketplaceProducts,
   useToggleMarketplaceFavorite,
 } from "@/lib/api/marketplace/use-marketplace";
-import { countWaitingOrders, getCartQuantity } from "@/lib/api/marketplace/marketplace.catalog";
+import { countWaitingOrders, getCartQuantity, productMatchesSearch } from "@/lib/api/marketplace/marketplace.catalog";
 import { ProductGrid, ProductGridSkeleton } from "./_components/product-grid";
 import { AddToCartSheet } from "./_components/add-to-cart-sheet";
 import { formatPrice } from "./_utils/format-price";
@@ -45,7 +45,7 @@ export default function MerchandisePage() {
   const { goBack } = useSectionBack();
   const { t, lang } = useTranslation();
   const [q, setQ] = useState("");
-  const debouncedQ = useDebounce(q, 550);
+  const debouncedQ = useDebounce(q, 300);
   const [cat, setCat] = useState("all");
   const [cartProduct, setCartProduct] = useState<MarketplaceProduct | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -53,9 +53,7 @@ export default function MerchandisePage() {
   const [draftRange, setDraftRange] = useState<PriceRangeValue | null>(null);
 
   const { data: categories = [] } = useMarketplaceCategories();
-  const { data: products = [], isLoading } = useMarketplaceProducts({
-    q: debouncedQ,
-  });
+  const { data: products = [], isLoading } = useMarketplaceProducts();
   const { data: orders = [] } = useMarketplaceOrders();
   const { data: favorites = [] } = useMarketplaceFavorites();
   const { data: cart } = useMarketplaceCart();
@@ -96,13 +94,16 @@ export default function MerchandisePage() {
           : products.filter((product) => (
             product.marketplace_category_id || product.category?.id
           ) === categoryId);
+        const searchedProducts = categoryProducts.filter((product) =>
+          productMatchesSearch(product, debouncedQ, lang),
+        );
         const filteredProducts = activeRange
-          ? categoryProducts.filter((product) => productMatchesPriceRange(product, activeRange))
-          : categoryProducts;
+          ? searchedProducts.filter((product) => productMatchesPriceRange(product, activeRange))
+          : searchedProducts;
         return [categoryId, filteredProducts.map((product) => toCardProduct(product, lang))];
       }),
     ) as Record<string, MerchProduct[]>,
-    [activeRange, categoryValues, lang, products],
+    [activeRange, categoryValues, debouncedQ, lang, products],
   );
   const cards = cardsByCategory[activeCategory] ?? [];
   const draft = draftRange ?? bounds;

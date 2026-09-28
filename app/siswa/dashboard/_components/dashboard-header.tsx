@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import { toPwaMediaUrl } from "@/lib/media/pwa-media";
 import styles from "./dashboard-header.module.css";
@@ -11,6 +11,7 @@ interface DashboardHeaderProps {
   userName: string;
   avatarSrc: string;
   onOpenPremium?: () => void;
+  onOpenSsbProfile: () => void;
   onOpenProfile: () => void;
   children: ReactNode;
 }
@@ -20,17 +21,14 @@ export function DashboardHeader({
   ssbImage,
   userName,
   avatarSrc,
+  onOpenSsbProfile,
   onOpenProfile,
   children,
 }: DashboardHeaderProps) {
-  const [hasImgError, setHasImgError] = useState(false);
-
-  useEffect(() => {
-    setHasImgError(false);
-  }, [avatarSrc]);
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState<string | null>(null);
 
   const initial = (userName || "").trim().charAt(0).toUpperCase() || "S";
-  const canShowAvatar = Boolean(avatarSrc && !hasImgError);
+  const canShowAvatar = Boolean(avatarSrc && failedAvatarSrc !== avatarSrc);
   return (
     <div className="relative bg-[#0D47A1] px-5 pb-20 pt-[calc(var(--safe-top)+0.75rem)] text-white overflow-hidden rounded-b-[28px] shadow-sm">
       <div className={styles.backgroundMotion} aria-hidden="true">
@@ -43,7 +41,12 @@ export function DashboardHeader({
       {/* Top Header Row */}
       <div className="flex items-center justify-between z-10 relative mb-6 gap-2">
         {/* Logo & SSB Name */}
-        <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
+        <button
+          type="button"
+          onClick={onOpenSsbProfile}
+          className="flex min-w-0 cursor-pointer touch-manipulation items-center space-x-2 border-0 bg-transparent p-0 text-left sm:space-x-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D47A1]"
+          aria-label={`Buka profil ${ssbName}`}
+        >
           <div className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-emerald-400 to-yellow-400 p-0.5 shadow-md flex items-center justify-center overflow-hidden flex-shrink-0">
             <Image
               fill
@@ -65,7 +68,7 @@ export function DashboardHeader({
               Portal pemain
             </span>
           </div>
-        </div>
+        </button>
 
         {/* User Profile Right */}
         <div className="flex items-center space-x-2 sm:space-x-2.5 flex-shrink-0">
@@ -93,7 +96,7 @@ export function DashboardHeader({
                 alt="Avatar Profil"
                 sizes="44px"
                 className="w-full h-full object-cover"
-                onError={() => setHasImgError(true)}
+                onError={() => setFailedAvatarSrc(avatarSrc || null)}
               />
             ) : (
               <span className="text-[#0D47A1] font-black text-xs sm:text-sm select-none">
