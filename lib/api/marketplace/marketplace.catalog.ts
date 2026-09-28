@@ -73,6 +73,74 @@ export function pickLocalized(value?: LocalizedText | null, lang: LanguageCode =
   return (localized || value.id || value.en || "").trim();
 }
 
+function foldSearchText(value: string) {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function editDistance(left: string, right: string) {
+  if (left === right) return 0;
+  if (!left.length) return right.length;
+  if (!right.length) return left.length;
+  if (Math.abs(left.length - right.length) > 2) return 99;
+  const row = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= left.length; i += 1) {
+    let previous = i - 1;
+    row[0] = i;
+    for (let j = 1; j <= right.length; j += 1) {
+      const current = row[j];
+      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, previous + cost);
+      previous = current;
+    }
+  }
+  return row[right.length];
+}
+
+function tokenMatchesHaystack(haystack: string, token: string) {
+  if (!token) return true;
+  if (haystack.includes(token)) return true;
+  const words = haystack.split(" ").filter(Boolean);
+  const maxDistance = token.length >= 5 ? 2 : token.length >= 4 ? 1 : 0;
+  return words.some((word) => {
+    if (word.includes(token)) return true;
+    if (token.length >= 3 && word.length >= 3 && (word.startsWith(token) || token.startsWith(word))) {
+      return true;
+    }
+    if (maxDistance && editDistance(word, token) <= maxDistance) return true;
+    if (maxDistance && word.length > token.length) {
+      return editDistance(word.slice(0, token.length), token) <= maxDistance;
+    }
+    return false;
+  });
+}
+
+export function productMatchesSearch(
+  product: MarketplaceProduct,
+  query: string,
+  lang: LanguageCode = "id",
+) {
+  const tokens = foldSearchText(query).split(" ").filter(Boolean);
+  if (!tokens.length) return true;
+  const otherLang = lang === "en" ? "id" : "en";
+  const haystack = foldSearchText(
+    [
+      pickLocalized(product.name, lang),
+      pickLocalized(product.name, otherLang),
+      pickLocalized(product.description, lang),
+      pickLocalized(product.category?.name, lang),
+      pickLocalized(product.category?.name, otherLang),
+      product.category?.code,
+      ...(product.variants ?? []).map((variant) => variant.name ?? ""),
+    ].join(" "),
+  );
+  return tokens.every((token) => tokenMatchesHaystack(haystack, token));
+}
+
 export function resolveProductImage(path?: string | null) {
   const publicUrl = resolveMarketplaceMediaUrl(path);
   if (publicUrl) return publicUrl;
