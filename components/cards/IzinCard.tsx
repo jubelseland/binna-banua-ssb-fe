@@ -82,7 +82,11 @@ export function IzinCard({ data, onPreviewImage }: IzinCardProps) {
       </div>
 
       <div className="mt-2.5 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1 text-[10px] font-medium text-slate-500">
+          <Clock3 className="size-3" aria-hidden="true" />
+          <span>{t("student_leave_submitted_at")}{" "}{formatLeaveCreatedAt(data.created_at, lang)}</span>
+        </div>
+        <div className="mt-1.5 flex items-center justify-between gap-2">
           <p className="min-w-0 flex-1 truncate text-xs font-medium text-slate-700">
             {data.reason || t("student_leave_reason_unavailable")}
           </p>
@@ -96,10 +100,6 @@ export function IzinCard({ data, onPreviewImage }: IzinCardProps) {
               <span>{t("leave_card_view_doc")}</span>
             </button>
           ) : null}
-        </div>
-        <div className="mt-1.5 flex items-center gap-1 text-[10px] font-medium text-slate-500">
-          <Clock3 className="size-3" aria-hidden="true" />
-          <span>{t("student_leave_submitted_at")}{" "}{formatLeaveCreatedAt(data.created_at, lang)}</span>
         </div>
       </div>
     </article>
