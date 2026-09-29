@@ -408,13 +408,28 @@ export function checkSessionClosed(
       obj.coach_attendance_status || obj.state || ""
     ).toLowerCase().trim();
 
+    // Jika sesi secara eksplisit dibuka atau sedang berlangsung, maka sesi masih aktif (TIDAK closed)
+    if (["opened", "open", "in_progress", "ongoing", "dibuka", "berlangsung"].includes(st)) {
+      return false;
+    }
+    if (
+      obj.attendance_opened_at ||
+      obj.attendance_started_at ||
+      obj.is_attendance_open ||
+      obj.is_open ||
+      obj.is_opened ||
+      obj.is_attendance_opened
+    ) {
+      return false;
+    }
+
     if (closedStatuses.includes(st)) return true;
 
     if (
       obj.is_completed || obj.is_closed || obj.is_finished || obj.is_ended ||
       obj.is_expired || obj.isExpired || obj.is_past || obj.is_attendance_closed ||
       obj.attendance_is_closed || obj.attendance_closed_at || obj.closed_at ||
-      obj.ended_at || obj.check_out_time || obj.checked_out_at || obj.checkout_at ||
+      obj.ended_at || obj.checked_out_at || obj.checkout_at ||
       obj.coach_checked_out_at
     ) {
       return true;
@@ -423,33 +438,6 @@ export function checkSessionClosed(
     if (depth === 0) {
       for (const nested of [obj.coach_attendance, obj.attendance, obj.coach_session, obj.session, obj.data]) {
         if (nested && typeof nested === "object" && checkStatus(nested, depth + 1)) return true;
-      }
-    }
-
-    if (selectedDate <= todayIso) {
-      const endTimeStr = obj.end_time || obj.session_end_time || obj.end_at || obj.ended_at || obj.session_end;
-      if (typeof endTimeStr === "string" && endTimeStr.trim()) {
-        const trimmed = endTimeStr.trim();
-        let endDateTime: Date | null = null;
-        if (trimmed.includes("T") || (trimmed.includes("-") && trimmed.includes(":"))) {
-          endDateTime = new Date(trimmed);
-        } else if (/^\d{1,2}:\d{2}/.test(trimmed)) {
-          const [hh, mm] = trimmed.split(":");
-          endDateTime = new Date(`${selectedDate}T${hh.padStart(2, "0")}:${(mm || "00").slice(0, 2)}:00`);
-        }
-        if (endDateTime && !isNaN(endDateTime.getTime()) && endDateTime < new Date()) {
-          return true;
-        }
-      }
-
-      const timeRange = String(obj.time || obj.schedule || obj.jam || "");
-      const rangeMatch = timeRange.match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
-      if (rangeMatch && rangeMatch[2]) {
-        const [h, m] = rangeMatch[2].trim().split(":");
-        const endDateTime = new Date(`${selectedDate}T${h.padStart(2, "0")}:${m || "00"}:00`);
-        if (!isNaN(endDateTime.getTime()) && endDateTime < new Date()) {
-          return true;
-        }
       }
     }
 
