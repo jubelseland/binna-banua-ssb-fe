@@ -18,7 +18,7 @@ import { useEmployeeSessions, useEmployeeSessionFilters, useEmployeeSquads } fro
 import { useCoachSquads, useCoachProfile, formatKelompokUsia } from "@/lib/api/coach/use-coach";
 import { isSessionMatchingSquad } from "@/lib/api/coach/coach-attendance.utils";
 import { usePwaUserStore } from "@/store/pwa-user-store";
-import { resolveSquadNameFromId } from "@/app/pelatih/jadwal/_utils";
+import { resolveSquadNameFromId, sortSessionsMondayToSaturday } from "@/app/pelatih/jadwal/_utils";
 import { getLocalizedText } from "@/lib/api/home/home.catalog";
 import type { DashboardSchedule } from "../_utils/types";
 
@@ -377,7 +377,7 @@ export function SchedulePreview({
       return sDate >= weekRangeIso.start && sDate <= weekRangeIso.end;
     });
 
-    return inCurrentWeek as DashboardSchedule[];
+    return sortSessionsMondayToSaturday(inCurrentWeek) as DashboardSchedule[];
   }, [propSchedules, rawCoachWeekSchedules, rawEmpWeekSchedules, rawEmpAllWeekSchedules, rawSessionFilters, selectedSquadId, selectedAgeClassId, availableSquads, resolvedAgeClassId, resolvedSquadId, isStaff, weekRangeIso]);
 
   // Header week title: e.g. "7 – 13 September 2026"
@@ -458,10 +458,11 @@ export function SchedulePreview({
   // Filtered schedules for selected day or today
   const displayedSchedules = useMemo(() => {
     const activeDay = selectedDay || todayIso;
-    return allWeekSchedules.filter((s: any) => {
+    const list = allWeekSchedules.filter((s: any) => {
       const sDate = s.sessionDate || getSessionIsoDate(s);
       return sDate === activeDay;
     });
+    return sortSessionsMondayToSaturday(list);
   }, [allWeekSchedules, selectedDay, todayIso]);
 
   return (
