@@ -29,6 +29,7 @@ import type { TrainingMaterial } from "@/lib/api/materials/materials.schemas";
 import { looksLikeHtml, stripHtml } from "@/lib/api/materials/materials.catalog";
 import { useStudentTeam } from "@/lib/api/teams/use-teams";
 import { createStudentCoachNameMap } from "@/lib/api/students/student-session.utils";
+import { sortSessionsMondayToSaturday } from "@/app/pelatih/jadwal/_utils";
 
 // =========================================================
 // TYPES & CONSTANTS
@@ -1077,7 +1078,7 @@ export default function StudentSchedulePage() {
       return [];
     }
 
-    return rawSessionsList.map((sch: any, idx: number) => {
+    const parsed = rawSessionsList.map((sch: any, idx: number) => {
       const dateVal = sch.session_date || sch.date || sch.tanggal || sch.start_date || sch.created_at;
       let schDate = new Date();
       if (dateVal) {
@@ -1176,6 +1177,7 @@ export default function StudentSchedulePage() {
         status,
       };
     });
+    return sortSessionsMondayToSaturday(parsed);
   }, [rawSessionsList, todayIso, studentClassName, coachNamesById]);
 
   // AKTIF PERIODE INFO (DARI DATA API NYATA, TIDAK ADA DUMMY)
@@ -1245,9 +1247,9 @@ export default function StudentSchedulePage() {
     return `${MONTH_NAMES[currentMonthDate.getMonth()]} ${currentMonthDate.getFullYear()}`;
   }, [currentMonthDate]);
 
-  // FILTER SESI SESUAI MODE
+  // FILTER SESI SESUAI MODE (URUTKAN SENIN - SABTU)
   const filteredSessions = useMemo(() => {
-    return allSessions.filter((session) => {
+    const list = allSessions.filter((session) => {
       const sDate = session.sessionDate;
 
       if (filterScope === "weekly") {
@@ -1271,6 +1273,8 @@ export default function StudentSchedulePage() {
 
       return true;
     });
+
+    return sortSessionsMondayToSaturday(list);
   }, [allSessions, filterScope, currentWeekMonday, currentMonthDate, selectedDay]);
 
   const handlePrevWeek = () => {
