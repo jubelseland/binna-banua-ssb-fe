@@ -565,7 +565,13 @@ function CameraScannerContent() {
           saveStorageSet(empKey, empSet);
 
           const coachSet = loadStorageSet(coachKey);
-          if (sessionId) coachSet.add(String(sessionId));
+          if (sessionId) {
+            coachSet.add(String(sessionId));
+            try {
+              localStorage.setItem(`coach_attended_${sessionId}`, "true");
+              localStorage.setItem(`coach_session_checkin_${sessionId}`, "true");
+            } catch {}
+          }
           coachSet.add(effectiveDate);
           saveStorageSet(coachKey, coachSet);
         } catch {}
@@ -625,7 +631,13 @@ function CameraScannerContent() {
             saveStorageSet(empKey, empSet);
 
             const coachSet = loadStorageSet(coachKey);
-            if (sessionId) coachSet.add(String(sessionId));
+            if (sessionId) {
+              coachSet.add(String(sessionId));
+              try {
+                localStorage.setItem(`coach_attended_${sessionId}`, "true");
+                localStorage.setItem(`coach_session_checkin_${sessionId}`, "true");
+              } catch {}
+            }
             coachSet.add(effectiveDate);
             saveStorageSet(coachKey, coachSet);
           }

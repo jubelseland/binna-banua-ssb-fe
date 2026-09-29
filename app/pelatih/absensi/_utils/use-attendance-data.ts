@@ -14,6 +14,7 @@ import {
   useCoachSquadDetail,
   useCoachSquadStudents,
   useUpdateCoachSessionAttendance,
+  useCoachAttendanceHistory,
   formatKelompokUsia,
 } from "@/lib/api/coach/use-coach";
 import {
@@ -215,6 +216,7 @@ export function useAttendanceData() {
 
   const { data: squadDetailData, isLoading: isSquadDetailLoading } = useCoachSquadDetail(!isStaff ? squadIdForStudents : null);
   const { data: squadStudentsData, isLoading: isSquadStudentsLoading } = useCoachSquadStudents(!isStaff ? squadIdForStudents : null);
+  const { data: coachAttendanceHistory } = useCoachAttendanceHistory({ enabled: !isStaff });
   const updateCoachSessionAttendance = useUpdateCoachSessionAttendance();
   const updateEmployeeSessionAttendance = useUpdateEmployeeSessionAttendance();
 
@@ -226,6 +228,10 @@ export function useAttendanceData() {
 
   const todayIso = useMemo(() => toDateStr(new Date()), []);
 
+  const [sessionOpenedOverrides, setSessionOpenedOverrides] = useState<Record<string, boolean>>({});
+  const openSessionMutation = useOpenCoachSession();
+  const [isOpeningSession, setIsOpeningSession] = useState(false);
+
   const isSessionClosed = useMemo(() => {
     if (selectedDate && selectedDate < todayIso) return true;
     if (typeof window !== "undefined" && sessionId) {
@@ -234,6 +240,14 @@ export function useAttendanceData() {
         if (localCheckOut === "true" || localCheckOut === "closed") return true;
       } catch {}
     }
+    // Jika sesi telah dibuka oleh pelatih/staf, jangan anggap ditutup
+    if (sessionId && sessionOpenedOverrides[sessionId]) return false;
+    if (typeof window !== "undefined" && sessionId) {
+      try {
+        if (localStorage.getItem(`session_opened_${sessionId}`) === "true") return false;
+      } catch {}
+    }
+
     return checkSessionClosed(
       sessionDetail,
       sessionAttendance,
@@ -246,6 +260,7 @@ export function useAttendanceData() {
     selectedDate,
     todayIso,
     sessionId,
+    sessionOpenedOverrides,
     sessionDetail,
     sessionAttendance,
     matchingSession,
@@ -255,56 +270,153 @@ export function useAttendanceData() {
   const isCoachAttended = useMemo(() => {
     if (isStaff) return true;
     if (!sessionId) return true;
-    const item = matchingSession || sessionDetail || requestedSessionDetail;
-    const isApiPresent = Boolean(
-      checkItemPresent(item?.coach_attendance) ||
-      checkItemPresent(item?.employee_attendance) ||
-      checkItemPresent(item) ||
-      item?.coach_attended ||
-      item?.is_coach_attended ||
-      item?.coach_checked_in ||
-      item?.employee_checked_in ||
-      item?.has_coach_attendance ||
-      item?.coach_attendance_id ||
-      item?.coach_attendance_at
-    );
-    if (isApiPresent) return true;
+
+    // 1. Sesi telah dibuka oleh pelatih / state / localStorage -> pelatih pasti sudah hadir
+    if (sessionId && sessionOpenedOverrides[sessionId]) return true;
     if (typeof window !== "undefined") {
       try {
-        const effectiveUserId =
-          user?.id ||
-          (user as any)?.profiles?.coach?.id ||
-          (user as any)?.profiles?.employee?.id;
-        const coachInKey = getUserScopedKey(effectiveUserId, "coach_checked_in_sessions");
-        const empInKey = getUserScopedKey(effectiveUserId, "employee_checked_in");
-        const coachSet = loadStorageSet(coachInKey);
-        const empSet = loadStorageSet(empInKey);
-        if (coachSet.has(String(sessionId)) || empSet.has(selectedDate)) {
+        if (localStorage.getItem(`session_opened_${sessionId}`) === "true") return true;
+        if (localStorage.getItem("session_opened_active") === "true") return true;
+        if (localStorage.getItem(`coach_attended_${sessionId}`) === "true") return true;
+        if (localStorage.getItem(`coach_session_checkin_${sessionId}`) === "true") return true;
+      } catch {}
+    }
+
+    // 2. URL params penanda check-in
+    const checkedInParam = searchParams.get("checkedIn");
+    if (checkedInParam && (checkedInParam === String(sessionId) || checkedInParam === selectedDate)) {
+      return true;
+    }
+
+    // 3. Periksa status sesi dari backend jika sudah dibuka / berlangsung atau ada record check-in
+    const candidateSessions = [matchingSession, sessionDetail, requestedSessionDetail, sessionAttendance];
+    for (const s of candidateSessions) {
+      if (!s) continue;
+      const rawStatus = String(
+        s.status?.value ||
+        s.status?.name ||
+        s.status ||
+        s.session_status ||
+        s.state ||
+        ""
+      ).toLowerCase().trim();
+      if (["opened", "open", "in_progress", "ongoing", "dibuka", "berlangsung"].includes(rawStatus)) {
+        return true;
+      }
+      if (s.attendance_opened_at || s.attendance_started_at || s.opened_at || s.started_at) {
+        return true;
+      }
+      if (checkItemPresent(s)) {
+        return true;
+      }
+      if (
+        s.coach_attended ||
+        s.is_coach_attended ||
+        s.coach_checked_in ||
+        s.employee_checked_in ||
+        s.has_coach_attendance ||
+        s.coach_attendance_id ||
+        s.coach_attendance_at
+      ) {
+        return true;
+      }
+    }
+
+    // 4. Periksa riwayat kehadiran pelatih dari API (/pwa/coach/attendance)
+    if (Array.isArray(coachAttendanceHistory) && coachAttendanceHistory.length > 0) {
+      const foundInHistory = coachAttendanceHistory.some((att: any) => {
+        if (!att) return false;
+        const attSid = String(att.session_id || att.schedule_id || att.session?.id || att.schedule?.id || "");
+        const attDate = att.date || att.attendance_date || att.session_date || (typeof att.check_in_at === "string" ? att.check_in_at.slice(0, 10) : "");
+        const matchSid = sessionId && attSid && String(sessionId) === attSid;
+        const matchDate = selectedDate && attDate && String(selectedDate) === attDate;
+        return (matchSid || matchDate) && checkItemPresent(att);
+      });
+      if (foundInHistory) return true;
+    }
+
+    // 5. Periksa LocalStorage scoped key untuk pelatih & staf (berdasarkan sessionId maupun tanggal)
+    if (typeof window !== "undefined") {
+      try {
+        const coachProfileAny = coachProfile as any;
+        const userAny = user as any;
+        const candidateUserIds = [
+          user?.id,
+          coachProfileAny?.id,
+          userAny?.profiles?.coach?.id,
+          userAny?.profiles?.employee?.id,
+          userAny?.coach_id,
+          null,
+        ];
+
+        for (const uid of candidateUserIds) {
+          const coachInKey = getUserScopedKey(uid, "coach_checked_in_sessions");
+          const empInKey = getUserScopedKey(uid, "employee_checked_in");
+          const coachSet = loadStorageSet(coachInKey);
+          const empSet = loadStorageSet(empInKey);
+
+          if (
+            coachSet.has(String(sessionId)) ||
+            (selectedDate && coachSet.has(selectedDate)) ||
+            empSet.has(String(sessionId)) ||
+            (selectedDate && empSet.has(selectedDate))
+          ) {
+            return true;
+          }
+        }
+
+        const legacyCoachSet = loadStorageSet("ssb_coach_checked_in_sessions");
+        const legacyEmpSet = loadStorageSet("ssb_employee_checked_in");
+        if (
+          legacyCoachSet.has(String(sessionId)) ||
+          (selectedDate && legacyCoachSet.has(selectedDate)) ||
+          legacyEmpSet.has(String(sessionId)) ||
+          (selectedDate && legacyEmpSet.has(selectedDate))
+        ) {
           return true;
         }
       } catch {}
     }
-    return false;
-  }, [isStaff, sessionId, matchingSession, sessionDetail, requestedSessionDetail, user, selectedDate]);
 
-  const [sessionOpenedOverrides, setSessionOpenedOverrides] = useState<Record<string, boolean>>({});
-  const openSessionMutation = useOpenCoachSession();
-  const [isOpeningSession, setIsOpeningSession] = useState(false);
+    return false;
+  }, [
+    isStaff,
+    sessionId,
+    matchingSession,
+    sessionDetail,
+    requestedSessionDetail,
+    sessionAttendance,
+    coachAttendanceHistory,
+    sessionOpenedOverrides,
+    searchParams,
+    user,
+    coachProfile,
+    selectedDate,
+  ]);
 
   const isSessionOpened = useMemo(() => {
-    if (!sessionId) return false;
-    if (isSessionClosed) return false;
     if (isStaff) return true;
+    if (selectedDate && selectedDate < todayIso) return false;
 
-    if (sessionOpenedOverrides[sessionId]) return true;
-    if (typeof window !== "undefined") {
+    // Prioritaskan sesi yang sudah dibuka melalui state atau storage
+    if (sessionId && sessionOpenedOverrides[sessionId]) return true;
+    if (typeof window !== "undefined" && sessionId) {
       try {
         if (localStorage.getItem(`session_opened_${sessionId}`) === "true") return true;
       } catch {}
     }
+    if (typeof window !== "undefined") {
+      try {
+        if (localStorage.getItem("session_opened_active") === "true") return true;
+      } catch {}
+    }
+
+    if (isSessionClosed) return false;
 
     const item = matchingSession || sessionDetail || requestedSessionDetail;
-    if (!item) return false;
+    if (!item) {
+      return Boolean(isCoachAttended);
+    }
 
     const rawStatus = String(
       item.status?.value ||
@@ -343,9 +455,13 @@ export function useAttendanceData() {
 
     return false;
   }, [
+    isStaff,
     sessionId,
     isSessionClosed,
+    selectedDate,
+    todayIso,
     sessionOpenedOverrides,
+    isCoachAttended,
     matchingSession,
     sessionDetail,
     requestedSessionDetail,
@@ -369,6 +485,8 @@ export function useAttendanceData() {
       if (typeof window !== "undefined") {
         try {
           localStorage.setItem(`session_opened_${sessionId}`, "true");
+          localStorage.setItem("session_opened_active", "true");
+          localStorage.setItem(`coach_attended_${sessionId}`, "true");
         } catch {}
       }
       toast.success("Absensi sesi berhasil dibuka!", { id: toastId, duration: 3000 });

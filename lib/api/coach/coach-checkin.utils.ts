@@ -5,13 +5,20 @@ import { getLocalizedText } from "@/lib/api/home/home.catalog";
  * Memeriksa apakah item kehadiran berstatus Hadir / Check-In
  */
 export function checkItemPresent(item: any): boolean {
-  if (!item || typeof item !== "object") return false;
+  if (!item) return false;
+  if (Array.isArray(item)) {
+    return item.some((sub) => checkItemPresent(sub));
+  }
+  if (typeof item !== "object") return false;
 
   const status = String(
+    item.status?.value ||
+    item.status?.name ||
     item.status ||
     item.attendance_status ||
     item.coach_attendance_status ||
     item.presence_status ||
+    item.presence ||
     item.state ||
     ""
   ).toLowerCase().trim();
@@ -20,7 +27,13 @@ export function checkItemPresent(item: any): boolean {
     return true;
   }
 
-  if (item.checked_in_at || item.check_in_at || item.coach_checked_in_at) {
+  if (
+    item.checked_in_at ||
+    item.check_in_at ||
+    item.coach_checked_in_at ||
+    item.attended_at ||
+    item.coach_attendance_at
+  ) {
     return true;
   }
 
@@ -28,9 +41,25 @@ export function checkItemPresent(item: any): boolean {
     return true;
   }
 
-  if (item.has_checked_in === true || item.is_checked_in === true || item.has_coach_checked_in === true) {
+  if (
+    item.has_checked_in === true ||
+    item.is_checked_in === true ||
+    item.has_coach_checked_in === true ||
+    item.is_present === true ||
+    item.coach_attended === true ||
+    item.is_coach_attended === true ||
+    item.coach_checked_in === true
+  ) {
     return true;
   }
+
+  // Periksa properti bersarang (nested)
+  if (item.coach_attendance && checkItemPresent(item.coach_attendance)) return true;
+  if (item.coach_attendances && checkItemPresent(item.coach_attendances)) return true;
+  if (item.my_attendance && checkItemPresent(item.my_attendance)) return true;
+  if (item.user_attendance && checkItemPresent(item.user_attendance)) return true;
+  if (item.attendance && checkItemPresent(item.attendance)) return true;
+  if (item.data && checkItemPresent(item.data)) return true;
 
   return false;
 }
