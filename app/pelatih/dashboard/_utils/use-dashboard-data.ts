@@ -274,10 +274,16 @@ export function useDashboardData() {
     });
   }, [isStaff, employeeScheduleData.allSessions, allSchedulesList, selectedDay, today]);
 
-  const { data: rawCoachStudentLeaves, isLoading: isCoachLeavesLoading } =
-    useCoachStudentLeaves(undefined, { enabled: !isStaff });
-  const { data: rawEmpStudentLeaves, isLoading: isEmpLeavesLoading } =
-    useEmployeeStudentLeaves(undefined, { enabled: isStaff });
+  const {
+    data: rawCoachStudentLeaves,
+    isLoading: isCoachLeavesLoading,
+    refetch: refetchCoachStudentLeaves,
+  } = useCoachStudentLeaves(undefined, { enabled: !isStaff });
+  const {
+    data: rawEmpStudentLeaves,
+    isLoading: isEmpLeavesLoading,
+    refetch: refetchEmpStudentLeaves,
+  } = useEmployeeStudentLeaves(undefined, { enabled: isStaff });
   const rawStudentLeaves = isStaff
     ? rawEmpStudentLeaves
     : rawCoachStudentLeaves;
@@ -285,8 +291,30 @@ export function useDashboardData() {
     ? isEmpLeavesLoading
     : isCoachLeavesLoading;
 
+  useEffect(() => {
+    if (isStaff) {
+      refetchEmpStudentLeaves();
+    } else {
+      refetchCoachStudentLeaves();
+    }
+  }, [isStaff, refetchCoachStudentLeaves, refetchEmpStudentLeaves]);
+
   const studentLeaves = useMemo<DashboardLeave[]>(() => {
-    const list = unwrapRecords(rawStudentLeaves) as DashboardLeave[];
+    const unpackList = (raw: any): any[] => {
+      if (!raw) return [];
+      if (Array.isArray(raw)) return raw;
+      if (Array.isArray(raw.data)) return raw.data;
+      if (Array.isArray(raw.data?.data)) return raw.data.data;
+      if (Array.isArray(raw.student_leaves)) return raw.student_leaves;
+      if (Array.isArray(raw.data?.student_leaves)) return raw.data.student_leaves;
+      if (Array.isArray(raw.leaves)) return raw.leaves;
+      if (Array.isArray(raw.data?.leaves)) return raw.data.leaves;
+      if (Array.isArray(raw.items)) return raw.items;
+      if (Array.isArray(raw.data?.items)) return raw.data.items;
+      return unwrapRecords(raw);
+    };
+
+    const list = unpackList(rawStudentLeaves) as DashboardLeave[];
     return [...list].sort((a, b) => {
       const timeA = new Date(
         a.created_at || a.start_date || a.date || 0
