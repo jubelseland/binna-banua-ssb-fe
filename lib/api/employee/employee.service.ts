@@ -4,6 +4,7 @@ import { tokenStore } from "@/lib/auth/token";
 import { getApiBaseUrl } from "@/lib/auth/config";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { preparePhotoFile } from "@/lib/utils/image-compression";
+import { coachService } from "@/lib/api/coach/coach.service";
 
 function isUserAdmin(): boolean {
   if (typeof window === "undefined") return false;
@@ -866,7 +867,7 @@ export const employeeService = {
         headers: { "X-Active-Actor": "employee" },
         requireAuth: true,
       });
-    } catch (err: any) {
+    } catch {
       try {
         return await fetchApi<any>(`/pwa/employee/sessions/${sessionId}/attendance`, {
           method: "GET",
@@ -874,21 +875,25 @@ export const employeeService = {
           requireAuth: true,
         });
       } catch {
-        return null;
+        return await coachService.getSessionAttendance(String(sessionId));
       }
     }
   },
 
   /**
    * Menyimpan / memperbarui status presensi satu siswa pada sesi latihan employee
-   * POST/PATCH {{baseUrl}}{{apiBasePath}}/pwa/employee/sessions/{{sessionId}}/attendance/{{studentId}}
+   * Menggunakan logic dan endpoint yang sama persis dengan coach.
    */
   updateStudentAttendance: async (
     sessionId: string | number,
     studentId: string | number,
     status: string | null | Record<string, any>
   ) => {
-    const rawStatus = typeof status === "object" && status !== null ? (status.status || status.attendance_status) : status;
+    const rawStatus =
+      typeof status === "object" && status !== null
+        ? status.status || status.attendance_status
+        : status;
+
     const indonesianStatus: Record<string, string> = {
       present: "hadir",
       sick: "sakit",
@@ -899,73 +904,43 @@ export const employeeService = {
       izin: "izin",
       alpa: "alpa",
     };
-    const englishStatus: Record<string, string> = {
-      hadir: "present",
-      sakit: "sick",
-      izin: "permit",
-      alpa: "absent",
-      present: "present",
-      sick: "sick",
-      permit: "permit",
-      absent: "absent",
-    };
-
-    const normalizedLower = String(rawStatus || "").toLowerCase();
-    const indo = indonesianStatus[normalizedLower] || normalizedLower;
-    const eng = englishStatus[normalizedLower] || normalizedLower;
-
-    // Prioritaskan format bahasa Indonesia huruf kecil ("hadir", "sakit", "izin", "alpa") terlebih dahulu
-    const uniqueStatuses = [
-      indo,
-      eng,
-      rawStatus,
-      indo.toUpperCase(),
-      eng.toUpperCase(),
-    ].filter((s, idx, arr) => Boolean(s) && arr.indexOf(s) === idx);
-
-    // Menggunakan PATCH terlebih dahulu sesuai standar REST endpoint absensi
-    const methods = ["PATCH", "POST", "PUT"];
-    const basePaths = [
-      `/api/v1/pwa/employee/sessions/${sessionId}/attendance/${studentId}`,
-      `/pwa/employee/sessions/${sessionId}/attendance/${studentId}`,
-      `/api/v1/employee/sessions/${sessionId}/attendance/${studentId}`,
-      `/api/v1/pwa/coach/sessions/${sessionId}/attendance/${studentId}`,
-    ];
-
+    const indo = rawStatus ? indonesianStatus[String(rawStatus).toLowerCase()] || String(rawStatus) : null;
+    const statuses = rawStatus ? [indo, String(rawStatus)].filter(Boolean) : [null];
     let lastError: any;
 
-    for (const nextStatus of uniqueStatuses) {
-      const payloadObj = typeof status === "object" && status !== null ? { ...status, status: nextStatus, attendance_status: nextStatus } : {
+    for (const nextStatus of [...new Set(statuses)]) {
+      const payload = {
         status: nextStatus,
         attendance_status: nextStatus,
         student_id: studentId,
       };
-      const body = JSON.stringify(payloadObj);
+      const body = JSON.stringify(payload);
 
-      for (const path of basePaths) {
-        for (const method of methods) {
+      try {
+        return await fetchApi<any>(`/api/v1/pwa/employee/sessions/${sessionId}/attendance/${studentId}`, {
+          method: "PATCH",
+          body,
+          headers: { "X-Active-Actor": "employee" },
+          requireAuth: true,
+        });
+      } catch (err: any) {
+        lastError = err;
+        if (err?.status === 404 || err?.status === 403) {
           try {
-            return await fetchApi<any>(path, {
-              method,
+            return await fetchApi<any>(`/api/v1/pwa/coach/sessions/${sessionId}/attendance/${studentId}`, {
+              method: "PATCH",
               body,
               headers: { "X-Active-Actor": "employee" },
               requireAuth: true,
             });
-          } catch (err: any) {
-            lastError = err;
-            // Jika 422 (The selected status is invalid), 405 (Method Not Allowed), atau 404, coba status / method / path berikutnya
-            if (err?.status === 422 || err?.status === 405 || err?.status === 404) {
-              continue;
-            }
-            if (err?.status === 401) {
-              throw err;
-            }
+          } catch (cErr: any) {
+            lastError = cErr;
           }
         }
       }
     }
 
-    throw lastError instanceof Error ? lastError : new Error("Gagal memperbarui absensi siswa.");
+    throw lastError instanceof Error ? lastError : new Error("Gagal memperbarui status absensi siswa.");
   },
 
   /**

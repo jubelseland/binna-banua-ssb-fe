@@ -22,9 +22,16 @@ async function fetchCoachApi<T>(path: string, options: any = {}): Promise<T> {
 function checkIsStaff(): boolean {
   if (typeof window === "undefined") return false;
   const user = usePwaUserStore.getState().user;
+  const rolesList = (user?.roles ?? []).map((r) => String(r).toLowerCase().trim());
+  const roleStr = String(user?.role || "").toLowerCase().trim();
+  const activeActor = String(user?.active_actor || "").toLowerCase().trim();
+
   return Boolean(
-    user?.active_actor === "employee" ||
-    (user?.active_actor !== "coach" && (user?.role === "employee" || user?.role === "admin"))
+    activeActor === "employee" ||
+    activeActor === "admin" ||
+    roleStr === "employee" ||
+    roleStr === "admin" ||
+    rolesList.some((r) => ["employee", "staff", "admin_staff", "pegawai", "admin"].includes(r))
   );
 }
 
@@ -66,7 +73,10 @@ export const coachService = {
         method: "PATCH",
         body,
       });
-    } catch {
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
       return await fetchCoachApi<any>("/pwa/coach/me", {
         method: "PUT",
         body,
@@ -264,6 +274,15 @@ export const coachService = {
     studentId: string,
     status: string | null,
   ) => {
+    const isStaff = checkIsStaff();
+    const actor = isStaff ? "employee" : "coach";
+    const primaryPath = isStaff
+      ? `/api/v1/pwa/employee/sessions/${sessionId}/attendance/${studentId}`
+      : `/api/v1/pwa/coach/sessions/${sessionId}/attendance/${studentId}`;
+    const fallbackPath = isStaff
+      ? `/api/v1/pwa/coach/sessions/${sessionId}/attendance/${studentId}`
+      : `/api/v1/pwa/employee/sessions/${sessionId}/attendance/${studentId}`;
+
     const indonesianStatus: Record<string, string> = {
       present: "hadir",
       sick: "sakit",
@@ -275,21 +294,37 @@ export const coachService = {
       alpa: "alpa",
     };
     const indo = status ? indonesianStatus[status.toLowerCase()] || status : null;
-    const statuses = [indo, status].filter(Boolean);
+    const statuses = status ? [indo, status].filter(Boolean) : [null];
     let lastError: unknown;
 
     for (const nextStatus of [...new Set(statuses)]) {
+      const body = JSON.stringify({
+        status: nextStatus,
+        attendance_status: nextStatus,
+        student_id: studentId,
+      });
+
       try {
-        return await fetchCoachApi<any>(`/pwa/coach/sessions/${sessionId}/attendance/${studentId}`, {
+        return await fetchApi<any>(primaryPath, {
           method: "PATCH",
-          body: JSON.stringify({
-            status: nextStatus,
-            attendance_status: nextStatus,
-            student_id: studentId,
-          }),
+          body,
+          headers: { "X-Active-Actor": actor },
+          requireAuth: true,
         });
-      } catch (error) {
+      } catch (error: any) {
         lastError = error;
+        if (error?.status === 403 || error?.status === 404 || error?.status === 405) {
+          try {
+            return await fetchApi<any>(fallbackPath, {
+              method: "PATCH",
+              body,
+              headers: { "X-Active-Actor": actor },
+              requireAuth: true,
+            });
+          } catch (fErr) {
+            lastError = fErr;
+          }
+        }
       }
     }
 
@@ -492,7 +527,7 @@ export const coachService = {
    * Menyetujui pengajuan izin siswa
    */
   approveStudentLeave: async (id: string | number, notes?: string) => {
-    const text = notes || "Disetujui oleh Pelatih";
+    const text = notes || "Disetujui";
     const body = JSON.stringify({
       review_notes: text,
       notes: text,
@@ -512,6 +547,17 @@ export const coachService = {
       if (err?.status === 409) {
         return { success: true, message: "Pengajuan izin sudah disetujui / diproses." };
       }
+      if (err?.status === 404 && isStaff) {
+        try {
+          return await fetchCoachApi<any>(`/pwa/coach/student-leaves/${id}/approve`, {
+            method: "POST",
+            body,
+            headers: { "X-Active-Actor": "coach" },
+          });
+        } catch {
+          throw err;
+        }
+      }
       throw err;
     }
   },
@@ -520,7 +566,7 @@ export const coachService = {
    * Menolak pengajuan izin siswa
    */
   rejectStudentLeave: async (id: string | number, reason?: string) => {
-    const text = reason || "Ditolak oleh Pelatih";
+    const text = reason || "Ditolak";
     const payload = JSON.stringify({
       review_notes: text,
       reason: text,
@@ -540,6 +586,17 @@ export const coachService = {
     } catch (err: any) {
       if (err?.status === 409) {
         return { success: true, message: "Pengajuan izin sudah ditolak / diproses." };
+      }
+      if (err?.status === 404 && isStaff) {
+        try {
+          return await fetchCoachApi<any>(`/pwa/coach/student-leaves/${id}/reject`, {
+            method: "POST",
+            body: payload,
+            headers: { "X-Active-Actor": "coach" },
+          });
+        } catch {
+          throw err;
+        }
       }
       throw err;
     }

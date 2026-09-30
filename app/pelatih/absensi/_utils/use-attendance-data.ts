@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useSectionBack } from "@/lib/nav/use-section-back";
@@ -24,6 +24,8 @@ import {
   useEmployeeSessionDetail,
   useEmployeeSessionAttendance,
   useUpdateEmployeeSessionAttendance,
+  useEmployeeTodayAttendance,
+  useEmployeeAttendanceHistory,
 } from "@/lib/api/employee/use-employee";
 import type { AttendanceStatus, Student, SquadItem, AttendanceRecordMap } from "./types";
 import {
@@ -211,19 +213,21 @@ export function useAttendanceData() {
     requestedSessionDetail?.squad_id ||
     requestedSessionDetail?.squad?.id ||
     selectedSquadId ||
-    (!isStaff ? availableSquads[0]?.id : null) ||
+    availableSquads[0]?.id ||
     null;
 
-  const { data: squadDetailData, isLoading: isSquadDetailLoading } = useCoachSquadDetail(!isStaff ? squadIdForStudents : null);
-  const { data: squadStudentsData, isLoading: isSquadStudentsLoading } = useCoachSquadStudents(!isStaff ? squadIdForStudents : null);
+  const { data: squadDetailData, isLoading: isSquadDetailLoading } = useCoachSquadDetail(squadIdForStudents);
+  const { data: squadStudentsData, isLoading: isSquadStudentsLoading } = useCoachSquadStudents(squadIdForStudents);
   const { data: coachAttendanceHistory } = useCoachAttendanceHistory({ enabled: !isStaff });
+  const { data: employeeTodayAttendance } = useEmployeeTodayAttendance({ enabled: isStaff });
+  const { data: employeeAttendanceHistory } = useEmployeeAttendanceHistory(undefined, { enabled: isStaff });
   const updateCoachSessionAttendance = useUpdateCoachSessionAttendance();
   const updateEmployeeSessionAttendance = useUpdateEmployeeSessionAttendance();
 
   const isDataLoading =
     isSessionsLoading ||
     (isStaff ? isEmployeeSquadsLoading : isSquadsLoading) ||
-    (!isStaff && (isSquadDetailLoading || isSquadStudentsLoading)) ||
+    (isSquadDetailLoading || isSquadStudentsLoading) ||
     (Boolean(sessionId) && (isAttendanceLoading || isDetailLoading));
 
   const todayIso = useMemo(() => toDateStr(new Date()), []);
@@ -268,10 +272,9 @@ export function useAttendanceData() {
   ]);
 
   const isCoachAttended = useMemo(() => {
-    if (isStaff) return true;
     if (!sessionId) return true;
 
-    // 1. Sesi telah dibuka oleh pelatih / state / localStorage -> pelatih pasti sudah hadir
+    // 1. Sesi telah dibuka oleh pelatih/staf / state / localStorage -> pelatih/staf pasti sudah hadir
     if (sessionId && sessionOpenedOverrides[sessionId]) return true;
     if (typeof window !== "undefined") {
       try {
@@ -279,6 +282,8 @@ export function useAttendanceData() {
         if (localStorage.getItem("session_opened_active") === "true") return true;
         if (localStorage.getItem(`coach_attended_${sessionId}`) === "true") return true;
         if (localStorage.getItem(`coach_session_checkin_${sessionId}`) === "true") return true;
+        if (localStorage.getItem(`employee_attended_${sessionId}`) === "true") return true;
+        if (localStorage.getItem(`employee_session_checkin_${sessionId}`) === "true") return true;
       } catch {}
     }
 
@@ -316,14 +321,37 @@ export function useAttendanceData() {
         s.employee_checked_in ||
         s.has_coach_attendance ||
         s.coach_attendance_id ||
-        s.coach_attendance_at
+        s.coach_attendance_at ||
+        s.employee_attendance_id ||
+        s.employee_attendance_at
       ) {
         return true;
       }
     }
 
-    // 4. Periksa riwayat kehadiran pelatih dari API (/pwa/coach/attendance)
-    if (Array.isArray(coachAttendanceHistory) && coachAttendanceHistory.length > 0) {
+    // 4. Periksa kehadiran staf (employee) dari API hari ini atau riwayat
+    if (isStaff) {
+      const empToday = (employeeTodayAttendance as any)?.data || employeeTodayAttendance;
+      if (empToday && typeof empToday === "object") {
+        if (empToday.check_in_at || empToday.checked_in_at) return true;
+        if (checkItemPresent(empToday)) return true;
+        const status = String(empToday.status || empToday.attendance_status || "").toLowerCase().trim();
+        if (["present", "hadir", "checked_in", "completed", "attended"].includes(status)) {
+          return true;
+        }
+      }
+      if (Array.isArray(employeeAttendanceHistory) && employeeAttendanceHistory.length > 0) {
+        const foundEmp = employeeAttendanceHistory.some((att: any) => {
+          if (!att) return false;
+          const attDate = att.date || att.attendance_date || att.session_date || (typeof att.check_in_at === "string" ? att.check_in_at.slice(0, 10) : "");
+          return selectedDate && attDate && String(selectedDate) === attDate && checkItemPresent(att);
+        });
+        if (foundEmp) return true;
+      }
+    }
+
+    // 5. Periksa riwayat kehadiran pelatih dari API (/pwa/coach/attendance)
+    if (!isStaff && Array.isArray(coachAttendanceHistory) && coachAttendanceHistory.length > 0) {
       const foundInHistory = coachAttendanceHistory.some((att: any) => {
         if (!att) return false;
         const attSid = String(att.session_id || att.schedule_id || att.session?.id || att.schedule?.id || "");
@@ -335,7 +363,7 @@ export function useAttendanceData() {
       if (foundInHistory) return true;
     }
 
-    // 5. Periksa LocalStorage scoped key untuk pelatih & staf (berdasarkan sessionId maupun tanggal)
+    // 6. Periksa LocalStorage scoped key untuk pelatih & staf (berdasarkan sessionId maupun tanggal)
     if (typeof window !== "undefined") {
       try {
         const coachProfileAny = coachProfile as any;
@@ -387,6 +415,8 @@ export function useAttendanceData() {
     requestedSessionDetail,
     sessionAttendance,
     coachAttendanceHistory,
+    employeeTodayAttendance,
+    employeeAttendanceHistory,
     sessionOpenedOverrides,
     searchParams,
     user,
@@ -395,7 +425,6 @@ export function useAttendanceData() {
   ]);
 
   const isSessionOpened = useMemo(() => {
-    if (isStaff) return true;
     if (selectedDate && selectedDate < todayIso) return false;
 
     // Prioritaskan sesi yang sudah dibuka melalui state atau storage
@@ -455,7 +484,6 @@ export function useAttendanceData() {
 
     return false;
   }, [
-    isStaff,
     sessionId,
     isSessionClosed,
     selectedDate,
@@ -623,7 +651,11 @@ export function useAttendanceData() {
     [selectedDate, currentSquad.id, sessionId]
   );
 
+  // Menyimpan penanda edit aktif pengguna agar tidak tertimpa refetch server yang masih memuat data usang
+  const userEditsRef = useRef<Record<string, { status: AttendanceStatus; timestamp: number }>>({});
+
   useEffect(() => {
+    userEditsRef.current = {};
     if (currentSquad.id && selectedDate) {
       const saved = loadSavedAttendance(selectedDate, currentSquad.id, sessionId);
       if (Object.keys(saved).length > 0) {
@@ -644,7 +676,31 @@ export function useAttendanceData() {
       };
       if (Object.keys(apiRecords).length > 0) {
         setAttendanceRecords((prev) => {
-          const merged = { ...(prev[currentRecordKey] || {}), ...apiRecords };
+          const now = Date.now();
+          const merged: Record<string, AttendanceStatus> = { ...apiRecords };
+
+          // Bersihkan atau terapkan edit user yang sedang aktif
+          Object.entries(userEditsRef.current).forEach(([stdId, edit]) => {
+            const apiStatus = apiRecords[stdId] ?? null;
+            if (apiStatus === edit.status) {
+              // Server sudah selaras dengan pilihan user
+              delete userEditsRef.current[stdId];
+            } else if (now - edit.timestamp < 30000) {
+              // Edit user masih segar (< 30s) dan server belum update, prioritaskan pilihan user
+              merged[stdId] = edit.status;
+            } else {
+              delete userEditsRef.current[stdId];
+            }
+          });
+
+          // Pertahankan edit lokal terkini jika user baru saja mengubahnya
+          const currentLocal = prev[currentRecordKey] || {};
+          Object.entries(currentLocal).forEach(([stdId, localStatus]) => {
+            if (userEditsRef.current[stdId]) {
+              merged[stdId] = userEditsRef.current[stdId].status;
+            }
+          });
+
           saveAttendanceToStorage(selectedDate, currentSquad.id, sessionId, merged);
           return { ...prev, [currentRecordKey]: merged };
         });
@@ -671,11 +727,20 @@ export function useAttendanceData() {
       (typeof window !== "undefined"
         ? loadSavedAttendance(selectedDate, currentSquad.id, sessionId)
         : {});
-    return {
-      ...localMap,
+    const now = Date.now();
+    const result: Record<string, AttendanceStatus> = {
       ...serverMap,
-      ...(attendanceRecords[currentRecordKey] || {}),
+      ...localMap,
     };
+
+    // Pastikan user edit yang aktif selalu diutamakan tanpa jeda/flicker
+    Object.entries(userEditsRef.current).forEach(([stdId, edit]) => {
+      if (now - edit.timestamp < 30000) {
+        result[stdId] = edit.status;
+      }
+    });
+
+    return result;
   }, [
     attendanceRecords,
     currentRecordKey,
@@ -699,6 +764,14 @@ export function useAttendanceData() {
   }, [currentSquad.students, searchQuery]);
 
   const handleSetStatus = async (studentId: string, status: AttendanceStatus) => {
+    if (!isCoachAttended) {
+      toast.warning("Wajib Absen Masuk", {
+        description: "Silakan absen masuk terlebih dahulu sebelum mengisi absensi siswa.",
+        duration: 3500,
+      });
+      return;
+    }
+
     if (!isSessionOpened) {
       toast.warning("Sesi Belum Dibuka", {
         description: "Buka sesi latihan terlebih dahulu.",
@@ -711,13 +784,20 @@ export function useAttendanceData() {
       return;
     }
 
-    const next = currentAttendance[studentId] === status ? null : status;
-    const updatedSquadRecords = { ...(attendanceRecords[currentRecordKey] || {}) };
-    if (next === null) {
-      delete updatedSquadRecords[studentId];
-    } else {
-      updatedSquadRecords[studentId] = next;
-    }
+    const currentVal = currentAttendance[studentId] ?? null;
+    const next = currentVal === status ? null : status;
+    const prevStatus = currentVal;
+
+    // Catat user edit agar tidak tertimpa refetch server yang usang
+    userEditsRef.current[studentId] = {
+      status: next,
+      timestamp: Date.now(),
+    };
+
+    const updatedSquadRecords: Record<string, AttendanceStatus> = {
+      ...(attendanceRecords[currentRecordKey] || {}),
+      [studentId]: next,
+    };
 
     setAttendanceRecords((prev) => ({ ...prev, [currentRecordKey]: updatedSquadRecords }));
     saveAttendanceToStorage(selectedDate, currentSquad.id, sessionId, updatedSquadRecords);
@@ -737,11 +817,110 @@ export function useAttendanceData() {
             status: toApiAttendanceStatus(next),
           });
         }
-      } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : "Gagal memperbarui absensi siswa di server."
-        );
+      } catch (err: any) {
+        // Rollback jika gagal
+        delete userEditsRef.current[studentId];
+        setAttendanceRecords((prev) => {
+          const rec = { ...(prev[currentRecordKey] || {}) };
+          rec[studentId] = prevStatus;
+          saveAttendanceToStorage(selectedDate, currentSquad.id, sessionId, rec);
+          return { ...prev, [currentRecordKey]: rec };
+        });
+
+        const msg = err?.message && !/route|method|404|405|api\/v1|sql/i.test(err.message)
+          ? err.message
+          : "Gagal memperbarui status absensi siswa. Silakan coba lagi.";
+        toast.error("Gagal Memperbarui Absensi", {
+          description: msg,
+        });
       }
+    }
+  };
+
+  const [isMarkingAll, setIsMarkingAll] = useState(false);
+
+  const handleMarkAllPresent = async () => {
+    if (!isCoachAttended) {
+      toast.warning("Wajib Absen Masuk", {
+        description: "Silakan absen masuk terlebih dahulu sebelum mengisi absensi siswa.",
+        duration: 3500,
+      });
+      return;
+    }
+
+    if (!isSessionOpened) {
+      toast.warning("Sesi Belum Dibuka", {
+        description: "Buka sesi latihan terlebih dahulu.",
+      });
+      return;
+    }
+
+    if (isSessionClosed) {
+      toast.error("Sesi telah selesai atau ditutup. Absensi tidak dapat diubah.");
+      return;
+    }
+
+    const targetStudents = filteredStudents.length > 0 ? filteredStudents : currentSquad.students;
+    if (targetStudents.length === 0) return;
+
+    const isAllPresent = targetStudents.every((s) => currentAttendance[s.id] === "Hadir");
+    const nextStatus: AttendanceStatus = isAllPresent ? null : "Hadir";
+
+    setIsMarkingAll(true);
+    try {
+      const now = Date.now();
+      const updatedSquadRecords: Record<string, AttendanceStatus> = {
+        ...(attendanceRecords[currentRecordKey] || {}),
+      };
+
+      const studentsToUpdate: Student[] = [];
+
+      targetStudents.forEach((student) => {
+        userEditsRef.current[student.id] = {
+          status: nextStatus,
+          timestamp: now,
+        };
+        updatedSquadRecords[student.id] = nextStatus;
+        if (currentAttendance[student.id] !== nextStatus) {
+          studentsToUpdate.push(student);
+        }
+      });
+
+      setAttendanceRecords((prev) => ({
+        ...prev,
+        [currentRecordKey]: updatedSquadRecords,
+      }));
+      saveAttendanceToStorage(selectedDate, currentSquad.id, sessionId, updatedSquadRecords);
+
+      if (nextStatus === "Hadir") {
+        toast.success("Semua pemain ditandai Hadir", {
+          description: `${targetStudents.length} pemain diset Hadir. Jangan lupa Simpan Absensi.`,
+        });
+      } else {
+        toast.info("Status presensi semua pemain dikosongkan");
+      }
+
+      if (sessionId && studentsToUpdate.length > 0) {
+        const promises = studentsToUpdate.map(async (student) => {
+          if (isStaff) {
+            return updateEmployeeSessionAttendance.mutateAsync({
+              sessionId,
+              studentId: student.id,
+              status: toApiAttendanceStatus(nextStatus),
+            });
+          }
+          return updateCoachSessionAttendance.mutateAsync({
+            sessionId,
+            studentId: student.id,
+            status: toApiAttendanceStatus(nextStatus),
+          });
+        });
+        await Promise.allSettled(promises);
+      }
+    } catch {
+      toast.error("Gagal menyinkronkan status absensi ke server.");
+    } finally {
+      setIsMarkingAll(false);
     }
   };
 
@@ -789,8 +968,13 @@ export function useAttendanceData() {
       toast.success(
         `Absensi ${currentSquad.shortName} (${currentSquad.students.length} Pemain) Berhasil Disimpan!`
       );
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Gagal menyimpan absensi");
+    } catch (err: any) {
+      const msg = err?.message && !/route|method|404|405|api\/v1|sql/i.test(err.message)
+        ? err.message
+        : "Gagal menyimpan absensi siswa. Silakan coba lagi.";
+      toast.error("Gagal Menyimpan Absensi", {
+        description: msg,
+      });
     } finally {
       setIsSaving(false);
     }
@@ -880,6 +1064,8 @@ export function useAttendanceData() {
   const handleCheckInCoach = () => {
     if (sessionId) {
       router.push(`/pelatih/absen-masuk?sessionId=${sessionId}`);
+    } else {
+      router.push("/pelatih/absen-masuk");
     }
   };
 
@@ -924,6 +1110,8 @@ export function useAttendanceData() {
     availableSquads,
     handleSetStatus,
     handleSave,
+    isMarkingAll,
+    handleMarkAllPresent,
     handleOpenSquadModal,
     handleCheckInCoach,
   };

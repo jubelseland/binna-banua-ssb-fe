@@ -32,7 +32,9 @@ export interface AttendanceStudentListProps {
   isCoachAttended: boolean;
   isSessionOpened: boolean;
   isOpeningSession?: boolean;
+  isMarkingAll?: boolean;
   onOpenSession?: () => void;
+  onMarkAllPresent?: () => void;
   onOpenClassModal: () => void;
   onCheckInCoach: () => void;
   onSetStatus: (studentId: string, status: AttendanceStatus) => Promise<void>;

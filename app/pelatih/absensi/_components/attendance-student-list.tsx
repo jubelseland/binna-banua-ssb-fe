@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { AlertCircle, CalendarDays, Clock, Loader2, PlayCircle, Users } from "lucide-react";
+import { toast } from "sonner";
+import { AlertCircle, CalendarDays, CheckCheck, Clock, Loader2, PlayCircle, RotateCcw, Users } from "lucide-react";
 import { AttendanceStudentCard } from "./attendance-student-card";
 import type { AttendanceStudentListProps } from "../_utils/types";
 
@@ -19,7 +20,9 @@ export function AttendanceStudentList({
   isCoachAttended,
   isSessionOpened,
   isOpeningSession,
+  isMarkingAll,
   onOpenSession,
+  onMarkAllPresent,
   onOpenClassModal,
   onCheckInCoach,
   onSetStatus,
@@ -87,7 +90,7 @@ export function AttendanceStudentList({
         </div>
       ) : (
         <>
-          {sessionId && !isSessionClosed && !isStaff && !isCoachAttended && (
+          {sessionId && !isSessionClosed && !isCoachAttended && (
             <div
               role="button"
               tabIndex={0}
@@ -110,7 +113,7 @@ export function AttendanceStudentList({
             </div>
           )}
 
-          {sessionId && !isSessionClosed && !isStaff && isCoachAttended && !isSessionOpened && (
+          {sessionId && !isSessionClosed && isCoachAttended && !isSessionOpened && (
             <div className="bg-sky-50/95 border border-sky-200 text-sky-950 rounded-2xl p-3.5 mb-2 flex items-center justify-between gap-3 shadow-xs">
               <div className="flex items-center space-x-2.5 min-w-0">
                 <Clock className="w-5 h-5 text-sky-600 shrink-0" />
@@ -139,6 +142,56 @@ export function AttendanceStudentList({
             </div>
           )}
 
+          {/* Section Header: Counter & Tombol Hadir Semua */}
+          <div className="flex items-center justify-between pt-1 pb-1">
+            <div className="flex items-center space-x-2">
+              <span className="text-[13px] font-bold text-slate-800">Daftar Pemain</span>
+              <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200/60">
+                {filteredStudents.length} siswa
+              </span>
+            </div>
+
+            {sessionId && !isSessionClosed && onMarkAllPresent && (
+              <button
+                type="button"
+                disabled={isMarkingAll}
+                onClick={() => {
+                  if (!isCoachAttended) {
+                    toast.warning("Wajib Absen Masuk", {
+                      description: "Silakan absen masuk terlebih dahulu sebelum mengisi absensi siswa.",
+                    });
+                  } else if (!isSessionOpened) {
+                    toast.warning("Sesi Belum Dibuka", {
+                      description: "Buka sesi latihan terlebih dahulu.",
+                    });
+                  } else {
+                    onMarkAllPresent();
+                  }
+                }}
+                className={`text-xs font-bold px-3 py-1.5 rounded-xl transition-all flex items-center space-x-1.5 shadow-2xs active:scale-95 cursor-pointer ${
+                  !isCoachAttended || !isSessionOpened
+                    ? "bg-slate-100 text-slate-400 border border-slate-200 opacity-75"
+                    : filteredStudents.length > 0 && filteredStudents.every((s) => currentAttendance[s.id] === "Hadir")
+                    ? "bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-200"
+                    : "bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-emerald-600/20"
+                }`}
+              >
+                {isMarkingAll ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : filteredStudents.length > 0 && filteredStudents.every((s) => currentAttendance[s.id] === "Hadir") ? (
+                  <RotateCcw className="w-3.5 h-3.5" />
+                ) : (
+                  <CheckCheck className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {filteredStudents.length > 0 && filteredStudents.every((s) => currentAttendance[s.id] === "Hadir")
+                    ? "Kosongkan Semua"
+                    : "Hadir Semua"}
+                </span>
+              </button>
+            )}
+          </div>
+
           {filteredStudents.map((std) => (
             <AttendanceStudentCard
               key={std.id}
@@ -146,6 +199,7 @@ export function AttendanceStudentList({
               currentStatus={currentAttendance[std.id]}
               isSessionClosed={isSessionClosed}
               isSessionOpened={isSessionOpened}
+              isCoachAttended={isCoachAttended}
               onSetStatus={onSetStatus}
             />
           ))}
