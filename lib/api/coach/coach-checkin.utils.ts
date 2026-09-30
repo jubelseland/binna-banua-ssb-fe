@@ -210,7 +210,7 @@ export function formatAttendanceErrorMessage(
 
   // Cek pesan teknis method not allowed (405)
   if (rawMsg.includes("method is not supported") || status === 405) {
-    return "Metode pengiriman absensi tidak didukung oleh rute server (Method Not Allowed).";
+    return "Metode pengiriman absensi tidak didukung.";
   }
 
   // Cek radius / koordinat GPS
@@ -252,8 +252,13 @@ export function formatAttendanceErrorMessage(
   }
 
   // Cek error server 500
-  if (status >= 500) {
-    return "Terjadi kendala pada server (500). Silakan coba lagi beberapa saat lagi.";
+  if (status >= 500 || /sql|exception|syntax|call to a member/i.test(rawMsg)) {
+    return "Terjadi kendala pada server. Silakan coba lagi beberapa saat lagi.";
+  }
+
+  // Filter kata-kata teknis routing / framework
+  if (/route|api\/v1|endpoint|controller|middleware/i.test(rawMsg)) {
+    return fallbackMessage;
   }
 
   return rawMsg || fallbackMessage;

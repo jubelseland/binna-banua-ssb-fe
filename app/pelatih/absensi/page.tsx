@@ -52,6 +52,8 @@ function AttendanceContent() {
     availableSquads,
     handleSetStatus,
     handleSave,
+    isMarkingAll,
+    handleMarkAllPresent,
     handleOpenSquadModal,
     handleCheckInCoach,
   } = useAttendanceData();
@@ -105,7 +107,9 @@ function AttendanceContent() {
         isCoachAttended={isCoachAttended}
         isSessionOpened={isSessionOpened}
         isOpeningSession={isOpeningSession}
+        isMarkingAll={isMarkingAll}
         onOpenSession={handleOpenSession}
+        onMarkAllPresent={handleMarkAllPresent}
         onOpenClassModal={() => setIsClassModalOpen(true)}
         onCheckInCoach={handleCheckInCoach}
         onSetStatus={handleSetStatus}
@@ -115,10 +119,11 @@ function AttendanceContent() {
       {sessionId && filteredStudents.length > 0 && !isSessionClosed && (
         <AttendanceFloatingBar
           totalStudents={currentSquad.students.length}
-          attendedCount={Object.keys(currentAttendance).length}
+          attendedCount={presentCount + absentCount}
           isSaving={isSaving}
           squadShortName={currentSquad.shortName}
           isSessionOpened={isSessionOpened}
+          isCoachAttended={isCoachAttended}
           onSave={handleSave}
         />
       )}
