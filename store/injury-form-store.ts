@@ -5,7 +5,7 @@ import type {
   InjurySeverity,
 } from "@/lib/api/injuries/injuries.schemas";
 
-type InjuryFormField = "category" | "detail";
+type InjuryFormField = "category" | "detail" | "image";
 type InjuryFormErrors = Partial<Record<InjuryFormField, string>>;
 
 interface InjuryFormStore {
@@ -14,6 +14,7 @@ interface InjuryFormStore {
   occurredOn: string;
   severity: InjurySeverity;
   detail: string;
+  image: File | null;
   errors: InjuryFormErrors;
   openForm: () => void;
   closeForm: () => void;
@@ -21,6 +22,7 @@ interface InjuryFormStore {
   setOccurredOn: (occurredOn: string) => void;
   setSeverity: (severity: InjurySeverity) => void;
   setDetail: (detail: string) => void;
+  setImage: (image: File | null) => void;
   setErrors: (errors: InjuryFormErrors) => void;
   resetForm: () => void;
 }
@@ -31,6 +33,7 @@ function createInitialForm() {
     occurredOn: todayIsoDate(),
     severity: "sedang" as InjurySeverity,
     detail: "",
+    image: null as File | null,
     errors: {},
   };
 }
@@ -51,6 +54,11 @@ export const useInjuryFormStore = create<InjuryFormStore>((set) => ({
     set((state) => ({
       detail,
       errors: { ...state.errors, detail: undefined },
+    })),
+  setImage: (image) =>
+    set((state) => ({
+      image,
+      errors: { ...state.errors, image: undefined },
     })),
   setErrors: (errors) => set({ errors }),
   resetForm: () => set(createInitialForm()),

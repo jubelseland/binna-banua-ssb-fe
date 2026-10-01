@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { hasPersistentPwaSession } from "@/lib/auth/session-policy";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import {
   IDLE_MS,
@@ -12,7 +13,11 @@ import {
 export function useIdleSession(onExpire: () => void) {
   const pathname = usePathname();
   const isAuthenticated = usePwaUserStore((state) => state.isAuthenticated);
-  const enabled = isAuthenticated && !pathname.includes("/auth");
+  const persistSession = usePwaUserStore((state) =>
+    hasPersistentPwaSession(state.user),
+  );
+  const enabled =
+    isAuthenticated && !persistSession && !pathname.includes("/auth");
   const phase = useIdleSessionStore((state) => state.phase);
   const remaining = useIdleSessionStore((state) => state.remaining);
   const onExpireRef = useRef(onExpire);
