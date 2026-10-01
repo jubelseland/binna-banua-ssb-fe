@@ -288,11 +288,11 @@ export function EditBiodataModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {/* Tempat Lahir */}
               <div>
-              <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
-                <MapPin className="w-3.5 h-3.5 text-rose-500" />
-                <span>{t("profile_birthplace")}</span>
-                <EditableMarker label={t("profile_edit_field_editable")} />
-              </label>
+                <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-rose-500" />
+                  <span>{t("profile_birthplace")}</span>
+                  <EditableMarker label={t("profile_edit_field_editable")} />
+                </label>
                 <input
                   type="text"
                   value={formData.birthPlace}
