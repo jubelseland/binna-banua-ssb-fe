@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { AuthUser } from "@/lib/api/auth/auth.schemas";
+import { writePersistSessionFlag } from "@/lib/auth/session-policy";
 import { tokenStore } from "@/lib/auth/token";
 
 interface PwaUserState {
@@ -17,15 +18,19 @@ export const usePwaUserStore = create<PwaUserState>()(
       user: null,
       isAuthenticated: false,
       setSession: (user, token) => {
+        writePersistSessionFlag(user);
         tokenStore.set(token);
         set({ user, isAuthenticated: true });
       },
       updateUser: (userUpdates) => {
-        set((state) => ({
-          user: state.user ? { ...state.user, ...userUpdates } : null,
-        }));
+        set((state) => {
+          const user = state.user ? { ...state.user, ...userUpdates } : null;
+          writePersistSessionFlag(user);
+          return { user };
+        });
       },
       clearSession: () => {
+        writePersistSessionFlag(null);
         tokenStore.clear();
         set({ user: null, isAuthenticated: false });
       },
@@ -37,6 +42,9 @@ export const usePwaUserStore = create<PwaUserState>()(
         user: state.user,
         isAuthenticated: state.isAuthenticated,
       }),
+      onRehydrateStorage: () => (state) => {
+        writePersistSessionFlag(state?.user ?? null);
+      },
     }
   )
 );

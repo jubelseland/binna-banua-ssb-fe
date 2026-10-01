@@ -1,8 +1,8 @@
 # Cidera — Technical Handoff
 
-**Terakhir diperbarui:** 10 September 2026  
+**Terakhir diperbarui:** 1 Oktober 2026  
 **Scope:** PWA siswa dan PWA pelatih  
-**Status integrasi:** siswa memakai live API; pelatih masih memakai mock `localStorage`
+**Status integrasi:** siswa memakai live API (multipart + foto opsional); pelatih masih memakai mock `localStorage`
 
 ## Ringkasan
 
@@ -11,8 +11,8 @@ Alur siswa saat ini:
 1. `/siswa/cidera` memuat semua laporan milik siswa dari API.
 2. Bagian **Cedera aktif** hanya menampilkan laporan yang statusnya belum terminal.
 3. Tombol **Ajukan Laporan Cedera** membuka form di halaman yang sama.
-4. Form memakai dropdown kategori shadcn, DatePicker, tingkat keluhan, dan kronologi.
-5. Setelah POST berhasil, TanStack Query menginvalidasi seluruh query cedera dan kembali ke daftar.
+4. Form memakai dropdown kategori shadcn, DatePicker, tingkat keluhan, kronologi, dan **foto opsional**.
+5. Setelah POST multipart berhasil, TanStack Query menginvalidasi seluruh query cedera dan kembali ke daftar.
 6. Tombol **Lihat detail** membuka `/siswa/cidera/[id]` dan mengambil detail dari endpoint per-ID.
 7. `/siswa/cidera/riwayat` memakai GET daftar yang sama dan saat ini menampilkan seluruh laporan.
 
@@ -76,23 +76,35 @@ Halaman detail menampilkan:
 
 - kategori;
 - isi `detail` sebagai kronologi/keluhan;
+- **foto cedera** dari `image_url` / `image_path` (jika ada);
 - status laporan;
 - tanggal laporan;
 - reviewer dan tanggal review jika tersedia;
 - `review_note` jika sudah diisi pelatih/admin.
 
+`image_url` direspons detail/list di-resolve lewat `getInjuryImageUrl` → `/api/pwa-media` agar aman di PWA.
+
 ### POST pengajuan
 
-Payload backend hanya menerima:
+Request memakai **multipart/form-data** (bukan JSON), selaras Bruno `Ajukan Cedera`:
 
-```json
-{
-  "category": "Cedera kaki",
-  "detail": "Kaki terasa sakit setelah latihan."
-}
+| Field | Wajib | Keterangan |
+|---|---|---|
+| `category` | ya | Nilai kategori API, contoh `Cedera kaki` |
+| `detail` | ya | Kronologi / keluhan |
+| `image` | **tidak** | File foto JPG/PNG/WEBP, maks. 2 MB |
+
+Contoh field Bruno:
+
+```text
+category = Cedera kaki
+detail   = Kaki terasa sakit setelah latihan.
+image    = (file, opsional)
 ```
 
-Tanggal kejadian dan tingkat keluhan tetap ditampilkan dan dikelola pada state form agar desain tetap sesuai acuan. Keduanya belum dikirim karena belum terdapat pada kontrak POST.
+FE mengirim lewat `FormData` di `injuriesService.create`. Foto dikompresi dulu dengan `preparePhotoFile` bila perlu. Tanpa foto, `image` tidak di-append.
+
+Tanggal kejadian dan tingkat keluhan tetap ditampilkan di form (state lokal) agar desain sesuai acuan; keduanya belum dikirim karena belum ada di kontrak POST.
 
 ## Aturan Status dan Riwayat
 
@@ -163,6 +175,7 @@ Hooks siswa:
 - tanggal kejadian;
 - tingkat keluhan;
 - kronologi;
+- foto opsional (`File | null`);
 - error field form.
 
 ### Zod
@@ -170,7 +183,8 @@ Hooks siswa:
 `lib/api/injuries/injuries.schemas.ts` memvalidasi:
 
 - pilihan kategori;
-- payload POST;
+- payload POST (`category`, `detail`, `image?`);
+- file foto opsional (`injuryImageFileSchema`: JPG/PNG/WEBP ≤ 2 MB);
 - respons GET daftar;
 - respons GET detail;
 - nilai form sebelum submit.

@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
+  ImageIcon,
   MessageSquareText,
   UserRound,
   XCircle,
@@ -16,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import {
   formatIdDate,
   getInjuryCategoryByValue,
+  getInjuryImageUrl,
   INJURY_STATUS_STYLES,
   isMachineInjuryStatus,
   resolveInjuryStatus,
@@ -27,9 +29,19 @@ import { useTranslation } from "@/store/i18n-store";
 
 function getReviewerName(value: StudentInjury["reviewed_by"]) {
   if (typeof value === "string" || typeof value === "number") return String(value);
-  if (value && typeof value === "object" && "name" in value) {
-    const name = value.name;
-    if (typeof name === "string" || typeof name === "number") return String(name);
+  if (value && typeof value === "object") {
+    if ("name" in value) {
+      const name = value.name;
+      if (typeof name === "string" || typeof name === "number") return String(name);
+    }
+    if ("email" in value) {
+      const email = value.email;
+      if (typeof email === "string" || typeof email === "number") return String(email);
+    }
+    if ("username" in value) {
+      const username = value.username;
+      if (typeof username === "string" || typeof username === "number") return String(username);
+    }
   }
   return null;
 }
@@ -99,6 +111,7 @@ export function StudentInjuryDetailView({ injuryId }: { injuryId: string }) {
   const submittedAt = displayDate(injury.created_at);
   const reviewedAt = displayDate(injury.reviewed_at);
   const reviewerName = getReviewerName(injury.reviewed_by);
+  const imageUrl = getInjuryImageUrl(injury);
 
   return (
     <DetailShell title={t("student_injury_detail_title")} onBack={handleBack}>
@@ -147,6 +160,25 @@ export function StudentInjuryDetailView({ injuryId }: { injuryId: string }) {
           {injury.detail || t("student_injury_detail_empty")}
         </p>
       </section>
+
+      {imageUrl ? (
+        <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xs">
+          <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
+            <ImageIcon className="size-4 text-sky-600" />
+            <h2 className="text-xs font-bold text-slate-800">
+              {t("student_injury_detail_photo")}
+            </h2>
+          </div>
+          <a href={imageUrl} target="_blank" rel="noreferrer" className="block bg-slate-100">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={imageUrl}
+              alt={t("student_injury_detail_photo")}
+              className="max-h-80 w-full object-contain"
+            />
+          </a>
+        </section>
+      ) : null}
 
       <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xs">
         {statusLabel ? (
