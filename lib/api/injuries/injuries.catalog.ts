@@ -5,6 +5,7 @@ import type {
   InjuryStatus,
 } from "./injuries.schemas";
 import type { DictionaryKey } from "@/lib/i18n/dictionaries";
+import { resolveAvatarUrl } from "@/lib/auth/config";
 
 export type InjuryCategory = {
   id: InjuryCategoryId;
@@ -44,6 +45,23 @@ export function getInjuryCategoryByValue(value: string): InjuryCategory {
       return false;
     }) ?? INJURY_CATEGORIES[5]
   );
+}
+
+export function getInjuryImageUrl(injury?: {
+  image_url?: string | null;
+  image_path?: string | null;
+  photo_url?: string | null;
+  photo_path?: string | null;
+} | null) {
+  if (!injury) return null;
+  const raw =
+    injury.image_url?.trim() ||
+    injury.image_path?.trim() ||
+    injury.photo_url?.trim() ||
+    injury.photo_path?.trim() ||
+    "";
+  if (!raw) return null;
+  return resolveAvatarUrl(raw) || raw;
 }
 
 export function isStudentInjuryActive(status?: string | null) {

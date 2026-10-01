@@ -1,9 +1,19 @@
 "use client";
 
-import { useMemo, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertCircle, ArrowLeft, History, Info, Plus, Send } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Check,
+  History,
+  ImagePlus,
+  Info,
+  Plus,
+  Send,
+  X,
+} from "lucide-react";
 import { MobileDock } from "@/components/layouts/mobile-dock";
 import { CideraReportCard } from "@/components/cards/CideraReportCard";
 import { Button } from "@/components/ui/button";
@@ -29,9 +39,17 @@ import {
 import {
   injuryCategoryValueSchema,
   injuryFormSchema,
+  injuryImageFileSchema,
 } from "@/lib/api/injuries/injuries.schemas";
 import type { InjurySeverity } from "@/lib/api/injuries/injuries.schemas";
 import { useCreateInjury, useStudentInjuries } from "@/lib/api/injuries/use-injuries";
+import { preparePhotoFile } from "@/lib/utils/image-compression";
+
+function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export default function StudentInjuryPage() {
   const router = useRouter();
@@ -43,6 +61,7 @@ export default function StudentInjuryPage() {
     occurredOn,
     severity,
     detail,
+    image,
     errors,
     openForm,
     closeForm,
@@ -50,6 +69,7 @@ export default function StudentInjuryPage() {
     setOccurredOn,
     setSeverity,
     setDetail,
+    setImage,
     setErrors,
     resetForm,
   } = useInjuryFormStore();
@@ -67,6 +87,17 @@ export default function StudentInjuryPage() {
     () => sortedReports.filter((item) => isStudentInjuryActive(item.status_code ?? item.status)),
     [sortedReports],
   );
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!image) {
+      setImagePreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(image);
+    setImagePreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [image]);
 
   const handleBack = () => {
     if (view === "form") {
@@ -81,6 +112,40 @@ export default function StudentInjuryPage() {
     openForm();
   };
 
+  const handleImageSelect = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      const message = t("student_injury_form_photo_type_error");
+      setErrors({ ...errors, image: message });
+      event.target.value = "";
+      toast.error(t("student_injury_form_photo_invalid"), { description: message });
+      return;
+    }
+
+    let preparedFile = file;
+    try {
+      preparedFile = await preparePhotoFile(file);
+    } catch {
+      preparedFile = file;
+    }
+
+    const parsed = injuryImageFileSchema.safeParse(preparedFile);
+    if (!parsed.success) {
+      const message = parsed.error.issues[0]?.message;
+      setErrors({ ...errors, image: message });
+      event.target.value = "";
+      toast.error(t("student_injury_form_photo_invalid"), { description: message });
+      return;
+    }
+
+    setImage(parsed.data);
+    toast.success(t("student_injury_form_photo_ready"), {
+      description: `${parsed.data.name} · ${formatFileSize(parsed.data.size)}`,
+    });
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -89,16 +154,18 @@ export default function StudentInjuryPage() {
       occurred_on: occurredOn,
       severity,
       detail,
+      image,
     });
     if (!parsed.success) {
       const fieldErrors = parsed.error.flatten().fieldErrors;
       const nextErrors = {
         category: fieldErrors.category?.[0],
         detail: fieldErrors.detail?.[0],
+        image: fieldErrors.image?.[0],
       };
       setErrors(nextErrors);
       toast.error(t("student_injury_form_incomplete"), {
-        description: nextErrors.category || nextErrors.detail,
+        description: nextErrors.category || nextErrors.detail || nextErrors.image,
       });
       return;
     }
@@ -107,6 +174,7 @@ export default function StudentInjuryPage() {
       await createInjury.mutateAsync({
         category: parsed.data.category,
         detail: parsed.data.detail,
+        image: parsed.data.image ?? null,
       });
       toast.success(t("student_injury_toast_success"), {
         description: t("student_injury_toast_success_desc"),
@@ -314,6 +382,83 @@ export default function StudentInjuryPage() {
                 <p id="injury-detail-error" className="px-1 text-[11px] font-medium text-rose-600">
                   {errors.detail}
                 </p>
+              ) : null}
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <Label htmlFor="injury-image">{t("student_injury_form_photo")}</Label>
+                <span className="text-[10px] font-semibold text-slate-400">
+                  {t("student_injury_form_photo_optional")} · {t("student_injury_form_photo_hint")}
+                </span>
+              </div>
+              <input
+                id="injury-image"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleImageSelect}
+                className="sr-only"
+              />
+              {image ? (
+                <div
+                  className={`overflow-hidden rounded-2xl border bg-white shadow-2xs ${
+                    errors.image ? "border-rose-300" : "border-slate-200"
+                  }`}
+                >
+                  {imagePreviewUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={imagePreviewUrl}
+                      alt={image.name}
+                      className="h-40 w-full object-cover"
+                    />
+                  ) : null}
+                  <div className="flex items-center gap-3 p-3">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                      <Check className="size-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-slate-900">{image.name}</p>
+                      <p className="text-[10px] font-medium text-slate-500">
+                        {t("student_injury_form_photo_ready")} · {formatFileSize(image.size)}
+                      </p>
+                    </div>
+                    <label
+                      htmlFor="injury-image"
+                      className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[10px] font-bold text-slate-700 transition-colors hover:bg-slate-100"
+                    >
+                      {t("student_injury_form_photo_change")}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setImage(null)}
+                      className="inline-flex size-9 cursor-pointer items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                      aria-label={t("student_injury_form_photo_remove")}
+                    >
+                      <X className="size-4" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <label
+                  htmlFor="injury-image"
+                  className={`flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed bg-white px-4 text-center transition-colors hover:border-sky-300 hover:bg-sky-50/40 ${
+                    errors.image ? "border-rose-300 bg-rose-50/30" : "border-slate-200"
+                  }`}
+                >
+                  <div className="flex size-10 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
+                    <ImagePlus className="size-5" />
+                  </div>
+                  <span className="text-xs font-bold text-slate-700">
+                    {t("student_injury_form_photo_pick")}
+                  </span>
+                  <span className="text-[10px] font-medium text-slate-400">
+                    {t("student_injury_form_photo_optional")} · {t("student_injury_form_photo_hint")}
+                  </span>
+                </label>
+              )}
+              {errors.image ? (
+                <p className="px-1 text-[11px] font-medium text-rose-600">{errors.image}</p>
               ) : null}
             </div>
 

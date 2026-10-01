@@ -11,9 +11,18 @@ export const injuryCategoryValueSchema = z.enum([
   "Cedera lainnya",
 ]);
 
+export const injuryImageFileSchema = z
+  .instanceof(File, { message: "Foto cedera tidak valid." })
+  .refine((file) => file.size <= 2 * 1024 * 1024, "Ukuran foto maksimal 2 MB.")
+  .refine(
+    (file) => ["image/jpeg", "image/png", "image/webp"].includes(file.type),
+    "Format foto harus JPG, PNG, atau WEBP.",
+  );
+
 export const submitInjuryPayloadSchema = z.object({
   category: injuryCategoryValueSchema,
   detail: z.string().trim().min(1, "Kronologi atau keluhan wajib diisi."),
+  image: injuryImageFileSchema.nullable().optional(),
 });
 
 export const studentInjurySchema = z
@@ -28,6 +37,8 @@ export const studentInjurySchema = z
     reviewed_by: z.unknown().nullable().optional(),
     reviewed_at: z.string().nullable().optional(),
     review_note: z.string().nullable().optional(),
+    image_url: z.string().nullable().optional(),
+    image_path: z.string().nullable().optional(),
     created_at: z.string().nullable().optional(),
     updated_at: z.string().nullable().optional(),
   })
@@ -150,6 +161,7 @@ export const recommendInjuryPayloadSchema = z.object({
 
 export type InjuryCategoryId = z.infer<typeof injuryCategoryIdSchema>;
 export type InjuryCategoryValue = z.infer<typeof injuryCategoryValueSchema>;
+export type InjuryImageFile = z.infer<typeof injuryImageFileSchema>;
 export type SubmitInjuryPayload = z.infer<typeof submitInjuryPayloadSchema>;
 export type StudentInjury = z.infer<typeof studentInjurySchema>;
 export type StudentInjuryListResponse = z.infer<typeof studentInjuryListResponseSchema>;
