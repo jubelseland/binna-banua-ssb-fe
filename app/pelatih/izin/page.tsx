@@ -80,6 +80,16 @@ export default function CoachIzinPage() {
     rolesList.some((r) => ["coach", "pelatih", "teacher"].includes(r))
   );
 
+  // Cek apakah user adalah Employee / Staf
+  const isEmployee = Boolean(
+    activeActor === "employee" ||
+    roleStr === "employee" ||
+    rolesList.some((r) => ["employee", "staff", "admin_staff", "pegawai"].includes(r))
+  );
+
+  // Siapa pun staf/pelatih/admin yang mengakses halaman ini berwenang menyetujui izin siswa
+  const canApproveStudent = Boolean(isCoach || isAdmin || isEmployee);
+
   // Mode tampilan:
   // - Employee biasa (bukan coach) langsung diarahkan ke "pegawai" (Cuti & Izin Pegawai)
   // - Pelatih atau Admin default ke "siswa" (Persetujuan Izin Siswa)
@@ -188,10 +198,10 @@ export default function CoachIzinPage() {
 
   const handleApprove = async (id: string, name: string, notes?: string) => {
     if (viewScope === "pegawai" && !isAdmin) {
-      toast.error("Hanya employee dengan peran Admin yang berwenang menyetujui cuti pegawai.");
+      toast.error("Hanya akun dengan hak akses Admin yang berwenang menyetujui cuti pegawai.");
       return;
     }
-    if (viewScope === "siswa" && !isCoach && !isAdmin) {
+    if (viewScope === "siswa" && !canApproveStudent) {
       toast.error("Anda tidak memiliki hak akses untuk menyetujui izin siswa.");
       return;
     }
@@ -200,7 +210,8 @@ export default function CoachIzinPage() {
     const toastId = toast.loading(`Menyetujui permohonan ${name}...`);
     try {
       if (viewScope === "siswa") {
-        await approveStudentMutation.mutateAsync({ id, notes: notes || "Disetujui oleh Pelatih" });
+        const defaultNotes = isAdmin ? "Disetujui oleh Admin" : isCoach ? "Disetujui oleh Pelatih" : "Disetujui oleh Staf";
+        await approveStudentMutation.mutateAsync({ id, notes: notes || defaultNotes });
         await refetchStudentLeaves();
       } else {
         await approveEmployeeMutation.mutateAsync({ id, notes: notes || "Disetujui oleh Admin" });
@@ -221,16 +232,18 @@ export default function CoachIzinPage() {
 
   const handleReject = async (id: string, name: string, reason?: string) => {
     if (viewScope === "pegawai" && !isAdmin) {
-      toast.error("Hanya employee dengan peran Admin yang berwenang menolak cuti pegawai.");
+      toast.error("Hanya akun dengan hak akses Admin yang berwenang menolak cuti pegawai.");
       return;
     }
-    if (viewScope === "siswa" && !isCoach && !isAdmin) {
+    if (viewScope === "siswa" && !canApproveStudent) {
       toast.error("Anda tidak memiliki hak akses untuk menolak izin siswa.");
       return;
     }
 
     setProcessingId(id);
-    const fallbackReason = viewScope === "siswa" ? "Ditolak oleh Pelatih" : "Ditolak oleh Admin";
+    const fallbackReason = viewScope === "siswa"
+      ? (isAdmin ? "Ditolak oleh Admin" : isCoach ? "Ditolak oleh Pelatih" : "Ditolak oleh Staf")
+      : "Ditolak oleh Admin";
     const finalReason = reason?.trim() || fallbackReason;
     const toastId = toast.loading(`Menolak permohonan ${name}...`);
     try {
@@ -390,6 +403,7 @@ export default function CoachIzinPage() {
                     viewScope={viewScope}
                     isAdmin={isAdmin}
                     isCoach={isCoach}
+                    isEmployee={isEmployee}
                     isBusy={processingId === req.id}
                     onSelect={() => {
                       if (viewScope === "siswa") {
@@ -439,7 +453,7 @@ export default function CoachIzinPage() {
         </div>
       </div>
 
-      {/* DETAIL MODAL (UNTUK PELATIH MENINJAU IZIN SISWA) */}
+      {/* DETAIL MODAL (UNTUK MENINJAU IZIN SISWA) */}
       {selectedLeaveId && (
         <StudentLeaveDetailModal
           leaveId={selectedLeaveId}
@@ -447,7 +461,7 @@ export default function CoachIzinPage() {
           onApprove={handleApprove}
           onReject={handleReject}
           isBusy={Boolean(processingId)}
-          canApprove={isCoach || isAdmin}
+          canApprove={canApproveStudent}
         />
       )}
 

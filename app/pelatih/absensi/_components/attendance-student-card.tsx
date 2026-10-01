@@ -11,6 +11,7 @@ interface AttendanceStudentCardProps {
   currentStatus?: AttendanceStatus;
   isSessionClosed: boolean;
   isSessionOpened: boolean;
+  isCoachAttended?: boolean;
   onSetStatus: (studentId: string, status: AttendanceStatus) => void;
 }
 
@@ -19,14 +20,19 @@ export function AttendanceStudentCard({
   currentStatus,
   isSessionClosed,
   isSessionOpened,
+  isCoachAttended = true,
   onSetStatus,
 }: AttendanceStudentCardProps) {
   const { t } = useTranslation();
   const activeStatusBadge = STATUS_CONFIG.find((c) => c.status === currentStatus);
-  const isLocked = !isSessionOpened || isSessionClosed;
+  const isLocked = !isCoachAttended || !isSessionOpened || isSessionClosed;
 
   const handleNotifyLocked = () => {
-    if (!isSessionOpened) {
+    if (!isCoachAttended) {
+      toast.warning("Wajib Absen Masuk", {
+        description: "Silakan absen masuk terlebih dahulu sebelum mengisi absensi siswa.",
+      });
+    } else if (!isSessionOpened) {
       toast.warning("Sesi Belum Dibuka", {
         description: "Buka sesi latihan terlebih dahulu.",
       });

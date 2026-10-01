@@ -146,8 +146,25 @@ export async function fetchApi<T>(
     }
   }
 
+  // Normalisasi pesan teknis routing Laravel (The route ... could not be found / 404)
+  else if (
+    statusCode === 404 ||
+    /The route .+ could not be found/i.test(errorMessage) ||
+    /route .+ not found/i.test(errorMessage)
+  ) {
+    errorMessage = "Layanan atau data yang diminta tidak ditemukan di server.";
+  }
+
+  // Normalisasi pesan teknis method HTTP Laravel (The ... method is not supported for route ... / 405)
+  else if (
+    statusCode === 405 ||
+    /method is not supported for route/i.test(errorMessage)
+  ) {
+    errorMessage = "Metode permintaan tidak didukung oleh server.";
+  }
+
   // Normalisasi pesan error 409 Conflict atau identifier mentah
-  if (statusCode === 409) {
+  else if (statusCode === 409) {
     if (
       !errorMessage ||
       errorMessage === "Terjadi kesalahan pada server." ||
@@ -163,6 +180,18 @@ export async function fetchApi<T>(
   ) {
     errorMessage =
       "Terdapat permohonan yang bertabrakan dengan data cuti yang sudah ada.";
+  }
+
+  // Normalisasi error database atau exception teknis server
+  else if (
+    /SQLSTATE/i.test(errorMessage) ||
+    /QueryException/i.test(errorMessage) ||
+    /PDOException/i.test(errorMessage) ||
+    /Call to a member function/i.test(errorMessage) ||
+    /Undefined (variable|index|offset|array key)/i.test(errorMessage) ||
+    statusCode >= 500
+  ) {
+    errorMessage = "Terjadi gangguan pada sistem server. Silakan coba beberapa saat lagi.";
   }
 
   // 401 on a public endpoint is a failed login, not an expired session.

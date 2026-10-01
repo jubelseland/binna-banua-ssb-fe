@@ -55,6 +55,15 @@ const studentCategoryLabels: Record<string, string> = {
 
 function normalizeStudentInjury(item: any): StudentInjury {
   const category = String(item?.category || item?.category_id || "lainnya").toLowerCase();
+  const rawImage =
+    item?.image_url ||
+    item?.image_path ||
+    item?.photo_url ||
+    item?.photo_path ||
+    item?.image ||
+    null;
+  const imageUrl = rawImage ? resolveAvatarUrl(String(rawImage)) || String(rawImage) : null;
+
   return {
     id: String(item?.id || ""),
     student_id: item?.student_id ? String(item.student_id) : null,
@@ -65,6 +74,8 @@ function normalizeStudentInjury(item: any): StudentInjury {
     reviewed_by: item?.reviewed_by ?? null,
     reviewed_at: item?.reviewed_at ? String(item.reviewed_at) : null,
     review_note: item?.review_note ? String(item.review_note) : null,
+    image_url: imageUrl,
+    image_path: item?.image_path ? String(item.image_path) : null,
     created_at: item?.created_at ? String(item.created_at) : null,
     updated_at: item?.updated_at ? String(item.updated_at) : null,
   };
@@ -634,18 +645,23 @@ export const injuriesService = {
 
   create: async (payload: CreateInjuryPayload | SubmitInjuryPayload) => {
     if ("category" in payload) {
-      const body = submitInjuryPayloadSchema.parse(payload);
+      const parsed = submitInjuryPayloadSchema.parse(payload);
+      const body = new FormData();
+      body.append("category", parsed.category);
+      body.append("detail", parsed.detail);
+      if (parsed.image) body.append("image", parsed.image);
+
       let response: unknown;
       try {
         response = await fetchApi<unknown>("/api/v1/pwa/student/injuries", {
           method: "POST",
-          body: JSON.stringify(body),
+          body,
           requireAuth: true,
         });
       } catch {
         response = await fetchApi<unknown>("/pwa/student/injuries", {
           method: "POST",
-          body: JSON.stringify(body),
+          body,
           requireAuth: true,
         });
       }

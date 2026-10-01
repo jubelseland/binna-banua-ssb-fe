@@ -1,3 +1,5 @@
+import { isPersistSessionFlagSet } from "@/lib/auth/session-policy";
+
 const TOKEN_KEY = "bb.access_token";
 const CLOSED_AT_KEY = "bb.session_closed_at";
 export const SESSION_RESUME_MS = 5 * 60 * 1000;
@@ -19,6 +21,7 @@ function readStoredToken() {
 
 function closedTooLong() {
   if (typeof window === "undefined") return false;
+  if (isPersistSessionFlagSet()) return false;
   const closedAt = Number(window.localStorage.getItem(CLOSED_AT_KEY) || 0);
   return Boolean(closedAt && Date.now() - closedAt > SESSION_RESUME_MS);
 }
@@ -49,6 +52,7 @@ export const tokenStore = {
   },
   markClosed() {
     if (typeof window === "undefined") return;
+    if (isPersistSessionFlagSet()) return;
     const token = memoryToken ?? readStoredToken();
     if (!token) return;
     window.localStorage.setItem(CLOSED_AT_KEY, String(Date.now()));

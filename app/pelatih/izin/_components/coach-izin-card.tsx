@@ -23,6 +23,7 @@ interface CoachIzinCardProps {
   isBusy: boolean;
   isAdmin?: boolean;
   isCoach?: boolean;
+  isEmployee?: boolean;
   onSelect: () => void;
   onApprove: (id: string, name: string) => void;
   onReject: (id: string, name: string) => void;
@@ -34,6 +35,7 @@ export function CoachIzinCard({
   isBusy,
   isAdmin = false,
   isCoach = false,
+  isEmployee = false,
   onSelect,
   onApprove,
   onReject,
@@ -42,12 +44,11 @@ export function CoachIzinCard({
   const isPending = req.status === "pending";
   const isApproved = req.status === "disetujui";
 
-  // Untuk cuti pegawai: HANYA employee yang memiliki peran admin yang berwenang menyetujui.
-  // Untuk izin siswa: HANYA pelatih (coach) atau admin yang berwenang menyetujui.
-  // Employee biasa (tanpa peran admin) TIDAK BISA menyetujui cuti pegawai maupun izin siswa.
+  // Untuk cuti pegawai: HANYA yang memiliki hak akses Admin yang berwenang menyetujui.
+  // Untuk izin siswa: Pelatih (coach), admin, dan employee berwenang menyetujui.
   const canApprove =
     isPending &&
-    (viewScope === "siswa" ? Boolean(isCoach || isAdmin) : Boolean(isAdmin));
+    (viewScope === "siswa" ? Boolean(isCoach || isAdmin || isEmployee) : Boolean(isAdmin));
 
   const isSick =
     req.type?.toLowerCase().includes("sakit") ||

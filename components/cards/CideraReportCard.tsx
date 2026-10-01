@@ -5,6 +5,7 @@ import type { StudentInjury } from "@/lib/api/injuries/injuries.schemas";
 import {
   formatIdDate,
   getInjuryCategoryByValue,
+  getInjuryImageUrl,
   INJURY_STATUS_STYLES,
   isMachineInjuryStatus,
   resolveInjuryStatus,
@@ -19,6 +20,7 @@ interface CideraReportCardProps {
 export function CideraReportCard({ data, expanded = false, onOpen }: CideraReportCardProps) {
   const { t } = useTranslation();
   const category = getInjuryCategoryByValue(data.category);
+  const imageUrl = getInjuryImageUrl(data);
   const resolvedStatus = resolveInjuryStatus(data.status_code, data.status);
   const statusLabel =
     data.status && !isMachineInjuryStatus(data.status)
@@ -69,6 +71,17 @@ export function CideraReportCard({ data, expanded = false, onOpen }: CideraRepor
       >
         {data.detail || t("student_injury_detail_empty")}
       </p>
+
+      {imageUrl ? (
+        <div className="mt-3 overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={imageUrl}
+            alt={t("student_injury_detail_photo")}
+            className="h-36 w-full object-cover"
+          />
+        </div>
+      ) : null}
 
       {submittedOn || onOpen ? (
         <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-2.5 text-[11px] font-medium text-slate-400">

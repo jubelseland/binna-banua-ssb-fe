@@ -27,6 +27,7 @@ import {
   resolveSessionStatus,
   resolveSessionTime,
   resolveSquadNameFromId,
+  sortSessionsMondayToSaturday,
   type DayStatus,
   type FilterScope,
   type TrainingSession,
@@ -893,13 +894,14 @@ export function useCoachScheduleData({
           squadCoachMap.set(String(s.squad_id), s.coach);
         }
       }
-      return parsed.map((s) => {
+      const resolvedList = parsed.map((s) => {
         if (s.coach === "Belum ditentukan" && s.squad_id) {
           const resolved = squadCoachMap.get(String(s.squad_id));
           if (resolved) return { ...s, coach: resolved };
         }
         return s;
       });
+      return sortSessionsMondayToSaturday(resolvedList);
     }
 
     return [];
@@ -975,9 +977,9 @@ export function useCoachScheduleData({
     return `${MONTH_NAMES[currentMonthDate.getMonth()]} ${currentMonthDate.getFullYear()}`;
   }, [currentMonthDate]);
 
-  // Filter sesi sesuai mode & tanggal
+  // Filter sesi sesuai mode & tanggal, lalu urutkan dari hari Senin ke hari Sabtu
   const filteredSessions = useMemo(() => {
-    return allSessions.filter((session) => {
+    const list = allSessions.filter((session) => {
       const sDate = session.sessionDate;
 
       if (filterScope === "weekly") {
@@ -1001,6 +1003,8 @@ export function useCoachScheduleData({
 
       return true;
     });
+
+    return sortSessionsMondayToSaturday(list);
   }, [allSessions, filterScope, currentWeekMonday, currentMonthDate, selectedDay]);
 
   return {

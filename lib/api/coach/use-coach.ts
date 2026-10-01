@@ -572,8 +572,21 @@ export function useUpdateCoachSessionAttendance() {
       status: string | null;
     }) => coachService.updateSessionStudentAttendance(sessionId, studentId, status),
     onSuccess: (_, variables) => {
+      const sid = String(variables.sessionId);
       queryClient.invalidateQueries({
-        queryKey: ["coach", "sessions", variables.sessionId, "attendance"],
+        queryKey: ["coach", "sessions", sid, "attendance"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["employee", "sessions", sid, "attendance"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["coach", "sessions", sid],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["employee", "sessions"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["schedules"],
       });
     },
   });

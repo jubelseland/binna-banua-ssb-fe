@@ -3,6 +3,7 @@
 import { CalendarDays, FileText, Loader2 } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 import type { DashboardLeave } from "../_utils/types";
+import { extractLeaveStatus } from "@/app/pelatih/izin/_utils";
 
 type LeavePreviewProps = {
   leaves: DashboardLeave[];
@@ -10,10 +11,10 @@ type LeavePreviewProps = {
   onOpenLeaves: () => void;
 };
 
-function getStatus(status: unknown) {
-  const value = String(status || "").toLowerCase().trim();
-  const isApproved = ["approved", "disetujui", "accepted"].includes(value);
-  const isRejected = ["rejected", "ditolak", "declined"].includes(value);
+function getStatus(leave: any) {
+  const status = extractLeaveStatus(leave);
+  const isApproved = status === "disetujui";
+  const isRejected = status === "ditolak";
   return {
     isApproved,
     isRejected,
@@ -77,7 +78,7 @@ function LeaveCard({ leave, onOpenLeaves }: { leave: DashboardLeave; onOpenLeave
   const name = student.user?.name || student.name || student.full_name || leave.student_name || leave.name || "Siswa";
   const squad = leave.squad || student.squad || {};
   const squadName = squad.name || squad.nama || student.age_category || leave.squad_name || leave.ku || (leave.squad_id ? `KU-${leave.squad_id}` : "");
-  const { isApproved, isPending } = getStatus(leave.status);
+  const { isApproved, isPending } = getStatus(leave);
 
   return (
     <button
