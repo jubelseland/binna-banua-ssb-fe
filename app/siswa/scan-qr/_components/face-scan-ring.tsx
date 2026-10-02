@@ -1,65 +1,51 @@
 "use client";
 
-import type { ScreenOval } from "../_utils/face-detect";
+import { motion, useReducedMotion } from "framer-motion";
+import type { FaceGuide } from "../_utils/face-detect";
 
-interface FaceScanRingProps {
-  oval: ScreenOval;
-  locked: boolean;
+interface FaceGuideFrameProps {
+  guide: FaceGuide;
+  progress: number;
 }
 
-const TICK_COUNT = 40;
-
-export function FaceScanRing({ oval, locked }: FaceScanRingProps) {
-  const ticks = Array.from({ length: TICK_COUNT }, (_, index) => {
-    const angle = (index / TICK_COUNT) * Math.PI * 2 - Math.PI / 2;
-    const px = Math.cos(angle);
-    const py = Math.sin(angle);
-    const x = oval.cx + oval.rx * px;
-    const y = oval.cy + oval.ry * py;
-    const nx = px / Math.max(oval.rx, 1);
-    const ny = py / Math.max(oval.ry, 1);
-    const nlen = Math.hypot(nx, ny) || 1;
-    const ux = nx / nlen;
-    const uy = ny / nlen;
-    const inner = locked ? 2.5 : 1.5;
-    const outer = locked ? 11 : 8;
-
-    return {
-      x1: x - ux * inner,
-      y1: y - uy * inner,
-      x2: x + ux * outer,
-      y2: y + uy * outer,
-    };
-  });
-
-  const stroke = locked ? "#2EE6C5" : "#FB7185";
+export function FaceGuideFrame({ guide, progress }: FaceGuideFrameProps) {
+  const reduceMotion = useReducedMotion();
+  const tone = "border-white";
 
   return (
-    <svg
-      className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible"
+    <div
+      className="pointer-events-none absolute"
+      style={{
+        left: guide.x,
+        top: guide.y,
+        width: guide.width,
+        height: guide.height,
+      }}
       aria-hidden
     >
-      <g
-        style={{
-          filter: locked
-            ? "drop-shadow(0 0 12px rgba(46,230,197,0.55))"
-            : "drop-shadow(0 0 8px rgba(251,113,133,0.4))",
-        }}
-      >
-        {ticks.map((tick, index) => (
-          <line
-            key={index}
-            x1={tick.x1}
-            y1={tick.y1}
-            x2={tick.x2}
-            y2={tick.y2}
-            stroke={stroke}
-            strokeWidth={locked ? 2.8 : 2.4}
-            strokeLinecap="round"
-            opacity={locked ? 0.96 : 0.88}
+      <span
+        className={`absolute top-0 left-0 h-12 w-12 rounded-tl-[22px] border-t-[3px] border-l-[3px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] ${tone}`}
+      />
+      <span
+        className={`absolute top-0 right-0 h-12 w-12 rounded-tr-[22px] border-t-[3px] border-r-[3px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] ${tone}`}
+      />
+      <span
+        className={`absolute bottom-0 left-0 h-12 w-12 rounded-bl-[22px] border-b-[3px] border-l-[3px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] ${tone}`}
+      />
+      <span
+        className={`absolute right-0 bottom-0 h-12 w-12 rounded-br-[22px] border-r-[3px] border-b-[3px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] ${tone}`}
+      />
+
+      {!reduceMotion && progress > 6 && progress < 100 && (
+        <div className="absolute inset-4 overflow-hidden rounded-[20px]">
+          <motion.div
+            className="absolute inset-x-6 top-2 h-px bg-white/85 shadow-[0_0_10px_rgba(255,255,255,0.75)]"
+            initial={{ y: 0 }}
+            animate={{ y: [0, Math.max(guide.height - 28, 40)] }}
+            transition={{ duration: 1.05, repeat: Infinity, ease: "linear" }}
           />
-        ))}
-      </g>
-    </svg>
+        </div>
+      )}
+    </div>
   );
 }
