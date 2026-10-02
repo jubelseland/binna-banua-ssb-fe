@@ -426,31 +426,80 @@ export function faceBoxToScreenOval(
   };
 }
 
-export function idleFaceOval(overlay: HTMLElement): ScreenOval {
+export type FaceGuide = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+export function centerFaceGuide(overlay: HTMLElement): FaceGuide {
   const width = overlay.clientWidth || overlay.getBoundingClientRect().width;
   const height = overlay.clientHeight || overlay.getBoundingClientRect().height;
-  const rx = Math.min(width, height) * 0.24;
+  const header = Math.max(height * 0.12, 72);
+  const dock = height * 0.26;
+  const avail = Math.max(height - header - dock, 180);
+  const guideW = Math.min(width * 0.76, 340);
+  const guideH = Math.min(guideW * 1.16, avail);
   return {
-    cx: width / 2,
-    cy: height * 0.44,
-    rx,
-    ry: rx * 1.34,
+    x: (width - guideW) / 2,
+    y: header + (avail - guideH) / 2,
+    width: guideW,
+    height: guideH,
   };
 }
 
-export function isFaceInCenterOval(face: ScreenOval, guide: ScreenOval): boolean {
-  const offsetX = Math.abs(face.cx - guide.cx) / guide.rx;
-  const offsetY = Math.abs(face.cy - guide.cy) / guide.ry;
-  const fillX = face.rx / guide.rx;
-  const fillY = face.ry / guide.ry;
-  return (
-    offsetX <= 0.38 &&
-    offsetY <= 0.38 &&
-    fillX >= 0.42 &&
-    fillY >= 0.42 &&
-    fillX <= 1.45 &&
-    fillY <= 1.45
-  );
+export function faceBoxToOverlayRect(
+  video: HTMLVideoElement,
+  box: FaceBox,
+  overlay: HTMLElement,
+  mirrored = true,
+): FaceGuide | null {
+  const rect = videoBoxToScreenRect(video, box, mirrored);
+  if (!rect) return null;
+  const parent = overlay.getBoundingClientRect();
+  return {
+    x: rect.left - parent.left,
+    y: rect.top - parent.top,
+    width: rect.width,
+    height: rect.height,
+  };
+}
+
+export function scoreFaceInGuide(face: FaceGuide, guide: FaceGuide): number {
+  const faceCx = face.x + face.width / 2;
+  const faceCy = face.y + face.height * 0.42;
+  const size = face.width / guide.width;
+  const insideX =
+    faceCx >= guide.x + guide.width * 0.08 &&
+    faceCx <= guide.x + guide.width * 0.92;
+  const insideY =
+    faceCy >= guide.y + guide.height * 0.04 &&
+    faceCy <= guide.y + guide.height * 0.94;
+
+  if (!insideX || !insideY) return 0;
+  if (size < 0.26 || size > 2.35) return 0;
+
+  const guideCx = guide.x + guide.width / 2;
+  const guideCy = guide.y + guide.height / 2;
+  const dx = Math.abs(faceCx - guideCx) / (guide.width * 0.5);
+  const dy = Math.abs(faceCy - guideCy) / (guide.height * 0.5);
+  const center = 1 - Math.min(1, Math.max(dx, dy) * 0.35);
+  return Math.max(0.78, Math.min(1, center));
+}
+
+export function guideToOval(guide: FaceGuide): ScreenOval {
+  return {
+    cx: guide.x + guide.width / 2,
+    cy: guide.y + guide.height / 2,
+    rx: guide.width / 2,
+    ry: guide.height / 2,
+  };
+}
+
+export function idleFaceOval(overlay: HTMLElement): ScreenOval {
+  const guide = centerFaceGuide(overlay);
+  return guideToOval(guide);
 }
 
 export function lerpOval(from: ScreenOval, to: ScreenOval, amount: number): ScreenOval {

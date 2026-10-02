@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AnimatePresence, motion } from "framer-motion";
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+} from "framer-motion";
 import {
   AlertCircle,
   ArrowLeft,
@@ -13,7 +19,6 @@ import {
   MapPin,
   QrCode,
   RefreshCw,
-  ScanFace,
 } from "lucide-react";
 import { useSectionBack } from "@/lib/nav/use-section-back";
 import {
@@ -28,22 +33,108 @@ import {
 } from "@/lib/api/students/student-session.utils";
 import { formatAttendanceErrorMessage } from "@/lib/api/coach/coach-checkin.utils";
 import { useTranslation } from "@/store/i18n-store";
-import { FaceScanRing } from "./face-scan-ring";
+import { FaceGuideFrame } from "./face-scan-ring";
 import {
-  detectStructuredFaceInGuide,
-  faceBoxToScreenOval,
-  getSharedFaceDetector,
-  idleFaceOval,
-  isFaceInCenterOval,
-  pickBestFaceBox,
+  centerFaceGuide,
   cropFaceSelfie,
-  type ScreenOval,
+  detectStructuredFaceInGuide,
+  faceBoxToOverlayRect,
+  getSharedFaceDetector,
+  guideToOval,
+  pickBestFaceBox,
+  scoreFaceInGuide,
+  type FaceGuide,
 } from "../_utils/face-detect";
 import { getStudentCheckInGps } from "../_utils/gps";
 import { getLocalIsoDate } from "../_utils/today";
 
 interface FaceCheckinViewProps {
   onSwitchToQr: () => void;
+}
+
+const captureSpring = { stiffness: 420, damping: 36, mass: 0.92 };
+
+function ExpandingCaptureButton({
+  open,
+  fullWidth,
+  disabled,
+  busy,
+  label,
+  busyLabel,
+  reduceMotion,
+  onClick,
+}: {
+  open: boolean;
+  fullWidth: number;
+  disabled: boolean;
+  busy: boolean;
+  label: string;
+  busyLabel: string;
+  reduceMotion: boolean | null;
+  onClick: () => void;
+}) {
+  const width = useSpring(48, captureSpring);
+  const [mounted, setMounted] = useState(false);
+  const openRef = useRef(open);
+  openRef.current = open;
+
+  useEffect(() => {
+    if (fullWidth < 64) return;
+    if (reduceMotion) {
+      width.jump(open ? fullWidth : 48);
+      setMounted(open);
+      return;
+    }
+    if (open) {
+      setMounted(true);
+      width.set(fullWidth);
+      return;
+    }
+    width.set(48);
+  }, [open, fullWidth, reduceMotion, width]);
+
+  useEffect(() => {
+    return width.on("change", (value) => {
+      if (!openRef.current && value <= 49) setMounted(false);
+    });
+  }, [width]);
+
+  const labelOpacity = useTransform(width, [78, 156], [0, 1]);
+  const labelMax = useTransform(width, (value) => Math.max(0, value - 48));
+
+  if (!mounted) return null;
+
+  return (
+    <div className="relative h-12 w-full">
+    <motion.button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      style={{ width, x: "-50%" }}
+      whileTap={
+        disabled || reduceMotion ? undefined : { scale: 0.975, x: "-50%" }
+      }
+      transition={captureSpring}
+      className={`absolute top-0 left-1/2 flex h-12 items-center justify-center overflow-hidden rounded-full bg-sky-400 text-sm font-semibold text-white shadow-[0_10px_28px_rgba(14,165,233,0.38)] ${
+        disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
+      }`}
+    >
+      <span className="flex items-center justify-center">
+        {busy ? (
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+        ) : (
+          <Camera className="h-4 w-4 shrink-0" />
+        )}
+        <motion.span
+          style={{ opacity: labelOpacity, maxWidth: labelMax }}
+          className="overflow-hidden whitespace-nowrap"
+        >
+          <span className="inline-block pl-2">{busy ? busyLabel : label}</span>
+        </motion.span>
+      </span>
+    </motion.button>
+    </div>
+  );
 }
 
 type CheckinResult = {
@@ -54,6 +145,7 @@ type CheckinResult = {
 };
 
 export function FaceCheckinView({ onSwitchToQr }: FaceCheckinViewProps) {
+  const reduceMotion = useReducedMotion();
   const router = useRouter();
   const { goBack } = useSectionBack();
   const { t } = useTranslation();
@@ -87,13 +179,19 @@ export function FaceCheckinView({ onSwitchToQr }: FaceCheckinViewProps) {
   const detectRafRef = useRef<number | null>(null);
   const detectCancelRef = useRef(false);
   const gpsRef = useRef({ latitude: 0, longitude: 0 });
-  const faceLockRef = useRef({ hits: 0, misses: 0, detected: false });
-  const displayOvalRef = useRef<ScreenOval | null>(null);
+  const captureTrackRef = useRef<HTMLDivElement>(null);
+  const guideRef = useRef<FaceGuide | null>(null);
+  const progressRef = useRef(0);
+  const targetProgressRef = useRef(0);
+  const holdMissesRef = useRef(0);
+  const lastGoodAtRef = useRef(0);
 
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isStartingCamera, setIsStartingCamera] = useState(true);
   const [isFaceDetected, setIsFaceDetected] = useState(false);
-  const [displayOval, setDisplayOval] = useState<ScreenOval | null>(null);
+  const [guide, setGuide] = useState<FaceGuide | null>(null);
+  const [scanProgress, setScanProgress] = useState(0);
+  const [captureWidth, setCaptureWidth] = useState(0);
   const [isVerifyingGPS, setIsVerifyingGPS] = useState(true);
   const [gpsVerified, setGpsVerified] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
@@ -120,7 +218,11 @@ export function FaceCheckinView({ onSwitchToQr }: FaceCheckinViewProps) {
     }
 
     detectCancelRef.current = false;
-    faceLockRef.current = { hits: 0, misses: 0, detected: false };
+    progressRef.current = 0;
+    targetProgressRef.current = 0;
+    holdMissesRef.current = 0;
+    lastGoodAtRef.current = 0;
+    setScanProgress(0);
     setIsFaceDetected(false);
 
     let inFlight = false;
@@ -146,50 +248,46 @@ export function FaceCheckinView({ onSwitchToQr }: FaceCheckinViewProps) {
         const boxes = detector ? await detector.detect(video, now) : [];
         if (detectCancelRef.current) return;
 
-        const idle = idleFaceOval(overlay);
-        displayOvalRef.current = idle;
+        const guideNow = centerFaceGuide(overlay);
+        guideRef.current = guideNow;
         const best = pickBestFaceBox(boxes);
         const tracked = best
-          ? faceBoxToScreenOval(video, best, overlay, true)
+          ? faceBoxToOverlayRect(video, best, overlay, true)
           : null;
         const overlayRect = overlay.getBoundingClientRect();
         const structured = !detector
           ? detectStructuredFaceInGuide(
               video,
               new DOMRect(
-                overlayRect.left + idle.cx - idle.rx,
-                overlayRect.top + idle.cy - idle.ry,
-                idle.rx * 2,
-                idle.ry * 2,
+                overlayRect.left + guideNow.x,
+                overlayRect.top + guideNow.y,
+                guideNow.width,
+                guideNow.height,
               ),
               true,
             )
           : false;
-        const good = tracked
-          ? isFaceInCenterOval(tracked, idle)
-          : structured;
-        const lock = faceLockRef.current;
-
-        if (good) {
-          lock.hits += 1;
-          lock.misses = 0;
-          if (!lock.detected && lock.hits >= 2) {
-            lock.detected = true;
-            setIsFaceDetected(true);
-          }
+        const score = tracked
+          ? scoreFaceInGuide(tracked, guideNow)
+          : structured
+            ? 0.9
+            : 0;
+        const seenAt = performance.now();
+        if (score >= 0.7) {
+          lastGoodAtRef.current = seenAt;
+          holdMissesRef.current = 0;
+          targetProgressRef.current = 100;
+        } else if (seenAt - lastGoodAtRef.current < 450) {
+          holdMissesRef.current = 0;
         } else {
-          lock.misses += 1;
-          lock.hits = 0;
-          if (lock.detected && lock.misses >= 4) {
-            lock.detected = false;
-            setIsFaceDetected(false);
-          } else if (!lock.detected) {
-            setIsFaceDetected(false);
+          holdMissesRef.current += 1;
+          if (holdMissesRef.current >= 3) {
+            targetProgressRef.current = 0;
           }
         }
       } catch {
         if (!detectCancelRef.current) {
-          setIsFaceDetected(false);
+          targetProgressRef.current = Math.max(0, targetProgressRef.current - 24);
         }
       } finally {
         inFlight = false;
@@ -242,23 +340,58 @@ export function FaceCheckinView({ onSwitchToQr }: FaceCheckinViewProps) {
   }, [startCamera, stopCamera]);
 
   useEffect(() => {
-    const updateIdle = () => {
+    const updateGuide = () => {
       const overlay = overlayRef.current;
       if (!overlay || overlay.clientWidth < 8) return;
-      const idle = idleFaceOval(overlay);
-      displayOvalRef.current = idle;
-      setDisplayOval(idle);
+      const next = centerFaceGuide(overlay);
+      guideRef.current = next;
+      setGuide(next);
     };
 
-    updateIdle();
+    updateGuide();
     const overlay = overlayRef.current;
-    const observer = overlay ? new ResizeObserver(updateIdle) : null;
+    const observer = overlay ? new ResizeObserver(updateGuide) : null;
     if (overlay) observer?.observe(overlay);
-    window.addEventListener("resize", updateIdle);
+    window.addEventListener("resize", updateGuide);
     return () => {
       observer?.disconnect();
-      window.removeEventListener("resize", updateIdle);
+      window.removeEventListener("resize", updateGuide);
     };
+  }, []);
+
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const current = progressRef.current;
+      const target = targetProgressRef.current;
+      const delta = target - current;
+      const speed = delta > 0 ? 160 : 36;
+      const next =
+        current + Math.sign(delta) * Math.min(Math.abs(delta), speed * dt);
+      progressRef.current = next;
+      const rounded = Math.round(next);
+      setScanProgress((prev) => (prev === rounded ? prev : rounded));
+      const ready = next >= 99.5;
+      setIsFaceDetected((prev) => (prev === ready ? prev : ready));
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
+
+  useEffect(() => {
+    const node = captureTrackRef.current;
+    if (!node) return;
+    const measure = () => setCaptureWidth(node.getBoundingClientRect().width);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -292,7 +425,7 @@ export function FaceCheckinView({ onSwitchToQr }: FaceCheckinViewProps) {
 
     const video = videoRef.current;
     const overlay = overlayRef.current;
-    const oval = displayOvalRef.current;
+    const oval = guideRef.current ? guideToOval(guideRef.current) : null;
     if (!video || !overlay || !oval) return;
 
     setIsCapturing(true);
@@ -392,8 +525,8 @@ export function FaceCheckinView({ onSwitchToQr }: FaceCheckinViewProps) {
         />
       </div>
       <div ref={overlayRef} className="pointer-events-none absolute inset-0 z-10">
-        {displayOval && !result && (
-          <FaceScanRing oval={displayOval} locked={isFaceDetected} />
+        {guide && !result && (
+          <FaceGuideFrame guide={guide} progress={scanProgress} />
         )}
       </div>
 
@@ -411,7 +544,7 @@ export function FaceCheckinView({ onSwitchToQr }: FaceCheckinViewProps) {
           <h1 className="text-sm font-bold tracking-tight text-white drop-shadow-md">
             {t("student_scan_face_title")}
           </h1>
-          <span className="text-[10px] font-medium text-sky-300 drop-shadow-sm">
+          <span className="text-[10px] font-medium text-white drop-shadow-sm">
             {sessionTitle}
           </span>
         </div>
@@ -450,79 +583,108 @@ export function FaceCheckinView({ onSwitchToQr }: FaceCheckinViewProps) {
         </div>
       )}
 
-      <div className="relative z-20 mt-auto bg-gradient-to-t from-black via-black/70 to-transparent">
-        <div className="mx-auto flex w-full max-w-sm flex-col items-center px-5 pt-16 pb-[calc(var(--safe-bottom)+0.85rem)]">
+      <div className="relative z-20 mt-auto bg-linear-to-t from-black/80 via-black/25 to-transparent">
+        <div className="mx-auto flex w-full max-w-sm flex-col px-5 pt-28 pb-[calc(var(--safe-bottom)+0.85rem)]">
           {!sessionId && !isSessionsLoading && (
             <p className="mb-2.5 text-center text-[11px] font-medium text-amber-200">
               {t("student_scan_no_session")}
             </p>
           )}
 
-          <div className="mb-3 flex items-center justify-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                isVerifyingGPS
-                  ? "bg-amber-500/15 text-amber-200"
+          <div className="mb-3 flex justify-center">
+            <AnimatePresence mode="wait">
+              <motion.span
+                key={
+                  isVerifyingGPS ? "gps-wait" : gpsVerified ? "gps-ok" : "gps-fail"
+                }
+                initial={
+                  reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.82, y: 8 }
+                }
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.88, y: 6 }}
+                transition={
+                  reduceMotion
+                    ? { duration: 0.12 }
+                    : { type: "spring", stiffness: 460, damping: 18, mass: 0.7 }
+                }
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-white/20 px-3 py-1.5 text-[11px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_8px_20px_rgba(0,0,0,0.18)] backdrop-blur-xl"
+              >
+                {isVerifyingGPS ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : gpsVerified ? (
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                ) : (
+                  <MapPin className="h-3.5 w-3.5" />
+                )}
+                {isVerifyingGPS
+                  ? t("student_scan_gps_checking")
                   : gpsVerified
-                    ? "bg-emerald-500/15 text-emerald-200"
-                    : "bg-rose-500/15 text-rose-200"
-              }`}
-            >
-              {isVerifyingGPS ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : gpsVerified ? (
-                <CheckCircle2 className="h-3 w-3" />
-              ) : (
-                <MapPin className="h-3 w-3" />
-              )}
-              {isVerifyingGPS
-                ? t("student_scan_gps_checking")
-                : gpsVerified
-                  ? t("student_scan_gps_ok")
-                  : t("student_scan_gps_fail")}
-            </span>
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                isFaceDetected
-                  ? "bg-teal-500/15 text-teal-200"
-                  : "bg-rose-500/15 text-rose-200"
-              }`}
-            >
-              {isFaceDetected ? (
-                <CheckCircle2 className="h-3 w-3" />
-              ) : (
-                <ScanFace className="h-3 w-3" />
-              )}
-              {isFaceDetected
-                ? t("student_scan_face_detect")
-                : t("student_scan_face_missing")}
-            </span>
+                    ? t("student_scan_gps_ok")
+                    : t("student_scan_gps_fail")}
+              </motion.span>
+            </AnimatePresence>
           </div>
 
-          <button
-            type="button"
-            disabled={!canCapture}
-            onClick={() => void handleCapture()}
-            className={`flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold tracking-wide transition-all active:scale-[0.98] ${
-              !canCapture
-                ? "cursor-not-allowed bg-white/8 text-white/35"
-                : "cursor-pointer bg-sky-400 text-slate-950 hover:bg-sky-300"
-            }`}
+          <motion.div
+            className="mb-3"
+            initial={reduceMotion ? false : { opacity: 0, y: 14, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={
+              reduceMotion
+                ? { duration: 0.12 }
+                : { type: "spring", stiffness: 380, damping: 24, mass: 0.8 }
+            }
           >
-            {isCapturing ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>{t("student_scan_processing")}</span>
-              </>
-            ) : !isFaceDetected ? (
-              <span>{t("student_scan_wait_face")}</span>
-            ) : (
-              <>
-                <Camera className="h-4 w-4" />
-                <span>{t("student_scan_capture")}</span>
-              </>
-            )}
-          </button>
+            <div className="mb-2 flex items-center justify-between text-[13px] font-semibold text-white drop-shadow-md">
+              <span>
+                {scanProgress >= 100
+                  ? t("student_scan_face_ready")
+                  : scanProgress > 0
+                    ? t("student_scan_ai_progress")
+                    : t("student_scan_look_camera")}
+              </span>
+              <span className="tabular-nums">{scanProgress}%</span>
+            </div>
+            <div
+              className="h-2.5 overflow-hidden rounded-full bg-white/35"
+              role="progressbar"
+              aria-valuenow={scanProgress}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={t("student_scan_ai_progress")}
+            >
+              <div
+                className="relative h-full w-full origin-left overflow-hidden rounded-full"
+                style={{ transform: `scaleX(${Math.max(scanProgress, 0) / 100})` }}
+              >
+                <div className="absolute inset-0 bg-linear-to-r from-[#1d4ed8] via-[#38bdf8] to-[#bae6fd]" />
+                {!reduceMotion && scanProgress > 0 && (
+                  <motion.div
+                    className="absolute inset-y-0 w-2/5 bg-linear-to-r from-transparent via-white/70 to-transparent"
+                    animate={{ x: ["-140%", "360%"] }}
+                    transition={{
+                      duration: scanProgress >= 100 ? 2.1 : 1.15,
+                      repeat: Infinity,
+                      ease: "linear",
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+          </motion.div>
+
+          <div ref={captureTrackRef} className="w-full">
+            <ExpandingCaptureButton
+              open={scanProgress >= 100}
+              fullWidth={captureWidth}
+              disabled={!canCapture}
+              busy={isCapturing}
+              label={t("student_scan_capture")}
+              busyLabel={t("student_scan_processing")}
+              reduceMotion={reduceMotion}
+              onClick={() => void handleCapture()}
+            />
+          </div>
         </div>
       </div>
 
