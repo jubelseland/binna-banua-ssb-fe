@@ -207,6 +207,47 @@ export const studentsService = {
   },
 
   /**
+   * Check-in absensi siswa dengan selfie + GPS
+   * POST /pwa/student/sessions/{sessionId}/attendance/check-in
+   * multipart: selfie, latitude, longitude
+   */
+  checkInSessionAttendance: async (
+    sessionId: string,
+    payload: FormData | Record<string, any>,
+  ) => {
+    const isFormData =
+      typeof FormData !== "undefined" && payload instanceof FormData;
+    const body = isFormData ? payload : JSON.stringify(payload);
+
+    try {
+      return await fetchApi<any>(
+        `/api/v1/pwa/student/sessions/${sessionId}/attendance/check-in`,
+        {
+          method: "POST",
+          body,
+          requireAuth: true,
+        },
+      );
+    } catch (err: any) {
+      if (err?.status && err.status !== 404 && err.status !== 405) {
+        throw err;
+      }
+      try {
+        return await fetchApi<any>(
+          `/pwa/student/sessions/${sessionId}/attendance/check-in`,
+          {
+            method: "POST",
+            body,
+            requireAuth: true,
+          },
+        );
+      } catch {
+        throw err;
+      }
+    }
+  },
+
+  /**
    * Scan QR code absensi siswa (/api/v1/pwa/student/attendance/scan).
    */
   scanAttendanceQr: async (qrTokenOrPayload: string | Record<string, any>) => {

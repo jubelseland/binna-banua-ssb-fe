@@ -239,6 +239,78 @@ export function resolveStudentSessionLocation(session: SessionRecord): string {
   );
 }
 
+export function getStudentSessionId(
+  session: SessionRecord | null | undefined,
+): string | null {
+  if (!session) return null;
+  const raw = session.id ?? session.session_id ?? session.uuid ?? session.ulid;
+  if (typeof raw === "number" && Number.isFinite(raw)) return String(raw);
+  if (typeof raw === "string" && raw.trim()) return raw.trim();
+  return null;
+}
+
+export function isStudentSessionAttendanceOpen(session: SessionRecord): boolean {
+  const rawStatus = String(
+    session.status || session.session_status || session.attendance_status || "",
+  )
+    .toLowerCase()
+    .trim();
+
+  const isCancelled =
+    rawStatus === "cancelled" ||
+    rawStatus === "canceled" ||
+    rawStatus === "batal" ||
+    rawStatus === "dibatalkan" ||
+    Boolean(
+      session.is_cancelled ||
+        session.is_canceled ||
+        session.cancelled_at ||
+        session.canceled_at,
+    );
+  if (isCancelled) return false;
+
+  const isCompleted =
+    rawStatus === "completed" ||
+    rawStatus === "selesai" ||
+    Boolean(session.attendance_closed_at || session.is_completed);
+  if (isCompleted) return false;
+
+  return (
+    rawStatus === "opened" ||
+    rawStatus === "open" ||
+    rawStatus === "in_progress" ||
+    rawStatus === "ongoing" ||
+    rawStatus === "berlangsung" ||
+    rawStatus === "dibuka" ||
+    rawStatus === "active" ||
+    (Boolean(session.attendance_opened_at) && !session.attendance_closed_at) ||
+    Boolean(session.is_opened)
+  );
+}
+
+function pickClosestSession(
+  sessions: SessionRecord[],
+  now = new Date(),
+): SessionRecord | null {
+  if (sessions.length === 0) return null;
+  if (sessions.length === 1) return sessions[0];
+
+  const nowMs = now.getTime();
+  return [...sessions].sort(
+    (left, right) =>
+      Math.abs(getStudentSessionTimestamp(left) - nowMs) -
+      Math.abs(getStudentSessionTimestamp(right) - nowMs),
+  )[0];
+}
+
+export function pickStudentCheckInSession(
+  sessions: SessionRecord[],
+  now = new Date(),
+): SessionRecord | null {
+  const opened = sessions.filter(isStudentSessionAttendanceOpen);
+  return pickClosestSession(opened.length > 0 ? opened : sessions, now);
+}
+
 export function getStudentSessionTimestamp(session: SessionRecord): number {
   const dateValue =
     session.session_date ||

@@ -207,14 +207,33 @@ export function formatAttendanceErrorMessage(
 
   const rawMsg = String(error.message || error.error || error.statusText || "").trim();
   const status = error.status || error.statusCode;
+  const errorCode = String(
+    error.data?.error_code ||
+      error.error_code ||
+      error.data?.code ||
+      "",
+  )
+    .toUpperCase()
+    .trim();
 
   // Cek pesan teknis method not allowed (405)
   if (rawMsg.includes("method is not supported") || status === 405) {
     return "Metode pengiriman absensi tidak didukung.";
   }
 
+  if (
+    errorCode === "SESSION_NOT_ACTIVE" ||
+    rawMsg.toLowerCase().includes("tidak sedang aktif") ||
+    rawMsg.toLowerCase().includes("session not active")
+  ) {
+    return "Sesi latihan belum dibuka pelatih. Tunggu pelatih membuka presensi, atau scan QR.";
+  }
+
   // Cek radius / koordinat GPS
   if (
+    errorCode.includes("RADIUS") ||
+    errorCode.includes("LOCATION") ||
+    errorCode.includes("DISTANCE") ||
     rawMsg.toLowerCase().includes("radius") ||
     rawMsg.toLowerCase().includes("distance") ||
     rawMsg.toLowerCase().includes("lokasi") ||

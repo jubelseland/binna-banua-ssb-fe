@@ -4,7 +4,7 @@ import React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { getDockTabs, isDockTabActive, shouldShowMobileDock } from "@/lib/nav/role-nav";
-import { ScanFace, QrCode } from "lucide-react";
+import { ScanFace } from "lucide-react";
 import { useNotificationUnreadCount } from "@/lib/api/notifications/use-notifications";
 import { useTranslation } from "@/store/i18n-store";
 import styles from "./mobile-dock.module.css";
@@ -113,11 +113,7 @@ export function MobileDock() {
                 : t("coach_attendance_title")
             }
           >
-            {role === "student" ? (
-              <QrCode className={styles.fabIcon} aria-hidden="true" />
-            ) : (
-              <ScanFace className={styles.fabIcon} aria-hidden="true" />
-            )}
+            <ScanFace className={styles.fabIcon} aria-hidden="true" />
           </button>
         )}
       </div>

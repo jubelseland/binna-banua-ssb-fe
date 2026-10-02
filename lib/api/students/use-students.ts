@@ -144,6 +144,15 @@ export function useUpdateStudentPhoto() {
   });
 }
 
+function invalidateStudentAttendanceCaches(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: ["student", "sessions"] });
+  queryClient.invalidateQueries({ queryKey: ["student", "me"] });
+  queryClient.invalidateQueries({ queryKey: ["student", "attendance"] });
+  queryClient.invalidateQueries({
+    queryKey: ["student", "attendance-summary"],
+  });
+}
+
 export function useScanAttendanceQr() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -151,12 +160,25 @@ export function useScanAttendanceQr() {
       return await studentsService.scanAttendanceQr(qrTokenOrPayload);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["student", "sessions"] });
-      queryClient.invalidateQueries({ queryKey: ["student", "me"] });
-      queryClient.invalidateQueries({ queryKey: ["student", "attendance"] });
-      queryClient.invalidateQueries({
-        queryKey: ["student", "attendance-summary"],
-      });
+      invalidateStudentAttendanceCaches(queryClient);
+    },
+  });
+}
+
+export function useStudentSessionCheckIn() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      sessionId,
+      payload,
+    }: {
+      sessionId: string;
+      payload: FormData | Record<string, any>;
+    }) => {
+      return await studentsService.checkInSessionAttendance(sessionId, payload);
+    },
+    onSuccess: () => {
+      invalidateStudentAttendanceCaches(queryClient);
     },
   });
 }
