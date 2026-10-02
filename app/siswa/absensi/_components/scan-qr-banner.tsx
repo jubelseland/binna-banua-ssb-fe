@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, QrCode } from "lucide-react";
+import { ChevronRight, ScanFace } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 
 interface ScanQrBannerProps {
@@ -14,7 +14,7 @@ export function ScanQrBanner({ onScan }: ScanQrBannerProps) {
     <div className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-sky-600 to-blue-600 p-4 text-white shadow-lg shadow-sky-600/20">
       <div className="flex min-w-0 items-center space-x-3.5">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/20 text-white backdrop-blur-md">
-          <QrCode className="h-6 w-6 text-white" />
+          <ScanFace className="h-6 w-6 text-white" />
         </div>
         <div className="min-w-0">
           <h3 className="text-sm leading-snug font-bold tracking-tight text-white">
