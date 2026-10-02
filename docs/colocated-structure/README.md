@@ -8,6 +8,7 @@ Implementasi yang sudah mengikuti pola ini:
 
 - `app/siswa/dashboard/`
 - `app/siswa/absensi/`
+- `app/siswa/scan-qr/`
 - `app/pelatih/dashboard/`
 
 ## Struktur standar
