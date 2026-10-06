@@ -650,7 +650,7 @@ export function SchedulePreview({
               getLocalizedText((schedule as any).location?.name) ||
               getLocalizedText((schedule as any).venue) ||
               getLocalizedText((schedule as any).field) ||
-              "Lapangan SSB";
+              "Lapangan Akademi";
 
             // Squad / KU Resolution (same as /pelatih/jadwal)
             const targetSquadId = (schedule as any).squad_id ?? (schedule as any).squadId ?? (schedule as any).squad?.id ?? (schedule as any).batch_id ?? (schedule as any).batch?.id;
@@ -674,7 +674,7 @@ export function SchedulePreview({
               getLocalizedText((schedule as any).batch?.name) ||
               getLocalizedText((schedule as any).ku) ||
               getLocalizedText((schedule as any).age_group) ||
-              "Skuad SSB";
+              "Skuad Akademi";
 
             // Coach Name Resolution
             const cp = (schedule as any).coach_profile;
@@ -691,9 +691,9 @@ export function SchedulePreview({
               (matchingSquad as any)?.coach_name ||
               (matchingSquad as any)?.head_coach ||
               (!isStaff ? coachProfile?.full_name || coachProfile?.name || user?.name : null) ||
-              "Pelatih SSB";
+              "Pelatih Akademi";
 
-            const coachStr = !isUuid(getLocalizedText(rawCoachName)) ? getLocalizedText(rawCoachName) : "Pelatih SSB";
+            const coachStr = !isUuid(getLocalizedText(rawCoachName)) ? getLocalizedText(rawCoachName) : "Pelatih Akademi";
 
             // Materi / Topic
             const materiStr =

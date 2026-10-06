@@ -349,7 +349,7 @@ function CameraScannerContent() {
           ctx.fillStyle = "#FFFFFF";
           ctx.font = "bold 22px sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText("Selfie Presensi SSB Binna Banua", 320, 230);
+          ctx.fillText("Selfie Presensi Akademi Binna Banua", 320, 230);
           ctx.font = "14px sans-serif";
           ctx.fillText(new Date().toLocaleString("id-ID"), 320, 270);
 

@@ -52,7 +52,7 @@ export function MaterialSessionDetail({
     s.location?.name ||
     s.venue ||
     s.field ||
-    "Lapangan SSB";
+    "Lapangan Akademi";
 
   const coachStr =
     (typeof s.coach === "string" && s.coach.trim() && !isUuid(s.coach) ? s.coach : null) ||
@@ -62,14 +62,14 @@ export function MaterialSessionDetail({
     s.instructor ||
     s.employee?.full_name ||
     s.employee?.name ||
-    "Pelatih SSB";
+    "Pelatih Akademi";
 
   const kuStr =
     s.ku ||
     s.batch?.name ||
     s.squad?.name ||
     s.age_group ||
-    "Skuad SSB";
+    "Skuad Akademi";
 
   const materiStr =
     s.materi ||

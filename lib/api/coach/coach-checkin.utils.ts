@@ -344,7 +344,7 @@ export function extractSquadAndAgeName(s: any): { squadName: string; ageName: st
   } else if (cleanTopic) {
     fullTitle = cleanTopic;
   } else {
-    fullTitle = "Sesi Latihan SSB";
+    fullTitle = "Sesi Latihan Akademi";
   }
 
   return { squadName, ageName, fullTitle };

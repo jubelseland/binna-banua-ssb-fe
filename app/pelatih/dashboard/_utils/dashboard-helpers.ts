@@ -46,7 +46,7 @@ export function resolveDashboardName(
   if (isEmail(fallback)) {
     return fallback.split("@")[0].replace(/[-_.]/g, " ").replace(/\b\w/g, (char: string) => char.toUpperCase());
   }
-  return isStaff ? "Staff SSB" : "Pelatih SSB";
+  return isStaff ? "Staff Akademi" : "Pelatih Akademi";
 }
 
 export function getCoachAgeGroups(profile: DashboardProfile | undefined, isStaff: boolean) {

@@ -51,7 +51,7 @@ export function CoachMateriHeader({
               Materi Latihan
             </h1>
             <p className="text-[11px] text-slate-500 font-medium truncate">
-              Silabus Sesi SSB
+              Silabus Sesi Akademi
             </p>
           </div>
         </div>

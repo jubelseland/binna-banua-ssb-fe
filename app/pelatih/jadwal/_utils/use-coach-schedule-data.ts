@@ -543,7 +543,7 @@ export function useCoachScheduleData({
       coachProfile?.full_name ||
       coachProfile?.name ||
       user?.name ||
-      "Pelatih SSB";
+      "Pelatih Akademi";
 
     const cleanKu = (val: any) => {
       const text = getLocalizedText(val);
@@ -681,8 +681,8 @@ export function useCoachScheduleData({
         const rawLocation =
           typeof sch.location === "string" && sch.location.trim()
             ? sch.location.trim()
-            : sch.location?.name || sch.location || sch.venue || currentSquad?.field || "Lapangan SSB";
-        const location = getLocalizedText(rawLocation) || "Lapangan SSB";
+            : sch.location?.name || sch.location || sch.venue || currentSquad?.field || "Lapangan Akademi";
+        const location = getLocalizedText(rawLocation) || "Lapangan Akademi";
 
         const targetSquadId = sch.squad_id ?? sch.squadId ?? sch.squad?.id ?? sch.batch_id ?? sch.batch?.id;
         const resolvedSquadObj = sch.squad || sch.batch;

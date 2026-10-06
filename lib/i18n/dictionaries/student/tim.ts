@@ -2,7 +2,7 @@ export const studentTimDict = {
   id: {
     student_team_title: "Susunan Skuad",
     student_team_fallback_name: "Skuad Kamu",
-    student_team_desc: "Skuad resmi kamu untuk latihan harian dan kompetisi SSB.",
+    student_team_desc: "Skuad resmi kamu untuk latihan harian dan kompetisi akademi.",
     student_team_player_list: "Daftar Pemain",
     student_team_player_count: "Pemain",
     student_team_coach: "Pelatih",

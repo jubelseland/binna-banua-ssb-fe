@@ -251,7 +251,7 @@ export function AbsenCalendarSummary({
                   : "Tidak ada jadwal shift khusus / belum absen pada tanggal ini."
                 : isSelectedPresent
                 ? "Presensi pelatih telah tercatat pada tanggal ini."
-                : "Tidak ada sesi latihan SSB yang dijadwalkan pada tanggal ini."}
+                : "Tidak ada sesi latihan Akademi yang dijadwalkan pada tanggal ini."}
             </p>
           )}
         </div>

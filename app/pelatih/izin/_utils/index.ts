@@ -170,7 +170,7 @@ export function parseLeaveItem(item: any): IzinRequest {
   } else if (rawSquadTitle) {
     squadName = rawSquadTitle;
   } else {
-    squadName = "Siswa SSB";
+    squadName = "Siswa Akademi";
   }
 
   const rawType = String(item.type || item.leave_type || item.category || "").toLowerCase();
@@ -385,7 +385,7 @@ export function parseEmployeeLeaveItem(item: any): IzinRequest {
     currentUser?.name ||
     (currentUser as any)?.full_name ||
     (currentUser as any)?.nama ||
-    "Pegawai SSB";
+    "Pegawai Akademi";
 
   const empName = rawEmpName || currentUserName;
 
@@ -426,7 +426,7 @@ export function parseEmployeeLeaveItem(item: any): IzinRequest {
     item.user?.role ||
     item.position ||
     item.jabatan ||
-    "Pegawai SSB";
+    "Pegawai Akademi";
 
   return {
     id: String(item.id || Math.random()),

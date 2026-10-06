@@ -415,7 +415,7 @@ export default function TeacherClassesPage() {
         title,
         ageRange:
           squad.description ||
-          (ageName ? `Kelompok Usia ${ageName}` : "Pembinaan SSB Binna Banua"),
+          (ageName ? `Kelompok Usia ${ageName}` : "Pembinaan Akademi Binna Banua"),
         totalStudents,
         schedule: squad.schedule || squad.training_days || "Sesuai Jadwal Latihan",
         staffs,

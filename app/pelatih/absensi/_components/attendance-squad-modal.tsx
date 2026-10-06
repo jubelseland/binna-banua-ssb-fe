@@ -50,7 +50,7 @@ export function AttendanceSquadModal({
               </div>
               <div>
                 <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
-                  {kuFilter === "ALL" || !kuFilter || kuFilter === "-" ? "Daftar Semua Tim SSB" : `Daftar Tim di ${kuFilter}`}
+                  {kuFilter === "ALL" || !kuFilter || kuFilter === "-" ? "Daftar Semua Tim Akademi" : `Daftar Tim di ${kuFilter}`}
                 </h2>
                 <p className="text-xs text-slate-400 font-medium">Pilih tim untuk input absensi</p>
               </div>

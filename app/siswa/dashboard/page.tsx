@@ -89,7 +89,7 @@ export default function StudentDashboardPage() {
     return (upcoming.length > 0 ? upcoming : sessions).slice(0, 2);
   }, [dashboardNow, studentSessionsResponse]);
 
-  const ssbName = ssbProfile?.name?.trim() || "SSB Binna Banua";
+  const ssbName = ssbProfile?.name?.trim() || "Akademi Binna Banua";
   const ssbImage = ssbProfile?.image?.trim() || "/bb.png";
 
   const navigate = (path: string) => router.push(path);
@@ -101,7 +101,7 @@ export default function StudentDashboardPage() {
         ssbImage={ssbImage}
         userName={user?.name ?? "Pemain"}
         avatarSrc={resolveAvatarUrl(user?.avatar_url)}
-        onOpenSsbProfile={() => navigate("/siswa/profil-ssb")}
+        onOpenSsbProfile={() => navigate("/siswa/profil-akademi")}
         onOpenProfile={() => navigate("/siswa/dashboard/akun")}
       >
         <HomeBannerCarousel />

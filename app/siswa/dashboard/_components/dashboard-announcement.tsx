@@ -159,7 +159,7 @@ export function DashboardAnnouncement({ onOpen }: DashboardAnnouncementProps) {
             Belum ada pengumuman
           </p>
           <p className="mt-1 text-[11px] text-slate-400">
-            Info terbaru dari SSB akan tampil di sini.
+            Info terbaru dari akademi akan tampil di sini.
           </p>
         </div>
       )}

@@ -54,7 +54,7 @@ export function AnnouncementPreview({ onOpen }: AnnouncementPreviewProps) {
       <div className="mb-3 flex items-end justify-between px-1">
         <div>
           <p className="text-[9px] font-extrabold uppercase tracking-[0.22em] text-[#f26b3f]">
-            SSB Bulletin
+            Akademi Bulletin
           </p>
           <h2 className="mt-1 text-base font-extrabold tracking-tight text-slate-800">
             {t("coach_dash_announcement")}
