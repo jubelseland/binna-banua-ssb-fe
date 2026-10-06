@@ -216,8 +216,8 @@ export default function StudentAccountPage() {
     try {
       await updateProfileMutation.mutateAsync({
         name: formData.fullName,
+        email: formData.email || "",
         nationality: (formData.nationality || "wni").toLowerCase(),
-        gender: formData.gender,
         address: formData.address || "",
         religion: formData.religion || "",
         birth_date: formData.birthDate,
@@ -226,8 +226,8 @@ export default function StudentAccountPage() {
       });
       setEditedBiodata({
         fullName: formData.fullName,
+        email: formData.email || "",
         nationality: (formData.nationality || "wni").toLowerCase(),
-        gender: formData.gender,
         address: formData.address || "",
         religion: formData.religion || "",
         birthDate: formData.birthDate,
@@ -372,8 +372,8 @@ export default function StudentAccountPage() {
 
   const editBiodataInitialData = {
     fullName: account.fullName !== "-" ? account.fullName : "",
+    email: account.email !== "-" ? account.email : "",
     nationality: account.nationalityCode || "wni",
-    gender: account.gender,
     birthPlace: account.birthPlace !== "-" ? account.birthPlace : "",
     birthDate: account.birthDateInput,
     religion: account.religion !== "-" ? account.religion : "Islam",

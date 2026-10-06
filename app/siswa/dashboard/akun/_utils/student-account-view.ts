@@ -42,6 +42,7 @@ export interface StudentAccountView {
 
 export interface StudentAccountEdits {
   fullName: string;
+  email?: string;
   nickname?: string;
   nationality?: string;
   gender?: string;
@@ -323,7 +324,7 @@ export function normalizeStudentAccount(
     gender: edits?.gender ? normalizeGender(edits.gender) : normalizeGender(profile.gender_code ?? profile.gender ?? profile.jenis_kelamin ?? user.gender),
     nationalityCode: rawText(edits?.nationality, profile.nationality_code, profile.nationality, user.nationality),
     religion: edits?.religion || text(profile.religion, profile.agama),
-    email: text(profile.email, user.email),
+    email: edits?.email || text(profile.email, user.email),
     nik: text(profile.nik, profile.no_nik, profile.no_ktp),
     groupClass: normalizeAgeGroup(profile, user, age),
     phone: edits?.phone || text(profile.phone, profile.no_hp, profile.telepon, user.phone),
