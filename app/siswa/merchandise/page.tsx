@@ -276,7 +276,7 @@ export default function MerchandisePage() {
             <ArrowLeft className="w-[18px] h-[18px] stroke-[2.2]" />
           </button>
           <h1 className="text-[17px] font-black tracking-[-0.02em] text-slate-900 uppercase leading-none">
-            SSB <span className="text-[#4f46e5]">STORE</span>
+            AKADEMI <span className="text-[#4f46e5]">STORE</span>
           </h1>
         </div>
         <div className="flex items-center gap-2">

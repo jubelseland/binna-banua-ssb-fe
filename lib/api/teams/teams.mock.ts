@@ -75,7 +75,7 @@ export function getMockStudentTeam(currentUser?: {
     id: "team-ku15",
     name: "Binna Banua KU-15",
     age_class: "U-15",
-    description: "Skuad resmi kamu untuk latihan harian dan kompetisi SSB.",
+    description: "Skuad resmi kamu untuk latihan harian dan kompetisi Akademi.",
     is_active: true,
     coach: {
       id: "coach-budi",

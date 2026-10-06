@@ -57,7 +57,7 @@ export function InvoiceSheet({ bill, methodLabel, open, onClose }: InvoiceSheetP
   const { t, lang } = useTranslation();
   const { data: ssbProfile } = useSsbProfile();
 
-  const tenantName = ssbProfile?.name?.trim() || "SSB Binna Banua";
+  const tenantName = (ssbProfile?.name?.trim() || "Akademi Binna Banua").replace(/\bSSB\b/g, "Akademi");
   const tenantLogo = ssbProfile?.image?.trim() || "/bb.png";
 
   const title = bill ? getBillTitle(bill, lang) : "";

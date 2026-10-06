@@ -11,7 +11,7 @@ export const studentCideraDict = {
     student_injury_title_form: "Form Pengajuan Cedera",
     student_injury_hero_kicker: "Klinik & Laporan Medis",
     student_injury_hero_body:
-      "Keselamatan adalah prioritas utama. Pilih bagian tubuh yang mengalami keluhan, lalu ajukan laporan ke pelatih dan admin SSB.",
+      "Keselamatan adalah prioritas utama. Pilih bagian tubuh yang mengalami keluhan, lalu ajukan laporan ke pelatih dan admin Akademi.",
     student_injury_section_location: "Lokasi Keluhan / Cedera",
     student_injury_apply_btn: "Ajukan Laporan Cedera",
     student_injury_apply_desc: "Pilih kategori, isi kronologi, lalu kirim ke pelatih",
@@ -24,7 +24,7 @@ export const studentCideraDict = {
     student_injury_active_title: "Cedera aktif",
     student_injury_form_info_title: "Pengajuan ke Pelatih & Admin",
     student_injury_form_info_desc:
-      "Laporan ini masuk antrean medis SSB. Pelatih bisa menandai kamu sedang cidera dan mengisi rekomendasi pemulihan.",
+      "Laporan ini masuk antrean medis Akademi. Pelatih bisa menandai kamu sedang cidera dan mengisi rekomendasi pemulihan.",
     student_injury_form_category: "Kategori Cedera",
     student_injury_form_category_ph: "Pilih kategori cedera",
     student_injury_form_category_required: "Pilih kategori cedera terlebih dahulu.",
@@ -64,7 +64,7 @@ export const studentCideraDict = {
     student_injury_toast_err_desc: "Kronologi belum diisi",
     student_injury_toast_err_desc_body: "Tuliskan kapan dan bagaimana keluhan terjadi.",
     student_injury_toast_success: "Pengajuan cedera terkirim",
-    student_injury_toast_success_desc: "Pelatih dan admin SSB sudah bisa melihat status cidera kamu.",
+    student_injury_toast_success_desc: "Pelatih dan admin Akademi sudah bisa melihat status cidera kamu.",
     student_injury_submit_error: "Pengajuan gagal dikirim.",
     student_injury_loading: "Memuat pengajuan...",
     student_injury_load_error: "Pengajuan cedera belum berhasil dimuat.",

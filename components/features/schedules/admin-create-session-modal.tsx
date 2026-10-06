@@ -23,7 +23,7 @@ export function AdminCreateSessionModal({
   const [startTime, setStartTime] = useState("15:30");
   const [endTime, setEndTime] = useState("17:30");
   const [ku, setKu] = useState("KU-15");
-  const [location, setLocation] = useState("Lapangan Utama SSB Binna Banua");
+  const [location, setLocation] = useState("Lapangan Utama Akademi Binna Banua");
   const [topic, setTopic] = useState("");
   const [notes, setNotes] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -75,7 +75,7 @@ export function AdminCreateSessionModal({
             </div>
             <div>
               <h3 className="text-sm font-extrabold text-slate-900">Buat Jadwal Baru</h3>
-              <p className="text-[10px] text-slate-400">Khusus Administrator & Official SSB</p>
+              <p className="text-[10px] text-slate-400">Khusus Administrator & Official Akademi</p>
             </div>
           </div>
           <button
@@ -173,7 +173,7 @@ export function AdminCreateSessionModal({
                 type="text"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                placeholder="e.g. Lapangan Utama SSB Binna Banua"
+                placeholder="e.g. Lapangan Utama Akademi Binna Banua"
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2.5 text-xs text-slate-800 focus:outline-none focus:bg-white focus:ring-2 focus:ring-sky-500"
               />
             </div>

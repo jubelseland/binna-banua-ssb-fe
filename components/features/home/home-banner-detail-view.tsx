@@ -64,7 +64,7 @@ export function HomeBannerDetailView({ bannerId }: HomeBannerDetailViewProps) {
     );
   }
 
-  const ssbName = ssbProfile?.name?.trim() || "SSB Binna Banua";
+  const ssbName = (ssbProfile?.name?.trim() || "Akademi Binna Banua").replace(/\bSSB\b/g, "Akademi");
   const ssbLogo = ssbProfile?.image?.trim() || "/bb.png";
 
   return (
@@ -144,7 +144,7 @@ export function HomeBannerDetailView({ bannerId }: HomeBannerDetailViewProps) {
         )}
 
         <p className="border-t border-slate-100 px-1 pb-6 pt-5 text-[10px] font-semibold text-slate-400">
-          SSB Binna Banua
+          Akademi Binna Banua
         </p>
       </main>
 

@@ -73,7 +73,7 @@ export const MERCH_PRODUCTS: MerchProduct[] = [
     reviews: 98,
     sizes: ["S", "M", "L", "XL", "XXL"],
     colors: ["#1e3a8a", "#ffffff", "#dc2626"],
-    description: "Desain aerodinamis ala juara dunia dengan sentuhan warna biru klasik elegan. Logo SSB Binna Banua bordir timbul.",
+    description: "Desain aerodinamis ala juara dunia dengan sentuhan warna biru klasik elegan. Logo Akademi Binna Banua bordir timbul.",
     inStock: true,
   },
   {

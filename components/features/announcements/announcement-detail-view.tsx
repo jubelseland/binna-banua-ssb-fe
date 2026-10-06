@@ -112,7 +112,7 @@ export function AnnouncementDetailView({ announcementId }: AnnouncementDetailVie
   const title = getAnnouncementTitle(announcement, lang);
   const content = getAnnouncementContent(announcement, lang);
   const audience = getAnnouncementAudienceLabel(announcement, lang);
-  const ssbName = ssbProfile?.name?.trim() || "SSB Binna Banua";
+  const ssbName = (ssbProfile?.name?.trim() || "Akademi Binna Banua").replace(/\bSSB\b/g, "Akademi");
   const ssbLogo = ssbProfile?.image?.trim() || "/bb.png";
 
   return (

@@ -22,7 +22,7 @@ export function getAnnouncementTitle(
   announcement: Announcement,
   language: "id" | "en" = "id",
 ) {
-  return getLocalizedText(announcement.title, language) || "Pengumuman SSB";
+  return getLocalizedText(announcement.title, language) || "Pengumuman Akademi";
 }
 
 export function getAnnouncementContent(
@@ -208,14 +208,14 @@ export function getAnnouncementAudienceLabel(
 ) {
   const descriptors = targetDescriptors(announcement);
   if (descriptors.length === 0) {
-    return language === "id" ? "Untuk semua anggota SSB" : "For everyone at SSB";
+    return language === "id" ? "Untuk semua anggota Akademi" : "For everyone at Academy";
   }
 
   const values = descriptors.map(targetParts).map(({ type, value }) =>
     type === "role" || type === "roles" ? value : type || value,
   );
   if (values.some((value) => ["all", "everyone", "semua"].includes(value))) {
-    return language === "id" ? "Untuk semua anggota SSB" : "For everyone at SSB";
+    return language === "id" ? "Untuk semua anggota Akademi" : "For everyone at Academy";
   }
 
   const labels = new Set<string>();
