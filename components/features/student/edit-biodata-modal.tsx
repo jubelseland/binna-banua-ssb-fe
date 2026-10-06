@@ -218,6 +218,14 @@ export function EditBiodataModal({
         {/* Modal Form Content */}
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden w-full max-w-full min-w-0">
           <div className="overflow-y-auto overflow-x-hidden px-5 py-4 space-y-3.5 flex-1 w-full max-w-full touch-pan-y overscroll-contain min-w-0">
+            {/* Info Keterangan Field */}
+            <div className="bg-slate-50 border border-slate-200/90 rounded-xl px-3.5 py-2 text-[11px] text-slate-600 flex items-center gap-2">
+              <span className="text-red-500 font-extrabold text-xs">*</span>
+              <span>
+                Field bertanda (<span className="text-red-500 font-bold">*</span>) dapat diubah. Field tanpa tanda dikunci oleh sistem.
+              </span>
+            </div>
+
             {/* Input Nama */}
             <div>
               <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
