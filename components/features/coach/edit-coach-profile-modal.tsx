@@ -333,25 +333,40 @@ export function EditCoachProfileModal({
                 />
               </div>
 
-              {/* Tanggal Lahir (Readonly dari profil) */}
+              {/* Tanggal Lahir */}
               <div className="w-full min-w-0 max-w-full">
                 <div className="flex items-center justify-between gap-1.5 mb-1.5 flex-wrap">
-                  <span className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
+                  <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700">
                     <Calendar className="w-3.5 h-3.5 text-emerald-500" />
                     <span>Tanggal Lahir</span>
-                  </span>
+                    <span className="text-red-500 font-bold">*</span>
+                  </label>
                   {calculatedAge !== null && (
                     <span className="text-[11px] font-black text-sky-700 bg-sky-50 border border-sky-200/70 px-2 py-0.5 rounded-md shadow-2xs shrink-0">
                       {calculatedAge} {t("profile_years")}
                     </span>
                   )}
                 </div>
-                <div
-                  aria-readonly="true"
-                  className="flex min-h-11 items-center justify-between rounded-xl border border-slate-200 bg-slate-100 px-3.5 text-xs sm:text-sm font-semibold text-slate-700 select-none"
-                >
-                  <span>{formData.birthDate ? formatDateDisplay(formData.birthDate) : "-"}</span>
-                  <span className="text-[10px] font-bold text-slate-400">{t("profile_gender_readonly") || "Dari profil"}</span>
+                <div className="relative flex items-center justify-between w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-200 focus-within:bg-white focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/15 transition-all overflow-hidden cursor-pointer">
+                  <span
+                    className={`text-xs sm:text-sm select-none truncate ${
+                      formData.birthDate
+                        ? "font-semibold text-slate-800"
+                        : "font-normal text-slate-400"
+                    }`}
+                  >
+                    {formData.birthDate ? formatDateDisplay(formData.birthDate) : "Pilih tanggal lahir"}
+                  </span>
+                  <Calendar className="w-4 h-4 text-emerald-500 shrink-0 pointer-events-none" />
+                  <input
+                    type="date"
+                    value={formData.birthDate}
+                    onChange={(e) =>
+                      setFormData((prev) => ({ ...prev, birthDate: e.target.value }))
+                    }
+                    onClick={(e) => e.currentTarget.showPicker?.()}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 [color-scheme:light]"
+                  />
                 </div>
               </div>
 
@@ -397,19 +412,21 @@ export function EditCoachProfileModal({
                 />
               </div>
 
-              {/* Email Resmi (Readonly dari profil) */}
+              {/* Email */}
               <div className="w-full min-w-0 max-w-full">
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
                   <Mail className="w-3.5 h-3.5 text-sky-500" />
-                  <span>Email Resmi</span>
+                  <span>Email</span>
+                  <span className="text-red-500 font-bold">*</span>
                 </label>
-                <div
-                  aria-readonly="true"
-                  className="flex min-h-11 items-center justify-between rounded-xl border border-slate-200 bg-slate-100 px-3.5 text-xs sm:text-sm font-semibold text-slate-700 select-none"
-                >
-                  <span className="truncate">{formData.email || "-"}</span>
-                  <span className="text-[10px] font-bold text-slate-400 shrink-0">{t("profile_gender_readonly") || "Dari profil"}</span>
-                </div>
+                <input
+                  type="email"
+                  required
+                  value={formData.email}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
+                  placeholder="Contoh: coach@example.com"
+                  className="w-full max-w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden min-w-0 box-border"
+                />
               </div>
 
               {/* Alamat Tempat Tinggal */}

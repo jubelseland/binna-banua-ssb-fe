@@ -306,8 +306,10 @@ export function useAccountData() {
     try {
       const payload = {
         full_name: sanitizeVal(data.fullName),
+        email: sanitizeVal(data.email),
         phone: sanitizeVal(data.phone),
         address: sanitizeVal(data.address),
+        birth_date: sanitizeVal(data.birthDate),
         birth_place: sanitizeVal(data.birthPlace),
         gender:
           (data.gender || "").toLowerCase().includes("perempuan") ||

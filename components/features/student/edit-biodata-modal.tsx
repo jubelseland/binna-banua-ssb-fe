@@ -4,11 +4,11 @@ import React, { useState, useEffect } from "react";
 import {
   X,
   User,
+  Mail,
   Globe,
   MapPin,
   Calendar,
   Heart,
-  Users,
   Loader2,
   CheckCircle2,
   Pencil,
@@ -19,13 +19,14 @@ import { useModalScrollLock } from "@/lib/hooks/use-modal-scroll-lock";
 
 export interface StudentBiodataFormData {
   fullName: string;
+  email: string;
   nationality: string;
-  gender: string;
-  address: string;
-  religion: string;
-  birthDate: string; // YYYY-MM-DD
   birthPlace: string;
+  birthDate: string; // YYYY-MM-DD
+  religion: string;
   phone: string;
+  address: string;
+  gender?: string;
   nickname?: string;
 }
 
@@ -88,8 +89,8 @@ export function EditBiodataModal({
 
   const [formData, setFormData] = useState<StudentBiodataFormData>({
     fullName: "",
+    email: "",
     nationality: "wni",
-    gender: "Laki-laki",
     birthPlace: "",
     birthDate: "",
     religion: "Islam",
@@ -116,15 +117,14 @@ export function EditBiodataModal({
         }
       }
 
-      const initialGender = normalizeGenderLabel(initialData.gender);
       const initialNationality = String(initialData.nationality || "wni").toLowerCase().includes("wna") ? "wna" : "wni";
 
       // The modal form must reset from the latest profile snapshot each time it opens.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setFormData({
         fullName: initialData.fullName && initialData.fullName !== "-" ? initialData.fullName : "",
+        email: initialData.email && initialData.email !== "-" ? initialData.email : "",
         nationality: initialNationality,
-        gender: initialGender === "Perempuan" ? "Perempuan" : "Laki-laki",
         birthPlace: initialData.birthPlace && initialData.birthPlace !== "-" ? initialData.birthPlace : "",
         birthDate: dateVal,
         religion: initialData.religion && initialData.religion !== "-" ? initialData.religion : "Islam",
@@ -218,6 +218,14 @@ export function EditBiodataModal({
         {/* Modal Form Content */}
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden w-full max-w-full min-w-0">
           <div className="overflow-y-auto overflow-x-hidden px-5 py-4 space-y-3.5 flex-1 w-full max-w-full touch-pan-y overscroll-contain min-w-0">
+            {/* Info Keterangan Field */}
+            <div className="bg-slate-50 border border-slate-200/90 rounded-xl px-3.5 py-2 text-[11px] text-slate-600 flex items-center gap-2">
+              <span className="text-red-500 font-extrabold text-xs">*</span>
+              <span>
+                Field bertanda (<span className="text-red-500 font-bold">*</span>) dapat diubah. Field tanpa tanda dikunci oleh sistem.
+              </span>
+            </div>
+
             {/* Input Nama */}
             <div>
               <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
@@ -268,35 +276,23 @@ export function EditBiodataModal({
               </div>
             </div>
 
-            {/* Input Jenis Kelamin */}
+            {/* Input Email */}
             <div>
-              <label className="mb-1.5 flex items-center space-x-1.5 text-xs font-bold text-slate-700">
-                <Users className="h-3.5 w-3.5 text-indigo-500" />
-                <span>{t("profile_gender")}</span>
+              <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
+                <Mail className="w-3.5 h-3.5 text-blue-500" />
+                <span>Email</span>
                 <span className="text-red-500 font-bold">*</span>
               </label>
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { value: "Laki-laki", label: "Laki-laki" },
-                  { value: "Perempuan", label: "Perempuan" },
-                ].map((item) => {
-                  const isSel = formData.gender === item.value;
-                  return (
-                    <button
-                      key={item.value}
-                      type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, gender: item.value }))}
-                      className={`flex h-11 items-center justify-center rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer ${
-                        isSel
-                          ? "bg-sky-500 text-white border-sky-500 shadow-sm shadow-sky-500/20"
-                          : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <input
+                type="email"
+                required
+                value={formData.email}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, email: e.target.value }))
+                }
+                placeholder="Contoh: siswa@example.com"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold placeholder:text-slate-400 placeholder:font-normal focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden"
+              />
             </div>
 
             {/* Grid Tempat Lahir & Tanggal Lahir */}
