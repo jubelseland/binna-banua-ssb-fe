@@ -41,10 +41,10 @@ export function BiodataCard({ coachData, onEdit }: BiodataCardProps) {
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 text-xs">
         <div className="bg-slate-50/75 p-3 rounded-xl border border-slate-100/90 flex flex-col justify-center">
           <span className="text-[10px] sm:text-[11px] font-semibold text-slate-400 block mb-0.5">
-            {t("profile_nickname")}
+            {t("profile_name") || "Nama"}
           </span>
           <span className="font-extrabold text-slate-800 text-xs sm:text-sm tracking-tight truncate">
-            {coachData.nickname}
+            {coachData.fullName || "-"}
           </span>
         </div>
         <div className="bg-slate-50/75 p-3 rounded-xl border border-slate-100/90 flex flex-col justify-center">

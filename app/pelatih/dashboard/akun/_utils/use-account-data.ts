@@ -10,6 +10,7 @@ import { resolveAvatarUrl } from "@/lib/auth/config";
 import {
   useCoachProfile,
   useStaffOrCoachProfile,
+  useCoachSquads,
 } from "@/lib/api/coach/use-coach";
 import { useEmployeeProfile } from "@/lib/api/employee/use-employee";
 import { coachService } from "@/lib/api/coach/coach.service";
@@ -48,6 +49,7 @@ export function useAccountData() {
     useEmployeeProfile({ enabled: isStaff });
   const { data: staffApiProfile, isLoading: isStaffLoading } =
     useStaffOrCoachProfile();
+  const { data: coachSquads } = useCoachSquads({ enabled: !isStaff });
 
   const apiProfile = useMemo(() => {
     return resolveAccountApiProfile(
@@ -235,7 +237,7 @@ export function useAccountData() {
   const handleSaveProfile = async (data: CoachProfileFormData) => {
     // 1. Validasi input penting sebelum menyimpan
     if (!data.fullName || data.fullName.trim().length === 0) {
-      toast.error("Nama Lengkap Wajib Diisi");
+      toast.error("Nama Wajib Diisi");
       return;
     }
 
@@ -302,33 +304,23 @@ export function useAccountData() {
     }
 
     try {
+      const payload = {
+        full_name: sanitizeVal(data.fullName),
+        phone: sanitizeVal(data.phone),
+        address: sanitizeVal(data.address),
+        birth_place: sanitizeVal(data.birthPlace),
+        gender:
+          (data.gender || "").toLowerCase().includes("perempuan") ||
+          (data.gender || "").toLowerCase().includes("female")
+            ? "perempuan"
+            : "laki-laki",
+        religion: religionVal,
+      };
+
       if (isStaff) {
-        const employeePayload = {
-          full_name: sanitizeVal(data.fullName),
-          phone: sanitizeVal(data.phone),
-          address: sanitizeVal(data.address),
-          birth_place: sanitizeVal(data.birthPlace),
-          religion: religionVal,
-        };
-        await employeeService.updateProfile(employeePayload);
+        await employeeService.updateProfile(payload);
       } else {
-        const coachPayload = {
-          full_name: sanitizeVal(data.fullName),
-          name: sanitizeVal(data.fullName),
-          nickname: sanitizeVal(data.nickname),
-          phone: sanitizeVal(data.phone),
-          email: sanitizeVal(data.email),
-          gender: genderVal,
-          birth_place: sanitizeVal(data.birthPlace),
-          birth_date: sanitizeVal(data.birthDate),
-          join_date: sanitizeVal(data.joinDate),
-          religion: religionVal,
-          nik: sanitizeVal(data.nik),
-          address: sanitizeVal(data.address),
-          license: sanitizeVal(data.license),
-          specialization: data.specialization,
-        };
-        await coachService.updateProfile(coachPayload);
+        await coachService.updateProfile(payload);
       }
 
       await queryClient.invalidateQueries({ queryKey: ["coach", "me"] });
@@ -363,7 +355,8 @@ export function useAccountData() {
       localSavedProfile,
       editedProfile,
       birthDateDisplay,
-      ageDisplay
+      ageDisplay,
+      coachSquads
     );
   }, [
     isStaff,
@@ -374,6 +367,7 @@ export function useAccountData() {
     editedProfile,
     birthDateDisplay,
     ageDisplay,
+    coachSquads,
   ]);
 
   const avatarSrc =

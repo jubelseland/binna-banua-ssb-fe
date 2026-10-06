@@ -216,13 +216,24 @@ export default function StudentAccountPage() {
     try {
       await updateProfileMutation.mutateAsync({
         name: formData.fullName,
+        nationality: (formData.nationality || "wni").toLowerCase(),
+        gender: formData.gender,
         address: formData.address || "",
-        religion: (formData.religion || "").toLowerCase(),
+        religion: formData.religion || "",
         birth_date: formData.birthDate,
         birth_place: formData.birthPlace,
         phone: formData.phone || "",
       });
-      setEditedBiodata(formData);
+      setEditedBiodata({
+        fullName: formData.fullName,
+        nationality: (formData.nationality || "wni").toLowerCase(),
+        gender: formData.gender,
+        address: formData.address || "",
+        religion: formData.religion || "",
+        birthDate: formData.birthDate,
+        birthPlace: formData.birthPlace,
+        phone: formData.phone || "",
+      });
       setIsEditBiodataOpen(false);
       toast.success(t("profile_edit_success"), { id: toastId, duration: 3500 });
     } catch (error: unknown) {
@@ -361,7 +372,7 @@ export default function StudentAccountPage() {
 
   const editBiodataInitialData = {
     fullName: account.fullName !== "-" ? account.fullName : "",
-    nickname: account.nickname !== "-" ? account.nickname : "",
+    nationality: account.nationalityCode || "wni",
     gender: account.gender,
     birthPlace: account.birthPlace !== "-" ? account.birthPlace : "",
     birthDate: account.birthDateInput,

@@ -54,7 +54,7 @@ export function EditGuardianModal({
     return [
       {
         id: "father",
-        name: "Ayah",
+        name: "",
         relation: "Ayah",
         occupation: "",
         address: "",
@@ -62,7 +62,7 @@ export function EditGuardianModal({
       },
       {
         id: "mother",
-        name: "Ibu",
+        name: "",
         relation: "Ibu",
         occupation: "",
         address: "",

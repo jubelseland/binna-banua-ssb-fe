@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import {
   X,
   User,
-  Sparkles,
   MapPin,
   Calendar,
   Heart,
@@ -262,11 +261,11 @@ export function EditCoachProfileModal({
                 </span>
               </div>
 
-              {/* Nama Lengkap */}
+              {/* Nama */}
               <div className="w-full min-w-0 max-w-full">
                 <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
                   <User className="w-3.5 h-3.5 text-sky-500" />
-                  <span>Nama Lengkap</span>
+                  <span>Nama</span>
                   <span className="text-red-500 font-bold">*</span>
                 </label>
                 <input
@@ -274,44 +273,47 @@ export function EditCoachProfileModal({
                   required
                   value={formData.fullName}
                   onChange={(e) => setFormData((prev) => ({ ...prev, fullName: e.target.value }))}
-                  placeholder="Masukkan nama lengkap beserta gelar"
+                  placeholder="Masukkan nama"
                   className="w-full max-w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:ring-3 focus:ring-sky-500/15 transition-all outline-hidden min-w-0 box-border"
                 />
               </div>
 
-              {/* Nama Panggilan (Readonly dari profil) */}
-              <div className="w-full min-w-0 max-w-full">
-                <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  <span>Nama Panggilan</span>
-                </label>
-                <div
-                  aria-readonly="true"
-                  className="flex min-h-11 items-center justify-between rounded-xl border border-slate-200 bg-slate-100 px-3.5 text-xs sm:text-sm font-semibold text-slate-700 select-none"
-                >
-                  <span>{formData.nickname || "-"}</span>
-                  <span className="text-[10px] font-bold text-slate-400">{t("profile_gender_readonly") || "Dari profil"}</span>
-                </div>
-              </div>
-
-              {/* Jenis Kelamin (Tetap / Readonly dari profil) */}
+              {/* Jenis Kelamin */}
               <div className="w-full min-w-0 max-w-full">
                 <label className="mb-1.5 flex items-center space-x-1.5 text-xs font-bold text-slate-700">
                   <Users className="w-3.5 h-3.5 text-indigo-500" />
                   <span>{t("profile_gender") || "Jenis Kelamin"}</span>
+                  <span className="text-red-500 font-bold">*</span>
                 </label>
-                <div
-                  aria-readonly="true"
-                  className="flex min-h-11 items-center justify-between rounded-xl border border-slate-200 bg-slate-100 px-3.5 text-xs sm:text-sm font-semibold text-slate-700 select-none"
-                >
-                  <span>
-                    {formData.gender === "female" || formData.gender === "Perempuan" || formData.gender === "P"
-                      ? "Perempuan"
-                      : "Laki-laki"}
-                  </span>
-                  <span className="text-[10px] font-bold text-slate-400">
-                    {t("profile_gender_readonly") || "Dari profil"}
-                  </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { value: "Laki-laki", label: "Laki-laki" },
+                    { value: "Perempuan", label: "Perempuan" },
+                  ].map((item) => {
+                    const isSel =
+                      (item.value === "Perempuan" &&
+                        (formData.gender === "Perempuan" ||
+                          formData.gender === "female" ||
+                          formData.gender?.toLowerCase() === "perempuan")) ||
+                      (item.value === "Laki-laki" &&
+                        (formData.gender === "Laki-laki" ||
+                          formData.gender === "male" ||
+                          formData.gender?.toLowerCase() === "laki-laki"));
+                    return (
+                      <button
+                        key={item.value}
+                        type="button"
+                        onClick={() => setFormData((prev) => ({ ...prev, gender: item.value }))}
+                        className={`flex h-11 items-center justify-center rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer ${
+                          isSel
+                            ? "bg-sky-500 text-white border-sky-500 shadow-sm shadow-sky-500/20"
+                            : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -349,21 +351,6 @@ export function EditCoachProfileModal({
                   className="flex min-h-11 items-center justify-between rounded-xl border border-slate-200 bg-slate-100 px-3.5 text-xs sm:text-sm font-semibold text-slate-700 select-none"
                 >
                   <span>{formData.birthDate ? formatDateDisplay(formData.birthDate) : "-"}</span>
-                  <span className="text-[10px] font-bold text-slate-400">{t("profile_gender_readonly") || "Dari profil"}</span>
-                </div>
-              </div>
-
-              {/* Tanggal Masuk (Bergabung) (Readonly dari profil) */}
-              <div className="w-full min-w-0 max-w-full">
-                <label className="flex items-center space-x-1.5 text-xs font-bold text-slate-700 mb-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-sky-500" />
-                  <span>Tanggal Masuk (Bergabung)</span>
-                </label>
-                <div
-                  aria-readonly="true"
-                  className="flex min-h-11 items-center justify-between rounded-xl border border-slate-200 bg-slate-100 px-3.5 text-xs sm:text-sm font-semibold text-slate-700 select-none"
-                >
-                  <span>{formData.joinDate ? formatDateDisplay(formData.joinDate) : "-"}</span>
                   <span className="text-[10px] font-bold text-slate-400">{t("profile_gender_readonly") || "Dari profil"}</span>
                 </div>
               </div>

@@ -37,11 +37,18 @@ export function GuardianCard({ account, onEdit }: { account: StudentAccountView;
 }
 
 function GuardianPerson({ label, name, job }: { label: string; name: string; job: string }) {
+  const hasName = Boolean(name && name.trim() && name.trim() !== "-");
+  const hasJob = Boolean(job && job.trim() && job.trim() !== "-");
+
   return (
     <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
       <p className="text-[11px] font-semibold text-slate-400">{label}</p>
-      <p className="mt-0.5 text-sm font-black text-slate-800">{name}</p>
-      <p className="mt-2 border-t border-slate-200/70 pt-2 text-xs font-bold text-slate-600">{job}</p>
+      <p className={`mt-0.5 text-sm font-black ${hasName ? "text-slate-800" : "text-slate-400 font-bold"}`}>
+        {hasName ? name : "-"}
+      </p>
+      {hasJob && (
+        <p className="mt-2 border-t border-slate-200/70 pt-2 text-xs font-bold text-slate-600">{job}</p>
+      )}
     </div>
   );
 }
