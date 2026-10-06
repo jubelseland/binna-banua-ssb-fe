@@ -49,7 +49,7 @@ export function resolveAccountApiProfile(
       (user?.profiles?.coach as any)?.full_name ||
       (user?.profiles?.coach as any)?.name ||
       user?.name ||
-      "Pelatih SSB",
+      "Pelatih Akademi",
     full_name:
       coach?.full_name ||
       coach?.name ||
@@ -58,7 +58,7 @@ export function resolveAccountApiProfile(
       (user?.profiles?.coach as any)?.full_name ||
       (user?.profiles?.coach as any)?.name ||
       user?.name ||
-      "Pelatih SSB",
+      "Pelatih Akademi",
     birth_date:
       base?.birth_date || coach?.birth_date || empFallback?.birth_date || null,
     birth_place:
@@ -251,7 +251,7 @@ export function buildCoachData(
         (!isEmail(mergedProfile?.name) && mergedProfile?.name ? mergedProfile.name : null) ||
         (!isEmail(user?.name) && user?.name ? user.name : null) ||
         (user?.name && isEmail(user.name) ? user.name.split("@")[0].replace(/[-_.]/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()) : null) ||
-        "Pelatih SSB"
+        "Pelatih Akademi"
       );
     }
     return (
@@ -264,7 +264,7 @@ export function buildCoachData(
       (!isEmail(mergedProfile?.name) && mergedProfile?.name ? mergedProfile.name : null) ||
       (!isEmail(user?.name) && user?.name ? user.name : null) ||
       (user?.name && isEmail(user.name) ? user.name.split("@")[0].replace(/[-_.]/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()) : null) ||
-      "Staff SSB"
+      "Staff Akademi"
     );
   })();
 
@@ -340,7 +340,7 @@ export function buildCoachData(
         : user?.name
         ? user.name.split(" ")[0]
         : "Coach"),
-    ssbName: mergedProfile?.ssb_name || "SSB Binna Banua",
+    ssbName: (mergedProfile?.ssb_name || "Akademi Binna Banua").replace(/\bSSB\b/g, "Akademi"),
     griisId:
       mergedProfile?.employee_number ||
       mergedProfile?.griis_id ||

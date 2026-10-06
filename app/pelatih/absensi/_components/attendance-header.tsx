@@ -100,7 +100,7 @@ export function AttendanceHeader({
             )}
           </div>
           <p className="text-[11px] text-blue-200 font-medium mt-0.5">
-            {isStaff ? "Kontrol absensi seluruh kelompok usia & tim SSB" : t("coach_std_attendance_desc")}
+            {isStaff ? "Kontrol absensi seluruh kelompok usia & tim Akademi" : t("coach_std_attendance_desc")}
           </p>
         </div>
       </div>

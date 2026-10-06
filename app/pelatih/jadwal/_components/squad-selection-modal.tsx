@@ -63,7 +63,7 @@ export function SquadSelectionModal({
               <div>
                 <div className="flex items-center space-x-1.5">
                   <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
-                    {kuFilter === "ALL" ? "Daftar Semua Tim SSB" : `Daftar Tim di ${kuFilter}`}
+                    {kuFilter === "ALL" ? "Daftar Semua Tim Akademi" : `Daftar Tim di ${kuFilter}`}
                   </h2>
                   <span className="px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-[10px] font-bold text-[#0D47A1]">
                     Staff
@@ -173,7 +173,7 @@ export function SquadSelectionModal({
                           : "text-slate-800"
                       }`}
                     >
-                      Semua Skuad / Tim SSB
+                      Semua Skuad / Tim Akademi
                     </h4>
                     {!selectedSquadId || selectedSquadId === "ALL" ? (
                       <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -192,7 +192,7 @@ export function SquadSelectionModal({
 
             {modalFilteredSquads.map((squad) => {
               const isSelected = squad.id === selectedSquadId;
-              const displayTeamName = getLocalizedText(squad.teamName) || "Skuad SSB";
+              const displayTeamName = getLocalizedText(squad.teamName) || "Skuad Akademi";
               const displayKu = getLocalizedText(squad.ku);
               const displayName = getLocalizedText(squad.name);
               const displaySchedule = getLocalizedText(squad.schedule);

@@ -78,16 +78,16 @@ export default function SemuaFiturPage() {
               </span>
             </div>
 
-            {/* Menu Profil SSB */}
+            {/* Menu Profil Akademi */}
             <div
               className="flex flex-col items-center gap-2 cursor-pointer group"
-              onClick={() => router.push("/siswa/profil-ssb")}
+              onClick={() => router.push("/siswa/profil-akademi")}
             >
               <div className="w-14 h-14 rounded-2xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center group-hover:scale-105 transition-transform">
                 <Info className="w-6 h-6" />
               </div>
               <span className="text-xs font-bold text-slate-700">
-                Profil SSB
+                Profil Akademi
               </span>
             </div>
           </div>

@@ -93,13 +93,13 @@ export function CoachSessionCard({
     getLocalizedText(raw.batch?.age_class?.title) ||
     getLocalizedText(raw.batch?.ageClass?.name) ||
     getLocalizedText(item.ku) ||
-    "SSB";
+    "Akademi";
 
   const displayDayName = getLocalizedText(item.dayName);
   const displayFullDate = getLocalizedText(item.fullDate);
   const displayTime = getLocalizedText(item.time);
-  const displayLocation = getLocalizedText(item.location) || "Lapangan SSB";
-  const displayCoach = getLocalizedText(item.coach) || "Pelatih SSB";
+  const displayLocation = getLocalizedText(item.location) || "Lapangan Akademi";
+  const displayCoach = getLocalizedText(item.coach) || "Pelatih Akademi";
   const displayKu = getLocalizedText(item.ku) || ageClassName;
   const displayMateri = getLocalizedText(item.materi) || (displayKu ? `Materi Latihan ${displayKu}` : "Materi Latihan");
   const hasMateri = Boolean(displayMateri && displayMateri !== "-");
