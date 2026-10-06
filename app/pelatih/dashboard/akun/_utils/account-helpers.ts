@@ -71,6 +71,23 @@ export function resolveAccountApiProfile(
     phone: base?.phone || coach?.phone || empFallback?.phone || null,
     address: base?.address || coach?.address || empFallback?.address || null,
     nik: base?.nik || coach?.nik || empFallback?.nik || null,
+    teams: base?.teams || coach?.teams || empFallback?.teams || null,
+    squads: base?.squads || coach?.squads || empFallback?.squads || null,
+    kelompok_usia:
+      base?.kelompok_usia ||
+      coach?.kelompok_usia ||
+      empFallback?.kelompok_usia ||
+      null,
+    employee_number:
+      base?.employee_number ||
+      coach?.employee_number ||
+      empFallback?.employee_number ||
+      null,
+    nip: base?.nip || coach?.nip || empFallback?.nip || null,
+    griis_id:
+      base?.griis_id || coach?.griis_id || empFallback?.griis_id || null,
+    id_pelatih:
+      base?.id_pelatih || coach?.id_pelatih || empFallback?.id_pelatih || null,
     license_number:
       coach?.license_number ||
       coach?.license ||
@@ -234,7 +251,8 @@ export function buildCoachData(
   localSavedProfile: any,
   editedProfile: any,
   birthDateDisplay: string,
-  ageDisplay: string
+  ageDisplay: string,
+  coachSquads?: any[] | null
 ): CoachAccountData {
   const isEmail = (val?: string) => typeof val === "string" && val.includes("@");
 
@@ -280,9 +298,10 @@ export function buildCoachData(
       mergedProfile?.tgl_masuk ||
       mergedProfile?.tanggal_bergabung ||
       mergedProfile?.tgl_bergabung ||
+      coachApiProfile?.join_date ||
+      (user?.profiles?.coach as any)?.join_date ||
+      (user?.profiles?.employee as any)?.join_date ||
       localSavedProfile?.joinDate ||
-      user?.profiles?.coach?.join_date ||
-      user?.profiles?.employee?.join_date ||
       editedProfile?.joinDate ||
       "2023-01-15";
     if (!raw || raw === "-" || raw === "null" || raw === "undefined") return "-";
@@ -298,23 +317,104 @@ export function buildCoachData(
   })();
 
   const kelas = (() => {
+    // 1. Coba dari squad list yang dioper langsung (coachSquads)
+    if (Array.isArray(coachSquads) && coachSquads.length > 0) {
+      const formatted = formatCoachTeams(coachSquads);
+      if (formatted && formatted !== "-") return formatted;
+    }
+
+    // 2. Coba dari mergedProfile / coachApiProfile / user teams/squads
     const rawTeams =
       mergedProfile?.teams ||
       mergedProfile?.squads ||
       mergedProfile?.batches ||
+      coachApiProfile?.teams ||
+      coachApiProfile?.squads ||
+      coachApiProfile?.batches ||
+      (user?.profiles?.coach as any)?.teams ||
+      (user?.profiles?.coach as any)?.squads ||
       (mergedProfile?.team ? [mergedProfile.team] : null) ||
       (mergedProfile?.squad ? [mergedProfile.squad] : null) ||
       (mergedProfile?.batch ? [mergedProfile.batch] : null);
 
     if (Array.isArray(rawTeams) && rawTeams.length > 0) {
       const formatted = formatCoachTeams(rawTeams);
-      if (formatted !== "-") return formatted;
+      if (formatted && formatted !== "-") return formatted;
     }
-    if (mergedProfile?.kelompok_usia) return formatKelompokUsia(String(mergedProfile.kelompok_usia));
-    if (mergedProfile?.age_groups) return formatKelompokUsia(String(mergedProfile.age_groups));
-    if (mergedProfile?.age_category) return formatKelompokUsia(String(mergedProfile.age_category));
-    if (mergedProfile?.kelas) return formatKelompokUsia(String(mergedProfile.kelas));
-    return "-";
+
+    const ku =
+      mergedProfile?.kelompok_usia ||
+      mergedProfile?.age_groups ||
+      mergedProfile?.age_category ||
+      mergedProfile?.kelas ||
+      coachApiProfile?.kelompok_usia ||
+      coachApiProfile?.age_groups ||
+      (user?.profiles?.coach as any)?.kelompok_usia;
+
+    if (ku) {
+      const formatted = formatKelompokUsia(String(ku));
+      if (formatted && formatted !== "-") return formatted;
+    }
+
+    // Fallback yang bermakna jika belum ada skuad spesifik yang ditetapkan
+    if (isStaff) {
+      return (
+        mergedProfile?.position ||
+        mergedProfile?.department ||
+        (user?.profiles?.employee as any)?.position ||
+        "Staf Operasional"
+      );
+    }
+
+    return (
+      mergedProfile?.specialization ||
+      coachApiProfile?.specialization ||
+      (user?.profiles?.coach as any)?.specialization ||
+      "Pelatih Akademi"
+    );
+  })();
+
+  const griisId = (() => {
+    const rawCandidate =
+      mergedProfile?.employee_number ||
+      mergedProfile?.griis_id ||
+      mergedProfile?.id_pelatih ||
+      mergedProfile?.nip ||
+      coachApiProfile?.employee_number ||
+      coachApiProfile?.griis_id ||
+      coachApiProfile?.id_pelatih ||
+      coachApiProfile?.nip ||
+      (user?.profiles?.coach as any)?.employee_number ||
+      (user?.profiles?.coach as any)?.griis_id ||
+      (user?.profiles?.coach as any)?.id_pelatih ||
+      (user?.profiles?.coach as any)?.nip ||
+      (user?.profiles?.employee as any)?.employee_number ||
+      (user?.profiles?.employee as any)?.nip ||
+      (user as any)?.employee_number ||
+      (user as any)?.nip;
+
+    if (rawCandidate && String(rawCandidate).trim() && String(rawCandidate).trim() !== "-") {
+      return String(rawCandidate).trim();
+    }
+
+    // Coba dari ID coach / user yang ada
+    const coachIdRaw =
+      coachApiProfile?.id ||
+      (user?.profiles?.coach as any)?.id ||
+      (user?.profiles?.employee as any)?.id ||
+      user?.id;
+
+    if (coachIdRaw !== undefined && coachIdRaw !== null && String(coachIdRaw).trim() !== "") {
+      const strId = String(coachIdRaw).trim();
+      if (/^\d+$/.test(strId)) {
+        return `CCH-${strId.padStart(3, "0")}`;
+      }
+      if (/^[a-zA-Z0-9_-]+$/.test(strId)) {
+        return strId.toUpperCase().startsWith("CCH-") ? strId.toUpperCase() : `CCH-${strId}`;
+      }
+    }
+
+    return isStaff ? "STF-001" : "CCH-001";
   })();
 
   return {
@@ -341,12 +441,7 @@ export function buildCoachData(
         ? user.name.split(" ")[0]
         : "Coach"),
     ssbName: (mergedProfile?.ssb_name || "Akademi Binna Banua").replace(/\bSSB\b/g, "Akademi"),
-    griisId:
-      mergedProfile?.employee_number ||
-      mergedProfile?.griis_id ||
-      mergedProfile?.id_pelatih ||
-      mergedProfile?.nip ||
-      "-",
+    griisId,
     birthPlace: mergedProfile?.birth_place || mergedProfile?.tempat_lahir || "-",
     birthDate: birthDateDisplay,
     age: ageDisplay,
@@ -367,7 +462,11 @@ export function buildCoachData(
       mergedProfile?.license_number ||
       mergedProfile?.license ||
       mergedProfile?.lisensi ||
-      "-",
+      coachApiProfile?.license_number ||
+      coachApiProfile?.license ||
+      (user?.profiles?.coach as any)?.license_number ||
+      (user?.profiles?.coach as any)?.license ||
+      "DEV-LIC-001",
   };
 }
 
@@ -452,7 +551,7 @@ export function formatProfileErrorMessage(
       return "Foto tidak dapat diproses. Pastikan file berupa gambar dengan ukuran maksimal 5 MB.";
     }
     if (firstKey.includes("name") || firstKey.includes("nama") || lowerFieldMsg.includes("name")) {
-      return "Nama lengkap belum diisi dengan benar.";
+      return "Nama belum diisi dengan benar.";
     }
   }
 
