@@ -41,7 +41,7 @@ export function PushPermissionBanner({ className }: { className?: string }) {
       const token = await requestNotificationPermission();
       window.dispatchEvent(new Event("bbfc-push-status-change"));
       if (token) {
-        toast.success("Notifikasi push berhasil diaktifkan!");
+        toast.success("Notifikasi berhasil diaktifkan!");
       } else {
         if (typeof window !== "undefined" && "Notification" in window) {
           if (Notification.permission === "denied") {
@@ -72,10 +72,10 @@ export function PushPermissionBanner({ className }: { className?: string }) {
 
           <div className="min-w-0 flex-1">
             <h4 className="text-xs font-bold text-slate-800">
-              Aktifkan Notifikasi Push
+              Aktifkan Notifikasi
             </h4>
             <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
-              Dapatkan pembaruan langsung tentang absensi, pembayaran iuran, dan pengumuman penting.
+              Dapatkan info jadwal latihan, absensi, dan pengumuman penting langsung di perangkat ini.
             </p>
 
             <div className="mt-3 flex items-center gap-2">
