@@ -87,7 +87,7 @@ export function AuthGate({
     (!isAuthRoute && !isOfflineRoute && !sessionOk)
   ) {
     const label = !hydrated
-      ? "Memuat Portal SSB..."
+      ? "Memuat Portal Akademi..."
       : sessionOk
         ? "Masuk ke portal..."
         : "Mengalihkan ke login...";

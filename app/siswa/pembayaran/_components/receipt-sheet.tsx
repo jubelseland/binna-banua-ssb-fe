@@ -59,7 +59,7 @@ export function ReceiptSheet({ billId, open, onClose }: ReceiptSheetProps) {
       ? billQuery.data.payments
       : [];
   const latestPayment = payments[0];
-  const tenantName = ssbProfile?.name?.trim() || "SSB Binna Banua";
+  const tenantName = (ssbProfile?.name?.trim() || "Akademi Binna Banua").replace(/\bSSB\b/g, "Akademi");
   const tenantLogo = receipt?.logo_url?.trim() || ssbProfile?.image?.trim() || "/bb.png";
   const paidAmount = bill
     ? bill.total_paid || getPaymentAmount(latestPayment) || bill.amount_due

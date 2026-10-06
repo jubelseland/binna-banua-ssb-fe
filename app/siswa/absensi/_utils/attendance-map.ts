@@ -232,7 +232,7 @@ function mapAttendanceRecord(item: UnknownRecord): Omit<AttendanceRecord, "date"
     asText(item.session_name) ||
     (session ? resolveStudentSessionTitle(session) : "") ||
     (session && asText(session.status) ? `Sesi ${asText(session.status)}` : "") ||
-    "Latihan SSB Binna Banua";
+    "Latihan Akademi Binna Banua";
 
   let time = asText(item.time) || "-";
   if (session?.start_time && session?.end_time) {

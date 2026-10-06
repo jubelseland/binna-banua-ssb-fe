@@ -42,16 +42,16 @@ export const PAYMENT_CHANNELS: PaymentChannelOption[] = [
     badge: "VA",
     nameId: "Virtual Account",
     nameEn: "Virtual Account",
-    descriptionId: "Transfer bank, dicek admin SSB",
-    descriptionEn: "Bank transfer, verified by SSB admin",
+    descriptionId: "Transfer bank, dicek admin Akademi",
+    descriptionEn: "Bank transfer, verified by Akademi admin",
   },
   {
     id: "transfer",
     badge: "TF",
     nameId: "Transfer Bank",
     nameEn: "Bank Transfer",
-    descriptionId: "Transfer ke rekening SSB, dicek admin",
-    descriptionEn: "Transfer to the SSB account, verified by admin",
+    descriptionId: "Transfer ke rekening Akademi, dicek admin",
+    descriptionEn: "Transfer to the Akademi account, verified by admin",
   },
   {
     id: "credit_card",
@@ -66,8 +66,8 @@ export const PAYMENT_CHANNELS: PaymentChannelOption[] = [
     badge: "CASH",
     nameId: "Uang Tunai",
     nameEn: "Cash",
-    descriptionId: "Bayar langsung di sekretariat SSB",
-    descriptionEn: "Pay in person at the SSB office",
+    descriptionId: "Bayar langsung di sekretariat Akademi",
+    descriptionEn: "Pay in person at the Akademi office",
   },
 ];
 
@@ -755,7 +755,7 @@ ${
         <div class="signature">
           <div class="signature-date">${escapeHtml(issuedDate)}</div>
           <div class="signature-line"></div>
-          <div class="signature-title">${escapeHtml(en ? "SSB Treasurer" : "Bendahara SSB")}</div>
+          <div class="signature-title">${escapeHtml(en ? "Akademi Treasurer" : "Bendahara Akademi")}</div>
         </div>
       </footer>
     </div>
