@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { formatCoachTeams, formatKelompokUsia } from "@/lib/api/coach/use-coach";
+import { formatNik } from "@/lib/utils/format-nik";
 import type { CoachAccountData } from "./types";
 
 export function resolveAccountApiProfile(
@@ -456,7 +457,7 @@ export function buildCoachData(
       if (!r || r === "-") return "-";
       return r.charAt(0).toUpperCase() + r.slice(1).toLowerCase();
     })(),
-    nik: mergedProfile?.nik || mergedProfile?.no_ktp || "-",
+    nik: formatNik(mergedProfile?.nik, mergedProfile?.no_ktp, "-"),
     address: mergedProfile?.address || mergedProfile?.alamat || "-",
     license:
       mergedProfile?.license_number ||
