@@ -1,5 +1,6 @@
 import type { AuthUser } from "@/lib/api/auth/auth.schemas";
 import { resolveAvatarUrl } from "@/lib/auth/config";
+import { formatNik } from "@/lib/utils/format-nik";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -325,7 +326,18 @@ export function normalizeStudentAccount(
     nationalityCode: rawText(edits?.nationality, profile.nationality_code, profile.nationality, user.nationality),
     religion: edits?.religion || text(profile.religion, profile.agama),
     email: edits?.email || text(profile.email, user.email),
-    nik: text(profile.nik, profile.no_nik, profile.no_ktp),
+    nik: formatNik(
+      profile.nik,
+      profile.no_nik,
+      profile.no_ktp,
+      profile.identity_number,
+      record(profile.student).nik,
+      record(profile.student).no_nik,
+      record(profile.student).no_ktp,
+      record(record(user.profiles).student).nik,
+      user.nik,
+      user.no_nik,
+    ),
     groupClass: normalizeAgeGroup(profile, user, age),
     phone: edits?.phone || text(profile.phone, profile.no_hp, profile.telepon, user.phone),
     address: edits?.address || text(profile.address, profile.alamat, user.address),

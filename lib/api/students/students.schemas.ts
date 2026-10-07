@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formatNik } from "@/lib/utils/format-nik";
 
 export const guardianSchema = z
   .object({
@@ -30,7 +31,11 @@ export const studentProfileSchema = z
     gender: z.string().nullable().optional(), // 'Laki-laki'/'Perempuan' atau 'L'/'P'
     gender_code: z.string().nullable().optional(), // 'male' atau 'female'
     religion: z.string().nullable().optional(),
-    nik: z.string().nullable().optional(),
+    nik: z
+      .union([z.string(), z.number()])
+      .nullable()
+      .optional()
+      .transform((v) => (v != null ? formatNik(v) : undefined)),
     nisn: z.string().nullable().optional(),
     position: z.string().nullable().optional(),
     address: z.string().nullable().optional(),

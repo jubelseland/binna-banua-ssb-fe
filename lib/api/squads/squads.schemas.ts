@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formatNik } from "@/lib/utils/format-nik";
 
 export const squadStudentSchema = z
   .object({
@@ -9,7 +10,11 @@ export const squadStudentSchema = z
       .transform((v) => (v != null ? String(v) : undefined)),
     tenant_id: z.union([z.string(), z.number()]).nullable().optional(),
     user_id: z.union([z.string(), z.number()]).nullable().optional(),
-    nik: z.string().nullable().optional(),
+    nik: z
+      .union([z.string(), z.number()])
+      .nullable()
+      .optional()
+      .transform((v) => (v != null ? formatNik(v) : undefined)),
     nisn: z.string().nullable().optional(),
     name: z.string(),
     birth_date: z.string().nullable().optional(),
