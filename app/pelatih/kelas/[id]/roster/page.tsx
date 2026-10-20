@@ -228,7 +228,7 @@ export default function CoachClassRosterPage() {
     squadMerged?.ku ||
     "";
 
-  const ageClassFormatted = rawKu ? formatKelompokUsia(rawKu) : "Kelompok Usia SSB";
+  const ageClassFormatted = rawKu ? formatKelompokUsia(rawKu) : "Kelompok Usia Akademi";
   const squadTitle = squadMerged?.name || squadMerged?.title || squadMerged?.squad_name || `Skuad #${rawId}`;
 
   // Ekstrak nama pelatih dari skuad murni API
@@ -374,7 +374,7 @@ export default function CoachClassRosterPage() {
               Roster Pemain {ageClassFormatted}
             </h1>
             <p className="text-[11px] text-slate-500 font-medium truncate">
-              SSB Binna Banua • {squadTitle}
+              Akademi Binna Banua • {squadTitle}
             </p>
           </div>
         </div>

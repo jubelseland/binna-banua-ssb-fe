@@ -1,5 +1,6 @@
 import type { AuthUser } from "@/lib/api/auth/auth.schemas";
 import { resolveAvatarUrl } from "@/lib/auth/config";
+import { formatNik } from "@/lib/utils/format-nik";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -42,7 +43,10 @@ export interface StudentAccountView {
 
 export interface StudentAccountEdits {
   fullName: string;
-  nickname: string;
+  email?: string;
+  nickname?: string;
+  nationality?: string;
+  gender?: string;
   birthPlace: string;
   birthDate: string;
   religion: string;
@@ -185,10 +189,12 @@ function normalizeAgeGroup(profile: UnknownRecord, user: UnknownRecord, age: str
 
 function normalizeGuardian(value: unknown, fallbackId: string): AccountGuardian {
   const guardian = record(value);
+  const name = rawText(guardian.name, guardian.nama);
+  const relation = rawText(guardian.relation, guardian.hubungan);
   return {
     id: text(guardian.id, fallbackId),
-    name: text(guardian.name, guardian.nama, fallbackId === "father" ? "Ayah" : "Ibu"),
-    relation: text(guardian.relation, guardian.hubungan, fallbackId === "father" ? "Ayah" : "Ibu"),
+    name: name || "-",
+    relation: relation || (fallbackId === "father" ? "Ayah" : fallbackId === "mother" ? "Ibu" : "Wali"),
     occupation: rawText(guardian.occupation, guardian.pekerjaan),
     address: rawText(guardian.address, guardian.alamat),
     phone: rawText(guardian.phone, guardian.telepon, guardian.no_hp),
@@ -210,41 +216,74 @@ function normalizeGuardians(
       ? profileGuardians
       : userGuardians;
 
-  const guardians = source.map((guardian, index) =>
-    normalizeGuardian(guardian, `guardian-${index + 1}`),
-  );
+  const guardians = source
+    .map((guardian, index) =>
+      normalizeGuardian(guardian, `guardian-${index + 1}`),
+    )
+    .filter((g) => g.name && g.name !== "-");
+
   const father = record(profile.father);
   const mother = record(profile.mother);
+  const fatherName = rawText(father.name, father.nama, profile.father_name, profile.nama_ayah);
+  const motherName = rawText(mother.name, mother.nama, profile.mother_name, profile.nama_ibu);
 
-  if (father && Object.keys(father).length > 0 && !guardians.some((item) => /ayah|father|bapak/i.test(item.relation))) {
-    guardians.unshift(normalizeGuardian({ ...father, id: father.id || "father" }, "father"));
+  if (fatherName && !guardians.some((item) => /ayah|father|bapak/i.test(item.relation))) {
+    guardians.unshift(normalizeGuardian({
+      ...father,
+      id: father.id || "father",
+      name: fatherName,
+      relation: rawText(father.relation, father.hubungan) || "Ayah",
+      occupation: rawText(father.occupation, father.pekerjaan, profile.father_occupation, profile.pekerjaan_ayah),
+      address: rawText(father.address, father.alamat, profile.address),
+      phone: rawText(father.phone, father.telepon, father.no_hp, profile.emergency_phone),
+    }, "father"));
   }
-  if (mother && Object.keys(mother).length > 0 && !guardians.some((item) => /ibu|mother/i.test(item.relation))) {
-    guardians.push(normalizeGuardian({ ...mother, id: mother.id || "mother" }, "mother"));
+
+  if (motherName && !guardians.some((item) => /ibu|mother/i.test(item.relation))) {
+    guardians.push(normalizeGuardian({
+      ...mother,
+      id: mother.id || "mother",
+      name: motherName,
+      relation: rawText(mother.relation, mother.hubungan) || "Ibu",
+      occupation: rawText(mother.occupation, mother.pekerjaan, profile.mother_occupation, profile.pekerjaan_ibu),
+      address: rawText(mother.address, mother.alamat, profile.address),
+      phone: rawText(mother.phone, mother.telepon, mother.no_hp, profile.emergency_phone),
+    }, "mother"));
   }
 
-  if (guardians.length > 0) return guardians;
-
-  return [
-    normalizeGuardian({
-      id: "father",
-      name: profile.father_name,
-      occupation: profile.father_occupation,
-      address: profile.address,
-      phone: profile.emergency_phone,
-    }, "father"),
-    normalizeGuardian({
-      id: "mother",
-      name: profile.mother_name,
-      occupation: profile.mother_occupation,
-      address: profile.address,
-      phone: profile.emergency_phone,
-    }, "mother"),
-  ];
+  return guardians;
 }
 
-function findGuardian(guardians: AccountGuardian[], pattern: RegExp, fallbackIndex: number) {
-  return guardians.find((guardian) => pattern.test(guardian.relation)) ?? guardians[fallbackIndex] ?? guardians[0];
+function findFatherAndMother(guardians: AccountGuardian[]) {
+  let father: AccountGuardian | undefined;
+  let mother: AccountGuardian | undefined;
+
+  // 1. Explicit relation match
+  for (const g of guardians) {
+    if (!father && /ayah|father|bapak/i.test(g.relation)) {
+      father = g;
+    } else if (!mother && /ibu|mother/i.test(g.relation)) {
+      mother = g;
+    }
+  }
+
+  // 2. If father is not found, take first available guardian that is not the mother and not marked as ibu
+  if (!father && guardians.length > 0) {
+    const candidate = guardians.find((g) => g !== mother && !/ibu|mother/i.test(g.relation));
+    if (candidate) {
+      father = candidate;
+    }
+  }
+
+  // 3. If mother is not found, take another guardian that is not already used as father
+  if (!mother && guardians.length > 1) {
+    const candidate = guardians.find((g) => g !== father);
+    if (candidate) {
+      mother = candidate;
+    }
+  }
+
+  return { father, mother };
 }
 
 export function normalizeStudentAccount(
@@ -261,8 +300,7 @@ export function normalizeStudentAccount(
   const rawBirthDate = profile.birthdate ?? profile.birth_date ?? profile.tanggal_lahir;
   const age = edits?.birthDate ? calculateAge(edits.birthDate) : calculateAge(rawBirthDate);
   const guardians = normalizeGuardians(profile, user, apiGuardians);
-  const father = findGuardian(guardians, /ayah|father|bapak/i, 0);
-  const mother = findGuardian(guardians, /ibu|mother/i, 1);
+  const { father, mother } = findFatherAndMother(guardians);
   const fullName = text(profile.name, profile.nama, profile.full_name, user.name);
 
   return {
@@ -279,27 +317,38 @@ export function normalizeStudentAccount(
     ),
     fullName: edits?.fullName || fullName,
     nickname: edits?.nickname || text(profile.nickname, profile.nama_panggilan, profile.panggilan, fullName.split(/\s+/)[0]),
-    ssbName: text(profile.ssb_name, profile.tenant_name, record(profile.tenant).name, "SSB Binna Banua"),
+    ssbName: text(profile.ssb_name, profile.tenant_name, record(profile.tenant).name, "Akademi Binna Banua"),
     birthPlace: edits?.birthPlace || text(profile.birth_place, profile.tempat_lahir, profile.birthplace),
     birthDate: edits?.birthDate ? formatDate(edits.birthDate) : formatDate(rawBirthDate),
     birthDateInput: edits?.birthDate ? formatDateInput(edits.birthDate) : formatDateInput(rawBirthDate),
     age,
-    gender: normalizeGender(profile.gender_code ?? profile.gender ?? profile.jenis_kelamin ?? user.gender),
-    nationalityCode: rawText(profile.nationality_code, profile.nationality, user.nationality),
+    gender: edits?.gender ? normalizeGender(edits.gender) : normalizeGender(profile.gender_code ?? profile.gender ?? profile.jenis_kelamin ?? user.gender),
+    nationalityCode: rawText(edits?.nationality, profile.nationality_code, profile.nationality, user.nationality),
     religion: edits?.religion || text(profile.religion, profile.agama),
-    email: text(profile.email, user.email),
-    nik: text(profile.nik, profile.no_nik, profile.no_ktp),
+    email: edits?.email || text(profile.email, user.email),
+    nik: formatNik(
+      profile.nik,
+      profile.no_nik,
+      profile.no_ktp,
+      profile.identity_number,
+      record(profile.student).nik,
+      record(profile.student).no_nik,
+      record(profile.student).no_ktp,
+      record(record(user.profiles).student).nik,
+      user.nik,
+      user.no_nik,
+    ),
     groupClass: normalizeAgeGroup(profile, user, age),
     phone: edits?.phone || text(profile.phone, profile.no_hp, profile.telepon, user.phone),
     address: edits?.address || text(profile.address, profile.alamat, user.address),
     guardians,
     parents: {
-      fatherName: text(father?.name, profile.father_name, profile.nama_ayah),
-      fatherOccupation: text(father?.occupation, profile.father_occupation, profile.pekerjaan_ayah),
-      motherName: text(mother?.name, profile.mother_name, profile.nama_ibu, profile.guardian_name, profile.nama_wali, profile.wali_name),
-      motherOccupation: text(mother?.occupation, profile.mother_occupation, profile.pekerjaan_ibu, profile.guardian_occupation, profile.pekerjaan_wali),
-      emergencyPhone: text(father?.phone, mother?.phone, profile.emergency_phone, profile.guardian_phone),
-      parentsAddress: text(father?.address, mother?.address, profile.parent_address, profile.address),
+      fatherName: rawText(father?.name, profile.father_name, profile.nama_ayah) || "-",
+      fatherOccupation: rawText(father?.occupation, profile.father_occupation, profile.pekerjaan_ayah) || "-",
+      motherName: rawText(mother?.name, profile.mother_name, profile.nama_ibu) || "-",
+      motherOccupation: rawText(mother?.occupation, profile.mother_occupation, profile.pekerjaan_ibu) || "-",
+      emergencyPhone: rawText(father?.phone, mother?.phone, profile.emergency_phone, profile.guardian_phone) || "-",
+      parentsAddress: rawText(father?.address, mother?.address, profile.parent_address, profile.address) || "-",
     },
   };
 }

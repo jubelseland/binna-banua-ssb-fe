@@ -59,12 +59,12 @@ export function PushNotificationToggle() {
       if (hasToken) {
         await pushTokenService.unregister();
         window.dispatchEvent(new Event("bbfc-push-status-change"));
-        toast.info("Notifikasi push dinonaktifkan di perangkat ini.");
+        toast.info("Notifikasi dinonaktifkan di perangkat ini.");
       } else {
         const token = await requestNotificationPermission();
         window.dispatchEvent(new Event("bbfc-push-status-change"));
         if (token) {
-          toast.success("Notifikasi push berhasil diaktifkan!");
+          toast.success("Notifikasi berhasil diaktifkan!");
         } else {
           if (typeof window !== "undefined" && "Notification" in window) {
             if (Notification.permission === "denied") {
@@ -89,10 +89,10 @@ export function PushNotificationToggle() {
         </div>
         <div className="flex flex-col items-start">
           <span className="text-sm font-extrabold text-slate-800 leading-none mb-1">
-            Notifikasi Push
+            Notifikasi
           </span>
           <span className="text-[11px] font-medium text-slate-500">
-            {isEnabled ? "Aktif di perangkat ini" : "Terima info & pengumuman"}
+            {isEnabled ? "Aktif di perangkat ini" : "Terima info jadwal & pengumuman"}
           </span>
         </div>
       </div>

@@ -135,7 +135,7 @@ export function AbsenActionCard({
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span className="flex items-center truncate max-w-[220px]">
               <MapPin className="w-3.5 h-3.5 mr-1 text-rose-500 shrink-0" />
-              <span className="truncate">Kantor SSB Binna Banua</span>
+              <span className="truncate">Kantor Akademi Binna Banua</span>
             </span>
             <span className="text-[10px] text-slate-400 font-medium">
               {isDateToday ? formattedDate.split(",")[0] : formattedSelectedDate.split(",")[0]}
@@ -158,7 +158,7 @@ export function AbsenActionCard({
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span className="flex items-center truncate max-w-[200px]">
               <MapPin className="w-3.5 h-3.5 mr-1 text-rose-500 shrink-0" />
-              <span className="truncate">{getLocalizedText(activeSession.location) || "Lapangan SSB"}</span>
+              <span className="truncate">{getLocalizedText(activeSession.location) || "Lapangan Akademi"}</span>
             </span>
             {activeSession.session_date && (
               <span className="text-[10px] text-slate-400">
@@ -204,7 +204,7 @@ export function AbsenActionCard({
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span className="flex items-center truncate max-w-[200px]">
               <MapPin className="w-3.5 h-3.5 mr-1 text-rose-500 shrink-0" />
-              <span className="truncate">{isEmployee ? "Kantor SSB Binna Banua" : "Lapangan SSB Binna Banua"}</span>
+              <span className="truncate">{isEmployee ? "Kantor Akademi Binna Banua" : "Lapangan Akademi Binna Banua"}</span>
             </span>
             <span className="text-[10px] text-slate-400 font-medium">
               {isDateToday ? formattedDate.split(",")[0] : formattedSelectedDate.split(",")[0]}

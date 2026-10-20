@@ -23,7 +23,7 @@ interface BillsSummaryCardProps {
 export function BillsSummaryCard({ totalDue, activeCount, playKey }: BillsSummaryCardProps) {
   const { t } = useTranslation();
   const { data: ssbProfile } = useSsbProfile();
-  const tenantName = ssbProfile?.name?.trim() || "SSB Binna Banua";
+  const tenantName = (ssbProfile?.name?.trim() || "Akademi Binna Banua").replace(/\bSSB\b/g, "Akademi");
   const animatedTotal = useCountUp(totalDue, undefined, playKey);
 
   return (

@@ -101,7 +101,7 @@ export function HomeBannerCarousel({ detailBasePath = "/siswa/banner" }: HomeBan
       <div className="flex aspect-[2.55/1] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-white/25 bg-white/10 px-5 text-center">
         <ImageOff className="mb-2 h-6 w-6 text-white/70" aria-hidden="true" />
         <p className="text-xs font-semibold text-white">Belum ada banner aktif</p>
-        <p className="mt-1 text-[10px] text-sky-100/80">Banner terbaru dari SSB akan tampil di sini.</p>
+        <p className="mt-1 text-[10px] text-sky-100/80">Banner terbaru dari akademi akan tampil di sini.</p>
       </div>
     );
   }
@@ -141,7 +141,7 @@ export function HomeBannerCarousel({ detailBasePath = "/siswa/banner" }: HomeBan
                 // Detail page can still use next/image; beranda must paint immediately.
                 <img
                   src={toPwaMediaUrl(banner.image_path)}
-                  alt={description || "Banner SSB Binna Banua"}
+                  alt={description || "Banner Akademi"}
                   draggable={false}
                   decoding="async"
                   referrerPolicy="no-referrer"
@@ -149,7 +149,7 @@ export function HomeBannerCarousel({ detailBasePath = "/siswa/banner" }: HomeBan
                 />
               ) : (
                 <div className="flex h-full items-center justify-center bg-linear-to-br from-sky-700 to-emerald-700 px-6 text-center text-sm font-semibold text-white">
-                  {description || "Informasi terbaru SSB Binna Banua"}
+                  {description || "Informasi terbaru akademi"}
                 </div>
               )}
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-slate-950/35 to-transparent" />

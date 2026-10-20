@@ -24,7 +24,7 @@ export function PersonalDataCard({ account, onEdit }: { account: StudentAccountV
         )}
       />
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-        <DataField label={t("profile_nickname")} value={account.nickname} />
+        <DataField label={t("profile_name")} value={account.fullName} />
         <DataField label={t("profile_gender")} value={account.gender} />
         <DataField label={t("profile_birthplace")} value={account.birthPlace} />
         <DataField label={t("profile_birthdate")} value={account.birthDate} mono />

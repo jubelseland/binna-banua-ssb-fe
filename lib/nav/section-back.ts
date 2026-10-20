@@ -36,6 +36,7 @@ const EXACT_PARENT: Record<string, string> = {
   "/siswa/pembayaran": "/siswa/dashboard",
   "/siswa/tim": "/siswa/lainnya",
   "/siswa/chat-admin": "/siswa/lainnya",
+  "/siswa/profil-akademi": "/siswa/dashboard",
   "/siswa/profil-ssb": "/siswa/dashboard",
   "/siswa/scan-qr": "/siswa/dashboard",
   "/siswa/dashboard/akun": "/siswa/dashboard",

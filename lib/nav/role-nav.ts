@@ -134,7 +134,7 @@ export function getHomeMenu(role: UserRole): RoleMenuItem[] {
     { label: "Turnamen", icon: Trophy, color: "text-amber-500" },
     { label: "Raport", icon: BarChart3, color: "text-emerald-500" },
     { label: "Kelas", icon: Presentation, color: "text-orange-500" },
-    { label: "Profil SSB", icon: Info, color: "text-sky-600" },
+    { label: "Profil Akademi", icon: Info, color: "text-sky-600" },
     { label: "Cidera", icon: AlertTriangle, color: "text-red-500" },
   ];
 }
@@ -162,8 +162,8 @@ export function pathForMenuLabel(role: UserRole, label: string) {
   if (label.includes("Kelas") || label.includes("Kelompok")) {
     return `/${roleBase}/kelas`;
   }
-  if (label.includes("Profil") || label.includes("SSB")) {
-    return `/${roleBase}/profil-ssb`;
+  if (label.includes("Profil") || label.includes("SSB") || label.includes("Akademi")) {
+    return `/${roleBase}/profil-akademi`;
   }
   if (label.includes("Lainnya") || label.includes("Sanksi")) {
     return `/${roleBase}/lainnya`;

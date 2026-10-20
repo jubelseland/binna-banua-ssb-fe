@@ -18,13 +18,13 @@ export const commonDict = {
     announcement_copied: "Tautan pengumuman disalin!",
     announcement_share_instagram_ready: "Teks disalin. Tempel di Instagram.",
     announcement_share_failed: "Gagal membagikan. Coba salin tautannya.",
-    announcement_share_lead: "Pengumuman SSB Binna Banua",
+    announcement_share_lead: "Pengumuman Akademi Binna Banua",
     announcement_published: "Diterbitkan",
 
     class_routine: "Rutin",
     class_active_students: "Siswa Aktif",
     class_staff_list: "Jajaran Pelatih & Official",
-    class_licensed_note: "Seluruh pelatih terlisensi resmi di bawah pengawasan Direktur Teknik SSB.",
+    class_licensed_note: "Seluruh pelatih terlisensi resmi di bawah pengawasan Direktur Teknik Akademi.",
     class_your_child: "Kelas Anak Anda",
 
     leave_type_sick: "Sakit",
@@ -92,7 +92,7 @@ export const commonDict = {
     announcement_copied: "Announcement link copied!",
     announcement_share_instagram_ready: "Text copied. Paste it in Instagram.",
     announcement_share_failed: "Could not share. Try copying the link.",
-    announcement_share_lead: "SSB Binna Banua announcement",
+    announcement_share_lead: "Akademi Binna Banua announcement",
     announcement_published: "Published",
 
     class_routine: "Routine",

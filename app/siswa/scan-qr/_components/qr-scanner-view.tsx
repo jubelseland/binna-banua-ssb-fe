@@ -604,7 +604,7 @@ export function QrScannerView({ onSwitchToFace }: QrScannerViewProps) {
             Scan QR Presensi
           </span>
           <span className="text-[11px] text-sky-300 font-medium">
-            SSB Binna Banua
+            Akademi Binna Banua
           </span>
         </div>
 

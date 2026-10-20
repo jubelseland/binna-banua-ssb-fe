@@ -59,7 +59,8 @@ export default function TeacherDashboardPage() {
     handleKuFilterChange,
   } = useDashboardData();
   const { data: ssbProfile } = useSsbProfile();
-  const ssbName = ssbProfile?.name?.trim() || "SSB Binna Banua";
+  const rawSsbName = ssbProfile?.name?.trim() || "Akademi Binna Banua";
+  const ssbName = rawSsbName.replace(/\bSSB\b/g, "Akademi");
   const ssbImage = ssbProfile?.image?.trim() || "/bb.png";
 
   if (selectedMaterialSession) {

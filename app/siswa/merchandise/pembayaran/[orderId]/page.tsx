@@ -224,7 +224,7 @@ export default function MerchandisePaymentPage() {
                 <div className="px-5 pt-5 pb-4 flex items-start justify-between gap-3 bg-[linear-gradient(180deg,#eef2ff_0%,#ffffff_70%)]">
                   <div>
                     <p className="text-[10px] font-bold tracking-[0.18em] uppercase text-[#4f46e5]">
-                      {orderNumber || "SSB Store · QRIS"}
+                      {orderNumber || "Akademi Store · QRIS"}
                     </p>
                     <p className="text-xs text-slate-500 mt-1">
                       {t("student_merch_pay_amount")}
@@ -258,7 +258,7 @@ export default function MerchandisePaymentPage() {
                   <div className="inline-block bg-white p-3 rounded-[22px] border border-slate-100 shadow-[0_8px_24px_rgba(79,70,229,0.08)]">
                     <img
                       src={qrisSrc}
-                      alt="QRIS SSB Binna Banua"
+                      alt="QRIS Akademi Binna Banua"
                       className="w-[210px] h-[210px] object-contain"
                     />
                   </div>

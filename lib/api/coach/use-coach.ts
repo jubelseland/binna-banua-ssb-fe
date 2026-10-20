@@ -130,7 +130,7 @@ function extractProfileData(response: any): Record<string, any> | null {
     coachFullNameCandidate ||
     fallbackEmployeeFullName ||
     (target.name ? (isEmail(target.name) ? target.name.split("@")[0].replace(/[-_.]/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()) : target.name) : null) ||
-    "Pelatih SSB";
+    "Pelatih Akademi";
 
   const firstName = resolvedFullName ? resolvedFullName.split(" ")[0] : "Pelatih";
   const resolvedNickname =
@@ -199,7 +199,7 @@ function extractProfileData(response: any): Record<string, any> | null {
       null,
     license: target.license_number || target.license || target.lisensi,
     license_number: target.license_number || target.license,
-    position: target.position || employeeData.position || target.role_name || "Staf SSB",
+    position: target.position || employeeData.position || target.role_name || "Staf Akademi",
     nip: target.nip || employeeData.nip || target.employee_number || employeeData.employee_number,
     department: target.department || employeeData.department,
     photo_url: target.photo_path || employeeData.photo_path || target.photo_url || target.avatar_url,

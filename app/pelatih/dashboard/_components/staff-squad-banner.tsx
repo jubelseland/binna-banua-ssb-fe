@@ -48,7 +48,7 @@ export function StaffSquadBanner({
                   )}
                 </>
               ) : (
-                <span>Semua Skuad / Tim SSB</span>
+                <span>Semua Skuad / Tim Akademi</span>
               )}
             </h3>
             {currentSquad?.students && currentSquad.students.length > 0 ? (

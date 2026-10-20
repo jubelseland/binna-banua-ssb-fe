@@ -10,7 +10,7 @@ interface SchoolContextType {
 
 const defaultSchool: SchoolConfig = {
   id: "ssb-001",
-  name: "SSB Binna Banua",
+  name: "Akademi Binna Banua",
   subdomain: "binnabanua",
   logo: "/bb.png",
   primaryColor: "#0284c7", // Sky blue 600 - cocok dengan referensi
