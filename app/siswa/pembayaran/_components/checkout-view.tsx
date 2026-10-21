@@ -11,6 +11,7 @@ import {
   CreditCard,
   FileText,
   Landmark,
+  Loader2,
   QrCode,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -307,12 +308,13 @@ export function CheckoutView({
                 key={method.paymentMethodId}
                 type="button"
                 onClick={() => onSelectChannel(method.id)}
+                disabled={isSubmitting}
                 aria-pressed={isSelected}
                 className={`flex w-full cursor-pointer items-center gap-3.5 rounded-[22px] px-3.5 py-3.5 text-left transition-colors ${
                   isSelected
                     ? "bg-slate-50"
                     : "bg-transparent hover:bg-slate-50/80"
-                }`}
+                } disabled:cursor-not-allowed disabled:opacity-60`}
               >
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
                   <Icon className="h-5 w-5" />
@@ -346,8 +348,10 @@ export function CheckoutView({
         type="button"
         onClick={onSubmit}
         disabled={isSubmitting || amount <= 0 || !selected?.paymentMethodId}
+        aria-busy={isSubmitting}
         className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0b1220] py-4 text-sm font-semibold text-white shadow-[0_12px_24px_rgba(15,23,42,0.18)] transition-all hover:bg-slate-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
       >
+        {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
         <span>
           {isSubmitting
             ? t("student_spp_toast_prepare_payment")
@@ -361,6 +365,16 @@ export function CheckoutView({
         </span>
         {!isSubmitting ? <ChevronRight className="h-4 w-4" /> : null}
       </button>
+
+      {isSubmitting ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="rounded-2xl border border-blue-100/90 bg-white/75 px-4 py-3 text-center text-xs leading-5 text-slate-600 shadow-[0_8px_24px_rgba(37,99,235,0.06)] backdrop-blur-xl"
+        >
+          {t("student_spp_va_creating_hint")}
+        </p>
+      ) : null}
 
       <InvoiceSheet
         bill={bill}

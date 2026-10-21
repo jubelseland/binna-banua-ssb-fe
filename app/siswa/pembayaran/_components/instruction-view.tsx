@@ -85,7 +85,7 @@ export function InstructionView({
   const isCash = uiMethod === "cash";
   const isCreditCard = uiMethod === "credit_card";
   const qrImage = qrisSrc || (isQris ? STATIC_QRIS_SRC : "");
-  const paymentCode = getAttemptPaymentCode(attempt, bill);
+  const paymentCode = getAttemptPaymentCode(attempt, bill, uiMethod);
   const displayCode = paymentCode
     ? formatPaymentCode(paymentCode)
     : isVirtualAccount

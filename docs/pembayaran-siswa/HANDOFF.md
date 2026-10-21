@@ -26,7 +26,7 @@ Nama SSB di kartu kaca, invoice, dan kwitansi **bukan hardcode**. Pakai `useSsbP
 2. Tab **Tagihan**: summary total + daftar outstanding, sort jatuh tempo terdekat.
 3. Tap baris. Kalau bill detail sudah punya attempt pending → **langsung instruksi** (skip checkout). Kalau tidak → wallet.
 4. Metode tetap berasal dari `GET /payment-methods`. Pilihan Virtual Account memanggil `POST /bills/{billId}/payment` dengan `{ payment_method: "btn_va" }` dan header `Idempotency-Key`. QRIS masih dummy dan tidak membuat pembayaran.
-5. Instruksi VA memakai nomor dari `virtual_account.number`. Saat BTN masih memproses, tampilkan status menunggu dan poll detail tagihan tiap 5 detik. Spinner **Cek status** hanya saat tap, bukan tiap poll.
+5. Saat Start VA berjalan, CTA checkout menampilkan spinner, pilihan metode terkunci, dan status proses bergaya biru-kaca. Instruksi VA memakai nomor dari `virtual_account.number` saja; jangan tampilkan `external_reference` sebagai kode VA. Saat BTN masih memproses, tampilkan status menunggu dan poll detail tagihan tiap 5 detik. Spinner **Cek status** hanya saat tap, bukan tiap poll.
 6. Backend `payment_status: "paid"`, `status_code` `paid` / `lunas` / `settled` (atau `outstanding_amount = 0` + payment `settled_at`) → view **success**. Jangan toast lalu loncat riwayat.
 7. Sukses: **Kembali ke Beranda** → dashboard. Back header → tab Riwayat.
 8. Riwayat → sheet kwitansi. Unduh = JSON `GET /receipt` lalu PDF lewat proxy.

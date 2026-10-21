@@ -506,7 +506,16 @@ export function getAttemptInstructionValue(
 export function getAttemptPaymentCode(
   attempt: StudentPaymentAttempt | null | undefined,
   bill?: StudentBill | null,
+  methodHint?: string | null,
 ) {
+  const methodCode = normalizePaymentMethodCode(methodHint) || getAttemptMethodCode(attempt);
+  const isVirtualAccount = methodCode === "va" || attempt?.provider === "btn_snap";
+
+  if (isVirtualAccount) {
+    const virtualAccountNumber = firstText(bill?.virtual_account?.number);
+    return virtualAccountNumber.replace(/\s+/g, "").toUpperCase();
+  }
+
   const live = getAttemptInstructionValue(
     attempt,
     "payment_code",
@@ -517,10 +526,8 @@ export function getAttemptPaymentCode(
     "external_reference",
     "account_number",
     "account_no",
-  ) || bill?.virtual_account?.number || "";
+  );
   if (live) return live.replace(/\s+/g, "").toUpperCase();
-
-  if (getAttemptMethodCode(attempt) === "va" || attempt?.provider === "btn_snap") return "";
 
   const seed = firstText(attempt?.id, bill?.invoice_number, bill?.id) || "BINAMULIA";
   const compact = seed.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(-10).padEnd(10, "8");
