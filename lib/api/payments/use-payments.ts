@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tokenStore } from "@/lib/auth/token";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { paymentsService } from "./payments.service";
-import type { CreatePaymentAttemptPayload, StudentBill, StudentBillDetail } from "./payments.schemas";
+import type { StudentBill, StudentBillDetail } from "./payments.schemas";
 
 export const paymentQueryKeys = {
   all: ["student-bills"] as const,
@@ -151,18 +151,18 @@ export function useStudentBillReceipt(billId?: string | null, options?: { enable
   });
 }
 
-export function useCreateBillPaymentAttempt() {
+export function useStartStudentBillPayment() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async ({
       billId,
-      payload,
+      idempotencyKey,
     }: {
       billId: string;
-      payload: CreatePaymentAttemptPayload;
+      idempotencyKey: string;
     }) => {
-      return paymentsService.createPaymentAttempt(billId, payload);
+      return paymentsService.startStudentBillPayment(billId, idempotencyKey);
     },
     onSuccess: (_response, variables) => {
       queryClient.invalidateQueries({ queryKey: paymentQueryKeys.all });

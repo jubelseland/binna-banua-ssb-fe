@@ -2,8 +2,7 @@ import { fetchApi } from "@/lib/api/core/api";
 import { tokenStore } from "@/lib/auth/token";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import {
-  createPaymentAttemptPayloadSchema,
-  createPaymentAttemptResponseSchema,
+  startStudentBillPaymentResponseSchema,
   studentBillDetailResponseSchema,
   studentBillListResponseSchema,
   studentBillPaymentsResponseSchema,
@@ -11,7 +10,6 @@ import {
   studentBillsSummaryResponseSchema,
   studentPaymentHistoryResponseSchema,
   studentPaymentMethodsResponseSchema,
-  type CreatePaymentAttemptPayload,
   type StudentBillReceipt,
 } from "./payments.schemas";
 
@@ -149,23 +147,17 @@ export const paymentsService = {
     return studentPaymentMethodsResponseSchema.parse(raw);
   },
 
-  createPaymentAttempt: async (billId: string, payload: CreatePaymentAttemptPayload) => {
-    const parsed = createPaymentAttemptPayloadSchema.parse(payload);
+  startStudentBillPayment: async (billId: string, idempotencyKey: string) => {
     const raw = await fetchApi<unknown>(
-      `/api/v1/pwa/student/bills/${encodeURIComponent(billId)}/payment-attempts`,
+      `/api/v1/pwa/student/bills/${encodeURIComponent(billId)}/payment`,
       {
         method: "POST",
-        body: JSON.stringify({
-          amount: parsed.amount,
-          payment_method_id: parsed.payment_method_id,
-          ...(parsed.external_reference
-            ? { external_reference: parsed.external_reference }
-            : {}),
-        }),
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify({ payment_method: "btn_va" }),
         requireAuth: true,
       },
     );
-    return createPaymentAttemptResponseSchema.parse(raw);
+    return startStudentBillPaymentResponseSchema.parse(raw);
   },
 
   getReceipt: async (billId: string): Promise<StudentBillReceipt> => {

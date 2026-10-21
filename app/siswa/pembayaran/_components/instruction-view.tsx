@@ -81,11 +81,16 @@ export function InstructionView({
   );
   const channelLabel = getPaymentChannelLabel(uiMethod, lang);
   const isQris = uiMethod === "qris";
+  const isVirtualAccount = uiMethod === "va";
   const isCash = uiMethod === "cash";
   const isCreditCard = uiMethod === "credit_card";
   const qrImage = qrisSrc || (isQris ? STATIC_QRIS_SRC : "");
   const paymentCode = getAttemptPaymentCode(attempt, bill);
-  const displayCode = formatPaymentCode(paymentCode);
+  const displayCode = paymentCode
+    ? formatPaymentCode(paymentCode)
+    : isVirtualAccount
+      ? t("student_spp_btn_va_pending_code")
+      : "";
 
   const kicker = isCash
     ? t("student_spp_pending_cash")
@@ -141,6 +146,7 @@ export function InstructionView({
               type="button"
               className={styles.copy}
               onClick={handleCopy}
+              disabled={!paymentCode}
               aria-label={t("student_spp_copy")}
             >
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}

@@ -72,6 +72,15 @@ export const PAYMENT_CHANNELS: PaymentChannelOption[] = [
 ];
 
 const CREDIT_CARD_CODES = new Set(["credit_card", "credit-card", "creditcard", "cc", "card"]);
+const VIRTUAL_ACCOUNT_CODES = new Set([
+  "va",
+  "virtual_account",
+  "virtual-account",
+  "virtualaccount",
+  "btn_va",
+  "btn-va",
+  "btnva",
+]);
 
 function paymentMethodCode(value: string | null | undefined) {
   return String(value || "").trim().toLowerCase();
@@ -83,6 +92,12 @@ export function normalizePaymentMethodCode(
 ) {
   const value = paymentMethodCode(code);
   const haystack = `${value} ${paymentMethodCode(name)}`;
+  if (
+    VIRTUAL_ACCOUNT_CODES.has(value) ||
+    /virtual[\s_-]*account|rekening[\s_-]*virtual|btn[\s_-]*va|va[\s_-]*btn/.test(haystack)
+  ) {
+    return "va";
+  }
   if (CREDIT_CARD_CODES.has(value) || /credit|kredit/.test(haystack)) return "credit_card";
   if (value === "bank") return "transfer";
   return value;
@@ -431,6 +446,9 @@ export function isFlowPaid(
   attempt?: StudentPaymentAttempt | null,
 ) {
   if (isAttemptPaid(attempt)) return true;
+  if (PAID_STATUS_CODES.has(String(bill?.payment_status || "").trim().toLowerCase())) {
+    return true;
+  }
   if (bill && isBillPaid(bill)) return true;
 
   const payments =
@@ -499,8 +517,10 @@ export function getAttemptPaymentCode(
     "external_reference",
     "account_number",
     "account_no",
-  );
+  ) || bill?.virtual_account?.number || "";
   if (live) return live.replace(/\s+/g, "").toUpperCase();
+
+  if (getAttemptMethodCode(attempt) === "va" || attempt?.provider === "btn_snap") return "";
 
   const seed = firstText(attempt?.id, bill?.invoice_number, bill?.id) || "BINAMULIA";
   const compact = seed.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(-10).padEnd(10, "8");
