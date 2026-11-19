@@ -5,7 +5,7 @@ import { Check, Copy, Loader2, QrCode, ShieldCheck } from "lucide-react";
 import { Great_Vibes } from "next/font/google";
 import { toast } from "sonner";
 import { useSsbProfile } from "@/lib/api/home/use-home";
-import { STATIC_QRIS_SRC } from "@/lib/api/marketplace/marketplace.catalog";
+import { useStudentBillPaymentQris } from "@/lib/api/payments/use-payments";
 import {
   formatIdr,
   formatPaymentCode,
@@ -15,6 +15,7 @@ import {
   getBillPayAmount,
   getBillTitle,
   getPaymentChannelLabel,
+  isAttemptPending,
 } from "@/lib/api/payments/payments.catalog";
 import type { StudentBill, StudentPaymentAttempt } from "@/lib/api/payments/payments.schemas";
 import { useTranslation } from "@/store/i18n-store";
@@ -83,7 +84,9 @@ export function InstructionView({
   const isQris = uiMethod === "qris";
   const isCash = uiMethod === "cash";
   const isCreditCard = uiMethod === "credit_card";
-  const qrImage = qrisSrc || (isQris ? STATIC_QRIS_SRC : "");
+  const isAwaitingQrisVerification = isQris && isAttemptPending(attempt);
+  const billQrisQuery = useStudentBillPaymentQris(isQris && !isAwaitingQrisVerification);
+  const qrImage = isQris ? qrisSrc || billQrisQuery.data?.photo_qris || "" : qrisSrc;
   const paymentCode = getAttemptPaymentCode(attempt, bill);
   const displayCode = formatPaymentCode(paymentCode);
 
@@ -161,19 +164,36 @@ export function InstructionView({
       </section>
 
       {isQris ? (
-        <div className={styles.sheet}>
-          <div className={styles.qr}>
-            <div className={styles.qrFrame}>
-              {qrImage.startsWith("http") || qrImage.startsWith("data:") || qrImage.startsWith("/") ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={qrImage} alt="QRIS" />
-              ) : (
-                <QrCode className="text-slate-900" />
-              )}
-            </div>
-            <p className={styles.qrHint}>{t("student_spp_qris_instruction")}</p>
+        isAwaitingQrisVerification ? (
+          <div className="rounded-2xl bg-amber-50 p-4 text-sm leading-6 text-amber-900" role="status">
+            {t("student_spp_qris_waiting_admin")}
           </div>
-        </div>
+        ) : (
+          <div className={styles.sheet}>
+            <div className={styles.qr}>
+              <div className={styles.qrFrame}>
+                {billQrisQuery.isFetching && !qrImage ? (
+                  <span className="text-center text-sm text-slate-500">{t("student_spp_qris_loading")}</span>
+                ) : qrImage.startsWith("http") || qrImage.startsWith("data:") || qrImage.startsWith("/") ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={qrImage} alt={t("student_spp_qris_image_alt")} />
+                ) : billQrisQuery.isError ? (
+                  <div className="p-4 text-center text-sm text-rose-700" role="alert">
+                    <p>{t("student_spp_qris_load_error")}</p>
+                    <button type="button" className="mt-2 min-h-11 font-semibold underline" onClick={() => void billQrisQuery.refetch()}>
+                      {t("student_spp_qris_retry")}
+                    </button>
+                  </div>
+                ) : !qrImage ? (
+                  <span className="p-4 text-center text-sm text-amber-800" role="status">{t("student_spp_qris_unavailable")}</span>
+                ) : (
+                  <QrCode className="text-slate-900" />
+                )}
+              </div>
+              <p className={styles.qrHint}>{t("student_spp_qris_instruction")}</p>
+            </div>
+          </div>
+        )
       ) : null}
 
       <button

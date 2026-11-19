@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import {
   findCheckoutPaymentMethod,
   getAttemptMethodCode,
+  isAttemptPending,
   getBillPayAmount,
   getLatestPendingAttempt,
   getPaymentBillId,
@@ -31,6 +32,7 @@ import {
   useStudentBill,
   useStudentBills,
   useStudentBillsSummary,
+  useStudentBillPaymentQris,
   useStudentPaymentHistory,
   useStudentPaymentMethods,
 } from "@/lib/api/payments/use-payments";
@@ -44,6 +46,7 @@ export function useStudentPaymentPage() {
   const activeTab = usePaymentUiStore((state) => state.activeTab);
   const selectedBillId = usePaymentUiStore((state) => state.selectedBillId);
   const selectedChannel = usePaymentUiStore((state) => state.selectedChannel);
+  const qrisCheckoutActive = usePaymentUiStore((state) => state.qrisCheckoutActive);
   const lastAttemptId = usePaymentUiStore((state) => state.lastAttemptId);
   const setTab = usePaymentUiStore((state) => state.setTab);
   const openCheckout = usePaymentUiStore((state) => state.openCheckout);
@@ -52,6 +55,8 @@ export function useStudentPaymentPage() {
   const resumePendingAttempt = usePaymentUiStore((state) => state.resumePendingAttempt);
   const openReceipt = usePaymentUiStore((state) => state.openReceipt);
   const setChannel = usePaymentUiStore((state) => state.setChannel);
+  const showQrisCheckout = usePaymentUiStore((state) => state.showQrisCheckout);
+  const hideQrisCheckout = usePaymentUiStore((state) => state.hideQrisCheckout);
   const backFromFlow = usePaymentUiStore((state) => state.backFromFlow);
   const resetFlow = usePaymentUiStore((state) => state.resetFlow);
   const skipCheckout = usePaymentUiStore((state) => state.skipCheckout);
@@ -119,6 +124,13 @@ export function useStudentPaymentPage() {
       null
     );
   }, [lastAttemptId, selectedBillQuery.data]);
+
+  const isQrisFlow =
+    (view === "checkout" && qrisCheckoutActive && selectedMethod?.kind === "qris") ||
+    (view === "instruction" &&
+      !isAttemptPending(selectedAttempt) &&
+      (selectedChannel === "qris" || getAttemptMethodCode(selectedAttempt) === "qris"));
+  const billPaymentQrisQuery = useStudentBillPaymentQris(isQrisFlow);
 
   const totalDue = hasSummaryAmount(summaryQuery.data)
     ? getSummaryOutstanding(summaryQuery.data)
@@ -201,8 +213,13 @@ export function useStudentPaymentPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const submitPayment = async () => {
+  const submitPayment = async (proofImage?: File | null) => {
     if (!selectedBill) return;
+
+    if (selectedMethod?.kind === "qris" && !proofImage) {
+      toast.error(t("student_spp_qris_proof_required"));
+      return;
+    }
 
     const existingAttempt = getLatestPendingAttempt(selectedBillQuery.data?.payment_attempts);
     if (existingAttempt) {
@@ -228,6 +245,7 @@ export function useStudentPaymentPage() {
         payload: {
           amount,
           payment_method_id: paymentMethodId,
+          ...(selectedMethod?.kind === "qris" && proofImage ? { proof_image: proofImage } : {}),
         },
       });
       const attempt = response.data ?? null;
@@ -285,9 +303,20 @@ export function useStudentPaymentPage() {
     activeTab,
     setTab,
     selectedBill,
+    hasSelectedBillId: Boolean(selectedBillId),
+    isSelectedBillLoading: Boolean(selectedBillId) && selectedBillQuery.isPending,
+    isSelectedBillError: Boolean(selectedBillId) && selectedBillQuery.isError,
+    retrySelectedBill: () => void selectedBillQuery.refetch(),
     selectedChannel,
+    qrisCheckoutActive,
     paymentMethods,
+    billPaymentQris: billPaymentQrisQuery.data?.photo_qris ?? null,
+    isBillPaymentQrisLoading: billPaymentQrisQuery.isFetching,
+    isBillPaymentQrisError: billPaymentQrisQuery.isError,
+    retryBillPaymentQris: () => void billPaymentQrisQuery.refetch(),
     setChannel,
+    showQrisCheckout,
+    hideQrisCheckout,
     pendingBills,
     historyItems,
     totalDue,

@@ -359,7 +359,7 @@ export function getPaymentChannelLabel(
 ) {
   const option = getPaymentChannelOption(channel);
   if (option) return lang === "en" ? option.nameEn : option.nameId;
-  return firstText(channel) || "Virtual Account";
+  return firstText(channel) || (lang === "en" ? "Payment method" : "Metode pembayaran");
 }
 
 export function getPaymentAmount(payment?: StudentPayment | null) {
@@ -430,8 +430,9 @@ export function isFlowPaid(
   bill?: StudentBill | StudentBillDetail | null,
   attempt?: StudentPaymentAttempt | null,
 ) {
-  if (isAttemptPaid(attempt)) return true;
+  if (bill && bill.outstanding_amount > 0) return false;
   if (bill && isBillPaid(bill)) return true;
+  if (isAttemptPaid(attempt)) return true;
 
   const payments =
     bill && "payments" in bill && Array.isArray(bill.payments) ? bill.payments : [];

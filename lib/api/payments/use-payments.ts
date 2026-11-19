@@ -2,7 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tokenStore } from "@/lib/auth/token";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { paymentsService } from "./payments.service";
-import type { CreatePaymentAttemptPayload, StudentBill, StudentBillDetail } from "./payments.schemas";
+import type {
+  CreatePaymentAttemptPayload,
+  StudentBill,
+  StudentBillDetail,
+} from "./payments.schemas";
 
 export const paymentQueryKeys = {
   all: ["student-bills"] as const,
@@ -10,6 +14,7 @@ export const paymentQueryKeys = {
   summary: ["student-bills", "summary"] as const,
   history: ["student-bills", "history"] as const,
   methods: ["student-bills", "methods"] as const,
+  billPaymentQris: ["student-bills", "bill-payment-qris"] as const,
   detail: (billId: string) => ["student-bills", "detail", billId] as const,
   payments: (billId: string) => ["student-bills", "payments", billId] as const,
   receipt: (billId: string) => ["student-bills", "receipt", billId] as const,
@@ -127,6 +132,22 @@ export function useStudentPaymentMethods() {
     staleTime: 5 * 60_000,
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
+  });
+}
+
+export function useStudentBillPaymentQris(enabled = true) {
+  const authEnabled = usePaymentsEnabled();
+
+  return useQuery({
+    queryKey: paymentQueryKeys.billPaymentQris,
+    enabled: enabled && authEnabled,
+    queryFn: () => paymentsService.getBillPaymentQris(),
+    staleTime: 8 * 60_000,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchInterval: enabled ? 8 * 60_000 : false,
+    refetchIntervalInBackground: false,
+    retry: 0,
   });
 }
 

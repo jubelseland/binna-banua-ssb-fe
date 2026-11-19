@@ -8,6 +8,7 @@ import {
   studentBillListResponseSchema,
   studentBillPaymentsResponseSchema,
   studentBillReceiptJsonSchema,
+  studentBillPaymentQrisResponseSchema,
   studentBillsSummaryResponseSchema,
   studentPaymentHistoryResponseSchema,
   studentPaymentMethodsResponseSchema,
@@ -149,19 +150,40 @@ export const paymentsService = {
     return studentPaymentMethodsResponseSchema.parse(raw);
   },
 
+  getBillPaymentQris: async () => {
+    const raw = await fetchApi<unknown>("/api/v1/pwa/student/bill-payment/qris", {
+      method: "GET",
+      cache: "no-store",
+      requireAuth: true,
+    });
+    return studentBillPaymentQrisResponseSchema.parse(raw).data;
+  },
+
   createPaymentAttempt: async (billId: string, payload: CreatePaymentAttemptPayload) => {
     const parsed = createPaymentAttemptPayloadSchema.parse(payload);
+    const formData = new FormData();
+    formData.set("amount", String(parsed.amount));
+    formData.set("payment_method_id", parsed.payment_method_id);
+    if (parsed.external_reference) {
+      formData.set("external_reference", parsed.external_reference);
+    }
+    if (parsed.proof_image) {
+      formData.set("proof_image", parsed.proof_image, parsed.proof_image.name);
+    }
+
     const raw = await fetchApi<unknown>(
       `/api/v1/pwa/student/bills/${encodeURIComponent(billId)}/payment-attempts`,
       {
         method: "POST",
-        body: JSON.stringify({
-          amount: parsed.amount,
-          payment_method_id: parsed.payment_method_id,
-          ...(parsed.external_reference
-            ? { external_reference: parsed.external_reference }
-            : {}),
-        }),
+        body: parsed.proof_image
+          ? formData
+          : JSON.stringify({
+              amount: parsed.amount,
+              payment_method_id: parsed.payment_method_id,
+              ...(parsed.external_reference
+                ? { external_reference: parsed.external_reference }
+                : {}),
+            }),
         requireAuth: true,
       },
     );

@@ -32,10 +32,18 @@ import {
 export default function StudentPaymentPage() {
   const router = useRouter();
   const {
+    t,
     view,
     activeTab,
     setTab,
     selectedBill,
+    qrisCheckoutActive,
+    showQrisCheckout,
+    hideQrisCheckout,
+    hasSelectedBillId,
+    isSelectedBillLoading,
+    isSelectedBillError,
+    retrySelectedBill,
     selectedChannel,
     paymentMethods,
     setChannel,
@@ -48,6 +56,10 @@ export default function StudentPaymentPage() {
     retryList,
     isHistoryLoading,
     isSubmitting,
+    billPaymentQris,
+    isBillPaymentQrisLoading,
+    isBillPaymentQrisError,
+    retryBillPaymentQris,
     isCheckingStatus,
     startPay,
     submitPayment,
@@ -133,6 +145,10 @@ export default function StudentPaymentPage() {
   }, [view, visibleBills.length, visibleHistory.length, isListLoading, isHistoryLoading]);
 
   const handleBackClick = () => {
+    if (view === "checkout" && qrisCheckoutActive) {
+      hideQrisCheckout();
+      return;
+    }
     if (view === "instruction" && skipCheckout && pendingBills.length <= 1) {
       resetFlow();
       router.push("/siswa/dashboard");
@@ -169,6 +185,7 @@ export default function StudentPaymentPage() {
         pendingCount={pendingBills.length}
         historyCount={historyItems.length}
         filterActive={filterActive}
+        qrisCheckoutActive={qrisCheckoutActive}
         onBack={handleBackClick}
         onTabChange={setTab}
         onOpenFilter={() => setFilterOpen(true)}
@@ -234,14 +251,53 @@ export default function StudentPaymentPage() {
           </div>
         )}
 
+        {view !== "list" && !selectedBill && (
+          <section
+            role="status"
+            className="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm"
+          >
+            <p className="font-semibold text-slate-800">
+              {isSelectedBillLoading ? t("student_spp_loading") : t("student_spp_load_error")}
+            </p>
+            <div className="mt-5 flex flex-col justify-center gap-3 sm:flex-row">
+              {hasSelectedBillId && isSelectedBillError && (
+                <button
+                  type="button"
+                  onClick={retrySelectedBill}
+                  className="rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white"
+                >
+                  {t("student_spp_retry")}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  resetFlow();
+                  setTab("tagihan");
+                }}
+                className="rounded-xl border border-slate-200 px-5 py-3 font-semibold text-slate-700"
+              >
+                {t("student_spp_back_to_bills")}
+              </button>
+            </div>
+          </section>
+        )}
+
         {view === "checkout" && selectedBill && (
           <CheckoutView
             bill={selectedBill}
             methods={paymentMethods}
             selectedChannel={selectedChannel}
             isSubmitting={isSubmitting}
+            qrisCheckoutActive={qrisCheckoutActive}
+            billPaymentQris={billPaymentQris}
+            isBillPaymentQrisLoading={isBillPaymentQrisLoading}
+            isBillPaymentQrisError={isBillPaymentQrisError}
+            onRetryBillPaymentQris={retryBillPaymentQris}
             onSelectChannel={setChannel}
-            onSubmit={() => void submitPayment()}
+            onContinueQris={showQrisCheckout}
+            onBackToMethods={hideQrisCheckout}
+            onSubmit={(proofImage) => void submitPayment(proofImage)}
           />
         )}
 

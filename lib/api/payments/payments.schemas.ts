@@ -113,6 +113,7 @@ export const studentPaymentSchema = z
     channel: nullableStringSchema,
     method: nullableStringSchema,
     payment_method_id: nullableStringSchema,
+    payment_method: studentPaymentMethodSchema.nullable().optional(),
     external_reference: nullableStringSchema,
     invoice_number: nullableStringSchema,
     bill: studentBillSchema.nullable().optional(),
@@ -148,7 +149,23 @@ export const createPaymentAttemptPayloadSchema = z.object({
   amount: z.number().positive(),
   payment_method_id: z.string().trim().min(1),
   external_reference: z.string().trim().min(1).optional(),
+  proof_image: z
+    .custom<File>((value) => typeof File !== "undefined" && value instanceof File)
+    .optional(),
 });
+
+export const studentBillPaymentQrisResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: z
+      .object({
+        photo_qris: z.string().nullable(),
+      })
+      .passthrough(),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
 
 function asArray(value: unknown): unknown[] {
   if (Array.isArray(value)) return value;
@@ -261,6 +278,7 @@ export type StudentBillsSummary = z.infer<typeof studentBillsSummarySchema>;
 export type StudentBillReceipt = z.infer<typeof studentBillReceiptDataSchema>;
 export type CreatePaymentAttemptPayload = z.infer<typeof createPaymentAttemptPayloadSchema>;
 export type CreatePaymentAttemptResponse = z.infer<typeof createPaymentAttemptResponseSchema>;
+export type StudentBillPaymentQris = z.infer<typeof studentBillPaymentQrisResponseSchema>["data"];
 
 /** @deprecated Use StudentBill. Kept so older payment UI types still compile during the bills migration. */
 export type PaymentBill = StudentBill;
