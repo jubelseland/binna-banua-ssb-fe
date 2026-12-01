@@ -45,6 +45,7 @@ export default function StudentPaymentPage() {
     isSelectedBillError,
     retrySelectedBill,
     selectedChannel,
+    paymentMethodName,
     paymentMethods,
     setChannel,
     pendingBills,
@@ -56,14 +57,15 @@ export default function StudentPaymentPage() {
     retryList,
     isHistoryLoading,
     isSubmitting,
-    billPaymentQris,
-    isBillPaymentQrisLoading,
-    isBillPaymentQrisError,
-    retryBillPaymentQris,
+    isSubmittingQris,
     isCheckingStatus,
     startPay,
     submitPayment,
     refreshSelectedBill,
+    submitQrisPayment,
+    qrisImage,
+    isQrisImageLoading,
+    refreshQrisImage,
     openHistoryReceipt,
     backFromFlow,
     resetFlow,
@@ -303,11 +305,18 @@ export default function StudentPaymentPage() {
 
         {view === "instruction" && selectedBill && (
           <InstructionView
+            key={selectedBill.id}
             bill={selectedBill}
             attempt={selectedAttempt}
             selectedChannel={selectedChannel}
+            paymentMethodName={paymentMethodName}
             isCheckingStatus={isCheckingStatus}
+            qrisImage={qrisImage}
+            isQrisImageLoading={isQrisImageLoading}
+            isSubmittingPayment={isSubmittingQris}
             onCheckStatus={() => void refreshSelectedBill()}
+            onRefreshQrisImage={refreshQrisImage}
+            onSubmitPayment={submitQrisPayment}
           />
         )}
 

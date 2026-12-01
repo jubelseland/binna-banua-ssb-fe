@@ -2,17 +2,16 @@ import { fetchApi } from "@/lib/api/core/api";
 import { tokenStore } from "@/lib/auth/token";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import {
-  createPaymentAttemptPayloadSchema,
-  createPaymentAttemptResponseSchema,
+  startStudentBillPaymentResponseSchema,
   studentBillDetailResponseSchema,
   studentBillListResponseSchema,
   studentBillPaymentsResponseSchema,
   studentBillReceiptJsonSchema,
   studentBillPaymentQrisResponseSchema,
   studentBillsSummaryResponseSchema,
+  studentPaymentAttemptResponseSchema,
   studentPaymentHistoryResponseSchema,
   studentPaymentMethodsResponseSchema,
-  type CreatePaymentAttemptPayload,
   type StudentBillReceipt,
 } from "./payments.schemas";
 
@@ -156,38 +155,32 @@ export const paymentsService = {
       cache: "no-store",
       requireAuth: true,
     });
-    return studentBillPaymentQrisResponseSchema.parse(raw).data;
+    return studentBillPaymentQrisResponseSchema.parse(raw);
   },
 
-  createPaymentAttempt: async (billId: string, payload: CreatePaymentAttemptPayload) => {
-    const parsed = createPaymentAttemptPayloadSchema.parse(payload);
-    const formData = new FormData();
-    formData.set("amount", String(parsed.amount));
-    formData.set("payment_method_id", parsed.payment_method_id);
-    if (parsed.external_reference) {
-      formData.set("external_reference", parsed.external_reference);
-    }
-    if (parsed.proof_image) {
-      formData.set("proof_image", parsed.proof_image, parsed.proof_image.name);
-    }
-
+  submitPaymentAttempt: async (billId: string, formData: FormData) => {
     const raw = await fetchApi<unknown>(
       `/api/v1/pwa/student/bills/${encodeURIComponent(billId)}/payment-attempts`,
       {
         method: "POST",
-        body: parsed.proof_image
-          ? formData
-          : JSON.stringify({
-              amount: parsed.amount,
-              payment_method_id: parsed.payment_method_id,
-              ...(parsed.external_reference
-                ? { external_reference: parsed.external_reference }
-                : {}),
-            }),
+        body: formData,
         requireAuth: true,
       },
     );
-    return createPaymentAttemptResponseSchema.parse(raw);
+    return studentPaymentAttemptResponseSchema.parse(raw);
+  },
+
+  startStudentBillPayment: async (billId: string, idempotencyKey: string) => {
+    const raw = await fetchApi<unknown>(
+      `/api/v1/pwa/student/bills/${encodeURIComponent(billId)}/payment`,
+      {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify({ payment_method: "btn_va" }),
+        requireAuth: true,
+      },
+    );
+    return startStudentBillPaymentResponseSchema.parse(raw);
   },
 
   getReceipt: async (billId: string): Promise<StudentBillReceipt> => {

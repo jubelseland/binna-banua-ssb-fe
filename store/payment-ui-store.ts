@@ -34,8 +34,7 @@ interface PaymentUiState {
 const INITIAL_FLOW = {
   view: "list" as const,
   selectedBillId: null,
-  selectedChannel: "qris",
-  qrisCheckoutActive: false,
+  selectedChannel: "va",
   lastAttemptId: null,
   skipCheckout: false,
 };
@@ -49,8 +48,7 @@ export const usePaymentUiStore = create<PaymentUiState>((set, get) => ({
     set({
       selectedBillId,
       view: "checkout",
-      selectedChannel: "qris",
-      qrisCheckoutActive: false,
+      selectedChannel: "va",
       lastAttemptId: null,
       skipCheckout: false,
     }),

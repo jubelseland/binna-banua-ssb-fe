@@ -53,6 +53,16 @@ export const billTypeSchema = z
   })
   .passthrough();
 
+export const studentVirtualAccountSchema = z
+  .object({
+    bank: nullableStringSchema,
+    number: nullableStringSchema,
+    name: nullableStringSchema,
+    status: nullableStringSchema,
+    expires_at: nullableStringSchema,
+  })
+  .passthrough();
+
 export const studentBillSchema = z
   .object({
     id: idSchema,
@@ -70,6 +80,13 @@ export const studentBillSchema = z
     due_date: nullableStringSchema,
     status: nullableStringSchema,
     status_code: nullableStringSchema,
+    payment_status: nullableStringSchema,
+    payment_attempt_status: nullableStringSchema,
+    latest_operation: nullableStringSchema,
+    latest_operation_status: nullableStringSchema,
+    provider_response_code: nullableStringSchema,
+    provider_response_message: nullableStringSchema,
+    virtual_account: studentVirtualAccountSchema.nullable().optional(),
     notes: localizedTextSchema,
     receipt_available: z.boolean().optional().default(false),
     receipt_url: nullableStringSchema,
@@ -145,28 +162,6 @@ export const studentBillsSummarySchema = z
   })
   .passthrough();
 
-export const createPaymentAttemptPayloadSchema = z.object({
-  amount: z.number().positive(),
-  payment_method_id: z.string().trim().min(1),
-  external_reference: z.string().trim().min(1).optional(),
-  proof_image: z
-    .custom<File>((value) => typeof File !== "undefined" && value instanceof File)
-    .optional(),
-});
-
-export const studentBillPaymentQrisResponseSchema = z
-  .object({
-    success: z.boolean().optional(),
-    message: z.string().optional(),
-    data: z
-      .object({
-        photo_qris: z.string().nullable(),
-      })
-      .passthrough(),
-    meta: z.unknown().nullable().optional(),
-  })
-  .passthrough();
-
 function asArray(value: unknown): unknown[] {
   if (Array.isArray(value)) return value;
   if (!value || typeof value !== "object") return [];
@@ -236,11 +231,51 @@ export const studentPaymentMethodsResponseSchema = z
   })
   .passthrough();
 
-export const createPaymentAttemptResponseSchema = z
+export const studentBillPaymentQrisResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: z
+      .object({ photo_qris: nullableStringSchema })
+      .nullable()
+      .optional(),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export const studentPaymentAttemptResponseSchema = z
   .object({
     success: z.boolean().optional(),
     message: z.string().optional(),
     data: studentPaymentAttemptSchema.nullable().optional(),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export const startStudentBillPaymentResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: z
+      .object({
+        invoice_id: idSchema.optional(),
+        invoice_number: nullableStringSchema,
+        invoice_status: nullableStringSchema,
+        amount: optionalMoneySchema,
+        currency: nullableStringSchema,
+        total_paid: optionalMoneySchema,
+        outstanding_amount: optionalMoneySchema,
+        payment_status: nullableStringSchema,
+        payment_attempt_status: nullableStringSchema,
+        latest_operation: nullableStringSchema,
+        latest_operation_status: nullableStringSchema,
+        provider_response_code: nullableStringSchema,
+        provider_response_message: nullableStringSchema,
+        virtual_account: studentVirtualAccountSchema.nullable().optional(),
+      })
+      .passthrough()
+      .nullable()
+      .optional(),
     meta: z.unknown().nullable().optional(),
   })
   .passthrough();
@@ -276,9 +311,8 @@ export type StudentPayment = z.infer<typeof studentPaymentSchema>;
 export type StudentPaymentAttempt = z.infer<typeof studentPaymentAttemptSchema>;
 export type StudentBillsSummary = z.infer<typeof studentBillsSummarySchema>;
 export type StudentBillReceipt = z.infer<typeof studentBillReceiptDataSchema>;
-export type CreatePaymentAttemptPayload = z.infer<typeof createPaymentAttemptPayloadSchema>;
-export type CreatePaymentAttemptResponse = z.infer<typeof createPaymentAttemptResponseSchema>;
-export type StudentBillPaymentQris = z.infer<typeof studentBillPaymentQrisResponseSchema>["data"];
+export type StartStudentBillPaymentResponse = z.infer<typeof startStudentBillPaymentResponseSchema>;
+export type StudentPaymentAttemptResponse = z.infer<typeof studentPaymentAttemptResponseSchema>;
 
 /** @deprecated Use StudentBill. Kept so older payment UI types still compile during the bills migration. */
 export type PaymentBill = StudentBill;
