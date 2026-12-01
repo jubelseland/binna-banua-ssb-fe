@@ -8,11 +8,12 @@ Kamu lanjutkan PWA siswa SSB Binna Banua (`ssb-binna-banua-pwa`), Next.js 16, ro
 
 Baca dulu, urutan ini:
 
-1. `docs/pembayaran-siswa/HANDOFF.md` — handoff terakhir (wajib)
-2. `app/siswa/pembayaran/page.tsx`
-3. `app/siswa/pembayaran/_utils/use-student-payment-page.ts`
-4. `store/payment-ui-store.ts`
-5. `lib/api/payments/*`
+1. `docs/pembayaran-siswa/HANDOFF.md` — sumber kebenaran pembayaran (wajib)
+2. Addendum terbaru, saat ini `docs/pembayaran-siswa/HANDOFF-2026-12-01.md` — detail implementasi QRIS hari ini
+3. `app/siswa/pembayaran/page.tsx`
+4. `app/siswa/pembayaran/_utils/use-student-payment-page.ts`
+5. `store/payment-ui-store.ts`
+6. `lib/api/payments/*`
 
 Handoff mock lama `docs/payment/pembayaran-handoff.md` **jangan** dipakai.
 

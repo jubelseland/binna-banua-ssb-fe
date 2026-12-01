@@ -230,6 +230,27 @@ export const studentPaymentMethodsResponseSchema = z
   })
   .passthrough();
 
+export const studentBillPaymentQrisResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: z
+      .object({ photo_qris: nullableStringSchema })
+      .nullable()
+      .optional(),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
+export const studentPaymentAttemptResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    message: z.string().optional(),
+    data: studentPaymentAttemptSchema.nullable().optional(),
+    meta: z.unknown().nullable().optional(),
+  })
+  .passthrough();
+
 export const startStudentBillPaymentResponseSchema = z
   .object({
     success: z.boolean().optional(),
@@ -290,6 +311,7 @@ export type StudentPaymentAttempt = z.infer<typeof studentPaymentAttemptSchema>;
 export type StudentBillsSummary = z.infer<typeof studentBillsSummarySchema>;
 export type StudentBillReceipt = z.infer<typeof studentBillReceiptDataSchema>;
 export type StartStudentBillPaymentResponse = z.infer<typeof startStudentBillPaymentResponseSchema>;
+export type StudentPaymentAttemptResponse = z.infer<typeof studentPaymentAttemptResponseSchema>;
 
 /** @deprecated Use StudentBill. Kept so older payment UI types still compile during the bills migration. */
 export type PaymentBill = StudentBill;

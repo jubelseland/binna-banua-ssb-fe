@@ -152,6 +152,15 @@ export function findCheckoutPaymentMethod(
 }
 
 const PAID_STATUS_CODES = new Set(["paid", "lunas", "settled", "completed", "success"]);
+const APPROVED_ATTEMPT_STATUS_CODES = new Set(["approved", "approve", "disetujui"]);
+const REJECTED_ATTEMPT_STATUS_CODES = new Set([
+  "rejected",
+  "reject",
+  "declined",
+  "failed",
+  "ditolak",
+  "tolak",
+]);
 const OUTSTANDING_STATUS_CODES = new Set([
   "issued",
   "unpaid",
@@ -438,7 +447,29 @@ export function isAttemptPaid(attempt: StudentPaymentAttempt | null | undefined)
   if (!attempt) return false;
   const code = String(attempt.status_code || "").trim().toLowerCase();
   const status = String(attempt.status || "").trim().toLowerCase();
-  return PAID_STATUS_CODES.has(code) || PAID_STATUS_CODES.has(status);
+  return (
+    PAID_STATUS_CODES.has(code) ||
+    PAID_STATUS_CODES.has(status) ||
+    APPROVED_ATTEMPT_STATUS_CODES.has(code) ||
+    APPROVED_ATTEMPT_STATUS_CODES.has(status)
+  );
+}
+
+export function isAttemptRejected(attempt: StudentPaymentAttempt | null | undefined) {
+  if (!attempt) return false;
+  const code = String(attempt.status_code || "").trim().toLowerCase();
+  const status = String(attempt.status || "").trim().toLowerCase();
+  return REJECTED_ATTEMPT_STATUS_CODES.has(code) || REJECTED_ATTEMPT_STATUS_CODES.has(status);
+}
+
+export function isBillPaymentAttemptRejected(
+  bill?: StudentBill | StudentBillDetail | null,
+  attempt?: StudentPaymentAttempt | null,
+) {
+  if (isAttemptRejected(attempt)) return true;
+  return [bill?.payment_status, bill?.payment_attempt_status, bill?.latest_operation_status].some(
+    (status) => REJECTED_ATTEMPT_STATUS_CODES.has(String(status || "").trim().toLowerCase()),
+  );
 }
 
 export function isFlowPaid(
@@ -446,6 +477,13 @@ export function isFlowPaid(
   attempt?: StudentPaymentAttempt | null,
 ) {
   if (isAttemptPaid(attempt)) return true;
+  if (
+    APPROVED_ATTEMPT_STATUS_CODES.has(
+      String(bill?.payment_attempt_status || "").trim().toLowerCase(),
+    )
+  ) {
+    return true;
+  }
   if (PAID_STATUS_CODES.has(String(bill?.payment_status || "").trim().toLowerCase())) {
     return true;
   }

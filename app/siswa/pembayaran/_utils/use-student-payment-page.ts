@@ -6,7 +6,9 @@ import {
   findCheckoutPaymentMethod,
   getAttemptMethodCode,
   getLatestPendingAttempt,
+  getPaymentChannelLabel,
   getPaymentBillId,
+  isBillPaymentAttemptRejected,
   getSummaryActiveCount,
   getSummaryOutstanding,
   hasSummaryAmount,
@@ -26,6 +28,8 @@ import type {
 } from "@/lib/api/payments/payments.schemas";
 import {
   paymentQueryKeys,
+  useStudentBillPaymentQris,
+  useSubmitStudentPaymentAttempt,
   useStartStudentBillPayment,
   useStudentBill,
   useStudentBills,
@@ -52,15 +56,7 @@ function requiresNewIdempotencyKey(error: unknown) {
 }
 
 function paymentAttemptWasRejected(bill?: StudentBillDetail | null) {
-  const paymentStatus = String(bill?.payment_status || "").trim().toLowerCase();
-  const attemptStatus = String(bill?.payment_attempt_status || "").trim().toLowerCase();
-  const operationStatus = String(bill?.latest_operation_status || "").trim().toLowerCase();
-
-  return (
-    paymentStatus === "rejected" ||
-    attemptStatus === "failed" ||
-    operationStatus === "rejected"
-  );
+  return isBillPaymentAttemptRejected(bill);
 }
 
 export function useStudentPaymentPage() {
@@ -89,6 +85,7 @@ export function useStudentPaymentPage() {
   const historyQuery = useStudentPaymentHistory();
   const methodsQuery = useStudentPaymentMethods();
   const startPayment = useStartStudentBillPayment();
+  const submitPaymentAttempt = useSubmitStudentPaymentAttempt();
 
   const bills = Array.isArray(billsQuery.data) ? billsQuery.data : [];
   const pendingBills = useMemo(() => bills.filter(isBillOutstanding), [bills]);
@@ -121,6 +118,15 @@ export function useStudentPaymentPage() {
     [methodsQuery.data],
   );
   const selectedMethod = findCheckoutPaymentMethod(paymentMethods, selectedChannel);
+  const paymentMethodName =
+    methodsQuery.data
+      ?.find((method) => method.id === selectedMethod?.paymentMethodId)
+      ?.name?.trim() ||
+    (selectedMethod
+      ? lang === "en"
+        ? selectedMethod.nameEn
+        : selectedMethod.nameId
+      : getPaymentChannelLabel(selectedChannel, lang));
 
   useEffect(() => {
     if (skipCheckout) return;
@@ -145,6 +151,14 @@ export function useStudentPaymentPage() {
       null
     );
   }, [lastAttemptId, selectedBillQuery.data]);
+
+  const isQrisFlow =
+    selectedMethod?.kind === "qris" ||
+    selectedChannel.trim().toLowerCase() === "qris" ||
+    getAttemptMethodCode(selectedAttempt) === "qris";
+  const qrisQuery = useStudentBillPaymentQris({
+    enabled: view === "instruction" && isQrisFlow,
+  });
 
   const totalDue = hasSummaryAmount(summaryQuery.data)
     ? getSummaryOutstanding(summaryQuery.data)
@@ -236,6 +250,12 @@ export function useStudentPaymentPage() {
       return;
     }
 
+    if (selectedMethod?.kind === "qris") {
+      openInstruction();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
     if (selectedMethod?.kind !== "va") {
       toast.error(t("student_spp_method_unavailable"));
       return;
@@ -309,6 +329,66 @@ export function useStudentPaymentPage() {
     }
   };
 
+  const submitQrisPayment = async (amount: number, proofImage: File | null) => {
+    if (!selectedBill) return false;
+
+    const existingAttempt = getLatestPendingAttempt(selectedBillQuery.data?.payment_attempts);
+    if (existingAttempt) {
+      resumeAttempt(selectedBill.id, existingAttempt);
+      return false;
+    }
+
+    const paymentMethodId = selectedMethod?.kind === "qris" ? selectedMethod.paymentMethodId : "";
+    if (!paymentMethodId) {
+      toast.error(t("student_spp_method_unavailable"));
+      return false;
+    }
+
+    if (!proofImage) {
+      toast.error(t("student_spp_qris_proof_required"));
+      return false;
+    }
+
+    const outstanding = Number(selectedBill.outstanding_amount);
+    if (!Number.isInteger(amount) || amount <= 0 || amount > outstanding) {
+      toast.error(t("student_spp_qris_invalid_amount"));
+      return false;
+    }
+
+    if (!qrisQuery.data) {
+      toast.error(t("student_spp_qris_unavailable"));
+      return false;
+    }
+
+    const formData = new FormData();
+    formData.set("amount", String(amount));
+    formData.set("payment_method_id", paymentMethodId);
+    formData.set("proof_image", proofImage);
+
+    try {
+      const response = await submitPaymentAttempt.mutateAsync({
+        billId: selectedBill.id,
+        formData,
+      });
+      const refreshed = await selectedBillQuery.refetch();
+      const attemptId =
+        response.data?.id ?? getLatestPendingAttempt(refreshed.data?.payment_attempts)?.id;
+
+      openInstruction(attemptId);
+      toast.success(response.message || t("student_spp_qris_submitted"));
+      return true;
+    } catch (error) {
+      const refreshed = await selectedBillQuery.refetch();
+      const pendingAttempt = getLatestPendingAttempt(refreshed.data?.payment_attempts);
+      if (pendingAttempt) {
+        resumeAttempt(selectedBill.id, pendingAttempt);
+        return false;
+      }
+      toast.error(error instanceof Error ? error.message : t("student_spp_toast_confirm_error"));
+      return false;
+    }
+  };
+
   const refreshSelectedBill = async () => {
     setIsManualChecking(true);
     try {
@@ -339,6 +419,7 @@ export function useStudentPaymentPage() {
     setTab,
     selectedBill,
     selectedChannel,
+    paymentMethodName,
     paymentMethods,
     setChannel,
     pendingBills,
@@ -354,11 +435,16 @@ export function useStudentPaymentPage() {
       void methodsQuery.refetch();
     },
     isHistoryLoading: historyQuery.isPending && historyFromApi.length === 0 && paidBills.length === 0,
-    isSubmitting: startPayment.isPending,
+    isSubmitting: startPayment.isPending || submitPaymentAttempt.isPending,
+    isSubmittingQris: submitPaymentAttempt.isPending,
     isCheckingStatus: isManualChecking,
     startPay,
     submitPayment,
     refreshSelectedBill,
+    submitQrisPayment,
+    qrisImage: qrisQuery.data ?? null,
+    isQrisImageLoading: qrisQuery.isPending,
+    refreshQrisImage: () => void qrisQuery.refetch(),
     openHistoryReceipt,
     backFromFlow,
     resetFlow,

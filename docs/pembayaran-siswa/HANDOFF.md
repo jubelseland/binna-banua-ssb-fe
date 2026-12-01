@@ -1,9 +1,11 @@
 # Pembayaran Siswa — Handoff terakhir
 
-**Terakhir diperbarui:** 21 Oktober 2026
+**Terakhir diperbarui:** 1 Desember 2026
 
 **Route:** `/siswa/pembayaran`  
-**Status:** Live API. Start pembayaran BTN VA memakai endpoint `/payment`; QRIS masih dummy. Flow sampai halaman sukses + unduh kwitansi PDF.
+**Status:** Live API. BTN VA dan pembayaran manual QRIS memakai API BE. Flow sampai halaman sukses + unduh kwitansi PDF.
+
+> **Update QRIS 1 Desember 2026:** baca [HANDOFF-2026-12-01.md](HANDOFF-2026-12-01.md) untuk kontrak QRIS, upload bukti wajib, retry setelah penolakan, dan kondisi UI terbaru.
 
 Handoff mock lama ada di `docs/payment/pembayaran-handoff.md` (historis). Dokumen ini yang berlaku.
 
@@ -25,7 +27,7 @@ Nama SSB di kartu kaca, invoice, dan kwitansi **bukan hardcode**. Pakai `useSsbP
 1. Dashboard → `/siswa/pembayaran`.
 2. Tab **Tagihan**: summary total + daftar outstanding, sort jatuh tempo terdekat.
 3. Tap baris. Kalau bill detail sudah punya attempt pending → **langsung instruksi** (skip checkout). Kalau tidak → wallet.
-4. Metode tetap berasal dari `GET /payment-methods`. Pilihan Virtual Account memanggil `POST /bills/{billId}/payment` dengan `{ payment_method: "btn_va" }` dan header `Idempotency-Key`. QRIS masih dummy dan tidak membuat pembayaran.
+4. Metode tetap berasal dari `GET /payment-methods`. Pilihan Virtual Account memanggil `POST /bills/{billId}/payment` dengan `{ payment_method: "btn_va" }` dan header `Idempotency-Key`. Pembayaran manual QRIS memakai kontrak yang dijelaskan di [addendum 1 Desember 2026](HANDOFF-2026-12-01.md).
 5. Saat Start VA berjalan, CTA checkout menampilkan spinner, pilihan metode terkunci, dan status proses bergaya biru-kaca. Instruksi VA memakai nomor dari `virtual_account.number` saja; jangan tampilkan `external_reference` sebagai kode VA. Saat BTN masih memproses, tampilkan status menunggu dan poll detail tagihan tiap 5 detik. Spinner **Cek status** hanya saat tap, bukan tiap poll.
 6. Backend `payment_status: "paid"`, `status_code` `paid` / `lunas` / `settled` (atau `outstanding_amount = 0` + payment `settled_at`) → view **success**. Jangan toast lalu loncat riwayat.
 7. Sukses: **Kembali ke Beranda** → dashboard. Back header → tab Riwayat.
@@ -55,7 +57,7 @@ Kalau hanya 1 tagihan outstanding + attempt pending, buka `/siswa/pembayaran` la
 | `store/payment-ui-store.ts` | `view`: `list` \| `checkout` \| `instruction` \| `success` |
 | `next.config.ts` | Rewrite `/api/v1/:path*` di **`beforeFiles`** (supaya `.pdf` tidak 404 statis) |
 
-Metode: `GET /pwa/student/payment-methods`. Pembayaran VA memakai endpoint start BTN; tidak membuat bill atau memakai endpoint `payment-attempts` dari flow checkout. QRIS tetap dummy.
+Metode: `GET /pwa/student/payment-methods`. Pembayaran VA memakai endpoint start BTN; tidak membuat bill atau memakai endpoint `payment-attempts` dari flow checkout. QRIS memakai endpoint attempt manual sesuai [addendum](HANDOFF-2026-12-01.md).
 `Idempotency-Key` dibuat otomatis. Gunakan key yang sama selama hasil operasi masih pending/unknown; key baru dipakai setelah backend meminta retry atau detail tagihan memastikan attempt gagal/rejected.
 
 ```
@@ -195,7 +197,7 @@ Tombol `SlidersHorizontal` kanan tab. Aktif → gelap + titik.
 
 1. Login siswa → `/siswa/pembayaran`. Summary biru, tanda tangan = nama SSB profil, bukan “Bina Mulia”.
 2. List ramping, tanpa halo abu.
-3. Checkout: metode dari API, stack 3, Transfer ≠ Kartu Kredit. VA memanggil `POST /payment`; QRIS dummy tidak mengirim POST.
+3. Checkout: metode dari API, stack 3, Transfer ≠ Kartu Kredit. VA memanggil `POST /payment`; uji QRIS manual dan upload bukti sesuai [addendum](HANDOFF-2026-12-01.md).
 4. Invoice unpaid → cetak.
 5. Instruksi biru + kode kaca. Poll 5s. Tap cek status: spinner hanya saat tap.
 6. Admin set lunas / settled → halaman sukses putih, centang biru, konfeti burst lalu jatuh dan hilang.

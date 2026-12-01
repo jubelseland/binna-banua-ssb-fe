@@ -10,6 +10,7 @@ export const paymentQueryKeys = {
   summary: ["student-bills", "summary"] as const,
   history: ["student-bills", "history"] as const,
   methods: ["student-bills", "methods"] as const,
+  qris: ["student-bills", "qris"] as const,
   detail: (billId: string) => ["student-bills", "detail", billId] as const,
   payments: (billId: string) => ["student-bills", "payments", billId] as const,
   receipt: (billId: string) => ["student-bills", "receipt", billId] as const,
@@ -127,6 +128,36 @@ export function useStudentPaymentMethods() {
     staleTime: 5 * 60_000,
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
+  });
+}
+
+export function useStudentBillPaymentQris(options?: { enabled?: boolean }) {
+  const authEnabled = usePaymentsEnabled();
+
+  return useQuery({
+    queryKey: paymentQueryKeys.qris,
+    enabled: (options?.enabled ?? true) && authEnabled,
+    queryFn: async () => {
+      const response = await paymentsService.getBillPaymentQris();
+      return response.data?.photo_qris ?? null;
+    },
+    staleTime: 0,
+    retry: 0,
+    refetchOnMount: "always",
+  });
+}
+
+export function useSubmitStudentPaymentAttempt() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ billId, formData }: { billId: string; formData: FormData }) =>
+      paymentsService.submitPaymentAttempt(billId, formData),
+    onSuccess: (_response, variables) => {
+      void queryClient.invalidateQueries({ queryKey: paymentQueryKeys.list });
+      void queryClient.invalidateQueries({ queryKey: paymentQueryKeys.summary });
+      void queryClient.invalidateQueries({ queryKey: paymentQueryKeys.detail(variables.billId) });
+    },
   });
 }
 

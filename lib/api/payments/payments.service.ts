@@ -7,7 +7,9 @@ import {
   studentBillListResponseSchema,
   studentBillPaymentsResponseSchema,
   studentBillReceiptJsonSchema,
+  studentBillPaymentQrisResponseSchema,
   studentBillsSummaryResponseSchema,
+  studentPaymentAttemptResponseSchema,
   studentPaymentHistoryResponseSchema,
   studentPaymentMethodsResponseSchema,
   type StudentBillReceipt,
@@ -145,6 +147,27 @@ export const paymentsService = {
       requireAuth: true,
     });
     return studentPaymentMethodsResponseSchema.parse(raw);
+  },
+
+  getBillPaymentQris: async () => {
+    const raw = await fetchApi<unknown>("/api/v1/pwa/student/bill-payment/qris", {
+      method: "GET",
+      cache: "no-store",
+      requireAuth: true,
+    });
+    return studentBillPaymentQrisResponseSchema.parse(raw);
+  },
+
+  submitPaymentAttempt: async (billId: string, formData: FormData) => {
+    const raw = await fetchApi<unknown>(
+      `/api/v1/pwa/student/bills/${encodeURIComponent(billId)}/payment-attempts`,
+      {
+        method: "POST",
+        body: formData,
+        requireAuth: true,
+      },
+    );
+    return studentPaymentAttemptResponseSchema.parse(raw);
   },
 
   startStudentBillPayment: async (billId: string, idempotencyKey: string) => {
