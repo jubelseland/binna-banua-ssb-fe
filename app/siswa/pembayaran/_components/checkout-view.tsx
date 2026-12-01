@@ -105,6 +105,9 @@ export function CheckoutView({
     methods[0] ??
     null;
   const isQris = selected?.kind === "qris";
+  const hasQrisImage = Boolean(billPaymentQris);
+  const qrisLoadError = isBillPaymentQrisError && !hasQrisImage;
+  const isSubmittingQris = isSubmitting && isQris && qrisCheckoutActive;
   const dueLabel = formatPaymentDate(bill.due_date, lang);
 
   /** 2 kartu belakang + 1 kartu depan = 3 lapis. */
@@ -468,12 +471,12 @@ export function CheckoutView({
               />
             </div>
 
-            {isBillPaymentQrisLoading ? (
+            {isBillPaymentQrisLoading && !hasQrisImage ? (
               <div className="mx-auto flex aspect-square w-full max-w-72 flex-col items-center justify-center gap-3 rounded-2xl bg-slate-50 text-sm text-slate-500" role="status" aria-busy="true">
                 <Loader2 className="h-7 w-7 animate-spin text-blue-700" aria-hidden="true" />
                 <span>{t("student_spp_qris_loading")}</span>
               </div>
-            ) : isBillPaymentQrisError ? (
+            ) : qrisLoadError ? (
               <div className="rounded-2xl bg-rose-50 p-4 text-sm text-rose-800" role="alert">
                 <p>{t("student_spp_qris_load_error")}</p>
                 <button type="button" className="mt-2 min-h-11 font-semibold underline underline-offset-4" onClick={onRetryBillPaymentQris}>
@@ -492,14 +495,14 @@ export function CheckoutView({
               </p>
             )}
 
-            {billPaymentQris && !isBillPaymentQrisError ? (
+            {hasQrisImage && !qrisLoadError ? (
               <div className="space-y-1 text-center">
                 <p className="text-base font-semibold text-slate-900">Binna Banua FC</p>
                 <p className="text-sm leading-6 text-slate-500">{t("student_spp_qris_instruction")}</p>
               </div>
             ) : null}
 
-            {billPaymentQris && !isBillPaymentQrisError ? (
+            {hasQrisImage && !qrisLoadError ? (
               <div className="border-t border-slate-100 pt-5">
                 <div className="mb-3 flex items-baseline justify-between gap-3">
                   <label htmlFor="student-spp-qris-proof" className="text-sm font-semibold text-slate-900">
@@ -585,8 +588,10 @@ export function CheckoutView({
       >
         {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
         <span>
-          {isSubmitting
-            ? t("student_spp_toast_prepare_payment")
+          {isSubmittingQris
+            ? t("student_spp_qris_sending")
+            : isSubmitting
+              ? t("student_spp_toast_prepare_payment")
             : isQris && qrisCheckoutActive
               ? t("student_spp_qris_confirm")
               : isQris
@@ -602,7 +607,7 @@ export function CheckoutView({
         {!isSubmitting ? <ChevronRight className="h-4 w-4" /> : null}
       </button>
 
-      {isSubmitting ? (
+      {isSubmitting && !isSubmittingQris ? (
         <p
           role="status"
           aria-live="polite"
