@@ -317,7 +317,8 @@ export function InstructionView({
                   <div>
                     <strong>{t("student_spp_qris_rejected_title")}</strong>
                     <p>
-                      {bill.provider_response_message?.trim() ||
+                      {attempt?.rejection_reason?.trim() ||
+                        bill.provider_response_message?.trim() ||
                         t("student_spp_qris_rejected_desc")}
                     </p>
                   </div>

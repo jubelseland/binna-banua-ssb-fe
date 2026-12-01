@@ -35,6 +35,7 @@ const INITIAL_FLOW = {
   view: "list" as const,
   selectedBillId: null,
   selectedChannel: "va",
+  qrisCheckoutActive: false,
   lastAttemptId: null,
   skipCheckout: false,
 };

@@ -46,6 +46,7 @@ export default function MerchandisePaymentPage() {
   const [copied, setCopied] = useState(false);
 
   const phase = normalizeOrderStatus(order?.status);
+  const canCancelOrder = order?.status?.trim().toLowerCase() === "pending";
   const total = getOrderTotal(order);
   const { data: qris } = useMarketplaceQris(
     Boolean(order) && phase === "waiting",
@@ -336,7 +337,7 @@ export default function MerchandisePaymentPage() {
               ))}
             </div>
 
-            {phase === "waiting" && (
+            {canCancelOrder && (
               <>
                 <p className="text-[11px] text-center text-slate-400">
                   {t("student_merch_pay_polling")}

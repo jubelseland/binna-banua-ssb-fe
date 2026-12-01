@@ -38,6 +38,10 @@ export default function StudentPaymentPage() {
     setTab,
     selectedBill,
     qrisCheckoutActive,
+    billPaymentQris,
+    isBillPaymentQrisLoading,
+    isBillPaymentQrisError,
+    retryBillPaymentQris,
     showQrisCheckout,
     hideQrisCheckout,
     hasSelectedBillId,
@@ -299,6 +303,9 @@ export default function StudentPaymentPage() {
             onSelectChannel={setChannel}
             onContinueQris={showQrisCheckout}
             onBackToMethods={hideQrisCheckout}
+            onSubmitQris={(amount, proofImage) =>
+              void submitQrisPayment(amount, proofImage)
+            }
             onSubmit={(proofImage) => void submitPayment(proofImage)}
           />
         )}
