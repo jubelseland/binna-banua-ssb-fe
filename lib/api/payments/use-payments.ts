@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tokenStore } from "@/lib/auth/token";
 import { usePwaUserStore } from "@/store/pwa-user-store";
 import { paymentsService } from "./payments.service";
-import type { CreatePaymentAttemptPayload, StudentBill, StudentBillDetail } from "./payments.schemas";
+import type { StudentBill, StudentBillDetail } from "./payments.schemas";
 
 export const paymentQueryKeys = {
   all: ["student-bills"] as const,
@@ -10,6 +10,7 @@ export const paymentQueryKeys = {
   summary: ["student-bills", "summary"] as const,
   history: ["student-bills", "history"] as const,
   methods: ["student-bills", "methods"] as const,
+  qris: ["student-bills", "qris"] as const,
   detail: (billId: string) => ["student-bills", "detail", billId] as const,
   payments: (billId: string) => ["student-bills", "payments", billId] as const,
   receipt: (billId: string) => ["student-bills", "receipt", billId] as const,
@@ -130,6 +131,36 @@ export function useStudentPaymentMethods() {
   });
 }
 
+export function useStudentBillPaymentQris(options?: { enabled?: boolean }) {
+  const authEnabled = usePaymentsEnabled();
+
+  return useQuery({
+    queryKey: paymentQueryKeys.qris,
+    enabled: (options?.enabled ?? true) && authEnabled,
+    queryFn: async () => {
+      const response = await paymentsService.getBillPaymentQris();
+      return response.data?.photo_qris ?? null;
+    },
+    staleTime: 0,
+    retry: 0,
+    refetchOnMount: "always",
+  });
+}
+
+export function useSubmitStudentPaymentAttempt() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ billId, formData }: { billId: string; formData: FormData }) =>
+      paymentsService.submitPaymentAttempt(billId, formData),
+    onSuccess: (_response, variables) => {
+      void queryClient.invalidateQueries({ queryKey: paymentQueryKeys.list });
+      void queryClient.invalidateQueries({ queryKey: paymentQueryKeys.summary });
+      void queryClient.invalidateQueries({ queryKey: paymentQueryKeys.detail(variables.billId) });
+    },
+  });
+}
+
 export function useStudentBillReceipt(billId?: string | null, options?: { enabled?: boolean }) {
   const authEnabled = usePaymentsEnabled();
 
@@ -151,18 +182,18 @@ export function useStudentBillReceipt(billId?: string | null, options?: { enable
   });
 }
 
-export function useCreateBillPaymentAttempt() {
+export function useStartStudentBillPayment() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async ({
       billId,
-      payload,
+      idempotencyKey,
     }: {
       billId: string;
-      payload: CreatePaymentAttemptPayload;
+      idempotencyKey: string;
     }) => {
-      return paymentsService.createPaymentAttempt(billId, payload);
+      return paymentsService.startStudentBillPayment(billId, idempotencyKey);
     },
     onSuccess: (_response, variables) => {
       queryClient.invalidateQueries({ queryKey: paymentQueryKeys.all });

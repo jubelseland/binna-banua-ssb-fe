@@ -72,6 +72,15 @@ export const PAYMENT_CHANNELS: PaymentChannelOption[] = [
 ];
 
 const CREDIT_CARD_CODES = new Set(["credit_card", "credit-card", "creditcard", "cc", "card"]);
+const VIRTUAL_ACCOUNT_CODES = new Set([
+  "va",
+  "virtual_account",
+  "virtual-account",
+  "virtualaccount",
+  "btn_va",
+  "btn-va",
+  "btnva",
+]);
 
 function paymentMethodCode(value: string | null | undefined) {
   return String(value || "").trim().toLowerCase();
@@ -83,6 +92,12 @@ export function normalizePaymentMethodCode(
 ) {
   const value = paymentMethodCode(code);
   const haystack = `${value} ${paymentMethodCode(name)}`;
+  if (
+    VIRTUAL_ACCOUNT_CODES.has(value) ||
+    /virtual[\s_-]*account|rekening[\s_-]*virtual|btn[\s_-]*va|va[\s_-]*btn/.test(haystack)
+  ) {
+    return "va";
+  }
   if (CREDIT_CARD_CODES.has(value) || /credit|kredit/.test(haystack)) return "credit_card";
   if (value === "bank") return "transfer";
   return value;
@@ -137,6 +152,15 @@ export function findCheckoutPaymentMethod(
 }
 
 const PAID_STATUS_CODES = new Set(["paid", "lunas", "settled", "completed", "success"]);
+const APPROVED_ATTEMPT_STATUS_CODES = new Set(["approved", "approve", "disetujui"]);
+const REJECTED_ATTEMPT_STATUS_CODES = new Set([
+  "rejected",
+  "reject",
+  "declined",
+  "failed",
+  "ditolak",
+  "tolak",
+]);
 const OUTSTANDING_STATUS_CODES = new Set([
   "issued",
   "unpaid",
@@ -359,7 +383,7 @@ export function getPaymentChannelLabel(
 ) {
   const option = getPaymentChannelOption(channel);
   if (option) return lang === "en" ? option.nameEn : option.nameId;
-  return firstText(channel) || "Virtual Account";
+  return firstText(channel) || (lang === "en" ? "Payment method" : "Metode pembayaran");
 }
 
 export function getPaymentAmount(payment?: StudentPayment | null) {
@@ -423,7 +447,29 @@ export function isAttemptPaid(attempt: StudentPaymentAttempt | null | undefined)
   if (!attempt) return false;
   const code = String(attempt.status_code || "").trim().toLowerCase();
   const status = String(attempt.status || "").trim().toLowerCase();
-  return PAID_STATUS_CODES.has(code) || PAID_STATUS_CODES.has(status);
+  return (
+    PAID_STATUS_CODES.has(code) ||
+    PAID_STATUS_CODES.has(status) ||
+    APPROVED_ATTEMPT_STATUS_CODES.has(code) ||
+    APPROVED_ATTEMPT_STATUS_CODES.has(status)
+  );
+}
+
+export function isAttemptRejected(attempt: StudentPaymentAttempt | null | undefined) {
+  if (!attempt) return false;
+  const code = String(attempt.status_code || "").trim().toLowerCase();
+  const status = String(attempt.status || "").trim().toLowerCase();
+  return REJECTED_ATTEMPT_STATUS_CODES.has(code) || REJECTED_ATTEMPT_STATUS_CODES.has(status);
+}
+
+export function isBillPaymentAttemptRejected(
+  bill?: StudentBill | StudentBillDetail | null,
+  attempt?: StudentPaymentAttempt | null,
+) {
+  if (isAttemptRejected(attempt)) return true;
+  return [bill?.payment_status, bill?.payment_attempt_status, bill?.latest_operation_status].some(
+    (status) => REJECTED_ATTEMPT_STATUS_CODES.has(String(status || "").trim().toLowerCase()),
+  );
 }
 
 export function isFlowPaid(
@@ -431,7 +477,18 @@ export function isFlowPaid(
   attempt?: StudentPaymentAttempt | null,
 ) {
   if (isAttemptPaid(attempt)) return true;
+  if (
+    APPROVED_ATTEMPT_STATUS_CODES.has(
+      String(bill?.payment_attempt_status || "").trim().toLowerCase(),
+    )
+  ) {
+    return true;
+  }
+  if (PAID_STATUS_CODES.has(String(bill?.payment_status || "").trim().toLowerCase())) {
+    return true;
+  }
   if (bill && isBillPaid(bill)) return true;
+  if (isAttemptPaid(attempt)) return true;
 
   const payments =
     bill && "payments" in bill && Array.isArray(bill.payments) ? bill.payments : [];
@@ -488,7 +545,16 @@ export function getAttemptInstructionValue(
 export function getAttemptPaymentCode(
   attempt: StudentPaymentAttempt | null | undefined,
   bill?: StudentBill | null,
+  methodHint?: string | null,
 ) {
+  const methodCode = normalizePaymentMethodCode(methodHint) || getAttemptMethodCode(attempt);
+  const isVirtualAccount = methodCode === "va" || attempt?.provider === "btn_snap";
+
+  if (isVirtualAccount) {
+    const virtualAccountNumber = firstText(bill?.virtual_account?.number);
+    return virtualAccountNumber.replace(/\s+/g, "").toUpperCase();
+  }
+
   const live = getAttemptInstructionValue(
     attempt,
     "payment_code",

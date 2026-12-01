@@ -3,7 +3,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import {
   ArrowLeftRight,
+  ArrowLeft,
   Banknote,
+  CircleHelp,
   CalendarDays,
   Check,
   ChevronRight,
@@ -11,7 +13,9 @@ import {
   CreditCard,
   FileText,
   Landmark,
+  Loader2,
   QrCode,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -24,6 +28,7 @@ import {
 } from "@/lib/api/payments/payments.catalog";
 import type { StudentBill } from "@/lib/api/payments/payments.schemas";
 import { useTranslation } from "@/store/i18n-store";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 import styles from "./checkout-wallet.module.css";
 import { InvoiceSheet } from "./invoice-sheet";
 import { useCountUp } from "../_utils/use-count-up";
@@ -33,8 +38,15 @@ interface CheckoutViewProps {
   methods: CheckoutPaymentMethod[];
   selectedChannel: string;
   isSubmitting: boolean;
+  qrisCheckoutActive: boolean;
+  billPaymentQris?: string | null;
+  isBillPaymentQrisLoading?: boolean;
+  isBillPaymentQrisError?: boolean;
+  onRetryBillPaymentQris?: () => void;
   onSelectChannel: (channel: string) => void;
-  onSubmit: () => void;
+  onContinueQris: () => void;
+  onBackToMethods: () => void;
+  onSubmit: (proofImage?: File | null) => void;
 }
 
 const METHOD_ICONS: Record<string, typeof QrCode> = {
@@ -61,7 +73,14 @@ export function CheckoutView({
   methods,
   selectedChannel,
   isSubmitting,
+  qrisCheckoutActive,
+  billPaymentQris = null,
+  isBillPaymentQrisLoading = false,
+  isBillPaymentQrisError = false,
+  onRetryBillPaymentQris,
   onSelectChannel,
+  onContinueQris,
+  onBackToMethods,
   onSubmit,
 }: CheckoutViewProps) {
   const { t, lang } = useTranslation();
@@ -78,6 +97,7 @@ export function CheckoutView({
     ) ??
     methods[0] ??
     null;
+  const isQris = selected?.kind === "qris";
   const dueLabel = formatPaymentDate(bill.due_date, lang);
 
   /** 2 kartu belakang + 1 kartu depan = 3 lapis. */
@@ -85,10 +105,51 @@ export function CheckoutView({
     .filter((method) => method.paymentMethodId !== selected?.paymentMethodId)
     .slice(0, MAX_STACK_CARDS);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
+  const [cashConfirmOpen, setCashConfirmOpen] = useState(false);
   const [leavingCard, setLeavingCard] = useState<CheckoutPaymentMethod | null>(
     null,
   );
+  const [proofImage, setProofImage] = useState<File | null>(null);
+  const [proofImageError, setProofImageError] = useState<string | null>(null);
   const shownCardRef = useRef(selected?.paymentMethodId ?? "");
+  const proofImageInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleProofImageChange = (file: File | null) => {
+    setProofImageError(null);
+    if (!file) {
+      setProofImage(null);
+      if (proofImageInputRef.current) proofImageInputRef.current.value = "";
+      return;
+    }
+
+    const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+    if (!allowedTypes.has(file.type)) {
+      setProofImage(null);
+      setProofImageError(t("student_spp_qris_proof_invalid"));
+      if (proofImageInputRef.current) proofImageInputRef.current.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setProofImage(null);
+      setProofImageError(t("student_spp_qris_proof_too_large"));
+      if (proofImageInputRef.current) proofImageInputRef.current.value = "";
+      return;
+    }
+
+    setProofImage(file);
+  };
+
+  const handlePrimaryAction = () => {
+    if (isQris && !qrisCheckoutActive) {
+      onContinueQris();
+      return;
+    }
+    if (selected?.kind === "cash") {
+      setCashConfirmOpen(true);
+      return;
+    }
+    onSubmit(isQris ? proofImage : null);
+  };
 
   useEffect(() => {
     if (!selected || shownCardRef.current === selected.paymentMethodId) return;
@@ -287,7 +348,7 @@ export function CheckoutView({
         </section>
       </div>
 
-      <div className="space-y-3">
+      {!qrisCheckoutActive ? <div className="space-y-3">
         <span className="block px-1 text-[13px] font-medium text-slate-500">
           {t("student_spp_choose_method")}
         </span>
@@ -307,12 +368,13 @@ export function CheckoutView({
                 key={method.paymentMethodId}
                 type="button"
                 onClick={() => onSelectChannel(method.id)}
+                disabled={isSubmitting}
                 aria-pressed={isSelected}
                 className={`flex w-full cursor-pointer items-center gap-3.5 rounded-[22px] px-3.5 py-3.5 text-left transition-colors ${
                   isSelected
                     ? "bg-slate-50"
                     : "bg-transparent hover:bg-slate-50/80"
-                }`}
+                } disabled:cursor-not-allowed disabled:opacity-60`}
               >
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
                   <Icon className="h-5 w-5" />
@@ -340,18 +402,116 @@ export function CheckoutView({
             );
           })}
         </div>
-      </div>
+      </div> : null}
+
+      {isQris && qrisCheckoutActive ? (
+        <section className="overflow-hidden rounded-[28px] bg-white shadow-[0_12px_40px_rgba(15,23,42,0.06)]" aria-live="polite">
+          <div className="border-b border-slate-100 px-5 py-4">
+            <button
+              type="button"
+              onClick={onBackToMethods}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full pr-3 text-xs font-semibold text-slate-600 transition-colors hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>{t("student_spp_qris_back_to_methods")}</span>
+            </button>
+            <div className="mt-2">
+              <h3 className="text-base font-semibold text-slate-900">QRIS SSB</h3>
+              <p className="mt-1 text-xs leading-5 text-slate-500">{t("student_spp_qris_instruction")}</p>
+            </div>
+          </div>
+
+          <div className="space-y-5 p-5">
+            {isBillPaymentQrisLoading ? (
+              <div className="flex aspect-square w-full max-w-72 mx-auto items-center justify-center rounded-2xl bg-slate-50 text-sm text-slate-500">
+                {t("student_spp_qris_loading")}
+              </div>
+            ) : isBillPaymentQrisError ? (
+              <div className="rounded-2xl bg-rose-50 p-4 text-sm text-rose-800" role="alert">
+                <p>{t("student_spp_qris_load_error")}</p>
+                <button type="button" className="mt-2 min-h-11 font-semibold underline underline-offset-4" onClick={onRetryBillPaymentQris}>
+                  {t("student_spp_qris_retry")}
+                </button>
+              </div>
+            ) : billPaymentQris ? (
+              <div className="mx-auto flex aspect-square w-full max-w-72 items-center justify-center rounded-[22px] border border-slate-100 bg-white p-3 shadow-[0_4px_18px_rgba(15,23,42,0.05)]">
+                {/* Signed tenant QRIS URL is short-lived and is served by the authenticated backend endpoint. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={billPaymentQris} alt={t("student_spp_qris_image_alt")} className="aspect-square w-full object-contain" />
+              </div>
+            ) : (
+              <p className="rounded-2xl bg-amber-50 p-4 text-sm leading-5 text-amber-900" role="status">
+                {t("student_spp_qris_unavailable")}
+              </p>
+            )}
+
+            {billPaymentQris && !isBillPaymentQrisError ? (
+              <div className="border-t border-slate-100 pt-5">
+                <div className="mb-3 flex items-baseline justify-between gap-3">
+                  <label htmlFor="student-spp-qris-proof" className="text-sm font-semibold text-slate-900">
+                    {t("student_spp_qris_proof_label")}
+                  </label>
+                  <span className="text-[11px] font-semibold text-rose-700">{t("student_spp_qris_proof_required_badge")}</span>
+                </div>
+                <input
+                  ref={proofImageInputRef}
+                  id="student-spp-qris-proof"
+                  type="file"
+                  required
+                  accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                  onChange={(event) => handleProofImageChange(event.currentTarget.files?.[0] ?? null)}
+                  aria-describedby="student-spp-qris-proof-note"
+                  aria-invalid={Boolean(proofImageError)}
+                  className="peer sr-only"
+                />
+                <label
+                  htmlFor="student-spp-qris-proof"
+                  className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm transition-colors hover:border-blue-400 hover:bg-blue-50/60 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-600 peer-focus-visible:ring-offset-2"
+                >
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-blue-700 shadow-sm">
+                    <Upload className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-slate-800">
+                      {proofImage?.name || t("student_spp_qris_upload_proof")}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-slate-500">
+                      {t("student_spp_qris_proof_note")}
+                    </span>
+                  </span>
+                </label>
+                {proofImage ? (
+                  <button type="button" className="mt-2 min-h-11 text-xs font-semibold text-slate-500 underline underline-offset-4" onClick={() => handleProofImageChange(null)}>
+                    {t("student_spp_qris_proof_remove")}
+                  </button>
+                ) : null}
+                {proofImageError ? (
+                  <div className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert">
+                    <p>{proofImageError}</p>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       <button
         type="button"
         onClick={onSubmit}
         disabled={isSubmitting || amount <= 0 || !selected?.paymentMethodId}
+        aria-busy={isSubmitting}
         className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0b1220] py-4 text-sm font-semibold text-white shadow-[0_12px_24px_rgba(15,23,42,0.18)] transition-all hover:bg-slate-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
       >
+        {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
         <span>
           {isSubmitting
             ? t("student_spp_toast_prepare_payment")
-            : `${t("student_spp_continue_with")} ${
+            : isQris && qrisCheckoutActive
+              ? t("student_spp_qris_confirm")
+              : isQris
+                ? t("student_spp_qris_continue")
+              : `${t("student_spp_continue_with")} ${
                 selected
                   ? lang === "en"
                     ? selected.nameEn
@@ -361,6 +521,16 @@ export function CheckoutView({
         </span>
         {!isSubmitting ? <ChevronRight className="h-4 w-4" /> : null}
       </button>
+
+      {isSubmitting ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="rounded-2xl border border-blue-100/90 bg-white/75 px-4 py-3 text-center text-xs leading-5 text-slate-600 shadow-[0_8px_24px_rgba(37,99,235,0.06)] backdrop-blur-xl"
+        >
+          {t("student_spp_va_creating_hint")}
+        </p>
+      ) : null}
 
       <InvoiceSheet
         bill={bill}
@@ -374,6 +544,64 @@ export function CheckoutView({
         open={invoiceOpen}
         onClose={() => setInvoiceOpen(false)}
       />
+
+      <BottomSheet
+        open={cashConfirmOpen}
+        onClose={() => setCashConfirmOpen(false)}
+        labelledBy="cash-payment-confirm-title"
+      >
+        <div className="space-y-5">
+          <div className="flex items-start gap-3 pr-8">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
+              <CircleHelp className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 id="cash-payment-confirm-title" className="text-base font-bold text-slate-900">
+                {t("student_spp_cash_confirm_title")}
+              </h2>
+              <p className="mt-1 text-sm leading-5 text-slate-500">
+                {t("student_spp_cash_confirm_desc")}
+              </p>
+            </div>
+          </div>
+
+          <div
+            role="note"
+            className="flex items-start gap-2.5 rounded-2xl bg-amber-50 px-3.5 py-3 text-xs leading-5 text-amber-900"
+          >
+            <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <p>{t("student_spp_cash_confirm_method_locked")}</p>
+          </div>
+
+          <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
+            <span className="text-sm text-slate-500">{t("student_spp_total_to_pay")}</span>
+            <span className="text-base font-bold tabular-nums text-slate-900">{formatIdr(amount)}</span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setCashConfirmOpen(false)}
+              className="min-h-12 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            >
+              {t("student_spp_cash_confirm_cancel")}
+            </button>
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => {
+                setCashConfirmOpen(false);
+                onSubmit(null);
+              }}
+              className="min-h-12 rounded-full bg-slate-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isSubmitting
+                ? t("student_spp_toast_prepare_payment")
+                : t("student_spp_cash_confirm_continue")}
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
     </div>
   );
 }

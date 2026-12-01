@@ -14,11 +14,13 @@ import {
   formatIdr,
   formatPaymentDate,
   formatPaymentDateTime,
+  getAttemptMethodCode,
   getBillTitle,
   getPaymentAmount,
   getPaymentChannelLabel,
   getPaymentPaidAt,
   getReceiptDownloadUrl,
+  isAttemptPaid,
   triggerBlobDownload,
 } from "@/lib/api/payments/payments.catalog";
 import {
@@ -26,6 +28,7 @@ import {
   useStudentBill,
   useStudentBillPayments,
   useStudentBillReceipt,
+  useStudentPaymentMethods,
 } from "@/lib/api/payments/use-payments";
 import { useTranslation } from "@/store/i18n-store";
 import { useCountUp } from "../_utils/use-count-up";
@@ -42,6 +45,7 @@ export function ReceiptSheet({ billId, open, onClose }: ReceiptSheetProps) {
   const billQuery = useStudentBill(billId);
   const paymentsQuery = useStudentBillPayments(billId);
   const receiptQuery = useStudentBillReceipt(billId, { enabled: open });
+  const paymentMethodsQuery = useStudentPaymentMethods();
   const downloadReceipt = useDownloadBillReceipt();
 
   const receipt = receiptQuery.data ?? null;
@@ -59,6 +63,31 @@ export function ReceiptSheet({ billId, open, onClose }: ReceiptSheetProps) {
       ? billQuery.data.payments
       : [];
   const latestPayment = payments[0];
+  const paymentAttempts = billQuery.data?.payment_attempts ?? [];
+  const linkedAttempt = latestPayment
+    ? paymentAttempts.find((attempt) => attempt.id === latestPayment.payment_attempt_id) ??
+      paymentAttempts.find((attempt) => attempt.payment_id === latestPayment.id) ??
+      paymentAttempts.find(
+        (attempt) =>
+          attempt.payment_method_id === latestPayment.payment_method_id &&
+          isAttemptPaid(attempt),
+      ) ??
+      null
+    : null;
+  const latestPaidAttempt = [...paymentAttempts].reverse().find(isAttemptPaid) ?? null;
+  const receiptAttempt = linkedAttempt ?? latestPaidAttempt;
+  const paymentMethodById = paymentMethodsQuery.data?.find(
+    (method) =>
+      method.id === latestPayment?.payment_method_id ||
+      method.id === receiptAttempt?.payment_method_id,
+  );
+  const receiptPaymentChannel =
+    getAttemptMethodCode(receiptAttempt) ||
+    latestPayment?.payment_method?.code ||
+    paymentMethodById?.code ||
+    latestPayment?.channel ||
+    latestPayment?.method ||
+    "";
   const tenantName = (ssbProfile?.name?.trim() || "Akademi Binna Banua").replace(/\bSSB\b/g, "Akademi");
   const tenantLogo = receipt?.logo_url?.trim() || ssbProfile?.image?.trim() || "/bb.png";
   const paidAmount = bill
@@ -207,10 +236,7 @@ export function ReceiptSheet({ billId, open, onClose }: ReceiptSheetProps) {
               />
               <NotaRow
                 label={t("student_spp_nota_channel")}
-                value={getPaymentChannelLabel(
-                  latestPayment?.channel || latestPayment?.method,
-                  lang,
-                )}
+                value={getPaymentChannelLabel(receiptPaymentChannel, lang)}
               />
             </dl>
 

@@ -8,6 +8,7 @@ interface PaymentUiState {
   activeTab: PaymentTab;
   selectedBillId: string | null;
   selectedChannel: string;
+  qrisCheckoutActive: boolean;
   receiptBillId: string | null;
   lastAttemptId: string | null;
   skipCheckout: boolean;
@@ -23,6 +24,8 @@ interface PaymentUiState {
   openReceipt: (billId: string) => void;
   closeReceipt: () => void;
   setChannel: (channel: string) => void;
+  showQrisCheckout: () => void;
+  hideQrisCheckout: () => void;
   backFromFlow: () => PaymentView;
   resetFlow: () => void;
   showHistory: () => void;
@@ -31,7 +34,7 @@ interface PaymentUiState {
 const INITIAL_FLOW = {
   view: "list" as const,
   selectedBillId: null,
-  selectedChannel: "qris",
+  selectedChannel: "va",
   lastAttemptId: null,
   skipCheckout: false,
 };
@@ -45,19 +48,21 @@ export const usePaymentUiStore = create<PaymentUiState>((set, get) => ({
     set({
       selectedBillId,
       view: "checkout",
-      selectedChannel: "qris",
+      selectedChannel: "va",
       lastAttemptId: null,
       skipCheckout: false,
     }),
   openInstruction: (attemptId) =>
     set({
       view: "instruction",
+      qrisCheckoutActive: false,
       lastAttemptId: attemptId ?? get().lastAttemptId,
       skipCheckout: false,
     }),
   openSuccess: () =>
     set({
       view: "success",
+      qrisCheckoutActive: false,
       skipCheckout: false,
     }),
   resumePendingAttempt: ({ billId, attemptId, channel }) =>
@@ -66,11 +71,14 @@ export const usePaymentUiStore = create<PaymentUiState>((set, get) => ({
       view: "instruction",
       lastAttemptId: attemptId ?? null,
       selectedChannel: channel?.trim() || get().selectedChannel || "qris",
+      qrisCheckoutActive: false,
       skipCheckout: true,
     }),
   openReceipt: (receiptBillId) => set({ receiptBillId }),
   closeReceipt: () => set({ receiptBillId: null }),
-  setChannel: (selectedChannel) => set({ selectedChannel }),
+  setChannel: (selectedChannel) => set({ selectedChannel, qrisCheckoutActive: false }),
+  showQrisCheckout: () => set({ qrisCheckoutActive: true }),
+  hideQrisCheckout: () => set({ qrisCheckoutActive: false }),
   backFromFlow: () => {
     const { view, skipCheckout } = get();
     if (view === "success") {
