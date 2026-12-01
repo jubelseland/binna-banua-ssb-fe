@@ -130,6 +130,7 @@ export const studentPaymentSchema = z
     channel: nullableStringSchema,
     method: nullableStringSchema,
     payment_method_id: nullableStringSchema,
+    payment_method: studentPaymentMethodSchema.nullable().optional(),
     external_reference: nullableStringSchema,
     invoice_number: nullableStringSchema,
     bill: studentBillSchema.nullable().optional(),
