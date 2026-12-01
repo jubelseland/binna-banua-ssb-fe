@@ -191,7 +191,7 @@ export function useStudentPaymentPage() {
     }
 
     const optimisticAttempt = optimisticSubmission?.attempt;
-    if (optimisticAttempt?.id === lastAttemptId) {
+    if (optimisticSubmission && optimisticAttempt?.id === lastAttemptId) {
       const submittedAttempt = optimisticSubmission.serverAttemptId
         ? attempts.find((attempt) => attempt.id === optimisticSubmission.serverAttemptId)
         : [...attempts]
@@ -234,10 +234,13 @@ export function useStudentPaymentPage() {
   const isListError = billsQuery.isError && !billsQuery.data;
 
   const resumeAttempt = (billId: string, attempt: StudentPaymentAttempt) => {
+    const paymentMethod = paymentMethods.find(
+      (method) => method.paymentMethodId === attempt.payment_method_id,
+    );
     resumePendingAttempt({
       billId,
       attemptId: attempt.id,
-      channel: getAttemptMethodCode(attempt) || "qris",
+      channel: paymentMethod?.kind || getAttemptMethodCode(attempt) || "qris",
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };

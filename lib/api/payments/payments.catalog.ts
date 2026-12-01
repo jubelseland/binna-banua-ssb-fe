@@ -580,7 +580,7 @@ export function getLatestPaymentAttempt(
     })
     .filter((item) => Number.isFinite(item.timestamp));
 
-  if (datedAttempts.length > 0) {
+  if (datedAttempts.length === attempts.length) {
     datedAttempts.sort((left, right) => right.timestamp - left.timestamp || left.index - right.index);
     return datedAttempts[0].attempt;
   }
@@ -618,6 +618,9 @@ export function getLatestPendingAttempt(
 
 export function getAttemptMethodCode(attempt: StudentPaymentAttempt | null | undefined) {
   if (!attempt) return "";
+  const channel = normalizePaymentMethodCode(attempt.channel);
+  if (PAYMENT_CHANNELS.some((method) => method.id === channel)) return channel;
+
   return normalizePaymentMethodCode(
     attempt.payment_method?.code || attempt.channel,
     attempt.payment_method?.name,
