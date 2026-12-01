@@ -110,6 +110,7 @@ export const studentPaymentAttemptSchema = z
     amount: optionalMoneySchema,
     status: nullableStringSchema,
     status_code: nullableStringSchema,
+    rejection_reason: nullableStringSchema,
     expires_at: nullableStringSchema,
     payment_id: nullableStringSchema,
   })
