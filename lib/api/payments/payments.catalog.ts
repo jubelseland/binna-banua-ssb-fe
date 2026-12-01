@@ -152,6 +152,7 @@ export function findCheckoutPaymentMethod(
 }
 
 const PAID_STATUS_CODES = new Set(["paid", "lunas", "settled", "completed", "success"]);
+const CANCELLED_STATUS_CODES = new Set(["cancelled", "canceled", "dibatalkan"]);
 const APPROVED_ATTEMPT_STATUS_CODES = new Set(["approved", "approve", "disetujui"]);
 const REJECTED_ATTEMPT_STATUS_CODES = new Set([
   "rejected",
@@ -249,18 +250,47 @@ export function getBillNotes(bill: StudentBill | null | undefined, lang: Languag
   return getLocalizedText(bill.notes, lang);
 }
 
-export function isBillPaid(bill: Pick<StudentBill, "status" | "status_code" | "outstanding_amount">) {
+export function isBillPaid(
+  bill: Pick<StudentBill, "status" | "status_code" | "payment_status" | "outstanding_amount">,
+) {
+  if (isBillCancelled(bill)) return false;
   if (bill.outstanding_amount > 0) return false;
   const code = String(bill.status_code || "").trim().toLowerCase();
   const status = String(bill.status || "").trim().toLowerCase();
   return PAID_STATUS_CODES.has(code) || PAID_STATUS_CODES.has(status);
 }
 
+export function isBillCancelled(
+  bill: Pick<StudentBill, "status" | "status_code" | "payment_status"> | null | undefined,
+) {
+  if (!bill) return false;
+  const code = String(bill.status_code || "").trim().toLowerCase();
+  const status = String(bill.status || "").trim().toLowerCase();
+  const paymentStatus = String(bill.payment_status || "").trim().toLowerCase();
+  return (
+    CANCELLED_STATUS_CODES.has(code) ||
+    CANCELLED_STATUS_CODES.has(status) ||
+    CANCELLED_STATUS_CODES.has(paymentStatus)
+  );
+}
+
 export function isBillOutstanding(bill: StudentBill) {
+  if (isBillCancelled(bill)) return false;
   if (bill.outstanding_amount > 0) return true;
   if (isBillPaid(bill)) return false;
   const code = String(bill.status_code || "").trim().toLowerCase();
   return OUTSTANDING_STATUS_CODES.has(code);
+}
+
+export function isPaymentCancelled(payment?: StudentPayment | null) {
+  if (!payment) return false;
+  const code = String(payment.status_code || "").trim().toLowerCase();
+  const status = String(payment.status || "").trim().toLowerCase();
+  return (
+    CANCELLED_STATUS_CODES.has(code) ||
+    CANCELLED_STATUS_CODES.has(status) ||
+    isBillCancelled(payment.bill)
+  );
 }
 
 export function isBillOverdue(bill: StudentBill) {
@@ -446,27 +476,30 @@ export function getReceiptDownloadUrl(receipt?: StudentBillReceipt | null) {
 export function isAttemptPaid(attempt: StudentPaymentAttempt | null | undefined) {
   if (!attempt) return false;
   const code = String(attempt.status_code || "").trim().toLowerCase();
-  const status = String(attempt.status || "").trim().toLowerCase();
   return (
     PAID_STATUS_CODES.has(code) ||
-    PAID_STATUS_CODES.has(status) ||
-    APPROVED_ATTEMPT_STATUS_CODES.has(code) ||
-    APPROVED_ATTEMPT_STATUS_CODES.has(status)
+    APPROVED_ATTEMPT_STATUS_CODES.has(code)
   );
 }
 
 export function isAttemptRejected(attempt: StudentPaymentAttempt | null | undefined) {
   if (!attempt) return false;
   const code = String(attempt.status_code || "").trim().toLowerCase();
-  const status = String(attempt.status || "").trim().toLowerCase();
-  return REJECTED_ATTEMPT_STATUS_CODES.has(code) || REJECTED_ATTEMPT_STATUS_CODES.has(status);
+  return REJECTED_ATTEMPT_STATUS_CODES.has(code);
 }
 
 export function isBillPaymentAttemptRejected(
   bill?: StudentBill | StudentBillDetail | null,
   attempt?: StudentPaymentAttempt | null,
 ) {
-  if (isAttemptRejected(attempt)) return true;
+  // A newly submitted attempt can be pending while bill-level status fields
+  // still describe the previous rejected attempt.
+  if (isAttemptPending(attempt)) return false;
+  if (attempt?.status_code?.trim()) return isAttemptRejected(attempt);
+  const attempts = bill && "payment_attempts" in bill ? bill.payment_attempts : undefined;
+  if (Array.isArray(attempts) && attempts.length > 0) {
+    return isAttemptRejected(getLatestPaymentAttempt(attempts, bill?.payment_attempt_status));
+  }
   return [bill?.payment_status, bill?.payment_attempt_status, bill?.latest_operation_status].some(
     (status) => REJECTED_ATTEMPT_STATUS_CODES.has(String(status || "").trim().toLowerCase()),
   );
@@ -506,7 +539,7 @@ export function isAttemptPending(attempt: StudentPaymentAttempt | null | undefin
     const expires = new Date(attempt.expires_at);
     if (!Number.isNaN(expires.getTime()) && expires.getTime() < Date.now()) return false;
   }
-  const code = String(attempt.status_code || attempt.status || "").trim().toLowerCase();
+  const code = String(attempt.status_code || "").trim().toLowerCase();
   return [
     "pending",
     "issued",
@@ -514,15 +547,73 @@ export function isAttemptPending(attempt: StudentPaymentAttempt | null | undefin
     "unpaid",
     "processing",
     "created",
+    "submitted",
+    "pending_review",
+    "pending_verification",
+    "waiting_verification",
+    "under_review",
+    "review_required",
     "menunggu",
+    "menunggu_verifikasi",
+    "menunggu_verifikasi_admin",
+    "menunggu_persetujuan",
   ].includes(code);
+}
+
+export function getLatestPaymentAttempt(
+  attempts: StudentPaymentAttempt[] | null | undefined,
+  preferredStatus?: string | null,
+) {
+  if (!Array.isArray(attempts) || attempts.length === 0) return null;
+
+  const datedAttempts = attempts
+    .map((attempt, index) => {
+      const record = readRecord(attempt);
+      const value = firstText(
+        record?.created_at,
+        record?.submitted_at,
+        record?.createdAt,
+        record?.submittedAt,
+      );
+      const timestamp = value ? new Date(value).getTime() : Number.NaN;
+      return { attempt, index, timestamp };
+    })
+    .filter((item) => Number.isFinite(item.timestamp));
+
+  if (datedAttempts.length > 0) {
+    datedAttempts.sort((left, right) => right.timestamp - left.timestamp || left.index - right.index);
+    return datedAttempts[0].attempt;
+  }
+
+  const preferredCode = String(preferredStatus || "").trim().toLowerCase();
+  if (preferredCode) {
+    const matchingAttempt = attempts.find((attempt) => {
+      const attemptCode = String(attempt.status_code || "").trim().toLowerCase();
+      if (attemptCode === preferredCode) return true;
+      if (REJECTED_ATTEMPT_STATUS_CODES.has(preferredCode)) return isAttemptRejected(attempt);
+      if (PAID_STATUS_CODES.has(preferredCode)) return isAttemptPaid(attempt);
+      if (
+        ["pending", "issued", "waiting", "unpaid", "processing", "created", "submitted"].includes(
+          preferredCode,
+        )
+      ) {
+        return isAttemptPending(attempt);
+      }
+      return false;
+    });
+    if (matchingAttempt) return matchingAttempt;
+  }
+
+  // When timestamps are absent, the detail payload's first attempt is treated as current.
+  return attempts[0];
 }
 
 export function getLatestPendingAttempt(
   attempts: StudentPaymentAttempt[] | null | undefined,
+  preferredStatus?: string | null,
 ) {
-  if (!Array.isArray(attempts) || attempts.length === 0) return null;
-  return [...attempts].reverse().find((attempt) => isAttemptPending(attempt)) ?? null;
+  const latestAttempt = getLatestPaymentAttempt(attempts, preferredStatus);
+  return isAttemptPending(latestAttempt) ? latestAttempt : null;
 }
 
 export function getAttemptMethodCode(attempt: StudentPaymentAttempt | null | undefined) {

@@ -5,16 +5,20 @@ import { toast } from "sonner";
 import {
   findCheckoutPaymentMethod,
   getAttemptMethodCode,
+  getLatestPaymentAttempt,
   getLatestPendingAttempt,
   getPaymentChannelLabel,
   getPaymentBillId,
   isBillPaymentAttemptRejected,
+  isBillCancelled,
   getSummaryActiveCount,
   getSummaryOutstanding,
   hasSummaryAmount,
   hasSummaryCount,
   isBillOutstanding,
   isBillPaid,
+  isAttemptPending,
+  isAttemptRejected,
   isFlowPaid,
   sumOutstandingAmount,
   toCheckoutPaymentMethods,
@@ -34,7 +38,6 @@ import {
   useStudentBill,
   useStudentBills,
   useStudentBillsSummary,
-  useStudentBillPaymentQris,
   useStudentPaymentHistory,
   useStudentPaymentMethods,
 } from "@/lib/api/payments/use-payments";
@@ -48,6 +51,14 @@ function createPaymentIdempotencyKey() {
       ? globalThis.crypto.randomUUID()
       : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   return `student-pay:${uniquePart}`;
+}
+
+function createLocalPaymentAttemptId() {
+  const uniquePart =
+    typeof globalThis.crypto?.randomUUID === "function"
+      ? globalThis.crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  return `local-payment-attempt:${uniquePart}`;
 }
 
 function requiresNewIdempotencyKey(error: unknown) {
@@ -82,6 +93,11 @@ export function useStudentPaymentPage() {
   const skipCheckout = usePaymentUiStore((state) => state.skipCheckout);
   const queryClient = useQueryClient();
   const [isManualChecking, setIsManualChecking] = useState(false);
+  const [optimisticSubmission, setOptimisticSubmission] = useState<{
+    attempt: StudentPaymentAttempt;
+    previousAttemptIds: string[];
+    serverAttemptId: string | null;
+  } | null>(null);
   const paymentIdempotencyKeys = useRef<Record<string, string>>({});
 
   const billsQuery = useStudentBills();
@@ -94,6 +110,7 @@ export function useStudentPaymentPage() {
   const bills = Array.isArray(billsQuery.data) ? billsQuery.data : [];
   const pendingBills = useMemo(() => bills.filter(isBillOutstanding), [bills]);
   const paidBills = useMemo(() => bills.filter(isBillPaid), [bills]);
+  const cancelledBills = useMemo(() => bills.filter(isBillCancelled), [bills]);
   const resumeProbeId =
     selectedBillId ||
     (view === "list" && pendingBills.length === 1 ? pendingBills[0]?.id : null);
@@ -103,8 +120,27 @@ export function useStudentPaymentPage() {
 
   const historyFromApi = Array.isArray(historyQuery.data) ? historyQuery.data : [];
   const historyItems = useMemo<StudentPayment[]>(() => {
-    if (historyFromApi.length > 0) return historyFromApi;
-    return paidBills.map((bill) => ({
+    const cancelledBillIds = new Set(cancelledBills.map((bill) => bill.id));
+    const apiHistory = historyFromApi.filter(
+      (payment) => !cancelledBillIds.has(getPaymentBillId(payment) || ""),
+    );
+    const existingBillIds = new Set(apiHistory.map((payment) => getPaymentBillId(payment)));
+    const cancelledHistory = cancelledBills
+      .filter((bill) => !existingBillIds.has(bill.id))
+      .map((bill) => ({
+        id: bill.id,
+        finance_bill_id: bill.id,
+        amount: bill.amount_due || bill.original_amount,
+        paid_at: bill.issued_at,
+        status: bill.status,
+        status_code: "cancelled",
+        channel: null,
+        invoice_number: bill.invoice_number,
+        bill,
+      }));
+
+    if (historyFromApi.length > 0) return [...apiHistory, ...cancelledHistory];
+    const paidHistory = paidBills.map((bill) => ({
       id: bill.id,
       finance_bill_id: bill.id,
       amount_paid: bill.total_paid || bill.amount_due,
@@ -115,7 +151,8 @@ export function useStudentPaymentPage() {
       invoice_number: bill.invoice_number,
       bill,
     }));
-  }, [historyFromApi, paidBills]);
+    return [...paidHistory, ...cancelledHistory];
+  }, [cancelledBills, historyFromApi, paidBills]);
 
   const paymentMethods = useMemo(
     () => toCheckoutPaymentMethods(Array.isArray(methodsQuery.data) ? methodsQuery.data : []),
@@ -148,20 +185,36 @@ export function useStudentPaymentPage() {
     const attempts = Array.isArray(selectedBillQuery.data?.payment_attempts)
       ? selectedBillQuery.data.payment_attempts
       : [];
+    const matchingAttempt = attempts.find((attempt) => attempt.id === lastAttemptId);
+    if (matchingAttempt) {
+      return matchingAttempt;
+    }
+
+    const optimisticAttempt = optimisticSubmission?.attempt;
+    if (optimisticAttempt?.id === lastAttemptId) {
+      const submittedAttempt = optimisticSubmission.serverAttemptId
+        ? attempts.find((attempt) => attempt.id === optimisticSubmission.serverAttemptId)
+        : [...attempts]
+            .reverse()
+            .find((attempt) => !optimisticSubmission.previousAttemptIds.includes(attempt.id));
+
+      // A successful 201 is pending by contract. Keep it while the detail is
+      // stale, then prefer the matching server attempt as soon as it appears.
+      return submittedAttempt ?? optimisticAttempt;
+    }
     return (
-      attempts.find((attempt) => attempt.id === lastAttemptId) ??
-      getLatestPendingAttempt(attempts) ??
-      attempts.at(-1) ??
+      getLatestPendingAttempt(attempts, selectedBillQuery.data?.payment_attempt_status) ??
+      getLatestPaymentAttempt(attempts, selectedBillQuery.data?.payment_attempt_status) ??
       null
     );
-  }, [lastAttemptId, selectedBillQuery.data]);
+  }, [lastAttemptId, optimisticSubmission, selectedBillQuery.data]);
 
   const isQrisFlow =
     selectedMethod?.kind === "qris" ||
     selectedChannel.trim().toLowerCase() === "qris" ||
     getAttemptMethodCode(selectedAttempt) === "qris";
   const qrisQuery = useStudentBillPaymentQris({
-    enabled: view === "instruction" && isQrisFlow,
+    enabled: isQrisFlow && (view === "checkout" || view === "instruction"),
   });
 
   const totalDue = hasSummaryAmount(summaryQuery.data)
@@ -225,19 +278,20 @@ export function useStudentPaymentPage() {
     let detail =
       queryClient.getQueryData<StudentBillDetail>(paymentQueryKeys.detail(bill.id)) ?? null;
 
-    if (!getLatestPendingAttempt(detail?.payment_attempts)) {
-      try {
-        const response = await paymentsService.getBill(bill.id);
-        detail = response.data ?? null;
-        if (detail) queryClient.setQueryData(paymentQueryKeys.detail(bill.id), detail);
-      } catch {
-        detail = null;
-      }
+    try {
+      const response = await paymentsService.getBill(bill.id);
+      detail = response.data ?? null;
+      if (detail) queryClient.setQueryData(paymentQueryKeys.detail(bill.id), detail);
+    } catch {
+      // Keep the cached attempt when a fresh detail request is unavailable.
     }
 
-    const pendingAttempt = getLatestPendingAttempt(detail?.payment_attempts);
-    if (pendingAttempt) {
-      resumeAttempt(bill.id, pendingAttempt);
+    const latestAttempt = getLatestPaymentAttempt(
+      detail?.payment_attempts,
+      detail?.payment_attempt_status,
+    );
+    if (latestAttempt && (isAttemptPending(latestAttempt) || isAttemptRejected(latestAttempt))) {
+      resumeAttempt(bill.id, latestAttempt);
       return;
     }
 
@@ -375,15 +429,40 @@ export function useStudentPaymentPage() {
     formData.set("proof_image", proofImage);
 
     try {
+      const previousAttemptIds = (
+        selectedBillQuery.data?.payment_attempts ?? []
+      ).map((attempt) => attempt.id);
       const response = await submitPaymentAttempt.mutateAsync({
         billId: selectedBill.id,
         formData,
       });
-      const refreshed = await selectedBillQuery.refetch();
+      const responseAttempt = response.data;
+      const responseAttemptId = responseAttempt?.id;
       const attemptId =
-        response.data?.id ?? getLatestPendingAttempt(refreshed.data?.payment_attempts)?.id;
-
+        responseAttemptId && !previousAttemptIds.includes(responseAttemptId)
+          ? responseAttemptId
+          : createLocalPaymentAttemptId();
+      const submittedAttempt: StudentPaymentAttempt = {
+        ...(responseAttempt ?? {}),
+        id: attemptId,
+        status: "pending",
+        status_code: "pending",
+        rejection_reason: null,
+        channel: responseAttempt?.channel || "qris",
+      };
+      setOptimisticSubmission({
+        attempt: submittedAttempt,
+        previousAttemptIds,
+        serverAttemptId:
+          responseAttemptId && !previousAttemptIds.includes(responseAttemptId)
+            ? responseAttemptId
+            : null,
+      });
+      setChannel("qris");
       openInstruction(attemptId);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+
+      void selectedBillQuery.refetch();
       toast.success(response.message || t("student_spp_qris_submitted"));
       return true;
     } catch (error) {
@@ -403,7 +482,20 @@ export function useStudentPaymentPage() {
     try {
       const result = await selectedBillQuery.refetch();
       const bill = result.data;
-      if (isFlowPaid(bill, selectedAttempt)) {
+      const attempts = bill?.payment_attempts ?? [];
+      const submittedAttempt = optimisticSubmission
+        ? optimisticSubmission.serverAttemptId
+          ? attempts.find((attempt) => attempt.id === optimisticSubmission.serverAttemptId)
+          : [...attempts].reverse().find(
+              (attempt) => !optimisticSubmission.previousAttemptIds.includes(attempt.id),
+            )
+        : null;
+
+      if (!result.isError && submittedAttempt) {
+        openInstruction(submittedAttempt.id);
+        setOptimisticSubmission(null);
+        if (isFlowPaid(bill, submittedAttempt)) finishPaid();
+      } else if (!result.isError && !optimisticSubmission && isFlowPaid(bill, selectedAttempt)) {
         finishPaid();
       }
     } finally {
@@ -427,6 +519,7 @@ export function useStudentPaymentPage() {
     activeTab,
     setTab,
     selectedBill,
+    qrisCheckoutActive,
     hasSelectedBillId: Boolean(selectedBillId),
     isSelectedBillLoading: Boolean(selectedBillId) && selectedBillQuery.isPending,
     isSelectedBillError: Boolean(selectedBillId) && selectedBillQuery.isError,
@@ -434,10 +527,10 @@ export function useStudentPaymentPage() {
     selectedChannel,
     paymentMethodName,
     paymentMethods,
-    billPaymentQris: billPaymentQrisQuery.data?.photo_qris ?? null,
-    isBillPaymentQrisLoading: billPaymentQrisQuery.isFetching,
-    isBillPaymentQrisError: billPaymentQrisQuery.isError,
-    retryBillPaymentQris: () => void billPaymentQrisQuery.refetch(),
+    billPaymentQris: qrisQuery.data ?? null,
+    isBillPaymentQrisLoading: qrisQuery.isFetching,
+    isBillPaymentQrisError: qrisQuery.isError,
+    retryBillPaymentQris: () => void qrisQuery.refetch(),
     setChannel,
     showQrisCheckout,
     hideQrisCheckout,
