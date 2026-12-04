@@ -1,5 +1,5 @@
-const CACHE_NAME = "bbfc-pwa-v11";
-const MEDIA_CACHE = "bbfc-media-v11";
+const CACHE_NAME = "bbfc-pwa-v12";
+const MEDIA_CACHE = "bbfc-media-v12";
 const PRECACHE_URLS = [
   "/offline",
   "/manifest.webmanifest",
