@@ -1,11 +1,12 @@
 "use client";
 
 import React from "react";
-import { ArrowLeft, Clock } from "lucide-react";
+import { ArrowLeft, Clock, History } from "lucide-react";
 import { useTranslation } from "@/store/i18n-store";
 
 interface AbsenHeaderProps {
   onBack: () => void;
+  onOpenHistory?: () => void;
   isEmployee: boolean;
   formattedTime: string;
   formattedDate: string;
@@ -13,6 +14,7 @@ interface AbsenHeaderProps {
 
 export function AbsenHeader({
   onBack,
+  onOpenHistory,
   isEmployee,
   formattedTime,
   formattedDate,
@@ -36,6 +38,17 @@ export function AbsenHeader({
         <h1 className="ml-4 text-lg font-bold tracking-tight">
           {isEmployee ? "Absensi Pegawai" : (t("coach_attendance_title") || "Absensi Guru")}
         </h1>
+        {onOpenHistory ? (
+          <button
+            type="button"
+            onClick={onOpenHistory}
+            className="ml-auto w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center text-white transition-all shadow-sm border border-white/10 cursor-pointer"
+            aria-label="Riwayat absensi"
+            title="Riwayat absensi"
+          >
+            <History className="w-5 h-5" />
+          </button>
+        ) : null}
       </div>
 
       <div className="relative z-10 flex flex-col items-center justify-center mt-2">

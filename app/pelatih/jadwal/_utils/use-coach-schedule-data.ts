@@ -1,7 +1,7 @@
 import { useMemo, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatKelompokUsia } from "@/lib/api/coach/use-coach";
-import { getLocalizedText } from "@/lib/api/home/home.catalog";
+import { getLocalizedText, stripHtml } from "@/lib/api/home/home.catalog";
 import {
   useCoachSchedules,
 } from "@/lib/api/schedules/use-schedules";
@@ -816,7 +816,7 @@ export function useCoachScheduleData({
           sch.notes ||
           sch.materi;
         const materi =
-          getLocalizedText(rawMateri) ||
+          stripHtml(getLocalizedText(rawMateri)) ||
           (ku ? `Materi Latihan ${ku}` : "Materi Latihan");
         const status = sessionStatusOverrides[String(sch.id)] || resolveSessionStatus(sch);
 
