@@ -4,7 +4,11 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 
-RUN npm ci 
+# postinstall runs scripts/sync-pdf-worker.mjs, which writes into public/
+COPY scripts ./scripts
+RUN mkdir -p public
+
+RUN npm ci
 
 
 FROM node:24-bookworm-slim AS builder
