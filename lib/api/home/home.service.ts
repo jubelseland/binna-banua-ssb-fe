@@ -1,5 +1,6 @@
 import { fetchApi } from "@/lib/api/core/api";
 import {
+  adminContactsResponseSchema,
   announcementDetailResponseSchema,
   announcementListParamsSchema,
   announcementListResponseSchema,
@@ -29,6 +30,15 @@ export const homeService = {
     });
 
     return ssbProfileResponseSchema.parse(raw);
+  },
+
+  getAdminContacts: async () => {
+    const raw = await fetchApi<unknown>("/pwa/admin-contacts", {
+      method: "GET",
+      requireAuth: true,
+    });
+
+    return adminContactsResponseSchema.parse(raw);
   },
 
   listBanners: async () => {

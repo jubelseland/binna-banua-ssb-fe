@@ -795,6 +795,7 @@ function CoachAttendanceDashboardContent() {
       {/* 1. HEADER BANNER */}
       <AbsenHeader
         onBack={goBack}
+        onOpenHistory={() => router.push("/pelatih/absen-masuk/riwayat")}
         isEmployee={isEmployee}
         formattedTime={formattedTime}
         formattedDate={formattedDate}
