@@ -1,15 +1,14 @@
 import { getToken, onMessage, type MessagePayload } from "firebase/messaging";
 import {
-  FIREBASE_MESSAGING_SW_URL,
   FIREBASE_VAPID_KEY,
-  firebaseConfig,
   getFirebaseMessagingInstance,
 } from "./firebase/config";
+import { registerAppServiceWorker } from "./pwa/service-worker";
 import { pushTokenService } from "./api/push-token/push-token.service";
 import { toast } from "sonner";
 
 /**
- * Register service worker khusus Firebase Messaging dengan config yang sesuai.
+ * Memastikan service worker aplikasi (cache + push) terdaftar dan aktif sebelum meminta token FCM.
  */
 async function registerFirebaseServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
@@ -17,12 +16,7 @@ async function registerFirebaseServiceWorker(): Promise<ServiceWorkerRegistratio
   }
 
   try {
-    const registration = await navigator.serviceWorker.register(
-      FIREBASE_MESSAGING_SW_URL,
-      {
-        scope: "/",
-      },
-    );
+    const registration = await registerAppServiceWorker();
 
     // Paksa update service worker agar browser mengambil versi terbaru dengan pembersih HTML
     try {
@@ -43,7 +37,7 @@ async function registerFirebaseServiceWorker(): Promise<ServiceWorkerRegistratio
 
     return registration;
   } catch (err) {
-    console.warn("[FCM] Failed to register firebase-messaging-sw:", err);
+    console.warn("[FCM] Failed to register service worker:", err);
     try {
       return await navigator.serviceWorker.ready;
     } catch {

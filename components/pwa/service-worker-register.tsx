@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { registerAppServiceWorker } from "@/lib/pwa/service-worker";
 
 export function ServiceWorkerRegister() {
   useEffect(() => {
@@ -12,23 +13,19 @@ export function ServiceWorkerRegister() {
       window.location.hostname.endsWith(".local");
 
     if (process.env.NODE_ENV === "development" || isLocalhost) {
+      // Di lokal cache offline dimatikan. Worker yang sama juga menangani push, jadi worker dibiarkan
+      // bila notifikasi sudah diizinkan (PushNotificationSync yang mendaftarkannya).
+      if ("Notification" in window && Notification.permission === "granted") return;
+
       navigator.serviceWorker.getRegistrations().then((registrations) => {
         for (const registration of registrations) {
-          const scriptUrl =
-            registration.active?.scriptURL ||
-            registration.installing?.scriptURL ||
-            registration.waiting?.scriptURL ||
-            "";
-          if (scriptUrl.includes("sw.js") && !scriptUrl.includes("firebase")) {
-            registration.unregister();
-          }
+          registration.unregister();
         }
       });
       return;
     }
 
-    navigator.serviceWorker
-      .register("/sw.js")
+    registerAppServiceWorker()
       .then((registration) => {
         console.log("Service Worker registered:", registration.scope);
       })
