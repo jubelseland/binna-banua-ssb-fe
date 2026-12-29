@@ -32,6 +32,7 @@ import {
   type LoginInput,
   type LoginResponse,
 } from "./auth.schemas";
+import { fallbackLoginActor } from "@/lib/auth/login-actor-fallback";
 import { tokenStore } from "@/lib/auth/token";
 import { authService } from "./auth.service";
 import { homePathForUser } from "@/lib/nav/role-nav";
@@ -248,47 +249,14 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
 
     try {
       response = await authService.login(parsed);
-    } catch (firstErr: any) {
-      // Jika login tanpa active_actor gagal, otomatis coba coach lalu employee
-      if (!parsed.active_actor) {
-        try {
-          response = await authService.login({
-            ...parsed,
-            active_actor: "coach",
-          });
-          effectiveActor = "coach";
-        } catch {
-          try {
-            response = await authService.login({
-              ...parsed,
-              active_actor: "employee",
-            });
-            effectiveActor = "employee";
-          } catch {
-            throw firstErr;
-          }
-        }
-      } else if (parsed.active_actor === "coach") {
-        try {
-          response = await authService.login({
-            ...parsed,
-            active_actor: "employee",
-          });
-          effectiveActor = "employee";
-        } catch {
-          throw firstErr;
-        }
-      } else if (parsed.active_actor === "employee") {
-        try {
-          response = await authService.login({
-            ...parsed,
-            active_actor: "coach",
-          });
-          effectiveActor = "coach";
-        } catch {
-          throw firstErr;
-        }
-      } else {
+    } catch (firstErr) {
+      const fallbackActor = fallbackLoginActor(firstErr, parsed.active_actor);
+      if (!fallbackActor) throw firstErr;
+
+      try {
+        response = await authService.login({ ...parsed, active_actor: fallbackActor });
+        effectiveActor = fallbackActor;
+      } catch {
         throw firstErr;
       }
     }
