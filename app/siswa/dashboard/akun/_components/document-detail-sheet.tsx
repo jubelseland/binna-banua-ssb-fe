@@ -48,6 +48,10 @@ export function DocumentDetailSheet({
       fullScreen={isFullscreen}
       className={`overflow-hidden transition-[height,border-radius] duration-300 ease-out ${isFullscreen ? "h-dvh rounded-none border-0" : ""}`}
     >
+      {/* Isi di-scroll di sini agar handle dan tombol tutup tetap terlihat. */}
+      <div
+        className={`-mx-5 -mb-6 overflow-y-auto overscroll-contain px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${isFullscreen ? "max-h-[calc(100dvh-2.125rem)]" : "max-h-[calc(92dvh-2.125rem)]"}`}
+      >
       <div className="pr-10">
         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">
           {t("profile_documents_kicker")}
@@ -148,6 +152,7 @@ export function DocumentDetailSheet({
           </button>
         </div>
       )}
+      </div>
     </BottomSheet>
   );
 }
@@ -177,7 +182,7 @@ function DocumentPreview({
   return (
     <div className="space-y-2">
       <div
-        className={`relative overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-slate-100 p-2 shadow-inner [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${isFullscreen ? "h-[calc(100dvh-205px)]" : "h-[min(44dvh,360px)]"}`}
+        className={`relative overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-slate-100 p-2 shadow-inner [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${isFullscreen ? "h-[calc(100dvh-240px)]" : "h-[min(44dvh,360px)]"}`}
         aria-label={previewLabel}
       >
         {status === "loading" ? (
