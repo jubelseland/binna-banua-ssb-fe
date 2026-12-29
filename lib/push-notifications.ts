@@ -1,5 +1,6 @@
 import { getToken, onMessage, type MessagePayload } from "firebase/messaging";
 import {
+  FIREBASE_MESSAGING_SW_URL,
   FIREBASE_VAPID_KEY,
   firebaseConfig,
   getFirebaseMessagingInstance,
@@ -17,7 +18,7 @@ async function registerFirebaseServiceWorker(): Promise<ServiceWorkerRegistratio
 
   try {
     const registration = await navigator.serviceWorker.register(
-      "/firebase-messaging-sw.js",
+      FIREBASE_MESSAGING_SW_URL,
       {
         scope: "/",
       },

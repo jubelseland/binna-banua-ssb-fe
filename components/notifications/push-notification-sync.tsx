@@ -12,6 +12,7 @@ import {
 } from "@/lib/push-notifications";
 import { notificationQueryKeys } from "@/lib/api/notifications/use-notifications";
 import { pushTokenService } from "@/lib/api/push-token/push-token.service";
+import { FIREBASE_MESSAGING_SW_URL } from "@/lib/firebase/config";
 
 export function PushNotificationSync() {
   const queryClient = useQueryClient();
@@ -68,7 +69,7 @@ export function PushNotificationSync() {
     // 4. Pastikan Service Worker Firebase selalu ter-update ke versi terbaru
     if ("Notification" in window && Notification.permission === "granted" && "serviceWorker" in navigator) {
       navigator.serviceWorker
-        .register("/firebase-messaging-sw.js", { scope: "/" })
+        .register(FIREBASE_MESSAGING_SW_URL, { scope: "/" })
         .then((registration) => {
           registration.update().catch(() => {});
         })

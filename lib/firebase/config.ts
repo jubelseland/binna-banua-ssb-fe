@@ -26,6 +26,20 @@ export const FIREBASE_VAPID_KEY =
   process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY ||
   "BLAjH91xjxXd-FQ7aAySUflNTQhpe_NRNBopjENm1p_afmbUN0Kq-jrN0o2K-JncOBJnQO92NU2ZCcKWHCeYtTM";
 
+/**
+ * URL pendaftaran service worker push. Config Firebase ikut di query string supaya
+ * public/firebase-messaging-sw.js memakai project yang sama dengan build ini (staging atau production).
+ * Semua pendaftaran harus memakai URL ini: URL yang berbeda membuat browser mengganti service worker.
+ */
+export const FIREBASE_MESSAGING_SW_URL = `/firebase-messaging-sw.js?${new URLSearchParams({
+  apiKey: firebaseConfig.apiKey,
+  authDomain: firebaseConfig.authDomain,
+  projectId: firebaseConfig.projectId,
+  storageBucket: firebaseConfig.storageBucket,
+  messagingSenderId: firebaseConfig.messagingSenderId,
+  appId: firebaseConfig.appId,
+}).toString()}`;
+
 export function getFirebaseApp(): FirebaseApp | null {
   if (typeof window === "undefined") return null;
 

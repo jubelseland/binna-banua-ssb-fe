@@ -1,5 +1,5 @@
 /* eslint-disable no-undef */
-// Service Worker Version: 1.0.7 - Production clean logs, requireInteraction, and HTML cleaner
+// Service Worker Version: 1.0.8 - Firebase config from the registration URL instead of hardcoded staging values
 
 // 1. Helper untuk membersihkan tag HTML (<p>, <br>, <strong>, dll)
 function cleanNotificationText(val, fallback = "") {
@@ -119,20 +119,31 @@ self.addEventListener("push", (event) => {
 importScripts("https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.13.0/firebase-messaging-compat.js");
 
+// Config Firebase dibawa di query string URL pendaftaran (lihat FIREBASE_MESSAGING_SW_URL di
+// lib/firebase/config.ts), jadi satu file ini dipakai staging maupun production tanpa nilai hardcode.
+const swParams = new URL(self.location.href).searchParams;
 const firebaseConfig = {
-  apiKey: "AIzaSyBd4xOzqqY9-kmBd2v7lnSM2bb0ZY3KVSU",
-  authDomain: "ssb-binna-banua-staging.firebaseapp.com",
-  projectId: "ssb-binna-banua-staging",
-  storageBucket: "ssb-binna-banua-staging.firebasestorage.app",
-  messagingSenderId: "98651586635",
-  appId: "1:98651586635:web:b027178c03a69284898dce",
+  apiKey: swParams.get("apiKey") || "",
+  authDomain: swParams.get("authDomain") || "",
+  projectId: swParams.get("projectId") || "",
+  storageBucket: swParams.get("storageBucket") || "",
+  messagingSenderId: swParams.get("messagingSenderId") || "",
+  appId: swParams.get("appId") || "",
 };
 
-if (!firebase.apps.length) {
+const hasFirebaseConfig = Boolean(
+  firebaseConfig.apiKey &&
+    firebaseConfig.projectId &&
+    firebaseConfig.messagingSenderId &&
+    firebaseConfig.appId,
+);
+
+if (hasFirebaseConfig && !firebase.apps.length) {
   firebase.initializeApp(firebaseConfig);
 }
 
-const messaging = firebase.messaging();
+// Tanpa config, push tetap tampil lewat listener "push" di atas; hanya handler cadangan SDK yang dilewati.
+const messaging = hasFirebaseConfig ? firebase.messaging() : null;
 
 // Pastikan Service Worker baru langsung aktif
 self.addEventListener("install", () => {
@@ -144,7 +155,7 @@ self.addEventListener("activate", (event) => {
 });
 
 // Handler cadangan FCM
-messaging.onBackgroundMessage((payload) => {
+messaging?.onBackgroundMessage((payload) => {
 
   const rawTitle =
     payload.notification?.title ||
